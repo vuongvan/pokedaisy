@@ -398,6 +398,15 @@ class CoopLinkBattleTest {
         assertEquals(listOf(0, 1), engine.given.map { it[1].toInt() })
     }
 
+    @Test fun askingAgainForTheSameBattleKeepsWhatCameMeanwhile() {
+        battle.expect(id)                       // the host's offer
+        incoming(0)                             // the partner's first block, before the Answer was read
+        battle.expect(id)                       // the host's install
+        assertTrue(begin())
+        battle.afterFrame()
+        assertEquals(listOf(0), engine.given.map { it[1].toInt() })
+    }
+
     @Test fun forgetDropsWhatWasKept() {
         battle.expect(id)
         incoming(0)

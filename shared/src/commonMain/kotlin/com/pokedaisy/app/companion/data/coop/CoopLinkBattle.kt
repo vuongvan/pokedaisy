@@ -198,7 +198,10 @@ class CoopLinkBattle(
     }
 
     /** A join is on its way: the other player's blocks for [battleId] are kept until [start] (it may begin first). */
-    fun expect(battleId: Int) = synchronized(inboxLock) { inbox.clear(); inboxBytes = 0; expected = battleId; heardTrace.setLength(0); heardN = 0 }
+    fun expect(battleId: Int) = synchronized(inboxLock) {
+        if (expected == battleId) return@synchronized   // already kept for this battle (the host asks at its offer, again at its install): what came meanwhile stays
+        inbox.clear(); inboxBytes = 0; expected = battleId; heardTrace.setLength(0); heardN = 0
+    }
 
     /** The join fell through: nothing more is kept. */
     fun forget() = synchronized(inboxLock) { expected = 0; inbox.clear(); inboxBytes = 0 }

@@ -168,6 +168,9 @@ int  pk_coop_link_wild_patches_in(struct mCore* core, int* in);
 void pk_coop_link_wild_patches_out(struct mCore* core, int* in);
 // The host's two wild Pokémon rolled from the map's table into gEnemyParty slots 0 and 3 (the rest zeroed): 1 = rolled.
 int  pk_coop_link_wild_roll(struct mCore* core, pk_coop_call_fn call);
+// A joined one-trainer battle (pk_coop_link_wild.c's second table): one trainer throws both Pokémon, the VS screen is skipped; *in = how many went in.
+int  pk_coop_link_single_patches_in(struct mCore* core, int* in);
+void pk_coop_link_single_patches_out(struct mCore* core, int* in);
 // ---- task 6: story battles (pk_coop_link_story.c) ----
 // The story RAM (outside the bridge's area: begin zeroes that): state, the picked slots, the pick script (scripts/coop_link_emerald.s).
 #define PK_COOP_STORY_RAM     0x0203FA00u

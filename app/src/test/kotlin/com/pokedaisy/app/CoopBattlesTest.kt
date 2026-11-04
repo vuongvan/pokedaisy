@@ -86,6 +86,8 @@ private class FakeEnv(val party: List<ByteArray>) : CoopGlueEnv {
     override fun beforeSave() = true
     override fun busyChanged(busy: Boolean) { busyChanges += busy }
     override fun log(text: String) { logs += text }
+    val titles = HashMap<Int, String>()
+    override fun trainerTitle(trainerId: Int) = titles[trainerId]
 }
 
 class CoopBattlesTest {
@@ -134,6 +136,27 @@ class CoopBattlesTest {
             ui.onJoin(); emu.drain()
             assertTrue(channel.sent.any { it is CoopBattleMsg.Answer && it.accept })
         }
+    }
+
+    @Test fun partnerPromptNamesTheFoeTrainers() {
+        val r = Rig()
+        r.env.titles[333] = "YOUNGSTER ALLEN"; r.env.titles[334] = "LASS TIANA"
+        r.tick()
+        r.deliver(CoopBattleMsg.Offer(77, 2, 333, 334, 25))
+        r.tick()
+        val j = r.ui.join!!
+        assertEquals(listOf("YOUNGSTER ALLEN", "LASS TIANA"), j.foes)
+        assertEquals("ASH STARTED A BATTLE AGAINST YOUNGSTER ALLEN AND LASS TIANA NEARBY.", com.pokedaisy.app.companion.ui.coopJoinAskText(j))
+    }
+
+    @Test fun partnerPromptWithoutNamesSaysHowMany() {
+        val r = Rig()
+        r.tick()
+        r.deliver(CoopBattleMsg.Offer(77, 3, 333, 0, 25))
+        r.tick()
+        val j = r.ui.join!!
+        assertTrue(j.foes.isEmpty())
+        assertEquals("ASH STARTED A BATTLE AGAINST ONE TRAINER NEARBY.", com.pokedaisy.app.companion.ui.coopJoinAskText(j))
     }
 
     @Test fun hostOfferHoldsTheGameAndStopUndoesIt() {

@@ -31,6 +31,8 @@ class CoopJoinPromptState {
     var hostName by mutableStateOf("")
     var kind by mutableStateOf(1)
     var twoTrainers by mutableStateOf(false)
+    /** The foe trainers as the game names them ("YOUNGSTER ALLEN"), every one or none. */
+    var foes by mutableStateOf<List<String>>(emptyList())
     var secondsLeft by mutableStateOf(30)
     var cursorJoin by mutableStateOf(true)
 }
@@ -61,6 +63,8 @@ private fun CoopMessage(text: String, m: GbaTextMetrics) {
 /** The partner's question: who started what kind of battle, and against how many trainers. */
 fun coopJoinAskText(state: CoopJoinPromptState): String = when {
     state.kind == 1 -> tr("{0} STARTED A WILD BATTLE NEARBY.", state.hostName)
+    state.foes.size == 2 -> tr("{0} STARTED A BATTLE AGAINST {1} AND {2} NEARBY.", state.hostName, state.foes[0], state.foes[1])
+    state.foes.size == 1 -> tr("{0} STARTED A BATTLE AGAINST {1} NEARBY.", state.hostName, state.foes[0])
     state.twoTrainers -> tr("{0} STARTED A BATTLE AGAINST TWO TRAINERS NEARBY.", state.hostName)
     else -> tr("{0} STARTED A BATTLE AGAINST ONE TRAINER NEARBY.", state.hostName)
 }

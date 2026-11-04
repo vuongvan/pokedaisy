@@ -91,6 +91,7 @@ class CoopBattleGlue(
     private val linkEngine: CoopLinkEngine,
 ) : CoopFrameHook {
     private val joinState = CoopJoinPromptState()
+    private var joinBattle = 0
 
     private val hostUi = object : CoopHostUi {
         override fun asking(partner: String, secondsLeft: Int) { ui.hostWait = partner to secondsLeft }
@@ -104,6 +105,11 @@ class CoopBattleGlue(
             joinState.hostName = env.partnerName()
             joinState.kind = offer.kind
             joinState.twoTrainers = offer.kind != 1 && offer.trainerB != 0   // a story battle may be a double: its B then is set
+            if (joinBattle != offer.battleId) {   // the ROM is read once per offer (the prompt is refreshed every second)
+                joinBattle = offer.battleId
+                joinState.foes = if (offer.kind == 1) emptyList()
+                    else listOf(offer.trainerA, offer.trainerB).filter { it != 0 }.map { env.trainerTitle(it) }.let { t -> if (null in t) emptyList() else t.filterNotNull() }
+            }
             joinState.secondsLeft = secondsLeft
             if (ui.join !== joinState) { joinState.cursorJoin = true; ui.join = joinState }
         }

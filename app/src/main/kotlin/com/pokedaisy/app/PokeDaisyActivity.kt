@@ -1716,7 +1716,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         override fun setGameSpeed(v: Float) {
             if (!::engine.isInitialized) return
             engine.setGameSpeed(v)
-            Prefs(this@PokeDaisyActivity).setSpeedIndexFor(romKey, engine.speedIndex)
+            Prefs(this@PokeDaisyActivity).setSpeedIndexFor(romKey, engine.savedSpeedIndex)
             // A 3DS game runs on its own core: GAME SPEED is its pace while FF is off.
             if (romIs3ds && !n3dsFfOn) n3ds?.setSpeed(n3dsBasePercent())
         }
@@ -2801,7 +2801,8 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             }
             onSpeedChanged = { label -> runOnUiThread { showHud(label) } }
             onFastForwardToggledChanged = { on ->
-                Prefs(this@PokeDaisyActivity).ffToggled = on
+                // A co-op shared speed's FF is the link's, never saved as the player's.
+                if (fastForwardChoiceIsPlayers) Prefs(this@PokeDaisyActivity).ffToggled = on
                 runOnUiThread { if (::touchControls.isInitialized) touchControls.ffOn = on }
             }
             onFfMusicChanged = { clip -> runOnUiThread { ffMusicPlayer.setClip(clip) } }
@@ -3730,7 +3731,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         // A 3DS game holds between two frames (its own thread, its surfaces may go meanwhile); it stops in onDestroy.
         n3ds?.let { it.setPaused(true); view.onPause(); return }
         if (::engine.isInitialized && romKey.isNotEmpty()) {
-            Prefs(this).setSpeedIndexFor(romKey, engine.speedIndex)
+            Prefs(this).setSpeedIndexFor(romKey, engine.savedSpeedIndex)
         }
         // The screen went off: the game holds on its frame with the core up and goes on from there on wake
         // (EmulatorEngine.sleep; startGame wakes it). HOME, another app or closing the game stop it as before.
@@ -4801,7 +4802,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             // The GBA games' steps (1x, 1.5x ... 4x and round), kept per game like GAME SPEED; FF, when on, still wins.
             Hotkeys.Action.SPEED_CYCLE -> if (e.pressed) {
                 engine.cycleSpeed()
-                Prefs(this).setSpeedIndexFor(romKey, engine.speedIndex)
+                Prefs(this).setSpeedIndexFor(romKey, engine.savedSpeedIndex)
                 if (!n3dsFfOn) session.setSpeed(n3dsBasePercent())
                 val speed = engine.gameSpeed
                 showHud(if (speed == 1f) com.pokedaisy.app.companion.i18n.tr("Normal speed") else com.pokedaisy.app.companion.i18n.tr("Speed {0}×", if (speed % 1f == 0f) speed.toInt() else speed))

@@ -165,6 +165,8 @@ fun CoopGameOverlays(
     closeGame: () -> Unit,
     showNotice: (String) -> Unit,
     captureInput: ((Boolean) -> Unit)? = null,
+    /** The join prompt is drawn over the game (one screen); with two it's the companion's ([CompanionSettings.coopJoinPrompt]). */
+    joinHere: Boolean = true,
 ) {
     val ui = lock?.ui?.collectAsState()?.value
     val notice = lock?.notice?.collectAsState()?.value
@@ -176,7 +178,7 @@ fun CoopGameOverlays(
         onDispose { captureInput?.invoke(false) }
     }
 
-    CoopBattleOverlays(battle)
+    CoopBattleOverlays(battle, joinHere)
     ui?.waiting?.let { CoopWaitOverlay(it, partner, closeGame) }
     if (proposal && lock != null) CoopLockProposal(partner, lock) { dismissed = true }
     LaunchedEffect(lock, ui?.partnerProposed, proposalOnGameScreen) {

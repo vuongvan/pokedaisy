@@ -3623,7 +3623,10 @@ Code, by layer:
 - `companion/data/coop/`: `CoopBattleWire.kt` (the messages), `CoopJoin.kt` (the join rules and the offer / prompt state),
   `CoopLinkFlow.kt` + `CoopLinkBattle.kt` (the flow and the block pump), `CoopAfter.kt` / `CoopOpQueue.kt` (the after-battle
   changes), `CoopBattle.kt` (the partner's Pokémon checked), `CoopCatchStore.kt`. `CoopBattles.kt` (the glue) and
-  `companion/ui/CoopBattleUi.kt` / `CoopBattleOverlays.kt` (the join prompt, the waits, the notices).
+  `companion/ui/CoopBattleUi.kt` / `CoopBattleOverlays.kt` (the join prompt, the waits, the notices). The join prompt is FAST FORWARD
+  TOGETHER's `OptionConfirm` (BATTLE TOGETHER, the seconds left, NOT NOW / JOIN, one trainer or two by the offer's trainer B): over
+  the game on one screen, on the companion with two (`CompanionSettings.coopJoinPrompt`, a HUD line on the game), the game's buttons
+  steering it either way (`CoopOverlayState.key`).
 
 **Generated tables.** `scripts/gen_coop_emerald.py` reads the pinned pokeemerald ELF / ROM (built with agbcc, byte for byte
 retail) in the `pokedaisy-decomp` image and writes `shared/src/commonMain/cpp/pk_coop_emerald.h`: every address, struct offset, the

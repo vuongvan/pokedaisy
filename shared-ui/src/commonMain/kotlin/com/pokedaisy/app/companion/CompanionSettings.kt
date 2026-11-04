@@ -616,6 +616,8 @@ interface CompanionSettings : StoredCompanionSettings {
     val coopLockActions: com.pokedaisy.app.companion.coop.lock.CoopLockActions? get() = null
     /** Show the partner's PLAY TOGETHER ONLY proposal on the companion itself (two screens: the game screen can't be touched). */
     val coopProposalHere: Boolean get() = false
+    /** A joined battle's join prompt, drawn on the companion while [coopProposalHere]; draws nothing while none waits (null = no co-op battles). */
+    val coopJoinPrompt: (@androidx.compose.runtime.Composable () -> Unit)? get() = null
     /** FAST FORWARD TOGETHER: the running game's shared speed and its actions (null = no co-op speed; [coopProposalHere] says where it shows). */
     val coopSpeed: com.pokedaisy.app.companion.coop.speed.CoopSpeedUi? get() = null
     val coopSpeedActions: com.pokedaisy.app.companion.coop.speed.CoopSpeedActions? get() = null

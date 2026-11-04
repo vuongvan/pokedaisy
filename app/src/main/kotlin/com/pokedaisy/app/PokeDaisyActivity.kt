@@ -2262,6 +2262,9 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         override val coopLock get() = coopLockState.value?.ui?.value
         override val coopLockActions get() = coopLockState.value
         override val coopProposalHere get() = secondScreen() != null
+        override val coopJoinPrompt: @androidx.compose.runtime.Composable () -> Unit = {
+            coopOverlay.join?.let { j -> com.pokedaisy.app.companion.ui.CoopJoinPrompt(j, onJoin = coopOverlay.onJoin, onDecline = coopOverlay.onDecline) }
+        }
         override val coopSpeed get() = coopSpeedState.value?.ui?.value
         override val coopSpeedActions get() = coopSpeedState.value
         override val coopSpeedRules get() = ::engine.isInitialized && engine.sharedSpeed != null
@@ -3601,6 +3604,21 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
     private fun cloudAfterWake(r: File) {
         com.pokedaisy.app.cloud.Cloud.movedSince(this, r) { head ->
             if (head != null && rom == r && !isFinishing) cloudAsk.value = CloudAsk.Moved(head)
+        }
+    }
+
+    /**
+     * A joined battle's join prompt with two screens is the companion's (FAST FORWARD TOGETHER's place) and a HUD line on the game
+     * says so; on one the companion's window goes, so the prompt isn't left waiting behind it (it runs out). The game's buttons
+     * answer it either way.
+     */
+    @androidx.compose.runtime.Composable
+    private fun CoopJoinLayer() {
+        val oneScreen = secondScreen() == null
+        val join = coopOverlay.join
+        androidx.compose.runtime.LaunchedEffect(join != null) {
+            val j = join ?: return@LaunchedEffect
+            if (oneScreen) closeCompanionWindow() else showHud(com.pokedaisy.app.companion.ui.coopJoinAskText(j), 3_000)
         }
     }
 
@@ -5349,8 +5367,9 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             // Co-op joined battles: the join prompt, the waits, the notices - over the game, HUD on or off.
             com.pokedaisy.app.companion.ui.CoopGameOverlays(
                 coopOverlay, coopLockState.value, coopLockPartner.value, proposalOnGameScreen = secondScreen() == null,
-                closeGame = { exitGame() }, showNotice = { showHud(it) },
+                closeGame = { exitGame() }, showNotice = { showHud(it) }, joinHere = secondScreen() == null,
             )
+            CoopJoinLayer()
             CoopSpeedLayer()
             CloudLayer()
             // X sent the buttons to the other screen's companion: the strip pointing there; the game leaving the

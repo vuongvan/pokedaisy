@@ -1253,6 +1253,12 @@ fun CompanionScreen(
                 }
             }
 
+            // A joined battle's join prompt, in the same place and over FAST FORWARD TOGETHER's (it runs out): the game's buttons
+            // answer it too (CoopOverlayState.key, routed by the activity whichever screen draws it).
+            if (settings?.coopProposalHere == true && settings.coopEnabled) {
+                settings.coopJoinPrompt?.invoke()
+            }
+
             // EXPAND's one-time offer, in a game it knows (the Library's "NOT NOW" doesn't stop this one, once).
             if (settings?.expandOffer == true) {
                 ExpandIntro(

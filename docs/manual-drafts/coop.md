@@ -134,9 +134,10 @@ screen's size. Nothing is streamed from one device to the other and nothing is d
 
 ### The join prompt
 
-When one of you starts a battle that can be joined, the other one sees `{NAME} STARTED A BATTLE NEARBY.` with
-`JOIN` and `NOT NOW`. The prompt stays for 30 seconds. If you don't answer, it counts as `NOT NOW` and the battle
-goes on alone. While the prompt is open, the battle waits at its start on the device that began it.
+When one of you starts a battle that can be joined, the other one sees `BATTLE TOGETHER`, saying who started what kind
+of battle: a wild one, or one against one trainer or against two, with `NOT NOW` and `JOIN`. On a device with two screens
+it's on the bottom screen, like the fast forward question; your game's buttons answer it too. The prompt stays for 30
+seconds, counting down beside its title. If you don't answer, it counts as `NOT NOW` and the battle goes on alone. While the prompt is open, the battle waits at its start on the device that began it.
 
 ### Who can join
 

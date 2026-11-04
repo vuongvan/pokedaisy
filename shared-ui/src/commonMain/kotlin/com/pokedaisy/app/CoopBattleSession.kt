@@ -103,6 +103,7 @@ class CoopBattleGlue(
         override fun prompt(offer: CoopBattleMsg.Offer, secondsLeft: Int) {
             joinState.hostName = env.partnerName()
             joinState.kind = offer.kind
+            joinState.twoTrainers = offer.kind != 1 && offer.trainerB != 0   // a story battle may be a double: its B then is set
             joinState.secondsLeft = secondsLeft
             if (ui.join !== joinState) { joinState.cursorJoin = true; ui.join = joinState }
         }

@@ -10,8 +10,12 @@ import kotlinx.coroutines.flow.StateFlow
 import okio.IOException
 import okio.Path
 
-/** The co-op protocol version carried in every [CoopHello]; a partner on another one is refused. */
-const val COOP_PROTOCOL = 1
+/**
+ * The co-op protocol version carried in every [CoopHello]; a partner on another one is refused. 2: FAST FORWARD TOGETHER's
+ * messages (0x04xx), which a version 1 build drops, so its player would fast forward alone; and LINK_BLOCK carries its sender's
+ * battle frame.
+ */
+const val COOP_PROTOCOL = 2
 
 /** Retail English Emerald, the only game co-op plays (both devices, checked in the HELLO). */
 const val EMERALD_COOP_SHA1 = "f3ae088181bf583e55daf962a92bb46f4f1d07b7"

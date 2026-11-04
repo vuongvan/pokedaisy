@@ -265,7 +265,7 @@ class CoopLinkImpl(
 
     private companion object {
         const val HELLO_TIMEOUT_MS = 10_000L
-        const val MAX_APP_TYPE = 0x03FF
+        const val MAX_APP_TYPE = 0x04FF
         const val NOT_ALLOWED = 4
         const val DUPLICATE = 8
         const val VERSION_CODE: Byte = 3

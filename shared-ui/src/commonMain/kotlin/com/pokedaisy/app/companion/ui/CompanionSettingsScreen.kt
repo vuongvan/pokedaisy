@@ -938,11 +938,14 @@ private fun homeRows(
         groupTitle(tk("FF / SPEED")),
         // On / off - the group's title already says fast-forward.
         SettingRow("FF", onOff(s.ffToggled), setting = SharedSetting.FF, labelBadge = s.playbackBadge) { s.setFfToggled(!s.ffToggled); changed() },
+        // While a co-op shared speed rules, every speed row asks the partner (FAST FORWARD TOGETHER) instead.
         SettingRow(tk("FF SPEED"), rateLabel(s.ffMaxSpeed), setting = SharedSetting.FF_SPEED, labelBadge = s.playbackBadge) {
+            if (s.coopSpeedRules) return@SettingRow s.openCoopSpeedPicker()
             select(Selector(tk("FF SPEED"), rateLabels, rateLabel(s.ffMaxSpeed)) { s.setFfMaxSpeed(FF_RATES[rateLabels.indexOf(it)]) })
         },
         // The game's own pace, kept per game: slow-motion that stays (0.5x, 0.25x) up to 4x. FF, when on, wins.
         SettingRow(tk("GAME SPEED"), speedLabel(s.gameSpeed), setting = SharedSetting.GAME_SPEED, labelBadge = s.playbackBadge, subtitle = "The pace with FF off, kept per game") {
+            if (s.coopSpeedRules) return@SettingRow s.openCoopSpeedPicker()
             val speeds = s.gameSpeeds
             val labels = speeds.map(::speedLabel)
             select(Selector(tk("GAME SPEED"), labels, speedLabel(s.gameSpeed)) { l -> s.setGameSpeed(speeds[labels.indexOf(l)]) })
@@ -1618,6 +1621,8 @@ internal fun coopRows(
                 val secs = ((state.retryAtMs - Clock.System.now().toEpochMilliseconds() + 999) / 1000).coerceAtLeast(0)
                 tr("{0}: trying again in {1} s", state.partner.name, secs.toString())
             }
+            // Another co-op protocol (an older or newer PokeDaisy): pairing's line says what to do.
+            com.pokedaisy.app.companion.coop.CoopDropReason.VERSION -> "Your partner's PokeDaisy is a different version. Update both to the same one."
             else -> partnerName
         }
         else -> partnerName
@@ -1752,7 +1757,9 @@ private fun sceneRows(s: CompanionSettings, changed: () -> Unit, select: (Select
     val labels = SCENE_SPEEDS.map(::sceneSpeedLabel)
     fun row(label: String, value: Float, enabled: Boolean = true, set: (Float) -> Unit) =
         SettingRow(label, if (enabled) sceneSpeedLabel(value) else tk("N/A"), setting = SharedSetting.SCENE_SPEEDS, enabled = enabled, labelBadge = s.speedOptionsBadge) {
-            if (enabled) select(Selector(label, labels, sceneSpeedLabel(value)) { l -> set(SCENE_SPEEDS[labels.indexOf(l)]); changed() })
+            if (!enabled) return@SettingRow
+            if (s.coopSpeedRules) s.openCoopSpeedPicker()
+            else select(Selector(label, labels, sceneSpeedLabel(value)) { l -> set(SCENE_SPEEDS[labels.indexOf(l)]); changed() })
         }
     return listOf(
         // The whole battle: its text, its animations, the turns (its bag and party screens are MENU's).

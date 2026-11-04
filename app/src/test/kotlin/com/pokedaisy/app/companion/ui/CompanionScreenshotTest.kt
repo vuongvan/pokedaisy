@@ -2663,6 +2663,34 @@ open class CompanionScreenshotTest {
         }
     }
 
+    /** FAST FORWARD TOGETHER on the companion (two screens), over the PARTY tab like PLAY TOGETHER ONLY's proposal. */
+    private fun coopSpeedShot(ui: com.pokedaisy.app.companion.coop.speed.CoopSpeedUi) = snapshot {
+        val partner = com.pokedaisy.app.companion.coop.CoopPartner(
+            com.pokedaisy.app.companion.coop.CoopPeerId("ab".repeat(32)), "MAYA", 40404, false,
+            com.pokedaisy.app.companion.coop.CoopSaveId(40404, 1, ByteArray(8) { 1 }),
+        )
+        val settings = object : CompanionSettings by SampleCompanion.Settings() {
+            override val coopProposalHere = true
+            override val coopState = com.pokedaisy.app.companion.coop.CoopState.Connected(partner, direct = true)
+            override val coopSpeed = ui
+            override val coopSpeedActions = object : com.pokedaisy.app.companion.coop.speed.CoopSpeedActions {
+                override fun openPicker() {}; override fun closePicker() {}; override fun request(speed: Int) {}
+                override fun accept() {}; override fun decline() {}; override fun clearNotice() {}
+            }
+        }
+        CompanionScreen(SampleCompanion.snapshot, SampleCompanion.Slots, settings, initialTab = "PARTY")
+    }
+
+    @Test fun coopSpeedPicker() = coopSpeedShot(com.pokedaisy.app.companion.coop.speed.CoopSpeedUi(shared = 200, picking = true))
+
+    @Test fun coopSpeedAsk() = coopSpeedShot(com.pokedaisy.app.companion.coop.speed.CoopSpeedUi(asked = 300))
+
+    @Test fun coopSpeedWaiting() = coopSpeedShot(com.pokedaisy.app.companion.coop.speed.CoopSpeedUi(waitingFor = 400))
+
+    @Test fun coopSpeedNotice() = coopSpeedShot(
+        com.pokedaisy.app.companion.coop.speed.CoopSpeedUi(notice = com.pokedaisy.app.companion.coop.speed.SpeedNotice.DECLINED),
+    )
+
     @Test
     fun optionConfirm() = snapshot {
         AppTheme {

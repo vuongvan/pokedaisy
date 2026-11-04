@@ -5303,6 +5303,30 @@ through the REST API - `sha1`, `size`, `gameCode`, `revision`, `matchedAs` (a `B
 Read them in the console. A ROM shared as FULL is a re-hash of a supported version - add its SHA-1 to
 `detect()` with that config; PARTIAL ones show which hacks share a supported game's RAM.
 
+## Co-op shared speed (Emerald)
+
+Linked players run one shared fast-forward speed, changed only by a request the partner approves. Messages `0x0401`
+REQUEST (id, speed x100), `0x0402` ANSWER (id, accept), `0x0403` SLOWED (on / off, repeated every second while on),
+`0x0404` STATE (the shared speed, sent on connect, after each change or ended wait, and every 5 s while nothing waits; a
+STATE that differs with nothing waiting settles both on the lower speed). Every body is little-endian with byte 0 the version
+(`CoopSpeedWire.VERSION`, 1); a message of the wrong length or version, or with a speed off the list, is dropped whole. The HELLO's
+`COOP_PROTOCOL` went to 2 with these messages (and LINK_BLOCK's frame word): a version 1 build drops them, so it is refused as a
+different version rather than left to fast forward alone. `CoopSpeed` (shared-ui's `companion/coop/speed/`, beside `CoopLock`:
+`onMessage` only queues, every change happens in `onFrame` on the emu thread) holds the state machine; a request with no
+answer in 10 s counts as NO; two requests crossing: the lower save key (`ownKey < partnerKey`) keeps its own and the other
+side drops its own without a notice. The engine hook: `EmulatorEngine.sharedSpeed` (null = solo rules) makes `requestedSpeed()`
+return it through `SharedSpeedRules.requested`, and `partnerSlowed` plus the local SMART slowdown reach `effectiveSpeed()`
+through `SharedSpeedRules.slowed`; it ignores the player's `ffHeld` / `ffToggled` / speed index / SCENE SPEEDS meanwhile and never writes
+the shared speed to the FF prefs. `endSharedSpeed` (link dropped, unpair, a closed game) puts FF off at 1x but keeps the saved
+speed index (`SpeedStepChoice`), FF SPEED and FF MODE; a joined battle's drop wait holds a shared 1x. Routing:
+`PokeDaisyActivity.coopTakesSpeed(SpeedControl, pressed)` is the one gate, in the companion's FF / FF SPEED / GAME SPEED / SCENE
+SPEEDS setters (which the FF / SPEED CYCLE hotkeys, the QUICK MENU's FF tile and the touch FF's tap reach through `GameActions`)
+and in `holdGameAction` (FF HOLD, SLOWMO HOLD, the touch FF's press): while `sharedSpeed != null` a press opens FAST FORWARD
+TOGETHER's pick-list (`CoopSpeed.openPicker`, drawn by `CoopSpeedPrompts`) and the engine isn't touched. With two screens and
+the companion closed the pick-list stays shut and a HUD line says to open the companion. The UI is shared-ui's
+`companion/ui/CoopSpeedUi.kt` (the companion, or over the game on one screen beside the lock's overlays, the game's buttons
+through `CoopSpeedKeys`). Android only so far: the iOS host doesn't run a `CoopSpeed`, so its partner's requests go unanswered.
+
 ## Co-op connection
 
 Pairing two devices' Emerald saves and keeping a link between them (plans 3 to 5 build on it). Off for players until
@@ -5374,7 +5398,7 @@ Its manual page is a draft, `docs/manual-drafts/coop.md` (its top note says what
 - **Licenses**: Bouncy Castle (MIT, `third_party/licenses/BouncyCastle-MIT.txt`), OkHttp and Okio (Apache 2.0) are in NOTICE and the
   `licensesAsset` list in `app/build.gradle.kts`.
 - **Message types** (`CoopWire`): 0x0001-0x00FF the link's own (HELLO, PAIR_ACCEPT, PAIR_DENY, BYE); 0x0100-0x01FF plan 3,
-  0x0200-0x02FF plan 4, 0x0300-0x03FF plan 5; others are dropped on receipt.
+  0x0200-0x02FF plan 4, 0x0300-0x03FF plan 5, 0x0400-0x04FF the shared speed (see "Co-op shared speed"); others are dropped on receipt.
 
 ## Cloud sync (`FeatureFlags.cloudSync`, on; invite only)
 

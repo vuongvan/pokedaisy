@@ -218,6 +218,45 @@ If it doesn't come back:
 Until the battle is over you can't load or save a state, rewind, restart or soft reset the game, change cheats, turn
 `REUSABLE TMS` on or off, or change `PLAYER LOOK` or `TEXT LOOK`. You see a notice when you try. Achievements pause, as with cheats.
 
+## Fast forward together
+
+While you and your partner are connected, your two games always run at the same speed. Nobody fast forwards alone,
+so a battle you share never leaves one of you waiting for the other.
+
+### Asking for a speed
+
+Use any of your speed controls the way you always do: the fast forward button, its key, the touch button, the
+`FF` tile in the quick menu, the speed cycle, or the speed rows in SETTINGS. Instead of changing your speed, your
+companion opens a list called `FAST FORWARD TOGETHER` with the speeds: `1.5x`, `2x`, `3x`, `4x`, `5x`, `6x`, `8x`
+and `10x`. Pick one. If you closed the companion on a device with two screens, the game says
+`OPEN THE COMPANION TO FAST FORWARD TOGETHER` instead: press BACK to bring the companion back, then ask again.
+
+Your partner sees `{NAME} WANTS {SPEED} SPEED` with `YES` and `NO`. On a device with one screen, both the list and the
+question show over the game. While you wait you see `WAITING FOR {NAME}...`, and nothing changes in either game. If
+your partner says `YES`, both games go to that speed. If they say `NO`, nothing changes and you see `{NAME} SAID NO.`
+
+### Stopping
+
+Once the shared speed is on, the same list has a `STOP` row. Stopping needs a `YES` from your partner too, so nobody
+is pulled back to normal speed without agreeing. Your partner sees `{NAME} WANTS TO STOP FAST FORWARD`.
+
+### No answer
+
+A request that gets no answer in 10 seconds counts as a `NO`: nothing changes and you see `{NAME} DIDN'T ANSWER.` If
+you both ask at the same moment, one of the two requests goes through and the other is dropped, so you can answer it.
+
+### Menus slow you both
+
+If you open a menu, the region map, or reach a battle that waits for you to choose, and your `FF MODE` is
+`SMART`, both games drop to normal speed until you are done. Then both go back to the shared speed. If your partner
+slows down, you slow down too, whatever your own mode is.
+
+### If the link drops
+
+A dropped connection turns fast forward off for both of you. Your own saved speed settings stay as they were, so the
+next time you fast forward alone you get your usual speed. While you are linked, the speed rows in SETTINGS and the
+scene speeds don't change your game by themselves; they ask like the other controls.
+
 ## Playing together only
 
 `PLAY TOGETHER ONLY` is in the companion's SETTINGS, in the `CO-OP` group. It turns your two games into one shared

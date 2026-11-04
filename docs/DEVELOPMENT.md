@@ -3670,7 +3670,7 @@ non-zero `u32 battleId`). `0x0204`-`0x020E` were the lockstep replica's messages
 | 0x0202 | ANSWER | partner | accept; up to 3 Pokémon (100 bytes each), name, gender, OT ID, their party slots |
 | 0x0203 | CANCEL | both | reason: TIMEOUT, DECLINED, ENGINE, LINK, BUSY, CLOSED |
 | 0x020F | RESULT_ACK | partner | the catch the host named in CAUGHT_MON is in the partner's game, saved |
-| 0x0210 | LINK_BLOCK | both | one link block of the bridge (`[u8 kind][u8 seq][u16 size][bytes]`) |
+| 0x0210 | LINK_BLOCK | both | one link block of the bridge: the sender's battle frame (u32), then `[u8 kind][u8 seq][u16 size][bytes]` |
 | 0x0211 | LINK_READY | partner | the partner's game is in the link battle's setup: the host's may begin |
 | 0x0212 | CAUGHT_MON | host | what the battle caught: the host's own ball (nothing to send) or the partner's, with the Pokémon's 100 bytes |
 | 0x0213 | STORY_STATE | both | a story join's progress (`pk_coop_story_*` state 0-5), or GO (6) from the host |
@@ -3805,6 +3805,15 @@ the partner's three, on both cores: the partner core's own first Pokémon is at 
 keys; a whole turn runs; the 12 HP halfwords of gPlayerParty / gEnemyParty are the same on both cores afterwards (the partner core's
 `gBattleMons` stays empty: only the master runs the engine); a block while idle, a stale seq and a block after the end are
 refused without touching the game's received flag.
+
+**Blocks keep the sender's frame spacing** (`CoopLinkBattle.due`, `PACE_MAX_FRAMES`): a cable hands each block over on the frame it was
+sent, and the game's link code counts on it. Bunched by the network (under fast-forward the host's few frames fit in one packet), the
+host's CONTROLLER_IS_DONE for the foe's party summary reached the partner the frame after the command: it cleared the partner's go bit
+while `LinkOpponentHandleDrawPartyStatusSummary` was still in its 3-frame delay, the command never finished, the partner never sent its
+own "done" and both games stood in `BattleIntroPrintTrainerWantsToBattle` for ever (2026-11-04, both phones' stall logs: host exec
+0x20, the partner's battler 1 still holding command 48). So every LINK_BLOCK carries the battle frame it left on, and a block reaches
+the game no sooner after the last one given than its sender's frames apart, capped at 60 frames: a longer gap is the sender waiting
+for this side (a player picking a move), whose frames say nothing about this game's.
 
 **Wild battles** (task 3, `pk_coop_link_wild.c`, `PK_COOP_LINK_WILD`, tests `link_wild_intro` / `link_wild_run` / `link_wild_run_partner`): the same
 link multi battle without trainers. The game itself ORs `BATTLE_TYPE_TRAINER` into the flags in `FindLinkBattleMaster` (the header

@@ -104,6 +104,12 @@ class CoopLinkBattle(
         const val SETTLE_FRAMES = 1800
         /** Once the result is ready, the last blocks still queued get this many frames to leave (the other game ends by them). */
         const val FLUSH_FRAMES = 300
+        /**
+         * The most frames a block is held after the previous one to keep the sender's spacing. A cable hands each block over on the frame it
+         * was sent; the game's link code counts on that (a controller that waits a few frames was left half-run when the other side's "done"
+         * came bunched right after its command). Longer gaps are the sender waiting for this side, whose frames say nothing about this game's.
+         */
+        const val PACE_MAX_FRAMES = 60
     }
 
     var log: (String) -> Unit = {}
@@ -115,8 +121,15 @@ class CoopLinkBattle(
     private var inboxBytes = 0
     /** The battle id whose blocks are kept although this game has not started yet (the other player began first). */
     @Volatile private var expected = 0
-    private val outbox = ArrayDeque<ByteArray>()
-    private val ready = ArrayDeque<ByteArray>()
+    /** A block and the battle frame it left this game on / left the other game on. */
+    private class Framed(val bytes: ByteArray, val frame: Int)
+    private val outbox = ArrayDeque<Framed>()
+    private val ready = ArrayDeque<Framed>()
+    /** This side's battle frames, counted by [afterFrame]; and where the last block given to the game stood (this frame, its sender's). */
+    private var frame = 0
+    private var givenAt = 0
+    private var givenSenderFrame = 0
+    private var givenAny = false
     private var battleId = 0
     private var story = false
     private var lastSeq = -1
@@ -191,6 +204,7 @@ class CoopLinkBattle(
 
     fun afterFrame() {
         if (!pumping) return
+        frame++
         // The state call first, every frame, active or not: the bridge's end steps and a left battle's tidy-up ride it.
         val st = engine.state()
         drainInbox()
@@ -208,7 +222,7 @@ class CoopLinkBattle(
             // Everything the game made since last frame goes out, in order.
             val b = engine.take() ?: break
             if (outbox.size >= MAX_OUTBOX) return failLoud("outbox full")
-            outbox.addLast(b)
+            outbox.addLast(Framed(b, frame))
         }
         flushOutbox()
         if (!giveReady()) return failLoud("the game refused a block $MAX_REFUSALS frames running")
@@ -271,15 +285,16 @@ class CoopLinkBattle(
         if (!CoopBattleWire.validLinkBlock(m.bytes) || (m.bytes[1].toInt() and 0xFF) != m.seq) return
         if (lastSeq >= 0 && ((m.seq - lastSeq) and 0xFF).let { it == 0 || it > 127 }) return   // seen already or older
         lastSeq = m.seq
-        ready.addLast(m.bytes)
+        ready.addLast(Framed(m.bytes, m.frame))
     }
 
     private fun flushOutbox() {
         if (downAt != null || !channel.connected) return
         while (outbox.isNotEmpty()) {
-            val b = outbox.first()
+            val o = outbox.first()
+            val b = o.bytes
             val seq = b[1].toInt() and 0xFF
-            val (type, payload) = CoopBattleWire.encode(CoopBattleMsg.LinkBlock(battleId, seq, b))
+            val (type, payload) = CoopBattleWire.encode(CoopBattleMsg.LinkBlock(battleId, seq, b, o.frame))
             if (!channel.send(type, payload)) return
             outbox.removeFirst()
         }
@@ -288,17 +303,29 @@ class CoopLinkBattle(
     /**
      * False = the game refused the head block too long. A block refused before the game's battle was running is retried (the other
      * player started first); one refused after its end is dropped, not retried (the other player's trailing "done" reaches a game that
-     * has already ended: nothing in it waits for that block).
+     * has already ended: nothing in it waits for that block). A block not due yet ([due]) waits without counting as a refusal.
      */
     private fun giveReady(): Boolean {
         while (ready.isNotEmpty()) {
-            if (engine.give(ready.first())) { if (refusals > 0) retried++; ready.removeFirst(); refusals = 0 }
+            val head = ready.first()
+            if (!endedSeen && !due(head)) return true
+            if (engine.give(head.bytes)) {
+                givenAny = true; givenAt = frame; givenSenderFrame = head.frame
+                if (refusals > 0) retried++; ready.removeFirst(); refusals = 0
+            }
             else if (endedSeen) {
                 ready.removeFirst(); dropped++; refusals = 0
                 log("link battle: a block came after the end and was dropped ($dropped)")
             } else return ++refusals < MAX_REFUSALS
         }
         return true
+    }
+
+    /** [b] may go to the game: at least as many of this game's frames after the last block given as its sender's frames apart (capped). */
+    private fun due(b: Framed): Boolean {
+        if (!givenAny) return true
+        val gap = (b.frame - givenSenderFrame).coerceIn(0, PACE_MAX_FRAMES)
+        return frame - givenAt >= gap
     }
 
     /** pk_coop_link_bad_blocks' records as log lines: the check (a source line of pk_coop_link.c), give / take, kind, size, the bytes in hex. */
@@ -351,7 +378,7 @@ class CoopLinkBattle(
     }
 
     private fun reset() {
-        outbox.clear(); ready.clear()
+        outbox.clear(); ready.clear(); frame = 0; givenAt = 0; givenSenderFrame = 0; givenAny = false
         lastSeq = -1; refusals = 0; downAt = null; endedSeen = false; endFrames = 0; settleFrames = 0; flushFrames = 0
         reported = false; active = false; pumping = false; cancelled = false; dropped = 0; retried = 0
     }

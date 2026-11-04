@@ -117,6 +117,9 @@ int  pk_coop_link_state(struct mCore* core);                           // PK_COO
 // The last (up to 4) blocks give refused as malformed or take could not classify, for the log: records of [u16 check (a source line of
 // pk_coop_link.c, 0 = a check without a code)][u8 where: 1 give, 2 take][u8 kind][u16 size][the block, wire header included]. Bytes written.
 int  pk_coop_link_bad_blocks(uint8_t* out, int cap);
+// The bridge's position as one log line (counters, seqs, the game's receive flags / battle flags / callbacks, the battle engine's
+// exec flags, controllers and link rings): characters written.
+int  pk_coop_link_diag(struct mCore* core, char* out, int cap);
 // The battle is over (or the app says so): no more blocks go in. The hooks stay until reset.
 void pk_coop_link_end(struct mCore* core);
 // Hooks out, the party and the link flags put back, the area zeroed.

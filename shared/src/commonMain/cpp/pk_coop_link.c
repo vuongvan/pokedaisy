@@ -1308,3 +1308,57 @@ void pk_coop_link_reset(struct mCore* core) {
     sLink.begun = 0;
     pk_coop_link_start_forget();   // task 2
 }
+
+// The battle's own side of a stall: who the engine still waits on (exec flags: bits 0-3 local, then 4 bits a player), each
+// battler's controller and the command it holds, and the game's link rings (battle_controllers.c's send / receive tasks:
+// state data[11], end data[14], start data[15]). The two task ids are static in battle_controllers.c (nm: sLinkSendTaskId
+// 0x02022D08, sLinkReceiveTaskId the byte after); diagnostics only, read-only.
+#define LINK_DIAG_SEND_TASK_ID 0x02022D08u
+#define LINK_DIAG_TASK_DATA 0x08u
+#define LINK_DIAG_BUFFER_SIZE 0x200u
+static int link_diag_task(struct mCore* core, uint32_t idAddr, int* state, int* start, int* end) {
+    uint8_t id = core->busRead8(core, idAddr);
+    if (id >= 16) return 0;
+    uint32_t t = COOP_EM_gTasks + id * COOP_EM_OFF_TASK_SIZE + LINK_DIAG_TASK_DATA;
+    *state = (int16_t) link_read(core, t + 11 * 2, 2);
+    *end = (int16_t) link_read(core, t + 14 * 2, 2);
+    *start = (int16_t) link_read(core, t + 15 * 2, 2);
+    return 1;
+}
+
+static int link_diag_battle(struct mCore* core, char* out, int cap) {
+    int sendState = -1, sendStart = -1, sendEnd = -1, recvState = -1, recvStart = -1, recvEnd = -1;
+    link_diag_task(core, LINK_DIAG_SEND_TASK_ID, &sendState, &sendStart, &sendEnd);
+    link_diag_task(core, LINK_DIAG_SEND_TASK_ID + 1, &recvState, &recvStart, &recvEnd);
+    int n = snprintf(out, (size_t) cap,
+        " exec 0x%X ctrl %X/%X/%X/%X cmd %d/%d/%d/%d send %d:%d-%d recv %d-%d",
+        (unsigned) link_read(core, COOP_EM_gBattleControllerExecFlags, 4),
+        (unsigned) link_read(core, COOP_EM_gBattlerControllerFuncs, 4), (unsigned) link_read(core, COOP_EM_gBattlerControllerFuncs + 4, 4),
+        (unsigned) link_read(core, COOP_EM_gBattlerControllerFuncs + 8, 4), (unsigned) link_read(core, COOP_EM_gBattlerControllerFuncs + 12, 4),
+        core->busRead8(core, COOP_EM_gBattleBufferA), core->busRead8(core, COOP_EM_gBattleBufferA + LINK_DIAG_BUFFER_SIZE),
+        core->busRead8(core, COOP_EM_gBattleBufferA + 2 * LINK_DIAG_BUFFER_SIZE), core->busRead8(core, COOP_EM_gBattleBufferA + 3 * LINK_DIAG_BUFFER_SIZE),
+        sendState, sendStart, sendEnd, recvStart, recvEnd);
+    return n < 0 ? 0 : n;
+}
+
+// The bridge's position for the log: counters, seqs, what the game itself holds (receive flags, the battle flags, gMain.callback2,
+// gBattleMainFunc, the first battle communication bytes), then the battle's own side. Text, at most cap-1 bytes.
+int pk_coop_link_diag(struct mCore* core, char* out, int cap) {
+    if (!core || !out || cap < 2) return 0;
+    int n = snprintf(out, (size_t) cap,
+        "state %d active %d myId %d kind %d seen %d err %d ended %d tx %d rx %d sent %d recv %d refused %d dropped %d overrun %d malformed %d "
+        "recvFlags %d/%d flags 0x%X cb2 0x%X mainFunc 0x%X comm %d/%d/%d",
+        pk_coop_link_state(core), core->busRead8(core, LRAM(active)), core->busRead8(core, LRAM(myId)), core->busRead8(core, LRAM(kind)),
+        core->busRead8(core, LRAM(seen)), core->busRead8(core, LRAM(error)), core->busRead8(core, LRAM(ended)),
+        core->busRead8(core, LRAM(txSeq)), core->busRead8(core, LRAM(rxSeq)),
+        (int) link_read(core, LRAM(sent), 2), (int) link_read(core, LRAM(received), 2), (int) link_read(core, LRAM(refused), 2),
+        (int) link_read(core, LRAM(dropped), 2), (int) link_read(core, LRAM(overrun), 2), (int) link_read(core, LRAM_MALFORMED, 2),
+        core->busRead8(core, COOP_EM_gBlockReceivedStatus), core->busRead8(core, COOP_EM_gBlockReceivedStatus + 1),
+        (unsigned) link_read(core, COOP_EM_gBattleTypeFlags, 4), (unsigned) link_read(core, COOP_EM_gMain + COOP_EM_OFF_MAIN_CALLBACK2, 4),
+        (unsigned) link_read(core, COOP_EM_gBattleMainFunc, 4),
+        core->busRead8(core, COOP_EM_gBattleCommunication), core->busRead8(core, COOP_EM_gBattleCommunication + 1),
+        core->busRead8(core, COOP_EM_gBattleCommunication + 2));
+    if (n < 0) return 0;
+    if (n < cap) n += link_diag_battle(core, out + n, cap - n);
+    return n >= cap ? cap - 1 : n;
+}

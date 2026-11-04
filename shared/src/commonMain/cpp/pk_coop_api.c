@@ -200,6 +200,16 @@ int pk_api_coop_link_bad_blocks(uint8_t* out, size_t capacity) {
     COOP_LINK_CALL(rdlock, 0, pk_coop_link_bad_blocks(out, PK_API_COOP_LINK_DEBUG_SIZE))
 }
 
+int pk_api_coop_link_diag(char* out, size_t capacity) {
+    if (!out || capacity < 2) return 0;
+    pthread_rwlock_rdlock(&pk_coreLock);
+    int n = g.core && pk_is_gba(g.core) ? pk_coop_link_diag(g.core, out, (int) capacity) : 0;
+    pthread_rwlock_unlock(&pk_coreLock);
+    if (n < 0) n = 0;
+    out[n] = 0;
+    return n;
+}
+
 int pk_api_coop_link_state(void) {
     pthread_rwlock_wrlock(&pk_coreLock);
     int state = PK_COOP_LINK_IDLE;

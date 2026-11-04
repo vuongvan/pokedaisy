@@ -989,6 +989,14 @@ Java_com_pokedaisy_app_MgbaCore_pkCoopLinkBadBlocks(JNIEnv* env, jobject thiz) {
     return coop_byte_array(env, bytes, length);
 }
 
+// The bridge's position as a log line (pk_coop_link_diag); null when no core.
+JNIEXPORT jstring JNICALL
+Java_com_pokedaisy_app_MgbaCore_pkCoopLinkDiag(JNIEnv* env, jobject thiz) {
+    char buf[1536];
+    if (pk_api_coop_link_diag(buf, sizeof(buf)) <= 0) return NULL;
+    return (*env)->NewStringUTF(env, buf);
+}
+
 JNIEXPORT jint JNICALL
 Java_com_pokedaisy_app_MgbaCore_pkCoopLinkState(JNIEnv* env, jobject thiz) {
     return pk_api_coop_link_state();

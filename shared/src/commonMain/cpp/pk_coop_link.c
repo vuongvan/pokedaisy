@@ -1360,5 +1360,6 @@ int pk_coop_link_diag(struct mCore* core, char* out, int cap) {
         core->busRead8(core, COOP_EM_gBattleCommunication + 2));
     if (n < 0) return 0;
     if (n < cap) n += link_diag_battle(core, out + n, cap - n);
+    if (n < cap) n += pk_coop_link_end_diag(core, out + n, cap - n);
     return n >= cap ? cap - 1 : n;
 }

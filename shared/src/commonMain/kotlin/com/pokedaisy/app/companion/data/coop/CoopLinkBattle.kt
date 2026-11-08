@@ -120,6 +120,8 @@ class CoopLinkBattle(
         const val STALL_MS = 5_000L
         const val STALL_REPEAT_MS = 10_000L
         const val STALL_LOGS = 6
+        /** While the result is waited for on the field, the bridge's position is logged this often (the end's steps say which one waits). */
+        const val END_LOG_FRAMES = 600
     }
 
     var log: (String) -> Unit = {}
@@ -147,6 +149,7 @@ class CoopLinkBattle(
     private var downAt: Long? = null
     private var endedSeen = false
     private var endFrames = 0
+    private var endWaitFrames = 0
     private var settleFrames = 0
     private var flushFrames = 0
     private var reported = false
@@ -243,7 +246,7 @@ class CoopLinkBattle(
         if (st == CoopLinkEngine.STATE_ERROR) {
             return failLoud("the bridge reports the two games out of step")   // its refused blocks are in exitEvidence's lines
         }
-        if (st == CoopLinkEngine.STATE_ENDED && !endedSeen) { endedSeen = true; endFrames = 0; flushFrames = 0; ui.clear() }
+        if (st == CoopLinkEngine.STATE_ENDED && !endedSeen) { endedSeen = true; endFrames = 0; endWaitFrames = 0; flushFrames = 0; ui.clear() }
         while (true) {
             // Everything the game made since last frame goes out, in order.
             val b = engine.take() ?: break
@@ -287,9 +290,10 @@ class CoopLinkBattle(
             // The game may still be in its own end (an evolution scene, a learn-a-move prompt, a save prompt: it waits for the player
             // for as long as it takes), so the hooks stay in and nothing is counted until it stands on its field. Only a game that is
             // back on the field with no result for RESULT_FRAMES is stuck: a leave (no-op once ended) and then the bridge goes.
+            if (++endWaitFrames % END_LOG_FRAMES == 0) log("link battle: no result yet ($endWaitFrames frames since the end, settled ${engine.settled()}); bridge ${engine.diag()}")
             if (!engine.settled()) { endFrames = 0; return }
             if (++endFrames >= RESULT_FRAMES) {
-                log("link battle: on the field with no result after $RESULT_FRAMES frames")
+                log("link battle: on the field with no result after $RESULT_FRAMES frames; bridge ${engine.diag()}")
                 tell(CoopCancel.ENGINE)
                 engine.leave(false)
                 report(null, left = true)

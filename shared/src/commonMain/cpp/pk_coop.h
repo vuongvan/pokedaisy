@@ -262,4 +262,6 @@ int  pk_coop_link_mon_item(struct mCore* core, uint32_t mon);   // the held item
 // [12..15] 0. Reading doesn't clear it.
 #define PK_COOP_LINK_RESULT_SIZE 16
 int  pk_coop_link_result(struct mCore* core, uint8_t* out, int cap);
+// The end's steps and the free-field checks as log text (pk_coop_link_diag appends it).
+int  pk_coop_link_end_diag(struct mCore* core, char* out, int cap);
 void pk_coop_link_result_clear(struct mCore* core);               // the app has read it (also the next begin's): drop it

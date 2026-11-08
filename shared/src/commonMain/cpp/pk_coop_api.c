@@ -214,6 +214,11 @@ int pk_api_coop_link_state(void) {
     pthread_rwlock_wrlock(&pk_coreLock);
     int state = PK_COOP_LINK_IDLE;
     if (g.core && pk_is_gba(g.core)) {
+        // The end's steps ride this per-frame state pump. They call the game (prize, flags, evolutions) through pk_coop_after's
+        // hook, which only the other coop-after calls used to install: a game that made none of them this run never got its result
+        // (every step failed as "not now" for good), and the partner gave up after a minute.
+        pk_coop_after_set_call(pk_coop_game_call);
+        pk_coop_after_set_cap(pk_call_set_cap);
         pk_coop_link_tick(g.core);
         state = pk_coop_link_state(g.core);
     }

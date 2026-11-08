@@ -24,6 +24,22 @@ import okio.Path
  * frames, so that share of the steps that would have met a Pokémon are let through).
  */
 object WildEncounters {
+    /**
+     * A game with no switch byte but a gate function (`NativeConfig.wildGate`: StandardWildEncounter's first call,
+     * 1 = no encounter): while OFF its first two instructions become `movs r0, #1; bx lr`, a game-option patch
+     * ([GameOptionPatches], through the native ROM patch: the file's bytes kept for the hashes), only where the ROM holds
+     * the gcc prologue [PROLOGUE] (`push {r4, lr}; ldr r4, [pc, #0x10]`). ON takes the patch out. The save is never touched
+     * (Monomyth's gate reads a save bit, which a RAM hold would have risked).
+     */
+    object Gate {
+        val PROLOGUE = byteArrayOf(0x10, 0xB5.toByte(), 0x04, 0x4C)
+        val RETURN_1 = byteArrayOf(0x01, 0x20, 0x70, 0x47)
+
+        /** The patch for a gate at bus address [addr]; null for 0 (none known). */
+        fun patch(addr: Long): InstantText.Patch? =
+            if (addr == 0L) null else InstantText.Patch(listOf(InstantText.Write(addr, PROLOGUE, RETURN_1)))
+    }
+
     /** Percent of wild encounters left: NORMAL (the game's), 75 / 50 / 25 %, OFF. */
     val STEPS = listOf(100, 75, 50, 25, 0)
 

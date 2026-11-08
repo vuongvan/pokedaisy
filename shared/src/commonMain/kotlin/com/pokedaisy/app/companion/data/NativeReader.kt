@@ -132,6 +132,8 @@ data class NativeConfig(
     // gPartyMenu, for the battle POKéMON pane's switch where the activity takes
     // it from the config (SoulGold's releases); 0 = not here.
     val partyMenu: Long = 0,
+    /** WILD ENCOUNTERS' gate function in the ROM where the game has no switch byte ([WildEncounters.Gate]); 0 = none. */
+    val wildGate: Long = 0,
     // sMonSummaryScreen (pokemon_summary_screen.c): the pointer to the summary screen's state, whose mode / newMove
     // tell the game's SELECT_MOVE (learn a move, forget one) screen apart; 0 = not mapped for this game.
     val summaryScreen: Long = 0,

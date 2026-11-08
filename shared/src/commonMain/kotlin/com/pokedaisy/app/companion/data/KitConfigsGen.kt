@@ -149,6 +149,7 @@ internal fun kitBuildNativeConfig(t: KitNode, base: NativeConfig?): NativeConfig
         itemDescs = t.itemDescsOrNull("itemDescs", b.itemDescs, null),
         eggSpecies = t.int("eggSpecies", b.eggSpecies, ::kitRefNativeConfigEggSpecies),
         partyMenu = t.long("partyMenu", b.partyMenu, null),
+        wildGate = t.long("wildGate", b.wildGate, null),
         summaryScreen = t.long("summaryScreen", b.summaryScreen, null),
         moveToLearn = t.long("moveToLearn", b.moveToLearn, null),
         summaryModeOff = t.long("summaryModeOff", b.summaryModeOff, null),
@@ -898,6 +899,7 @@ internal fun kitConfigField(c: NativeConfig, name: String): Any? = when (name) {
     "itemDescs" -> c.itemDescs
     "eggSpecies" -> c.eggSpecies
     "partyMenu" -> c.partyMenu
+    "wildGate" -> c.wildGate
     "summaryScreen" -> c.summaryScreen
     "moveToLearn" -> c.moveToLearn
     "summaryModeOff" -> c.summaryModeOff

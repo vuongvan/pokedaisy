@@ -294,6 +294,7 @@ internal class IosCompanionSettings(
     override val autoRunBuiltIn get() = hasRunningGame && activeGame in com.pokedaisy.app.companion.data.GAMES_WITH_OWN_AUTO_RUN
     override val runIndoorsSupported get() = !nds && fieldReadable && com.pokedaisy.app.companion.data.GameField.supportsRunIndoors(romCode.orEmpty())
     override val wildEncountersSupported get() = fieldReadable && options()?.wildFlagFound == true ||
+        options()?.wildGateFound == true ||
         playback()?.gameBoyFields?.available == true || (nds && fieldReadable)
     override val fieldOptionsBadge get() = com.pokedaisy.app.companion.NewFeatures.badge(
         if (playback()?.gameBoyFields?.available == true) com.pokedaisy.app.companion.NewFeatures.IOS_GB_ENCOUNTERS

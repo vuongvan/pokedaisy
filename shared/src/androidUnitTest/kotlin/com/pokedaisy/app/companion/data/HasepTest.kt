@@ -37,6 +37,24 @@ class HasepTest {
     }
 
     @Test
+    fun `EXPAND's row is Heart and Soul's with the table's addresses`() {
+        // The row checked headless (mgba_dump widerow + widecheck): the bedroom 59 of 60 frames exact, Cherrygrove
+        // 203 of 204, the first frame after a loaded state aside.
+        val row = hasepWideRow(HasepSymbols.parse(rom)!!)!!
+        assertEquals(
+            "3003054,2001d18,93097b8,30041c0,3000bd4,2001800,203a88c,203a406,203a408,203a3c4,3005bc0,3001fc9,852f8e0," +
+                "8526898,8523300,0,852349c,0,3014,10,3ff,280,c,0,0,ffff,0,1abc138c,4,1,224,0,0,0,0,0",
+            row.joinToString(",") { Integer.toHexString(it) },
+        )
+    }
+
+    @Test
+    fun `an older table without EXPAND's names gets no row`() {
+        val older = HasepSymbols(mapOf("gPlayerParty" to 0x020347DCL), HasepSymbols.LAYOUT_VERSION)
+        assertNull(hasepWideRow(older))
+    }
+
+    @Test
     fun `no table, no Hasep`() {
         assertNull(HasepSymbols.parse { _, len -> ByteArray(len) })
         // A newer layout than this app knows is refused rather than read wrong.

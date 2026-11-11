@@ -273,6 +273,7 @@ ROM hacks, **in the exact version listed** (another version shows a "not support
 | Odyssey                        | 4.1.1                      |  ✅   | ✅  |   ◐    | ✅  |   ✅    |  ✅   |
 | Heart and Soul                 | 2.0.6                      |  ✅   | ✅  |   ✅   | ✅  |   ✅    |  ✅   |
 | Heart and Soul                 | German patch (CRC32 DCC4406E) |  ✅   | ✅  |   ◐    |  ◐  |   —     |   —   |
+| Hasep (Heart and Soul fork)    | 2.0.6.PLUS.11 and later    |  ✅   | ✅  |   ✅   | ✅  |   ✅    |  ✅   |
 | Heart and Soul Legends         | M9.16, M9.17f              |  ✅   | ✅  |   —    | ✅  |   —     |   —   |
 | Heart and Soul Legends         | M8.1b                      |  ✅   | ✅  |   —    |  ◐  |   —     |   —   |
 | Amethyst                       | 1.3.0, 1.4.1, 1.4.3        |  ✅   | ✅  |   ◐    | ✅  |   ✅    |  ✅   |

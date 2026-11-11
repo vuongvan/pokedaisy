@@ -406,6 +406,7 @@
       {"game": "Odyssey", "version": "4.1.1", "cells": ["yes", "yes", "part", "yes", "yes", "yes"]},
       {"game": "Heart and Soul", "version": "2.0.6", "cells": ["yes", "yes", "yes", "yes", "yes", "yes"]},
       {"game": "Heart and Soul", "version": "German patch (CRC32 DCC4406E)", "cells": ["yes", "yes", "part", "part", "no", "no"]},
+      {"game": "Hasep (Heart and Soul fork)", "version": "2.0.6.PLUS.11 and later", "cells": ["yes", "yes", "yes", "yes", "yes", "yes"]},
       {"game": "Heart and Soul Legends", "version": "M9.16, M9.17f", "cells": ["yes", "yes", "no", "yes", "no", "no"]},
       {"game": "Heart and Soul Legends", "version": "M8.1b", "cells": ["yes", "yes", "no", "part", "no", "no"]},
       {"game": "Amethyst", "version": "1.3.0, 1.4.1, 1.4.3", "cells": ["yes", "yes", "part", "yes", "yes", "yes"]},

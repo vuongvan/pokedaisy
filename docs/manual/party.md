@@ -153,9 +153,11 @@ A few rules behind the verdicts:
 - It weighs damage against every type, not one opponent, so it's advice for your team in general rather than for the next fight.
 
 > [!NOTE]
-> `LEARN` gives its advice in FireRed, LeafGreen, Ruby, Sapphire and Emerald (the original games) so far. Hacks change too many moves for the advice to be right there yet.
+> `LEARN` gives its advice in FireRed, LeafGreen, Ruby, Sapphire and Emerald (the original games), and on the DS in Platinum, HeartGold, SoulSilver, Black, White, Black 2 and White 2 (every language). Hacks change too many moves for the advice to be right there yet.
 >
-> On the DS, `LEARN` lists the next moves a Pokémon learns by level and the TMs and HMs in your bag it can learn, read from your cart, without the verdicts. That's Platinum, HeartGold, SoulSilver, Black, White, Black 2 and White 2 in every language, and Renegade Platinum, Origin HeartGold, Sacred Gold, Storm Silver, Blaze Black 2 Redux and Volt White 2 Redux. Heartfelt Gold lists the moves by level only, since its TMs can't be read yet.
+> On the DS, `LEARN` lists the next moves a Pokémon learns by level and the TMs and HMs in your bag it can learn, read from your cart. That's Platinum, HeartGold, SoulSilver, Black, White, Black 2 and White 2 in every language, with the verdicts, and Renegade Platinum, Origin HeartGold, Sacred Gold, Storm Silver, Blaze Black 2 Redux and Volt White 2 Redux, without them. Heartfelt Gold lists the moves by level only, since its TMs can't be read yet.
+>
+> In the DS games the verdicts come from each move's numbers on your cart. A move that came after the Game Boy Advance games and only changes stats or the like gets no verdict, and neither does one whose power the battle works out: the advice can't put a number on those, so it leaves them to you and never suggests forgetting one.
 >
 > On the Game Boy it does the same in the English Red, Blue, Yellow, Gold, Silver and Crystal, and in Red and Yellow with the Gen II Graphics patch. Crystal's move tutor moves aren't in the list, since you don't carry them in your bag.
 

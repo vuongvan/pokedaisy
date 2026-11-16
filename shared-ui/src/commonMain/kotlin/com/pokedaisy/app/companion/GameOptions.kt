@@ -33,7 +33,10 @@ class GameOptions internal constructor(
                          /** A Game Boy cart's RUNNING SHOES ([GbGamePatches.Found.run]). */
                          val gbRun: InstantText.Patch? = null, val quiet: QuietPatches.Found? = null,
                          /** The ROM's own data says its TMs never run out ([ReusableTms.alreadyReusable]). */
-                         val tmsBuiltIn: Boolean = false)
+                         val tmsBuiltIn: Boolean = false,
+                         /** A RANDOMIZE-made FireRed / LeafGreen: its evolutions past the first 151 before the National Dex
+                          * ([EvolutionUnlock]), always in while found. */
+                         val evo: HmFree.Patch? = null)
     private data class Patches(val sites: List<ReusableTms.Site> = emptyList(), val tms: Boolean = false,
                                val text: InstantText.Patch? = null, val instant: Boolean = false,
                                val hm: HmFree.Patch? = null, val full: ExpShare.Found? = null,
@@ -41,7 +44,7 @@ class GameOptions internal constructor(
                                val beep: InstantText.Patch? = null, val poison: InstantText.Patch? = null,
                                val run: InstantText.Patch? = null,
                                /** WILD ENCOUNTERS OFF in a game with a gate function instead of a switch ([WildEncounters.Gate]). */
-                               val wildOff: InstantText.Patch? = null)
+                               val wildOff: InstantText.Patch? = null, val evo: HmFree.Patch? = null)
     private data class Inputs(val autoRun: Boolean = false, val indoors: Boolean = false, val wild: Int = 100)
     private val desired = atomic(Patches())
     private val inputs = atomic(Inputs())
@@ -260,12 +263,13 @@ class GameOptions internal constructor(
             // A GBA game: each finder the way its game kit's [features] says, if it has one (KitFeatureFinds).
             val finds = if (gameBoy) null else KitFeatureFinds(path, runCatching(kit).getOrNull())
             val result = if (finds == null) Discovery(sites = gb?.tms.orEmpty(), text = gb?.text, hm = runCatching { HmFreeGb.find(path) }.getOrNull() ?: gb?.hm, exp = gb?.exp, cap = gb?.cap, gbBeep = gb?.beep, gbPoison = gb?.poison, gbRun = gb?.run) else Discovery(
-                finds.wild(), finds.tms(), finds.text(), finds.hm(), finds.exp(), finds.cap(), finds.center(), quiet = finds.quiet(), tmsBuiltIn = finds.tmsBuiltIn())
+                finds.wild(), finds.tms(), finds.text(), finds.hm(), finds.exp(), finds.cap(), finds.center(), quiet = finds.quiet(), tmsBuiltIn = finds.tmsBuiltIn(),
+                evo = runCatching { EvolutionUnlock.find(path) }.getOrNull())
             finds?.refused?.forEach { (f, why) -> Logs.i("game kit: ${f.key} not found at the kit's place: $why") }
             withContext(publish) {
                 if (closed.value || ticket != generation.value || !allowed()) return@withContext
                 found.value = result
-                desired.update { it.copy(sites = result.sites, text = result.text) }
+                desired.update { it.copy(sites = result.sites, text = result.text, evo = result.evo) }
                 wildAvailable.value = configureWild(result.wildFlag, wildEncounters == 0)
                 revision++
                 ready(result)
@@ -293,12 +297,12 @@ class GameOptions internal constructor(
         val before = applied
         if (gbBattling.value && before != null && !sameWrites(state.full, before.full)) return null
         val result = GameOptionPatches.apply(core, state.sites.takeIf { state.tms }.orEmpty(), state.text.takeIf { state.instant },
-            state.hm, state.full, state.cap?.takeUnless { it.ds }, state.level, state.beep, state.poison, state.run, state.wildOff)
+            state.hm, state.full, state.cap?.takeUnless { it.ds }, state.level, state.beep, state.poison, state.run, state.wildOff, state.evo)
         // A gate whose code isn't the config's: WILD ENCOUNTERS goes N/A rather than being retried every frame.
         val gateRefused = state.wildOff != null && !result.wild
         if (gateRefused) { wildGateRefused.value = true; revision++ }
         applied = if (gateRefused) state.copy(wildOff = null) else state
-        appliedAny = result.tms || result.text || result.hm || result.full || result.cap || result.beep || result.poison || result.run || result.wild
+        appliedAny = result.tms || result.text || result.hm || result.full || result.cap || result.beep || result.poison || result.run || result.wild || result.evo
         Logs.i("game-option patches: text=${result.text}, reusableTms=${result.tms}" +
             if (state.wildOff != null) ", wild gate=${result.wild}" else "")
         return result

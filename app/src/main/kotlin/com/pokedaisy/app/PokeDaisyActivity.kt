@@ -2629,7 +2629,14 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         val gba = !gameBoy && !nds
         // EXPAND: the GBA games pk_wide.c knows, and Game Boy ones pk_wide_gb.c does (Yellow, Crystal); the field reads are GBA only.
         // A randomized retail cart (RandomizedRetail) goes by retail's CRC here: retail's code, maps and sprites.
-        val tablesCrc = if (gba) WideScreen.tablesCrc(r, crc) else crc
+        // So does a Game Boy cart the library's RANDOMIZE made (GbRandomizer): its maps are the original's.
+        val tablesCrc = when {
+            gba -> WideScreen.tablesCrc(r, crc)
+            gameBoy && RomArchive.romSize(r) <= 0x200000 -> runCatching {
+                com.pokedaisy.app.companion.data.GbRandomizer.recognise(RomArchive.open(r).use { it.readBytes() })
+            }.getOrNull()?.let { "%08x".format(it.retailCrc) } ?: crc
+            else -> crc
+        }
         wideGame = if (nds || romBlocked != null) WideScreen.OFF else WideScreen.gameFor(tablesCrc)
         fieldGame = if (!gba || romBlocked != null) WideScreen.OFF else WideScreen.fieldGameFor(tablesCrc)
         currentGameOptions()?.resetMetadata()
@@ -2664,8 +2671,13 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         // A Game Boy cart's POKéDEX pages are read from its bytes (bank-switched: not on the bus whole); a few MB at most.
         val gbRom = if (gameBoy) runCatching { r.readBytes() }.getOrNull() else null
         com.pokedaisy.app.companion.data.Gen1Dex.rom = gbRom
+        // A cart the library's RANDOMIZE made (GbRandomizer) answers to its original's hash for STEADY music: only species
+        // and moves moved, so its music and code are the original's.
         val musicSource = SteadyMusicSource.forCartridge(gba) {
-            gbRom?.let { java.security.MessageDigest.getInstance("SHA-1").digest(it).joinToString("") { b -> "%02x".format(b) } }
+            gbRom?.let {
+                com.pokedaisy.app.companion.data.GbRandomizer.recognise(it)?.retailSha1
+                    ?: java.security.MessageDigest.getInstance("SHA-1").digest(it).joinToString("") { b -> "%02x".format(b) }
+            }
         }
         ffMusicRenderer = musicSource?.renderer(r.toOkioPath(), crc, ffMusicCache, androidMusicRenderHost,
             click = clickSound, fanfare = unlockSound)?.also { it.start() }

@@ -171,6 +171,7 @@ object NdsArt {
         BoundlessBlack2.data = null
         DsMoveStats.hackEffects = null
         DsBoxes.reset()
+        DsRandomizer.shuffle = null
         background("pokedaisy-nds-art") {
             // The names first (a few text banks): the companion's first samples use them.
             runCatching { names = readNames(rom) }.onFailure { Logs.w("NdsArt: names failed", it) }
@@ -188,6 +189,8 @@ object NdsArt {
                 .onFailure { Logs.w("NdsArt: Boundless Black 2's tables failed", it) }
             runCatching { DsMoveStats.hackEffects = readHackMoveEffects(rom) }
                 .onFailure { Logs.w("NdsArt: a hack's move effects failed", it) }
+            // A cart the library's RANDOMIZE made: its shuffled wild sets and teams for the GUIDE.
+            runCatching { DsRandomizer.shuffle = DsRandomizer.readShuffle(rom) }.onFailure { Logs.w("NdsArt: shuffle failed", it) }
             names?.let { n ->
                 if (activeGame.isDsGame) {
                     romLanguage = n.language
@@ -333,13 +336,24 @@ object NdsArt {
             diamondPearl -> "nds/diamond-built"
             else -> "nds/heartgold-built"
         }
+        // A cart RANDOMIZE made (read just before, [DsRandomizer.shuffle]) can change its species records, learnsets and
+        // evolutions (BASE STATS / ABILITIES / LEARNSETS / EVOLUTIONS) under retail's code and revision: the DEX's stats,
+        // abilities, moves and evolutions are its own, so its marker keeps a CRC of each file too.
+        val randomized = DsRandomizer.shuffle?.takeIf { it.game.code == code }?.let {
+            val (personalPath, learnPath, evoPath) = when {
+                platinum -> Triple("/poketool/personal/pl_personal.narc", "/poketool/personal/wotbl.narc", "/poketool/personal/evo.narc")
+                black || black2 -> Triple("/a/0/1/6", "/a/0/1/8", "/a/0/1/9")
+                else -> Triple("/a/0/0/2", "/a/0/3/3", "/a/0/3/4")
+            }
+            listOf(personalPath, learnPath, evoPath).joinToString("") { " " + (file(f, header, it)?.let { b -> crc32(b) } ?: 0L) }
+        }.orEmpty()
         // The Redux builds share a code and revision but not their species' records (Classic, EVless): the DEX's types
         // and stats are theirs, so the marker keeps a CRC of those too.
         // Heartfelt Gold's art built before its DEX and its icons' own palettes is built again (" dex"), Boundless Black
         // 2's before its DEX and Town Map (" dex map"), and once more for a build other than v1.0 (another build's item icons).
         val stamp = "v$VERSION $code $rev" + (if (redux) " " + (file(f, header, "/a/0/1/6")?.let { crc32(it) } ?: 0L) else "") +
             (if (heartfelt) " dex" else "") + (if (boundless) " dex map" else "") +
-            (if (boundlessBuild != null && boundlessBuild !== BoundlessBlack2.V1_0) " " + boundlessBuild.version else "")
+            (if (boundlessBuild != null && boundlessBuild !== BoundlessBlack2.V1_0) " " + boundlessBuild.version else "") + randomized
         if (marker.isFile && runCatching { marker.readText() }.getOrNull() == stamp) return false
         if (origin) {
             if (!extractOrigin(f, header, dir)) return false

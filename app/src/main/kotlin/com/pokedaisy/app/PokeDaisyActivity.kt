@@ -6231,8 +6231,8 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         if (::engine.isInitialized) engine.ndsCore = dsCoreId
     }
 
-    /** EXP SHARE on the DS: Gen 4's and Gen 5's US carts on melonDS (ExpShare.dsFind; none = N/A), into this game's
-     * options; again when DS CORE changes. */
+    /** EXP SHARE and LEVEL CAP on the DS: Gen 4's and Gen 5's US carts on melonDS (ExpShare.dsFind, LevelCap.dsFind; none
+     * = N/A), into this game's options; again when DS CORE changes. */
     private fun syncDsExpShare() {
         val options = currentGameOptions() ?: return
         if (!romIsNds || romBlocked != null) return
@@ -6243,6 +6243,9 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         dsExpOnMelonDs = found == null && com.pokedaisy.app.companion.data.ExpShare.dsFind(romCode, romRev, false, hack) != null
         options.setExpFound(found)
         Log.i("pokedaisy", "exp share: ${if (found != null) "found (DS)" else "not found"}")
+        val cap = com.pokedaisy.app.companion.data.LevelCap.dsFind(romCode, romRev, dsperate, hack)
+        options.setLevelCapFound(cap)
+        Log.i("pokedaisy", "level cap: ${if (cap != null) "found (DS)" else "not found"}")
         applyGameOptions(options)
     }
 

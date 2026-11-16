@@ -80,6 +80,9 @@ class GameOptions internal constructor(
     val fieldPoisonSupported get() = allowed() && (discovery.quiet?.poison ?: discovery.gbPoison) != null
     val levelCapSupported get() = allowed() && discovery.cap != null && capBosses.value != false
     val levelCapNow: LevelCap.Cap? get() { revision; return capNow.value }
+    /** A DS game's LEVEL CAP ([LevelCap.Found.ds]: its native side patches the battle's checks itself, each frame): the cap
+     * while it's on, else 0. */
+    val dsLevelCap: Int get() = if (!closed.value && allowed()) desired.value.takeIf { it.cap?.ds == true }?.level ?: 0 else 0
     val dirty get() = !closed.value && if (allowed()) desired.value != applied else appliedAny
 
     var autoRun: Boolean
@@ -135,6 +138,13 @@ class GameOptions internal constructor(
     fun setExpFound(exp: ExpShare.Found?) {
         if (closed.value) return
         found.update { it.copy(exp = exp) }
+        revision++
+    }
+    /** LEVEL CAP found by the host outside [start]'s GBA scan (a DS cart by its header: [LevelCap.dsFind]). */
+    fun setLevelCapFound(cap: LevelCap.Found?) {
+        if (closed.value) return
+        found.update { it.copy(cap = cap) }
+        setLevelCap(cap, if (capEnabled.value && capBosses.value != false) capNow.value?.level ?: 0 else 0)
         revision++
     }
     fun setLevelCapEnabled(on: Boolean) {
@@ -254,7 +264,7 @@ class GameOptions internal constructor(
         val before = applied
         if (gbBattling.value && before != null && !sameWrites(state.full, before.full)) return null
         val result = GameOptionPatches.apply(core, state.sites.takeIf { state.tms }.orEmpty(), state.text.takeIf { state.instant },
-            state.hm, state.full, state.cap, state.level, state.beep, state.poison, state.run)
+            state.hm, state.full, state.cap?.takeUnless { it.ds }, state.level, state.beep, state.poison, state.run)
         applied = state; appliedAny = result.tms || result.text || result.hm || result.full || result.cap || result.beep || result.poison || result.run
         Logs.i("game-option patches: text=${result.text}, reusableTms=${result.tms}")
         return result

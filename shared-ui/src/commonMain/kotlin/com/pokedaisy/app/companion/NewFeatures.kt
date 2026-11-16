@@ -280,6 +280,8 @@ object NewFeatures {
 
     /** Settings > LIBRARY > PATCH A ROM and the library's + menu: a .bps patch applied to a ROM the library has (RomPatchFlow). */
     const val ROM_PATCH = "rom_patch"
+    /** TOOLS > RANDOMIZE: a shuffled new game made from one of the player's own carts (RomRandomizeFlow). */
+    const val RANDOMIZER = "randomizer"
     /** Settings > TOOLS > LINK PLAY (and a GBA game's library menu): two to four GBA games on one link cable (LinkActivity). */
     const val LINK_PLAY = "link_play"
     /** TOOLS > SAVE EDITOR / TRADE SAVES and a game's library menu > SAVE EDITOR: the save editor, out from behind its flag. */
@@ -521,7 +523,7 @@ object NewFeatures {
         TAB_BAR_PLACE, THEME_COLORS, SETTINGS_FILE, STATES_FOLDER, GAME_SETTINGS, SHINY_HUNT, SPOILER_FREE,
         WILD_PIN, QUICK_HATCH, FOLLOWER_GOLD_SILVER, FOLLOWER_RED_BLUE, HOME_TAB, MISSIONS_TAB,
         CLOUD_SYNC, BUG_REPORTS, RA_PROXY, PC_ITEMS, MAP_OPENS_ON, MAP_ITEMS, QUICK_SOFT_RESET, HUNT_STEP, PC_GAMES,
-        SHINY_ODDS_GIFTS, EXPAND_MENUS, AUTO_ZOOM_SCREENS, EXPORT_SAVE, BATTLE_NUMBERS, BATTLE_COACH, HUD_WINGS,
+        SHINY_ODDS_GIFTS, EXPAND_MENUS, AUTO_ZOOM_SCREENS, EXPORT_SAVE, BATTLE_NUMBERS, BATTLE_COACH, HUD_WINGS, RANDOMIZER,
     )
 
     private const val DAYS = 7

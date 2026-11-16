@@ -4,6 +4,7 @@ import android.content.Context
 import com.pokedaisy.app.companion.data.RomCategory
 import com.pokedaisy.app.companion.data.TelemetrySampler
 import java.io.File
+import okio.Path.Companion.toOkioPath
 import okio.source
 
 /**
@@ -41,14 +42,41 @@ object GameTitles {
 
     /** The game's name, if [identify] has already recognised this exact file. Cheap. */
     fun title(context: Context, rom: File): String? =
-        cache(context)[rom.absolutePath]?.takeIf { it.matches(rom) }?.title?.let(GameTitleCatalog::shown)
+        cache(context)[rom.absolutePath]?.takeIf { it.matches(rom) }?.title?.let { GameTitleCatalog.shown(it, GameTitleCatalog.seedIn(RomArchive.baseName(rom))) }
 
-    /** [rom]'s name as retail randomized by Universal Pokémon Randomizer ZX ([RandomizedRetail]), or null. Blocking. */
+    /** [rom] is read as a randomized game (UPR's or the library's RANDOMIZE's), if [identify] has looked at this exact file. Cheap. */
+    fun isRandomized(context: Context, rom: File): Boolean =
+        GameTitleCatalog.isRandomizedTitle(cache(context)[rom.absolutePath]?.takeIf { it.matches(rom) }?.title)
+
+    /**
+     * [rom]'s name as a randomized retail cart, or null. Blocking. Universal Pokémon Randomizer ZX's FireRed / Emerald
+     * ([com.pokedaisy.app.companion.data.RandomizedRetail], which the library's own RANDOMIZE's FireRed / Emerald pass too); and
+     * its LeafGreen / Ruby / Sapphire / Game Boy / DS ones, told by their written places
+     * zeroed hashing to the cart's own ([com.pokedaisy.app.companion.data.RomRandomizer.recognise], GbRandomizer's,
+     * DsRandomizer's: the few files it writes).
+     */
     internal fun randomizedTitle(rom: File, code: String?): String? {
-        if (code != "BPRE" && code != "BPEE") return null
+        if (RomIdentity.isGameBoy(rom)) {
+            if (RomArchive.romSize(rom) > 0x200000) return null
+            val game = runCatching { com.pokedaisy.app.companion.data.GbRandomizer.recognise(RomArchive.open(rom).use { it.readBytes() }) }.getOrNull()
+            return game?.let { GameTitleCatalog.randomizedTitle(it.retailSha1, it.title) }
+        }
+        if (RomIdentity.isNds(rom)) {
+            // A plain .nds only: an archive's cart would have to be unpacked to read its files.
+            if (!rom.extension.equals("nds", ignoreCase = true)) return null
+            return com.pokedaisy.app.companion.data.DsRandomizer.recognise(rom.toOkioPath())?.let { GameTitleCatalog.randomizedTitle(null, it.title) }
+        }
         val size = RomArchive.romSize(rom)
-        val hit = com.pokedaisy.app.companion.data.RandomizedRetail.matchStream(code, RomIdentity.revision(rom), size) { RomArchive.open(rom).source() }
-        return hit?.let { GameTitleCatalog.randomizedTitle(it.retailSha1) }
+        if (code == "BPRE" || code == "BPEE") {
+            val hit = com.pokedaisy.app.companion.data.RandomizedRetail.matchStream(code, RomIdentity.revision(rom), size) { RomArchive.open(rom).source() }
+            if (hit != null) return GameTitleCatalog.randomizedTitle(hit.retailSha1)
+        }
+        // The library's own RANDOMIZE output: LeafGreen, Ruby, Sapphire (FireRed / Emerald's pass UPR's check above).
+        if (code in setOf("BPGE", "AXVE", "AXPE") && size == 0x1000000L) {
+            val game = runCatching { com.pokedaisy.app.companion.data.RomRandomizer.recognise(RomArchive.open(rom).use { it.readBytes() }) }.getOrNull()
+            return game?.let { GameTitleCatalog.randomizedTitle(it.retailSha1, it.title) }
+        }
+        return null
     }
 
     /** [rom]'s name when it's Hasep, known by the table of addresses its ROM carries, not by a hash
@@ -117,13 +145,13 @@ object GameTitles {
 
     /** [rom]'s [RomCategory] (reads its header; [sha1] when [identify] hashed it). A Pokémon cart hashed but known as
      * neither retail nor a hack is a hack too (an unsupported one); a cart nobody hashes is its platform's. */
-    private fun categoryOf(rom: File, sha1: String?, hashed: Boolean, randomized: Boolean = false): RomCategory = when {
+    internal fun categoryOf(rom: File, sha1: String?, hashed: Boolean, randomized: Boolean = false): RomCategory = when {
         is3ds(rom) -> RomCategory.N3DS
         isWii(rom) -> RomCategory.WII
         RomIdentity.isNds(rom) -> RomCategory.NDS
         sha1 != null && GameTitleCatalog.knownHack(sha1) -> RomCategory.HACK
-        // A randomized retail cart is still the retail game.
-        randomized -> RomCategory.GBA
+        // A randomized retail cart is still the retail game, on its own console (a RANDOMIZE'd Red is a GB game).
+        randomized -> if (RomIdentity.isGameBoy(rom)) gameBoyPlatform(rom) { sha1 } else RomCategory.GBA
         hashed && sha1 != null && !isRetail(sha1) -> RomCategory.HACK
         RomIdentity.isGameBoy(rom) -> gameBoyPlatform(rom) { sha1 }
         else -> RomCategory.GBA
@@ -157,7 +185,11 @@ object GameTitles {
                 val worthHashing = if (nds) GameTitleCatalog.knowsDsCode(RomIdentity.ndsGameCode(rom))
                     else GameTitleCatalog.knowsGbaCode(RomIdentity.gameCode(rom)) || RomIdentity.isGameBoy(rom)
                 val sha1 = if (worthHashing) RomIdentity.sha1(rom) else null
-                val randomized = if (sha1 != null && sha1 !in BY_SHA1 && !nds) randomizedTitle(rom, RomIdentity.gameCode(rom)) else null
+                val randomized = when {
+                    sha1 == null || sha1 in BY_SHA1 -> null
+                    nds -> randomizedTitle(rom, RomIdentity.ndsGameCode(rom))
+                    else -> randomizedTitle(rom, RomIdentity.gameCode(rom))
+                }
                 val title = sha1?.let { BY_SHA1[it] } ?: randomized
                     ?: if (sha1 != null && !nds) hasepTitle(rom, RomIdentity.gameCode(rom)) else null
                 Entry(rom.length(), rom.lastModified(), title, categoryOf(rom, sha1, worthHashing, randomized != null), platformOf(rom) { sha1 })
@@ -196,7 +228,7 @@ object GameTitles {
 
     /** Which games [BY_SHA1] knew when the cache was written: a file found nameless then may have a name now. */
     /** Randomized retail carts are named too ([randomizedTitle]): a cache from before asks its nameless files again. */
-    private const val RANDOMIZED_KNOWN = "\tupr-4.6.1"
+    private const val RANDOMIZED_KNOWN = "\tupr-4.6.1\trandomize-1"
     /** Hasep is named by its table ([hasepTitle]): a cache from before asks its nameless files again. */
     private const val HASEP_KNOWN = "\thasep-1"
     private val KNOWN = "#known\t" + Integer.toHexString(BY_SHA1.keys.sorted().hashCode()) + RANDOMIZED_KNOWN + HASEP_KNOWN

@@ -231,6 +231,7 @@ fun quickViewLabel(view: LibraryView): String = when (view) {
     LibraryView.FAVORITES -> tr("FAVORITES")
     LibraryView.RECENT -> tr("RECENT")
     LibraryView.HACKS -> tr("HACKS")
+    LibraryView.RANDOMIZED -> tr("RANDOM")
     else -> view.label
 }
 
@@ -249,6 +250,7 @@ object QuickViewLooks {
         LibraryView.ALL -> ALL
         LibraryView.FAVORITES -> FAVORITES
         LibraryView.RECENT -> RECENT
+        LibraryView.RANDOMIZED -> RandomLook
         else -> CategoryLooks.of(view.platform ?: view.category!!)
     }
 }

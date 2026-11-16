@@ -328,7 +328,11 @@ fun LibraryRomTile(
 private fun Modifier.titleMarquee(): Modifier = basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 1000)
 
 @Composable
-fun LibraryCover(bitmap: ImageBitmap?, category: RomCategory?, m: GbaTextMetrics, modifier: Modifier = Modifier) {
+fun LibraryCover(
+    bitmap: ImageBitmap?, category: RomCategory?, m: GbaTextMetrics, modifier: Modifier = Modifier,
+    /** A randomized copy (UPR's, the library's RANDOMIZE's): a die on its cover. */
+    randomized: Boolean = false,
+) {
     val u = m.u
     Box(
         modifier = modifier
@@ -339,6 +343,8 @@ fun LibraryCover(bitmap: ImageBitmap?, category: RomCategory?, m: GbaTextMetrics
                 drawContent()
                 val px = u.toPx()
                 drawLayeredFrame(listOf(OptionColors.frameDark to px, OptionColors.frameLight to px), radius = 3 * px)
+                // Over the art and the frame: a randomized copy's die, bottom right.
+                if (randomized) drawRandomBadge()
             },
         contentAlignment = Alignment.Center,
     ) {

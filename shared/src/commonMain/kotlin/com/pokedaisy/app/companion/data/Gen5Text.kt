@@ -104,6 +104,18 @@ object Gen5Text {
     internal fun isRussianBlackText(lines: List<String>): Boolean =
         lines.any { '\u00D0' in it }
 
+    /**
+     * Party nicknames are read outside the message banks, so detect the custom alphabet from
+     * multiple mapped non-ASCII glyphs. A single accented character (for example in "Árbol")
+     * is not enough to classify ordinary localized text as Russian.
+     */
+    internal fun mapRussianIfDetected(text: String): String {
+        val customGlyphs = text.asSequence()
+            .filter { it.code > 0x7F && RUSSIAN_COMMON.containsKey(it.code) }
+            .toSet()
+        return if (customGlyphs.size >= 2 || isRussianBlackText(listOf(text))) mapRussian(text) else text
+    }
+
     internal fun mapRussian(text: String): String {
         return buildString(text.length) {
             text.forEach { append(RUSSIAN_COMMON[it.code] ?: it) }

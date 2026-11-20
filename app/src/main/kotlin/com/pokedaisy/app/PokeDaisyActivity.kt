@@ -3319,23 +3319,28 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             withContext(Dispatchers.IO) {
                 val sha = coopRetailSha1(code, rev, RomArchive.romSize(r), { RomIdentity.sha1(r) }) { RomArchive.open(r).source() }
                 val selection = endpoint.lookupGame(sha, save.toOkioPath())
-                selection to selection.decide(false).pair?.let(::makeCoopLock)
+                // PLAY TOGETHER ONLY patches English Emerald's code: German Emerald plays together without it.
+                selection to selection.decide(false).pair?.takeIf { selection.romSha1 == com.pokedaisy.app.companion.coop.EMERALD_COOP_SHA1 }?.let(::makeCoopLock)
             }
         }) { (selection, lock) ->
             if (isDestroyed || isFinishing || !engine.running) return@start
             val decision = selection.decide(gameCheats()?.hasEnabledCheats == true)
             val pair = decision.pair
-            if (pair != null && lock != null) {
+            // English Emerald: the lock, presence and joined battles; German Emerald (no lock made): presence alone.
+            if (pair != null && (lock != null || selection.romSha1 != com.pokedaisy.app.companion.coop.EMERALD_COOP_SHA1)) {
                 currentCoopPair = pair
                 // A WILD PIN changes the ROM, which co-op refuses (like cheats): any pin goes, and PIN stays greyed.
                 com.pokedaisy.app.companion.WildPins.unpin()
-                coopLock = lock
                 coopLockPartner.value = pair.partner.name
-                coopLockState.value = lock
-                lock.start()
-                engine.coopLock = lock
-                coopLockReceive = lookGender.launch { endpoint.link.messages.collect(lock::onMessage) }
+                if (lock != null) {
+                    coopLock = lock
+                    coopLockState.value = lock
+                    lock.start()
+                    engine.coopLock = lock
+                    coopLockReceive = lookGender.launch { endpoint.link.messages.collect(lock::onMessage) }
+                }
                 createCoopPresence(artRom, CoopPresenceChannel(endpoint.link))
+                // Joined battles patch English code: CoopBattles.mayHook leaves German Emerald without them.
                 CoopBattles.attach(coopApp, endpoint.link, selection.romSha1)
             }
             endpoint.startForGame(decision)

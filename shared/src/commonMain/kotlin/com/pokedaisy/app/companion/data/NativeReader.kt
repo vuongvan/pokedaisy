@@ -805,6 +805,7 @@ private fun cfruExpTables(c: MemoryReader, at: Long): Array<IntArray>? = synchro
 internal val pcBoxesLock = SynchronizedObject()
 private var lastStorageRaw: ByteArray? = null
 private var lastStorage: PcBoxes? = null
+private var lastStorageArceus = false   // the boxes' stats depend on Hasep's ARCEUS FORMULAS too
 
 private fun MemoryReader.readInto(at: Long, raw: ByteArray, off: Int, len: Int) {
     var o = 0
@@ -834,8 +835,11 @@ internal fun readPcBoxes(c: MemoryReader, cfg: NativeConfig): PcBoxes? = runCatc
     val raw = ByteArray(layout.size + (cfru?.extraBoxes?.size ?: 0) * boxBytes)
     c.readInto(at, raw, 0, layout.size)
     cfru?.extraBoxes?.forEachIndexed { i, a -> c.readInto(a, raw, layout.size + i * boxBytes, boxBytes) }
+    // With Hasep's ARCEUS FORMULAS on, the game's stats aren't the classic ones (hasepArceusStats).
+    val arceus = runningHasep?.let { hasepArceusFormulasOn(it, c::readCoreMemory) } == true
+    val statsFormula = if (arceus) ::hasepArceusStats else ::gen3Stats
     synchronized(pcBoxesLock) {
-        if (raw.contentEquals(lastStorageRaw)) lastStorage?.let { return it }
+        if (raw.contentEquals(lastStorageRaw) && arceus == lastStorageArceus) lastStorage?.let { return it }
     }
     val dex = cfg.pokedex
     val records = HashMap<Int, ByteArray?>()
@@ -885,12 +889,13 @@ internal fun readPcBoxes(c: MemoryReader, cfg: NativeConfig): PcBoxes? = runCatc
                     raw, o, cfg.monLayout, base, layout.format, growth, movePp, expTables,
                     speciesMask = if (expansion == null) 0xFFFF else cfg.speciesMask,
                     expMask = if (expansion == null) 0xFFFFFFFFL else 0x1FFFFFL,
+                    stats = statsFormula,
                 )?.masked(cfg)?.withNativeGender(raw, o, cfg.partyMonLayout, cfg.eggSpecies)
             },
         )
     }
     PcBoxes(currentBox = (raw[0].toInt() and 0xFF).coerceIn(0, layout.boxes - 1), boxes = boxes).also {
-        synchronized(pcBoxesLock) { lastStorageRaw = raw; lastStorage = it }
+        synchronized(pcBoxesLock) { lastStorageRaw = raw; lastStorage = it; lastStorageArceus = arceus }
     }
 }.getOrNull()
 

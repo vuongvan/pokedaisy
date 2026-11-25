@@ -38,6 +38,8 @@ class TranslationsTest {
         translations.forEach { (key, t) ->
             val want = placeholder.findAll(key).map { it.value }.sorted().toList()
             AppLanguage.entries.drop(1).forEach { lang ->
+                // Chinese is optional (the English shows where an entry has none); one that's there must be right.
+                if (lang == AppLanguage.ZH && t.zh == null) return@forEach
                 val s = t.of(lang).orEmpty()
                 if (s.isBlank()) problems += "\"$key\": empty ${lang.code}"
                 else if (placeholder.findAll(s).map { it.value }.sorted().toList() != want) problems += "\"$key\": ${lang.code} placeholders"

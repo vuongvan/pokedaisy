@@ -157,6 +157,7 @@ internal fun kitBuildNativeConfig(t: KitNode, base: NativeConfig?): NativeConfig
         summaryNewMoveOff = t.long("summaryNewMoveOff", b.summaryNewMoveOff, null),
         summarySelectMode = t.int("summarySelectMode", b.summarySelectMode, null),
         summaryMainCb = t.long("summaryMainCb", b.summaryMainCb, null),
+        summaryFireRed = t.bool("summaryFireRed", b.summaryFireRed, null),
         partyMenuStyleOff = t.int("partyMenuStyleOff", b.partyMenuStyleOff, null),
         fieldItems = t.ref("fieldItems", b.fieldItems, true, ::kitRefNativeConfigFieldItems),
         levelUpAll = t.ref("levelUpAll", b.levelUpAll, true, ::kitRefNativeConfigLevelUpAll),
@@ -907,6 +908,7 @@ internal fun kitConfigField(c: NativeConfig, name: String): Any? = when (name) {
     "summaryNewMoveOff" -> c.summaryNewMoveOff
     "summarySelectMode" -> c.summarySelectMode
     "summaryMainCb" -> c.summaryMainCb
+    "summaryFireRed" -> c.summaryFireRed
     "partyMenuStyleOff" -> c.partyMenuStyleOff
     "fieldItems" -> c.fieldItems
     "levelUpAll" -> c.levelUpAll

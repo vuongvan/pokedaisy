@@ -150,6 +150,10 @@ data class NativeConfig(
     // MainCB2 of the summary screen (gMain.callback2 while open): when non-zero, sMonSummaryScreen is only treated as
     // active while gMain.callback2 matches it (Heart and Soul calls Free(sMonSummaryScreen) without nulling the pointer).
     val summaryMainCb: Long = 0,
+    // sMonSummaryScreen is FireRed / LeafGreen's struct (FRLG_SUMMARY_*): select-move = mode 2 on page 3, the move being
+    // learned in moveIds[4], sLastViewedMonIndex 0x2C past the pointer. summaryModeOff / CurMonOff / NewMoveOff /
+    // SelectMode are unused then.
+    val summaryFireRed: Boolean = false,
     // Where SaveBlock1 keeps a PARTY MENU option that changes the battle party menu's shape (SoulGold's byte: 0 = its
     // own one-column list, 1 = BW, 2 = HGSS, both a two-column grid - BattleInputController.SwitchAddrs.gridOption);
     // -1 = none, the shape is fixed.
@@ -493,6 +497,21 @@ private const val SUMMARY_MODE_OFF = 0x40BC
 private const val SUMMARY_CUR_MON_OFF = 0x40BE
 private const val SUMMARY_NEW_MOVE_OFF = 0x40C4
 
+// FireRed / LeafGreen's struct PokemonSummaryScreenData (pokefirered's pokemon_summary_screen.c, its own layout): page 3
+// (PSS_PAGE_MOVES_INFO) is the select-move page, mode 2 is PSS_MODE_SELECT_MOVE, and ShowSelectMovePokemonSummaryScreen
+// writes the move being learned into moveIds[4] at +0x3260. sLastViewedMonIndex sits 0x2C bytes after the
+// sMonSummaryScreen pointer itself (0x0203B140 -> 0x0203B16C), not inside the struct.
+private const val FRLG_SUMMARY_MODE_OFF = 0x3208
+private const val FRLG_SUMMARY_PAGE_OFF = 0x3214
+private const val FRLG_SUMMARY_NEW_MOVE_OFF = 0x3260
+private const val FRLG_SUMMARY_INPUT_STATE_OFF = 0x3288
+private const val FRLG_SUMMARY_MON_INDEX_OFF = 0x2C
+private const val FRLG_SUMMARY_MODE_SELECT_MOVE = 2
+private const val FRLG_SUMMARY_PAGE_MOVES_INFO = 3
+// Select-move input states 0-5 are on the page (5 is the passing "HM moves can't be forgotten" note); 6 starts the
+// exit fade and 7 tears the screen down, so the page is gone while the struct still says mode 2 / page 3.
+private const val FRLG_SUMMARY_INPUT_EXIT = 6
+
 /** What sMonSummaryScreen says right now: its mode, curMonIndex and newMove. */
 private data class SummarySelect(val mode: Int, val mon: Int, val newMove: Int)
 
@@ -634,7 +653,22 @@ fun readNativeTelemetry(client: MemoryReader, cfg: NativeConfig, moveWatch: Move
         runCatching { u32le(client.readCoreMemory(cfg.summaryScreen, 4), 0) }.getOrDefault(-1L)
     val summary = if (summaryPtr <= 0L || summaryPtr < 0x02000000L || summaryPtr >= 0x02040000L || summaryPtr and 3L != 0L) {
         null
-    } else runCatching {
+    } else if (cfg.summaryFireRed) runCatching {
+        // Read through the input state, past moveIds[4].
+        val raw = client.readCoreMemory(summaryPtr + FRLG_SUMMARY_MODE_OFF, FRLG_SUMMARY_INPUT_STATE_OFF - FRLG_SUMMARY_MODE_OFF + 1)
+        val mode = raw[0].toInt() and 0xFF
+        val page = raw[FRLG_SUMMARY_PAGE_OFF - FRLG_SUMMARY_MODE_OFF].toInt() and 0xFF
+        val inputState = raw[FRLG_SUMMARY_INPUT_STATE_OFF - FRLG_SUMMARY_MODE_OFF].toInt() and 0xFF
+        // Backing out to the plain moves page sets the page to 2; picking a move starts the exit fade (state 6) without
+        // clearing either: both mean the replacement page is gone though the struct lives on.
+        if (mode != FRLG_SUMMARY_MODE_SELECT_MOVE || page != FRLG_SUMMARY_PAGE_MOVES_INFO || inputState >= FRLG_SUMMARY_INPUT_EXIT) null
+        else SummarySelect(
+            // In the watch's terms (cfg.summarySelectMode), not the game's 2.
+            mode = cfg.summarySelectMode,
+            mon = client.readCoreMemory(cfg.summaryScreen + FRLG_SUMMARY_MON_INDEX_OFF, 1)[0].toInt() and 0xFF,
+            newMove = u16le(raw, FRLG_SUMMARY_NEW_MOVE_OFF - FRLG_SUMMARY_MODE_OFF),
+        )
+    }.getOrNull() else runCatching {
         val base = minOf(cfg.summaryModeOff, cfg.summaryCurMonOff, cfg.summaryNewMoveOff)
         val end = maxOf(cfg.summaryModeOff + 1, cfg.summaryCurMonOff + 1, cfg.summaryNewMoveOff + 2)
         val raw = client.readCoreMemory(summaryPtr + base, (end - base).toInt())
@@ -644,7 +678,9 @@ fun readNativeTelemetry(client: MemoryReader, cfg: NativeConfig, moveWatch: Move
             newMove = u16le(raw, (cfg.summaryNewMoveOff - base).toInt()),
         )
     }.getOrNull()
-    val levelMove = if (cfg.moveToLearn == 0L) 0 else
+    // FireRed / LeafGreen's summary carries the move being learned itself (moveIds[4]), and its page / input state say
+    // when it's up; Emerald pairs its struct with gMoveToLearn or gPartyMenu.data1.
+    val levelMove = if (cfg.summaryFireRed) summary?.newMove ?: 0 else if (cfg.moveToLearn == 0L) 0 else
         runCatching { u16le(client.readCoreMemory(cfg.moveToLearn, 2), 0) }.getOrDefault(0)
     // gPartyMenu.data1 (s16 at +0xE): the move a TM / tutor / party-menu learn is teaching.
     val menuMove = if (cfg.partyMenu == 0L) 0 else

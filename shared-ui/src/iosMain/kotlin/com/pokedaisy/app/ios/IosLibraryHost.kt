@@ -99,7 +99,7 @@ internal class IosLibraryHost(
     private val libraryOverlays = OverlayStack()
     private var setup by mutableStateOf<SetupFlow<Int>?>(
         if (!iosPreferences.setupDone && paths.isEmpty()) newSetup() else null)
-    private enum class AddChoice(val label: String) { ROM("ADD A ROM FILE"), PATCH("PATCH A ROM") }
+    private enum class AddChoice(val label: String) { ROM("ADD A ROM FILE"), PATCH("PATCH A ROM"), KIT("ADD A GAME KIT") }
     private var choosingAdd by mutableStateOf(false)
     private var choosingSaveGame by mutableStateOf(false)
     private var restorePath by mutableStateOf<String?>(null)
@@ -123,7 +123,7 @@ internal class IosLibraryHost(
     private var notice by mutableStateOf<Pair<String, String>?>(failed?.let { tr("ERROR") to it.substringAfterLast('/') })
 
     private enum class SettingsSubPage {
-        RA, COOP, COVER_ART, HIDDEN, STATES, STATES_GAME, SETTINGS_FILE, CHEATS, MY_LOOK, THEME_EDIT,
+        RA, COOP, COVER_ART, HIDDEN, STATES, STATES_GAME, SETTINGS_FILE, CHEATS, GAME_KITS, MY_LOOK, THEME_EDIT,
     }
     private var settingsSubPage by mutableStateOf<SettingsSubPage?>(null)
     private val myLook = MyLookState()
@@ -144,6 +144,7 @@ internal class IosLibraryHost(
     private var pendingSettingsImportPath by mutableStateOf<String?>(null)
 
     private val saveImports = SaveImportFlow<String>(GameSaves.MAX_BYTES)
+    private val gameKits = GameKitsPage(IosGameKits.host(pick = ::pickGameKit, onChanged = ::onGameKitsChanged))
     private val patches = RomPatchFlow(
         find = { patch, patchName, progress ->
             val files = FileSystem.SYSTEM
@@ -275,7 +276,8 @@ internal class IosLibraryHost(
                 supportCache = next
                 supportByPath = next.entries.associate { (stamp, status) -> stamp.path to status }
             }
-            DisposableEffect(Unit) { onDispose { closeCustomize(); saveImports.close(); patches.close(); setup?.close() } }
+            DisposableEffect(Unit) { onDispose { closeCustomize(); saveImports.close(); patches.close(); gameKits.close(); setup?.close() } }
+            LaunchedEffect(Unit) { IosGameKits.syncIfDue(::onGameKitsChanged) }
             val coopInvite by IosCoopHost.invite.collectAsState()
             val availableForInvite = setup == null && customizeWizard == null && link == null && tradeRequest == null &&
                 palParkRequest == null && pokeTransferRequest == null &&
@@ -468,7 +470,7 @@ internal class IosLibraryHost(
         val shown = projection.games(view)
         val dsToolsBadge = NewFeatures.badge(NewFeatures.IOS_DS_SAVE_TOOLS)
         val tools = listOf(
-            LibraryTool("PATCH", "PATCH A ROM", "Turn a .bps patch into a game", NewFeatures.badge(NewFeatures.ROM_PATCH), ::pickPatch),
+            LibraryTool("PATCH", "PATCH A ROM", "Turn a .bps or .xdelta patch into a game", NewFeatures.badge(NewFeatures.ROM_PATCH), ::pickPatch),
             LibraryTool("load_save", "LOAD SAVE", "The game starts from this save next time, not from where you left off.", null,
                 open = { if (paths.isEmpty()) library.selectSection(LibrarySection.GAMES) else choosingSaveGame = true }),
             LibraryTool("EDIT", "SAVE EDITOR", "Change a game's Pokémon, bag and Pokédex",
@@ -656,6 +658,14 @@ internal class IosLibraryHost(
                     )
                 }
             }
+            SettingsSubPage.GAME_KITS -> {
+                CompanionBackHandler { settingsSubPage = null }
+                Column(Modifier.fillMaxSize()) {
+                    OptionTitleWindow(tk("GAME KITS"), m, onBack = { settingsSubPage = null })
+                    Spacer(Modifier.height(m.u * 4))
+                    gameKits.Screen(m, small)
+                }
+            }
             SettingsSubPage.MY_LOOK -> {
                 CompanionBackHandler { settingsSubPage = null }
                 Column(Modifier.fillMaxSize()) {
@@ -707,6 +717,11 @@ internal class IosLibraryHost(
                             subtitle = "GameShark, Action Replay and CodeBreaker codes") {
                             cheatsInitialRom = null
                             settingsSubPage = SettingsSubPage.CHEATS
+                        },
+                        SettingRow(tk("GAME KITS"), gameKits.value(), opensPage = true,
+                            subtitle = "Add support for a game from a file",
+                            labelBadge = NewFeatures.badge(NewFeatures.GAME_KITS)) {
+                            settingsSubPage = SettingsSubPage.GAME_KITS
                         },
                         SettingRow(tk("HIDDEN GAMES"), hiddenCount.takeIf { it > 0 }?.toString() ?: tk("NONE"), opensPage = true) {
                             settingsSubPage = SettingsSubPage.HIDDEN
@@ -832,10 +847,21 @@ internal class IosLibraryHost(
                         when (it) {
                             AddChoice.ROM -> addGames()
                             AddChoice.PATCH -> pickPatch()
+                            AddChoice.KIT -> {
+                                library.selectSection(LibrarySection.SETTINGS)
+                                settingsSubPage = SettingsSubPage.GAME_KITS
+                                gameKits.add()
+                            }
                         }
                     },
                     onDismiss = { choosingAdd = false },
-                    badge = { if (it == AddChoice.PATCH) NewFeatures.badge(NewFeatures.ROM_PATCH) else null })
+                    badge = {
+                        when (it) {
+                            AddChoice.PATCH -> NewFeatures.badge(NewFeatures.ROM_PATCH)
+                            AddChoice.KIT -> NewFeatures.badge(NewFeatures.GAME_KITS)
+                            else -> null
+                        }
+                    })
                 infoPath?.let { game ->
                     var info by remember(game) { mutableStateOf<GameInfo?>(null) }
                     val title = label(game)
@@ -966,6 +992,7 @@ internal class IosLibraryHost(
                     )
                 }
                 PatchWindow(patches, m, small, onPlay = { playGame(it.toString()) }, describePath = ::patchDisplayPath)
+                gameKits.Dialogs(m)
                 if (choosingSaveGame && paths.isNotEmpty()) OptionSelector(tr("LOAD SAVE"), paths, paths.first(), ::label, m,
                     onPick = { choosingSaveGame = false; pickSave(it) }, onDismiss = { choosingSaveGame = false })
                 restorePath?.let { game ->
@@ -1232,10 +1259,27 @@ internal class IosLibraryHost(
     private fun pickPatch() {
         RomPicker.pickData(host) { picked ->
             if (picked != null) {
-                val path = picked.toPath()
-                patches.start(path.name) { FileSystem.SYSTEM.source(path) }
+                IosRomPatches.start(
+                    flow = patches,
+                    picked = picked.toPath(),
+                    games = PokeDaisyHost::games,
+                    outputDir = RomPicker.romsDir.toPath(),
+                    labelOf = ::label,
+                )
             }
         }
+    }
+
+    private fun pickGameKit() {
+        RomPicker.pickData(host) { picked ->
+            if (picked != null) IosGameKits.importPicked(gameKits, picked.toPath())
+        }
+    }
+
+    private fun onGameKitsChanged() {
+        supportCache = emptyMap()
+        gameKits.refresh()
+        refreshGames()
     }
 
     private fun pickSave(rom: String) {

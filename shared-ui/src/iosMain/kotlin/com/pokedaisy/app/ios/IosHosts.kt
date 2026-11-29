@@ -67,6 +67,7 @@ object IosHosts {
         com.pokedaisy.app.companion.FeatureTips.init(iosPreferences.tipStore, iosPreferences.tips)
         installBattery()
         com.pokedaisy.app.cheats.CheatParser.current = com.pokedaisy.app.cheats.CheatParser(com.pokedaisy.app.core.PkApiCore::checkCheat)
+        IosGameKits.load(filesDir)
     }
 
     /** True when no prior launch has recorded preferences (before [SharedStartup.installLookAndPrefs] writes `newFeatureSince`). */

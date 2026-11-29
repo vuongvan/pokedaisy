@@ -119,8 +119,12 @@ if(POCKET_STATIC_CORES)
   include(static_cores.cmake)
   target_sources(pokedaisy-linux PRIVATE static_cores.c)
   target_compile_definitions(pokedaisy-linux PRIVATE POCKET_STATIC_CORES)
-  target_link_libraries(pokedaisy-linux PRIVATE ${PD_STATIC_CORE_OBJECT})
-  add_dependencies(pokedaisy-linux pd_static_core)
+  target_link_libraries(pokedaisy-linux PRIVATE ${PD_STATIC_CORE_OBJECTS})
+  add_dependencies(pokedaisy-linux ${PD_STATIC_CORE_TARGETS})
+  if(POCKET_STATIC_DS)
+    target_compile_definitions(pokedaisy-linux PRIVATE POCKET_STATIC_DS)
+    set_target_properties(pokedaisy-linux PROPERTIES LINKER_LANGUAGE CXX)
+  endif()
 endif()
 # PC fan games (Pokemon Essentials) on the mkxp-z libretro core, which draws with OpenGL: an offscreen EGL context
 # (hw_gl.c). Off by default while it's a spike (docs/specs/pc-fan-games.md).
@@ -221,8 +225,13 @@ if(BUILD_TESTING)
   add_test(NAME diagnostic-roms COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/make_diagnostic.py)
   if(POCKET_STATIC_CORES AND NOT CMAKE_CROSSCOMPILING)
     add_test(NAME static-host COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test_static_host.py
-      $<TARGET_FILE:pokedaisy-linux> ${PD_STATIC_CORE_OBJECT} ${CMAKE_CURRENT_BINARY_DIR})
-    set_tests_properties(static-host PROPERTIES FIXTURES_REQUIRED diagnostics TIMEOUT 120
+      $<TARGET_FILE:pokedaisy-linux> ${CMAKE_CURRENT_BINARY_DIR} ${PD_STATIC_CORE_OBJECTS})
+    if(POCKET_STATIC_DS)
+      add_test(NAME diagnostic-nds-static COMMAND ${Python3_EXECUTABLE}
+        ${CMAKE_CURRENT_SOURCE_DIR}/dsperate/make_diagnostic.py ${CMAKE_CURRENT_BINARY_DIR}/diagnostic.nds)
+      set_tests_properties(diagnostic-nds-static PROPERTIES FIXTURES_SETUP diagnostics)
+    endif()
+    set_tests_properties(static-host PROPERTIES FIXTURES_REQUIRED diagnostics TIMEOUT 240
       ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy;SDL_RENDER_DRIVER=software")
   endif()
   set_tests_properties(diagnostic-roms PROPERTIES FIXTURES_SETUP diagnostics)

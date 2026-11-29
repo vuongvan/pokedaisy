@@ -1,10 +1,12 @@
-"""pokedaisy-linux built with POCKET_STATIC_CORES (the mGBA core linked in, the Switch build's way:
-docs/plans/switch-port.md), headless on the diagnostic ROMs: test_static_host.py BINARY CORE_OBJECT DIAGNOSTICS_DIR.
+"""pokedaisy-linux built with POCKET_STATIC_CORES (the cores linked in, the Switch build's way:
+docs/plans/switch-port.md), headless on the diagnostic ROMs: test_static_host.py BINARY DIAGNOSTICS_DIR CORE_OBJECT...
 No core file is anywhere near it: the GB ROM writes its save marker, the GBA ROM's stripes reach the window (mGBA plays
-.gba there), a zipped GB ROM plays, and a DS ROM is turned away. The core object's only defined globals are retro_*, so
-its mGBA and its copy of 3ds/core never meet the host's."""
+.gba there) and a zipped GB ROM plays. With the DS core linked in (POCKET_STATIC_DS) the DS diagnostic cart's green top
+screen reaches the window, in two runs; without it a DS ROM is turned away. Each core object's only
+defined globals are its renamed entry points (pd_gbc_retro_* / pd_ds_retro_*) and the C++ standard library's
+instantiations, so its emulator and its copy of 3ds/core never meet the host's or the other core's."""
 from pathlib import Path
-import os,re,shutil,struct,subprocess,sys,tempfile,zipfile,zlib
+import fnmatch,os,re,shutil,struct,subprocess,sys,tempfile,zipfile,zlib
 
 def png_pixels(path):
     data=path.read_bytes();assert data[:8]==b'\x89PNG\r\n\x1a\n',path
@@ -28,12 +30,20 @@ def png_pixels(path):
         rows.append(bytes(line));prev=line
     return w,h,bpp,rows
 
-binary,core,diag=(Path(a).resolve() for a in sys.argv[1:4])
+binary,diag=(Path(a).resolve() for a in sys.argv[1:3])
+cores=[Path(a).resolve() for a in sys.argv[3:]]
+with_ds=any(c.name=='pokedaisy_ds_core.o' for c in cores)
 
 nm=os.environ.get('NM','nm')
-syms=subprocess.run([nm,'-g','--defined-only',str(core)],capture_output=True,text=True,check=True).stdout
-names={line.split()[-1] for line in syms.splitlines() if line.strip()}
-assert names and all(n.startswith('retro_') for n in names),sorted(n for n in names if not n.startswith('retro_'))[:20]
+for core in cores:
+    prefix='pd_ds_retro_' if core.name=='pokedaisy_ds_core.o' else 'pd_gbc_retro_'
+    syms=subprocess.run([nm,'-g','--defined-only',str(core)],capture_output=True,text=True,check=True).stdout
+    names={line.split()[-1] for line in syms.splitlines() if line.strip()}
+    assert 'pd_gbc_retro_init' in names or 'pd_ds_retro_init' in names,(core,sorted(names)[:10])
+    # The C++ standard library's instantiations stay global on purpose (libretro/core_object_shared.syms).
+    shared=[l.strip() for l in (Path(__file__).resolve().parents[1]/'libretro/core_object_shared.syms').read_text().splitlines() if l.strip()]
+    own=[n for n in names if not n.startswith(prefix) and not any(fnmatch.fnmatchcase(n,p) for p in shared)]
+    assert not own,(core,sorted(own)[:20])
 
 with tempfile.TemporaryDirectory(prefix='pd-static-') as d:
     d=Path(d);(d/'roms').mkdir();(d/'no-cores').mkdir()
@@ -44,7 +54,7 @@ with tempfile.TemporaryDirectory(prefix='pd-static-') as d:
         assert (r.returncode==0)==ok,(args,r.returncode,r.stderr[-2000:])
         return r.stderr
     for rom in ('diagnostic.gb','diagnostic.gba'):shutil.copy(diag/rom,d/'roms'/rom)
-    (d/'roms/diagnostic.nds').write_bytes(b'\0'*0x200) # turned away by its name: no DS core is linked in
+    (d/'roms/diagnostic.nds').write_bytes(b'\0'*0x200) # the real cart below when the DS core is linked in
     run(str(d/'roms/diagnostic.gb'),'--frames','120','--shot',str(d/'gb.png'))
     assert (d/'saves/diagnostic.gb.sav').read_bytes()[:1]==b'\x5a','the GB save marker'
     w,h,bpp,rows=png_pixels(d/'gb.png');assert len(set(rows))>1,'the GB frame is one colour'
@@ -56,6 +66,14 @@ with tempfile.TemporaryDirectory(prefix='pd-static-') as d:
     with zipfile.ZipFile(packed,'w',zipfile.ZIP_DEFLATED) as z:z.write(diag/'diagnostic.gb','inside.gb')
     run(str(packed),'--frames','120')
     assert (d/'saves/inside.sav').read_bytes()[:1]==b'\x5a','the zipped ROM'
-    log=run(str(d/'roms/diagnostic.nds'),'--frames','30',ok=False)
-    assert re.search('Unsupported ROM',log),log[-500:]
-print('static host: ok')
+    if with_ds:
+        shutil.copy(diag/'diagnostic.nds',d/'roms/diagnostic.nds')
+        for shot in ('ds.png','ds-again.png'):
+            log=run(str(d/'roms/diagnostic.nds'),'--frames','90','--shot',str(d/shot))
+            w,h,bpp,rows=png_pixels(d/shot)
+            seen={tuple(rows[y][(w//2)*bpp:(w//2)*bpp+3]) for y in range(h)}
+            assert any(r<60 and g>200 and b<60 for r,g,b in seen),(shot,sorted(seen)[:8],log[-600:])
+    else:
+        log=run(str(d/'roms/diagnostic.nds'),'--frames','30',ok=False)
+        assert re.search('Unsupported ROM',log),log[-500:]
+print('static host: ok', 'with DS' if with_ds else 'GB / GBA only')

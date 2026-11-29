@@ -339,10 +339,12 @@ Texts in `TrPcGames.kt`; manual draft `docs/manual-drafts/pc-games.md` (back in 
 
 ## Switch homebrew (`switch/`, not released; docs/plans/switch-port.md)
 
-`pokedaisy.nro` (2026-11-30, the user's call: careful): the Linux host built with devkitA64 + libnx, the mGBA core
-(`libretro/`) linked in as one object exporting only `retro_*` (`linux/static_dl.h` stands in for `dlfcn.h`;
-`POCKET_STATIC_CORES` builds the same on Linux, which is how it's tested), `.gb` / `.gbc` / `.gba` only, one folder
-`sdmc:/switch/pokedaisy/`, no network. **Its legal rules (the plan's list) are firm**: never Nintendo's keys, firmware,
+`pokedaisy.nro` (2026-11-30, the user's call: careful): the Linux host built with devkitA64 + libnx, its cores linked
+in as one object each (`libretro/core_object.cmake`: only the entry points global, renamed `pd_gbc_retro_*` /
+`pd_ds_retro_*`, plus the C++ library's instantiations; `linux/static_dl.h` stands in for `dlfcn.h`; `POCKET_STATIC_CORES`
+/ `POCKET_STATIC_DS` build the same on Linux, which is how it's tested): mGBA for `.gb` / `.gbc` / `.gba`, DSperate for
+`.nds` without its recompiler (`switch/include/`'s stand-ins for `sys/mman.h` / `sys/auxv.h`; the JIT on libnx's API waits
+for a console), one folder `sdmc:/switch/pokedaisy/`, no network. **Its legal rules (the plan's list) are firm**: never Nintendo's keys, firmware,
 system files or any decryption; `.nro` only, never an `.nsp` / forwarder; never a modding guide, link or exploit name
 anywhere (site, manual, posts); players warned about bans and the user agreement; **no Switch emulator for testing or
 CI** (they need `prod.keys`): headless Linux, then players' own consoles; our own name and icon, no Nintendo branding.

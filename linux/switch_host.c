@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <switch.h>
+#include <unistd.h>
 
 #define PD_SWITCH_DIR "sdmc:/switch/pokedaisy"
 static char self[512];
@@ -39,4 +40,10 @@ bool pd_switch_relaunch(const char *rom) {
   else
     snprintf(args, sizeof args, "\"%s\"", self);
   return R_SUCCEEDED(envSetNextLoad(self, args));
+}
+
+/* libnx's newlib declares sysconf but has none: the DS core (DSperate) asks it for the page size before mapping a ROM,
+ * which switch/include/sys/mman.h then refuses, so it reads the ROM into memory. */
+long sysconf(int name) {
+  return name == _SC_PAGESIZE ? 4096 : -1;
 }

@@ -8,17 +8,34 @@ README, website or release notes until the user decides it ships (then `docs/man
 
 `pokedaisy.nro`: the Linux host (`linux/main.c`, an SDL2 libretro frontend) built with devkitPro's devkitA64 and libnx,
 run from the Homebrew Menu. It plays Game Boy, Game Boy Color and Game Boy Advance ROMs with the companion, HUD, quick
-menu, FLY / PC and EXPAND, exactly as the Linux build does, because those are the cores' own.
+menu, FLY / PC and EXPAND, and DS games on the DSperate core with the DS companion, exactly as the Linux build does,
+because those are the cores' own.
 
 How it differs from Linux:
 
-- **The core is linked in, not loaded.** A `.nro` is one static program with no dynamic loader. The mGBA core
-  (`libretro/`, `pokedaisy_gbc_libretro`) is built as one relocatable object whose only global symbols are `retro_*`
-  (`ld -r` + `objcopy --keep-global-symbols`), the static twin of the `.so`'s version script: its copy of `3ds/core`
-  and mGBA stay private, as they are inside the `.so`. `linux/static_dl.h` stands in for `dlfcn.h`: `dlopen` knows
-  the linked core by its file name and `dlsym` looks the `retro_*` names up in a table.
+- **The cores are linked in, not loaded.** A `.nro` is one static program with no dynamic loader. Each core (mGBA's,
+  `libretro/`, and the DS one, `linux/libretro-ds`) is built as one relocatable object (`libretro/core_object.cmake`:
+  `ld -r` over its archives as its `.so` would link them, every global made local but its entry points and the C++
+  standard library's instantiations, then the entry points renamed `pd_gbc_retro_*` / `pd_ds_retro_*`), the static
+  twin of the `.so`'s version script: each keeps its emulator and its copy of `3ds/core` to itself, and the two
+  cores' `retro_init` never meet. The DS core's C++ is built with `-fno-gnu-unique` (objcopy can't make GNU unique
+  symbols local). `linux/static_dl.h` stands in for `dlfcn.h`: `dlopen` knows each linked core by its file name and
+  `dlsym` looks the entry points up in a table (`linux/static_cores.c`).
 - **mGBA plays `.gba` too.** armGBA's recompiler would need the Switch's code-memory calls (JIT), so `.gba` goes to
-  the mGBA core, which runs GBA games already (mGBA is `pd_backend.h`'s default backend). DS games, GameCube / Wii and PC games are left out.
+  the mGBA core, which runs GBA games already (mGBA is `pd_backend.h`'s default backend). GameCube / Wii and PC games
+  are left out.
+- **DS games on DSperate without its recompiler** (2026-11-30, the user's call). DSperate's JIT maps executable memory
+  (`mmap` RWX) and its fast memory path maps guest RAM from a `memfd` and catches faults with `SIGSEGV`; libnx gives
+  homebrew none of those. Built with `DSPERATE_JIT=OFF` (which also leaves fast memory off), it runs on its
+  interpreter. Two stand-in headers answer the rest (`switch/include/`): `sys/mman.h` (an anonymous block from the
+  heap, a file mapping refused so DSperate reads the ROM into memory, as it does on a filesystem that can't map) and
+  `sys/auxv.h` (no AES instructions reported: the plain C cipher); `_GNU_SOURCE` uncovers newlib's POSIX names, and
+  `linux/switch_host.c` gives libnx the `sysconf` it lacks. Memory: both page tables are allocated outright (2 x 16 MB,
+  Linux only backs what's touched) and the ROM sits in memory (Platinum / HeartGold 128 MB), so a DS game in applet
+  mode (~440 MB) is the tightest case to watch.
+- **The interpreter's speed on the Switch's CPU is the open question.** Linux checks prove the path, not the speed. If
+  DS games run slow, step 7 is the recompiler on libnx's own JIT API (`jitCreate`: a code-memory pair, or one region
+  switched between writable and executable), which needs a console to try.
 - **One folder**: `sdmc:/switch/pokedaisy/` holds the `.nro` and `DATA/` (roms, saves, states, host.ini), as the
   Linux build keeps `DATA/` beside itself.
 - **No network**, in this first version: no cover downloads (the Linux host runs `curl`), no web companion. It
@@ -60,6 +77,8 @@ When it ships, `docs/manual/legal.md` gains:
 - Nintendo Switch in the trademark sentence.
 - Under "No games included": "The Nintendo Switch build comes with no Switch firmware, keys or patches, and doesn't
   help you modify a console."
+- DS games run on DSperate's own FreeBIOS and generated firmware unless the player puts their own dumps in the system
+  folder, as on every other platform: no DS BIOS or firmware is bundled or linked.
 
 ## Steps
 
@@ -80,8 +99,13 @@ When it ships, `docs/manual/legal.md` gains:
    `pd_rename_recover` brings it back after a power cut).
 5. [x] CI: `switch` (the devkitA64 image pinned by digest) and `linux-static-core` (the test above), on `ci/*`, a web
    run and `dev` when their files change; never on a tag, never staged into a release.
-6. [ ] A beta for players with their own consoles; the FPS line and memory in applet mode vs a game's (title
-   override) noted here.
+6. [x] DS (2026-11-30): the DSperate core linked in too (`POCKET_STATIC_DS`), no recompiler. Linux checks: both core
+   objects keep only their renamed entry points (and the C++ library's), the DS diagnostic cart's green screen reaches
+   the window in two runs, the GB / GBA cases as before. The `.nro` is 19 MB and still links none of libnx's network,
+   key, system-file or account services.
+7. [ ] A beta for players with their own consoles; the FPS line and memory in applet mode vs a game's (title
+   override) noted here, DS games' speed above all.
+8. [ ] If DS is too slow: DSperate's recompiler on libnx's JIT API (above), needs a console.
 
 ## What the build needed
 

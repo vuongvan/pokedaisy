@@ -60,18 +60,10 @@ target_link_libraries(pokedaisy_gbc_libretro PRIVATE m)
 if(NOT WIN32 AND NOT APPLE AND NOT PD_CORE_OBJECT)
   target_link_options(pokedaisy_gbc_libretro PRIVATE -Wl,--exclude-libs,ALL -Wl,--version-script=${CMAKE_CURRENT_SOURCE_DIR}/retro.map)
 endif()
-# The static twin of that version script: every member of the archive in one relocatable object, then every global
-# symbol but retro_* made local (retro.syms). Its mGBA and its copy of 3ds/core stay its own, as inside the .so, so the
-# host's 3ds/core never meets them. Undefined symbols (the C library's) stay as they are.
+# The static twin of that version script (core_object.cmake): pokedaisy_gbc_core.o, its entry points pd_gbc_retro_*.
 if(PD_CORE_OBJECT)
-  set(PD_CORE_ALL ${CMAKE_CURRENT_BINARY_DIR}/pokedaisy_gbc_all.o)
-  set(PD_CORE_OUT ${CMAKE_CURRENT_BINARY_DIR}/pokedaisy_gbc_core.o)
-  add_custom_command(OUTPUT ${PD_CORE_OUT}
-    COMMAND ${CMAKE_LINKER} -r -o ${PD_CORE_ALL} --whole-archive $<TARGET_FILE:pokedaisy_gbc_libretro> --no-whole-archive
-    COMMAND ${CMAKE_OBJCOPY} --keep-global-symbols=${CMAKE_CURRENT_SOURCE_DIR}/retro.syms ${PD_CORE_ALL} ${PD_CORE_OUT}
-    DEPENDS pokedaisy_gbc_libretro ${CMAKE_CURRENT_SOURCE_DIR}/retro.syms
-    VERBATIM)
-  add_custom_target(pokedaisy_gbc_core ALL DEPENDS ${PD_CORE_OUT})
+  include(core_object.cmake)
+  pd_core_object(pokedaisy_gbc_core pd_gbc_ pokedaisy_gbc_libretro)
 endif()
 
 # gb_field_find over real carts (each matches only its own config, like the app's GbFieldTest): gb_field_test ROM NAME ...

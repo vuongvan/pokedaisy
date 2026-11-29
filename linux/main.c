@@ -4093,9 +4093,13 @@ static bool core_beside(const char *name) {
 static const char *core_for(const char *path) {
   const char *ext = strrchr(path, '.');
 #ifdef POCKET_STATIC_CORES
-  // Only the mGBA core is linked in (static_cores.c): it plays .gba too, and nothing else is offered.
+  // The linked-in cores only (static_cores.c): mGBA's plays .gba too, and the DS one is there with POCKET_STATIC_DS.
   if (ext && (!strcasecmp(ext, ".gba") || !strcasecmp(ext, ".gb") || !strcasecmp(ext, ".gbc")))
     return "pokedaisy_gbc_libretro" PD_CORE_EXT;
+#ifdef POCKET_STATIC_DS
+  if (ext && !strcasecmp(ext, ".nds"))
+    return "pokedaisy_ds_libretro" PD_CORE_EXT;
+#endif
   return NULL;
 #endif
   if (ext && (!strcasecmp(ext, ".gba") || !strcasecmp(ext, ".gba2")))

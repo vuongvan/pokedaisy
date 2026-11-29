@@ -704,6 +704,7 @@ internal class IosGameScreen(
                             DsTouchPane(
                                 showCompanion = prefs.dsBottomCompanion,
                                 onSwitch = { prefs.dsBottomCompanion = it },
+                                switchShown = prefs.companionTab,
                                 companion = panelContent,
                                 screen = { mod ->
                                     NdsBottomScreen(

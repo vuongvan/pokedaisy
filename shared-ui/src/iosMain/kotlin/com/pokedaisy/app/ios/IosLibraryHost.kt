@@ -123,9 +123,15 @@ internal class IosLibraryHost(
     private var notice by mutableStateOf<Pair<String, String>?>(failed?.let { tr("ERROR") to it.substringAfterLast('/') })
 
     private enum class SettingsSubPage {
-        RA, COOP, COVER_ART, HIDDEN, STATES, STATES_GAME, SETTINGS_FILE, CHEATS,
+        RA, COOP, COVER_ART, HIDDEN, STATES, STATES_GAME, SETTINGS_FILE, CHEATS, MY_LOOK, THEME_EDIT,
     }
     private var settingsSubPage by mutableStateOf<SettingsSubPage?>(null)
+    private val myLook = MyLookState()
+    private val lookPicker by lazy { IosLookPicker({ host }, myLook) }
+    private var customizeWizard by mutableStateOf<CustomizeWizard?>(null)
+    private val customizeBack = CompanionBack()
+    private val customizeOverlays = OverlayStack()
+    private val inventedSnapshot by lazy { InventedCompanion.snapshot() }
     private var cheatsInitialRom by mutableStateOf<String?>(null)
     private val coverSync = SharedCoverSync()
     private var confirmReplaceAllCovers by mutableStateOf(false)
@@ -190,13 +196,39 @@ internal class IosLibraryHost(
 
     private fun coverPathFor(romPath: String): Path = coversDir / "${key(romPath)}.png"
 
+    private fun openCustomize() {
+        if (customizeWizard != null) return
+        InventedCompanion.install()
+        customizeWizard = CustomizeWizard(prefs = iosPreferences).also { w ->
+            w.addPicture = { companion ->
+                val slot = if (companion) com.pokedaisy.app.companion.ui.theme.LookSlot.COMPANION
+                else com.pokedaisy.app.companion.ui.theme.LookSlot.APP
+                lookPicker.pickPictureForWizard(slot) { picked ->
+                    picked.mapCatching { p ->
+                        com.pokedaisy.app.companion.ui.theme.CustomLook.setPicture(slot, p.bytes, p.animated)
+                    }.onFailure { e ->
+                        notice = tk("NOT A PICTURE") to myLook.reason(e)
+                    }
+                    w.changed()
+                }
+            }
+        }
+    }
+
+    private fun closeCustomize() {
+        val w = customizeWizard ?: return
+        customizeWizard = null
+        w.keep()
+        InventedCompanion.uninstall()
+    }
+
     fun controller(): UIViewController {
         IosDiagnostics.start(appFilesDir())
         IosBugReportHost.flushQueued(appFilesDir())
         appSettings = IosCompanionSettings(null, null, null,
             onClose = {}, onRestart = {}, onDisableResume = ::disableResume,
             onEditTouch = { touch.editStandalone(settingsStage()) }, readTouchStage = ::settingsStage,
-            presentFrom = { host },
+            presentFrom = { host }, onCustomize = ::openCustomize,
             bugReportHost = IosBugReportHost.create(game = null, nds = false, presentFrom = { host }))
         L10n.apply(appSettings.appLanguage, null)
 
@@ -243,9 +275,9 @@ internal class IosLibraryHost(
                 supportCache = next
                 supportByPath = next.entries.associate { (stamp, status) -> stamp.path to status }
             }
-            DisposableEffect(Unit) { onDispose { saveImports.close(); patches.close(); setup?.close() } }
+            DisposableEffect(Unit) { onDispose { closeCustomize(); saveImports.close(); patches.close(); setup?.close() } }
             val coopInvite by IosCoopHost.invite.collectAsState()
-            val availableForInvite = setup == null && link == null && tradeRequest == null &&
+            val availableForInvite = setup == null && customizeWizard == null && link == null && tradeRequest == null &&
                 palParkRequest == null && pokeTransferRequest == null &&
                 editingSave == null && collection == null
             LaunchedEffect(coopInvite, availableForInvite) {
@@ -292,7 +324,19 @@ internal class IosLibraryHost(
                         val palPark = palParkRequest
                         val pokeTransfer = pokeTransferRequest
                         val linkRequest = link
-                        if (linkRequest != null) {
+                        val wizard = customizeWizard
+                        if (wizard != null) {
+                            val m = rememberGbaTextMetrics()
+                            CustomizeHost(
+                                wizard, inventedSnapshot, previewElsewhere = false,
+                                back = customizeBack, overlays = customizeOverlays,
+                                onClose = ::closeCustomize, itemNames = InventedCompanion.itemNames,
+                            )
+                            lookPicker.Dialogs(m)
+                            notice?.let { (title, message) ->
+                                OptionConfirm(title, message, tr("OK"), m, onConfirm = { notice = null }, onDismiss = { notice = null }, cancelLabel = null)
+                            }
+                        } else if (linkRequest != null) {
                             IosLinkPlay(paths.filter { category(it) == RomCategory.GBA }, linkRequest.initial, ::label,
                                 onClose = { link = null }, onSaves = ::refreshGames)
                         } else if (trade != null) {
@@ -612,6 +656,28 @@ internal class IosLibraryHost(
                     )
                 }
             }
+            SettingsSubPage.MY_LOOK -> {
+                CompanionBackHandler { settingsSubPage = null }
+                Column(Modifier.fillMaxSize()) {
+                    OptionTitleWindow(tk("MY LOOK"), m, onBack = { settingsSubPage = null })
+                    Spacer(Modifier.height(m.u * 4))
+                    MyLookSubPage(myLook, m, small) {
+                        myLookRows(myLook, lookPicker) { settingsSubPage = SettingsSubPage.THEME_EDIT }
+                    }
+                }
+                lookPicker.Dialogs(m)
+            }
+            SettingsSubPage.THEME_EDIT -> {
+                CompanionBackHandler { settingsSubPage = SettingsSubPage.MY_LOOK }
+                Column(Modifier.fillMaxSize()) {
+                    OptionTitleWindow(tk("EDIT THEME"), m, onBack = { settingsSubPage = SettingsSubPage.MY_LOOK })
+                    Spacer(Modifier.height(m.u * 4))
+                    MyLookSubPage(myLook, m, small) {
+                        myLookThemeEditRows(myLook, lookPicker) { settingsSubPage = SettingsSubPage.MY_LOOK }
+                    }
+                }
+                lookPicker.Dialogs(m)
+            }
             null -> key(library.settingsPage) {
                 val hiddenCount = paths.count(::isHidden)
                 val coverConfigured = iosPreferences.steamGridDbApiKey != null || iosPreferences.raWebApiKey != null
@@ -622,6 +688,11 @@ internal class IosLibraryHost(
                     onOpenUrl = ::openUrl,
                     applicationFooter = { AppAboutFooter(appVersion, m, ::openUrl) },
                     homeExtras = listOfNotNull(
+                        SettingRow(tk("MY LOOK"), null, opensPage = true,
+                            subtitle = "Your own themes, fonts and backgrounds",
+                            labelBadge = NewFeatures.badge(NewFeatures.MY_LOOK)) {
+                            settingsSubPage = SettingsSubPage.MY_LOOK
+                        }.takeIf { com.pokedaisy.app.companion.FlaggedFeatures.modernLook },
                         SettingRow("RUN SETUP", null, opensPage = true,
                             labelBadge = NewFeatures.badge(NewFeatures.IOS_SETUP_BUTTONS)) { setup?.close(); setup = newSetup(fromSettings = true) },
                         SettingRow("RetroAchievements", null, opensPage = true) { settingsSubPage = SettingsSubPage.RA },
@@ -652,7 +723,9 @@ internal class IosLibraryHost(
     }
 
     private fun newSetup(fromSettings: Boolean = false): SetupFlow<Int> =
-        SetupFlow(listOf(0, 1, 2), fromSettings, entered = { appSettings.keyCapture.cancel() }, exited = { reason ->
+        SetupFlow(
+            if (com.pokedaisy.app.companion.FlaggedFeatures.modernLook) listOf(0, 1, 2, 3) else listOf(0, 1, 2),
+            fromSettings, entered = { appSettings.keyCapture.cancel() }, exited = { reason ->
             appSettings.keyCapture.cancel()
             if (reason == SetupFlow.Exit.COMPLETE) iosPreferences.setupDone = true
             setup = null
@@ -733,11 +806,13 @@ internal class IosLibraryHost(
             if (step == 0) SetupRomsPage(SetupRomsModel(if (paths.isEmpty()) emptyList() else listOf("PokeDaisy/roms"),
                 paths.map(::label), linked = false), m, small, onChoose = ::addGames)
             else if (step == 1) SetupSavesPage(SetupSavesModel(null), m, small, onChoose = null, onUse = {})
-            else {
+            else if (step == 2) {
                 val bindings = remember(bindingsRevision) { appSettings.gbaControlBindings() }
                 SetupButtonsPage(bindings, appSettings.keyCapture, m, small,
                     request = { appSettings.gameButtonRequest(it) { bindingsRevision++ } },
                     group = appSettings.buttonGroup, usesSecondScreen = appSettings.usesSecondScreen)
+            } else {
+                SetupLookPage(m, small, onCustomize = ::openCustomize)
             }
         }
     }
@@ -953,11 +1028,12 @@ internal class IosLibraryHost(
                 LibraryIntroModals(
                     state = intros,
                     prefs = iosPreferences,
-                    blocked = setup != null || notice != null || coverPickerFor != null || deleting != null ||
+                    blocked = setup != null || customizeWizard != null || notice != null || coverPickerFor != null || deleting != null ||
                         infoPath != null || renaming != null || choosingAdd || choosingSaveGame || restorePath != null,
                     m = m,
                     small = small,
                     onOpenUrl = ::openUrl,
+                    onCustomize = ::openCustomize,
                 )
                 notice?.let { (title, message) ->
                     OptionConfirm(title, message, tr("OK"), m, onConfirm = { notice = null }, onDismiss = { notice = null }, cancelLabel = null)

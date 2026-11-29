@@ -1303,7 +1303,7 @@ private fun homeRows(
         s.customize?.let { open ->
             SettingRow(
                 tk("CUSTOMIZE"), null, subtitle = "Every look setting, step by step, with a preview", opensPage = true,
-                labelBadge = NewFeatures.badge(NewFeatures.CUSTOMIZE),
+                setting = SharedSetting.CUSTOMIZE, labelBadge = NewFeatures.badge(NewFeatures.CUSTOMIZE),
             ) { open() }
         },
         // The whole app's look, RETRO or MODERN (its font with it), both screens at once.

@@ -86,7 +86,8 @@ enum class SharedSetting {
     HIDE_BATTLE_MENU,
     QUICK_HATCH,
     /** SETTINGS FOR: ALL GAMES / THIS GAME. */
-    SETTINGS_FOR;
+    SETTINGS_FOR,
+    CUSTOMIZE;
 
     companion object {
         /** Rows only the Android companion draws: an iPad's SETTINGS (its shownRows) leaves them out as before. */

@@ -191,9 +191,13 @@ internal class IosLibraryHost(
     private fun coverPathFor(romPath: String): Path = coversDir / "${key(romPath)}.png"
 
     fun controller(): UIViewController {
+        IosDiagnostics.start(appFilesDir())
+        IosBugReportHost.flushQueued(appFilesDir())
         appSettings = IosCompanionSettings(null, null, null,
             onClose = {}, onRestart = {}, onDisableResume = ::disableResume,
-            onEditTouch = { touch.editStandalone(settingsStage()) }, readTouchStage = ::settingsStage, presentFrom = { host })
+            onEditTouch = { touch.editStandalone(settingsStage()) }, readTouchStage = ::settingsStage,
+            presentFrom = { host },
+            bugReportHost = IosBugReportHost.create(game = null, nds = false, presentFrom = { host }))
         L10n.apply(appSettings.appLanguage, null)
 
         val previousVersion = defaults.stringForKey("ios_last_app_version")

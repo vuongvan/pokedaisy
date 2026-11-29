@@ -1006,6 +1006,9 @@ static struct {
   bool tips;   // TIPS: a short tip a few seconds into a game
   int tipNext; // the tip TIPS shows next
   int gameSpeed; // GAME SPEED: an index into PD_GAME_SPEEDS (the DS companion's row)
+#ifdef PD_SWITCH
+  bool switchBoost; // host.ini switch_boost: the processor and memory at their boost speeds while a DS game runs
+#endif
 } hostSet = {
   .hotkey = {R2, L2, -1, -1},
   .dsHotkey = {R2, L2, -1, -1},
@@ -1019,6 +1022,7 @@ static struct {
   // devkitPro's SDL maps the Joy-Con by position: SDL's A is the bottom button, which the Switch labels B. Swapped, the
   // button printed A is the game's A (the setting still turns it back).
   .swapAB = true,
+  .switchBoost = true,
 #endif
 };
 static char hostIni[PATH_MAX];
@@ -1158,6 +1162,10 @@ static void host_load(void) {
       hostSet.dsMelon = false;
     if (sscanf(line, "hk_modifier_set=%d", &v) == 1)
       modifierChosen = v != 0;
+#ifdef PD_SWITCH
+    if (sscanf(line, "switch_boost=%d", &v) == 1)
+      hostSet.switchBoost = v != 0;
+#endif
     char modifier[16];
     if (sscanf(line, "hk_modifier=%15s", modifier) == 1) {
       int k = key_named(modifier);
@@ -1237,6 +1245,9 @@ static void host_save(void) {
   fprintf(f, "maximized=%d\n", hostSet.maximized);
   fprintf(f, "ds_core=%s\n", hostSet.dsMelon ? "melon" : "dsperate");
   fprintf(f, "resume=%d\ntips=%d\ntip_next=%d\ngame_speed=%d\n", hostSet.resume ? 1 : 0, hostSet.tips ? 1 : 0, hostSet.tipNext, hostSet.gameSpeed);
+#ifdef PD_SWITCH
+  fprintf(f, "switch_boost=%d\n", hostSet.switchBoost);
+#endif
   fprintf(f, "rom_dir=%s\nsave_dir=%s\n", hostSet.romDir, hostSet.saveDir);
   fprintf(f, "hk_modifier=%s\nhk_modifier_set=1\n", key_name(hostSet.modifier));
   for (int i = 0; i < HK_ACTIONS; i++) {
@@ -4374,6 +4385,16 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
 #endif
   const char *coreName = core_for(path);
   pd_bug_note_game(path, coreName);
+#if defined(PD_SWITCH) && defined(POCKET_STATIC_DS_FALLBACK)
+  // A DS game: melonDS with its recompiler, or its build without one when the last start with it didn't get going or L
+  // is held (switch_host.c's marker).
+  if (coreName && !strcmp(coreName, "pokedaisy_ds_libretro" PD_CORE_EXT) && !pd_switch_ds_recompiler(root))
+    coreName = "pokedaisy_ds_interp_libretro" PD_CORE_EXT;
+#elif defined(POCKET_STATIC_DS_FALLBACK)
+  // The Linux build of the same, for its test: POCKET_DS_INTERP=1 starts the build without the recompiler.
+  if (coreName && !strcmp(coreName, "pokedaisy_ds_libretro" PD_CORE_EXT) && getenv("POCKET_DS_INTERP"))
+    coreName = "pokedaisy_ds_interp_libretro" PD_CORE_EXT;
+#endif
   char corePath[PATH_MAX * 2];
   core_path(corePath, sizeof corePath, coreName ? coreName : "");
   if (!coreName || !core_open(corePath)) {
@@ -4469,6 +4490,10 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
   coreIsDs = dsGame;
   web_set_game(dsGame);
   const bool dsMelonCore = !strcmp(coreName, DS_CORE_MELON);
+#ifdef PD_SWITCH
+  if (dsGame && hostSet.switchBoost)
+    pd_switch_boost(true);
+#endif
   int *hotkeys = dsGame ? hostSet.dsHotkey : hostSet.hotkey;
   // Each core's states are its own format: armGBA, the handheld's melonDS and DSperate each get their own file.
   {
@@ -5565,6 +5590,10 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
 #ifdef POCKET_CLOUD
     cloud_host_playing(); // a copy of the save every 10 minutes when it changed; the "open on" lease
 #endif
+#ifdef PD_SWITCH
+    if (dsGame && frames == 600)
+      pd_switch_ds_running(); // 10 s in: the core got going
+#endif
 #ifdef POCKET_PC_GAMES
     if (pcGame)
       pc_test_cheat(frames);
@@ -5597,6 +5626,12 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
   cloud_host_achievements(cloud_ach_now()); // its RetroAchievements beside it, while the set is still loaded
 #endif
   cloud_host_after(); // the save as the game left it goes up, in the background
+#endif
+#ifdef PD_SWITCH
+  if (dsGame) {
+    pd_switch_ds_running(); // ended normally
+    pd_switch_boost(false);
+  }
 #endif
   rewind_clear();
 #ifdef PD_RETROACHIEVEMENTS

@@ -4,8 +4,8 @@ project(pokedaisy_switch C CXX)
 # (docs/plans/switch-port.md, whose legal rules hold for everything here: a plain homebrew program, never a key,
 # firmware file, decryption, .nsp or network call). It is the Linux host (linux/main.c, the same SDL2 libretro
 # frontend) with its cores linked in (linux/static_cores.cmake: the .nro has no dynamic loader): mGBA for .gb, .gbc
-# and .gba, DSperate for .nds. Built with devkitPro's devkitA64 + libnx and its SDL2 (the switch-sdl2 package), from
-# the repo root (third_party/mgba, zlib and dsperate-lr, recursively, checked out):
+# and .gba, the app's melonDS DS engine for .nds. Built with devkitPro's devkitA64 + libnx and its SDL2 (the switch-sdl2 package), from
+# the repo root (third_party/mgba, zlib, melonds and dsperate-lr, recursively, checked out):
 #   docker run --rm -v "$PWD":/src -w /src devkitpro/devkita64:20260219 sh -c \
 #     'cmake -S switch -B build/switch -DCMAKE_TOOLCHAIN_FILE=/opt/devkitpro/cmake/Switch.cmake -DCMAKE_BUILD_TYPE=Release &&
 #      cmake --build build/switch -j8'
@@ -24,9 +24,12 @@ find_package(PkgConfig REQUIRED)
 pkg_check_modules(SDL2 REQUIRED IMPORTED_TARGET sdl2)
 
 # The cores, one object each whose only globals are their renamed entry points (built with this toolchain by their own
-# CMake projects): mGBA's for .gb / .gbc / .gba and DSperate's for .nds, without its recompiler (homebrew gets no
-# mprotect / signals for it here; docs/plans/switch-port.md).
+# CMake projects): mGBA's for .gb / .gbc / .gba, and the app's melonDS DS engine for .nds twice: with melonDS's ARM64
+# recompiler on libnx's code memory (switch/melonds) and without it, the fallback the host starts when a start with
+# the recompiler didn't get going (docs/plans/switch-port.md).
 set(POCKET_STATIC_DS ON CACHE BOOL "" FORCE)
+set(POCKET_STATIC_DS_CORE MELONDS CACHE STRING "" FORCE)
+set(POCKET_STATIC_DS_FALLBACK ON CACHE BOOL "" FORCE)
 include(../linux/static_cores.cmake)
 
 file(GLOB PD_CORE CONFIGURE_DEPENDS ../3ds/core/*.c)
@@ -54,12 +57,13 @@ add_executable(pokedaisy ../linux/main.c ../linux/library.c ../linux/cover_png.c
   ../linux/shared_save.c ../linux/web_off.c ../linux/static_cores.c ../linux/switch_host.c ../3ds/desktop/pd_png.c
   ${PD_CORE})
 target_include_directories(pokedaisy PRIVATE ../3ds/core ../linux ../third_party/mgba/src/platform/libretro)
-target_compile_definitions(pokedaisy PRIVATE PD_SWITCH POCKET_STATIC_CORES POCKET_STATIC_DS _GNU_SOURCE)
+target_compile_definitions(pokedaisy PRIVATE PD_SWITCH POCKET_STATIC_CORES POCKET_STATIC_DS POCKET_STATIC_DS_FALLBACK
+  _GNU_SOURCE)
 if(POCKET_VERSION)
   target_compile_definitions(pokedaisy PRIVATE POCKET_VERSION=${POCKET_VERSION})
 endif()
 target_compile_options(pokedaisy PRIVATE -Wall -Wextra)
-target_link_libraries(pokedaisy PRIVATE ${PD_STATIC_CORE_OBJECTS} pd_puff pd_inflate PkgConfig::SDL2 m)
+target_link_libraries(pokedaisy PRIVATE ${PD_STATIC_CORE_OBJECTS} ${PD_STATIC_CORE_LIBS} pd_puff pd_inflate PkgConfig::SDL2 m)
 add_dependencies(pokedaisy ${PD_STATIC_CORE_TARGETS})
 set_target_properties(pokedaisy PROPERTIES LINKER_LANGUAGE CXX) # the DS core is C++
 

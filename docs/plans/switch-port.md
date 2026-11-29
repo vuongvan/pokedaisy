@@ -8,8 +8,8 @@ README, website or release notes until the user decides it ships (then `docs/man
 
 `pokedaisy.nro`: the Linux host (`linux/main.c`, an SDL2 libretro frontend) built with devkitPro's devkitA64 and libnx,
 run from the Homebrew Menu. It plays Game Boy, Game Boy Color and Game Boy Advance ROMs with the companion, HUD, quick
-menu, FLY / PC and EXPAND, and DS games on the DSperate core with the DS companion, exactly as the Linux build does,
-because those are the cores' own.
+menu, FLY / PC and EXPAND, and DS games on the app's own melonDS DS engine (EXPAND and the DS companion), exactly as
+the Linux and Windows builds do, because those are the cores' own.
 
 How it differs from Linux:
 
@@ -24,18 +24,35 @@ How it differs from Linux:
 - **mGBA plays `.gba` too.** armGBA's recompiler would need the Switch's code-memory calls (JIT), so `.gba` goes to
   the mGBA core, which runs GBA games already (mGBA is `pd_backend.h`'s default backend). GameCube / Wii and PC games
   are left out.
-- **DS games on DSperate without its recompiler** (2026-11-30, the user's call). DSperate's JIT maps executable memory
-  (`mmap` RWX) and its fast memory path maps guest RAM from a `memfd` and catches faults with `SIGSEGV`; libnx gives
-  homebrew none of those. Built with `DSPERATE_JIT=OFF` (which also leaves fast memory off), it runs on its
-  interpreter. Two stand-in headers answer the rest (`switch/include/`): `sys/mman.h` (an anonymous block from the
-  heap, a file mapping refused so DSperate reads the ROM into memory, as it does on a filesystem that can't map) and
-  `sys/auxv.h` (no AES instructions reported: the plain C cipher); `_GNU_SOURCE` uncovers newlib's POSIX names, and
-  `linux/switch_host.c` gives libnx the `sysconf` it lacks. Memory: both page tables are allocated outright (2 x 16 MB,
-  Linux only backs what's touched) and the ROM sits in memory (Platinum / HeartGold 128 MB), so a DS game in applet
-  mode (~440 MB) is the tightest case to watch.
-- **The interpreter's speed on the Switch's CPU is the open question.** Linux checks prove the path, not the speed. If
-  DS games run slow, step 7 is the recompiler on libnx's own JIT API (`jitCreate`: a code-memory pair, or one region
-  switched between writable and executable), which needs a console to try.
+- **DS games on the app's melonDS DS engine, with melonDS's ARM64 recompiler** (2026-11-30, the user's call; it
+  replaced a first try on DSperate's interpreter, which stays buildable: `POCKET_STATIC_DS_CORE=DSPERATE`). DSperate's
+  recompiler keeps its code and its lookup tables in one read-write-execute block, which libnx doesn't give; melonDS's
+  ARM64 recompiler writes its code through a second, writable view of it, the way Switch homebrew must. melonDS 1.1
+  still carries Switch code for that, but it no longer builds; the Switch build fixes it without touching the submodule
+  (`switch/melonds/`): its global code memory replaced (`ARMJIT_Global.cpp`: nothing to hand out, the compiler makes
+  its own), two sources built from checked copies (`melonds_switch.py`: the code memory's size and header, every step
+  of making it checked and a failure logged and stopped, the stale fault handler out). **Fast memory is off** on the
+  Switch for now (`IsFastMemSupported` says no): melonDS's Switch way (the DS memory mapped into two 4 GB views, misses
+  sent through libnx's exception handler) needs a console to try, step 8.
+- **Two melonDS builds in the program.** With the recompiler compiled in, DS RAM always comes from the recompiler's
+  memory code, so a Switch-specific failure there would take an interpreter of the same build down with it. The
+  program carries melonDS a second time without the recompiler (`POCKET_STATIC_DS_FALLBACK`,
+  `pokedaisy_ds_interp_libretro`, entry points `pd_dsi_retro_*`), nothing of the recompiler's memory code in it. A start
+  with the recompiler leaves a marker (`DATA/ds-recompiler-starting`) that only a game that got going (10 s in) or ended
+  normally takes away; found at the next start, that start goes on the build without it, once. Holding L while a DS
+  game starts does the same.
+- **The CPU boost while a DS game runs**: the processor at 1785 MHz (the speed the console itself boosts to while a
+  game loads) and the memory at 1600 MHz (its docked speed), through the clock service (`clkrst`), one short session per
+  change, closed at once; the speeds before are put back when the game ends and when the program leaves. Off with
+  `switch_boost=0` in `DATA/host.ini`.
+- Two stand-in headers answer what libnx's newlib lacks (`switch/include/`): `sys/mman.h` (an anonymous block from the
+  heap; a file mapping refused, so a ROM is read into memory) and `dlfcn.h` (nothing loads: OpenGL's loader, unused),
+  plus `sys/auxv.h` for the DSperate build; `linux/switch_host.c` gives libnx the `sysconf` it lacks.
+- Two copies of one C++ engine in one program need each core's C++ groups (COMDAT) dissolved when its object is made
+  (`ld -r --force-group-allocation`), else the final link keeps one core's copy of an inline function while the other's
+  references point into its own, made local.
+- Memory: a DS game's ROM sits in memory (Platinum / HeartGold 128 MB); started as an applet (~440 MB in all) is the
+  tightest case to watch. The log says which way it was started and how much is in use.
 - **One folder**: `sdmc:/switch/pokedaisy/` holds the `.nro` and `DATA/` (roms, saves, states, host.ini), as the
   Linux build keeps `DATA/` beside itself.
 - **No network**, in this first version: no cover downloads (the Linux host runs `curl`), no web companion. It
@@ -77,8 +94,12 @@ When it ships, `docs/manual/legal.md` gains:
 - Nintendo Switch in the trademark sentence.
 - Under "No games included": "The Nintendo Switch build comes with no Switch firmware, keys or patches, and doesn't
   help you modify a console."
-- DS games run on DSperate's own FreeBIOS and generated firmware unless the player puts their own dumps in the system
+- DS games run on melonDS's built-in replacement BIOS and firmware unless the player puts their own dumps in the system
   folder, as on every other platform: no DS BIOS or firmware is bundled or linked.
+- The services it uses, and only these: the code-memory calls of the DS recompiler (`svcMapProcessCodeMemory`,
+  `svcSetProcessMemoryPermission`, `svcMapProcessMemory`: the program's own memory made executable, as every
+  recompiler on the console does) and the clock service for the DS boost (the console's own boost speeds, put back).
+  No network, keys, system files or accounts; checked on each build with `nm` (step 3).
 
 ## Steps
 
@@ -99,19 +120,23 @@ When it ships, `docs/manual/legal.md` gains:
    `pd_rename_recover` brings it back after a power cut).
 5. [x] CI: `switch` (the devkitA64 image pinned by digest) and `linux-static-core` (the test above), on `ci/*`, a web
    run and `dev` when their files change; never on a tag, never staged into a release.
-6. [x] DS (2026-11-30): the DSperate core linked in too (`POCKET_STATIC_DS`), no recompiler. Linux checks: both core
-   objects keep only their renamed entry points (and the C++ library's), the DS diagnostic cart's green screen reaches
-   the window in two runs, the GB / GBA cases as before. The `.nro` is 19 MB and still links none of libnx's network,
-   key, system-file or account services.
+6. [x] DS (2026-11-30): first DSperate without its recompiler, then the app's melonDS engine with melonDS's ARM64
+   recompiler and its build without one as the fallback (`POCKET_STATIC_DS_FALLBACK`), the start marker, L to choose
+   the fallback, the CPU boost. Linux checks (the same three objects linked into one program): each keeps only its
+   renamed entry points (and the C++ library's), the DS diagnostic cart's screen reaches the window on melonDS with its
+   recompiler (x64's there) in two runs and on the fallback build, the GB / GBA cases as before; the fallback modes of
+   the shared engine (`PK_NDS_INTERP`, `PK_NDS_NOFASTMEM`) pass the same test. The `.nro` is 20 MB.
 7. [ ] A beta for players with their own consoles; the FPS line and memory in applet mode vs a game's (title
-   override) noted here, DS games' speed above all.
-8. [ ] If DS is too slow: DSperate's recompiler on libnx's JIT API (above), needs a console.
+   override) noted here, DS games' speed above all, and whether the recompiler's code memory works on hardware (the log
+   says each step: `[jit] code memory`).
+8. [ ] Fast memory on the Switch (melonDS's two 4 GB views of the DS memory and libnx's exception handler for misses),
+   on a console.
 
 ## What the build needed
 
 - The core: EXPAND's fault guard uses POSIX signals libnx doesn't have, so it's left out (`PK_WIDE_NO_GUARD`, as the
   3DS port does), and mGBA's `vfs-fd.c` is added by hand (mGBA adds it only for Windows and Unix).
 - Not tried on hardware yet. Things to watch in the beta: speed (mGBA, not armGBA: the 3DS port's `PK_WIDE_CACHE` may
-  help EXPAND there), whether the SD card really refuses a rename onto a file (the fallback works either way), the
+  help EXPAND there; DS on melonDS's recompiler without fast memory), whether the SD card really refuses a rename onto a file (the fallback works either way), the
   Joy-Con layout in handheld vs a single Joy-Con, docking while a game runs, sleep, and the Homebrew Menu's loader
   restarting us with a ROM name that has spaces.

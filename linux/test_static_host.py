@@ -3,7 +3,7 @@ docs/plans/switch-port.md), headless on the diagnostic ROMs: test_static_host.py
 No core file is anywhere near it: the GB ROM writes its save marker, the GBA ROM's stripes reach the window (mGBA plays
 .gba there) and a zipped GB ROM plays. With the DS core linked in (POCKET_STATIC_DS) the DS diagnostic cart's green top
 screen reaches the window, in two runs; without it a DS ROM is turned away. Each core object's only
-defined globals are its renamed entry points (pd_gbc_retro_* / pd_ds_retro_*) and the C++ standard library's
+defined globals are its renamed entry points (pd_gbc_retro_* / pd_ds_retro_* / pd_dsi_retro_*) and the C++ standard library's
 instantiations, so its emulator and its copy of 3ds/core never meet the host's or the other core's."""
 from pathlib import Path
 import fnmatch,os,re,shutil,struct,subprocess,sys,tempfile,zipfile,zlib
@@ -36,10 +36,10 @@ with_ds=any(c.name=='pokedaisy_ds_core.o' for c in cores)
 
 nm=os.environ.get('NM','nm')
 for core in cores:
-    prefix='pd_ds_retro_' if core.name=='pokedaisy_ds_core.o' else 'pd_gbc_retro_'
+    prefix={'pokedaisy_ds_core.o':'pd_ds_retro_','pokedaisy_dsi_core.o':'pd_dsi_retro_'}.get(core.name,'pd_gbc_retro_')
     syms=subprocess.run([nm,'-g','--defined-only',str(core)],capture_output=True,text=True,check=True).stdout
     names={line.split()[-1] for line in syms.splitlines() if line.strip()}
-    assert 'pd_gbc_retro_init' in names or 'pd_ds_retro_init' in names,(core,sorted(names)[:10])
+    assert prefix+'init' in names,(core,sorted(names)[:10])
     # The C++ standard library's instantiations stay global on purpose (libretro/core_object_shared.syms).
     shared=[l.strip() for l in (Path(__file__).resolve().parents[1]/'libretro/core_object_shared.syms').read_text().splitlines() if l.strip()]
     own=[n for n in names if not n.startswith(prefix) and not any(fnmatch.fnmatchcase(n,p) for p in shared)]
@@ -68,8 +68,13 @@ with tempfile.TemporaryDirectory(prefix='pd-static-') as d:
     assert (d/'saves/inside.sav').read_bytes()[:1]==b'\x5a','the zipped ROM'
     if with_ds:
         shutil.copy(diag/'diagnostic.nds',d/'roms/diagnostic.nds')
-        for shot in ('ds.png','ds-again.png'):
+        # With the fallback build linked in (pokedaisy_dsi_core.o), a run on it too: POCKET_DS_INTERP picks it there.
+        runs=[('ds.png',{}),('ds-again.png',{})]
+        if any(c.name=='pokedaisy_dsi_core.o' for c in cores):runs.append(('ds-interp.png',{'POCKET_DS_INTERP':'1'}))
+        for shot,extra in runs:
+            env.update(extra)
             log=run(str(d/'roms/diagnostic.nds'),'--frames','90','--shot',str(d/shot))
+            for k in extra:del env[k]
             w,h,bpp,rows=png_pixels(d/shot)
             seen={tuple(rows[y][(w//2)*bpp:(w//2)*bpp+3]) for y in range(h)}
             assert any(r<60 and g>200 and b<60 for r,g,b in seen),(shot,sorted(seen)[:8],log[-600:])

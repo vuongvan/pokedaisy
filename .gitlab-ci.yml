@@ -364,13 +364,12 @@ switch:
   rules: &switch_rules
     - if: $CI_COMMIT_BRANCH =~ /^ci\// || $CI_PIPELINE_SOURCE == "web"
     - if: $CI_COMMIT_BRANCH == "dev"
-      changes: [switch/**/*, linux/**/*, libretro/**/*, 3ds/core/**/*, shared/src/commonMain/cpp/**/*, shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/**/*, third_party/mgba, third_party/zlib, third_party/dsperate-lr, .gitlab-ci.yml]
+      changes: [switch/**/*, linux/**/*, libretro/**/*, windows/ds-core/**/*, 3ds/core/**/*, shared/src/commonMain/cpp/**/*, shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/**/*, third_party/mgba, third_party/zlib, third_party/melonds, third_party/patches/melonds-*, third_party/dsperate-lr, .gitlab-ci.yml]
   needs: []
   timeout: 30m
   script:
     - git config --global --add safe.directory '*'
-    - git submodule update --init --depth 1 third_party/mgba third_party/zlib
-    - git submodule update --init --recursive third_party/dsperate-lr
+    - git submodule update --init --depth 1 third_party/mgba third_party/zlib third_party/melonds third_party/armgba third_party/dsperate-lr
     - cmake -S switch -B build/switch -DCMAKE_TOOLCHAIN_FILE=/opt/devkitpro/cmake/Switch.cmake -DCMAKE_BUILD_TYPE=Release
     - cmake --build build/switch -j4
   artifacts:
@@ -385,10 +384,9 @@ linux-static-core:
   timeout: 30m
   script:
     - *apt_base
-    - apt-get install -y -qq --no-install-recommends libsdl2-dev >/dev/null
-    - git submodule update --init --depth 1 third_party/mgba third_party/zlib
-    - git submodule update --init --recursive third_party/dsperate-lr
-    - cmake -S linux -B build/linux-static -DCMAKE_BUILD_TYPE=Release -DPOCKET_STATIC_CORES=ON -DPOCKET_STATIC_DS=ON
+    - apt-get install -y -qq --no-install-recommends libsdl2-dev zlib1g-dev >/dev/null
+    - git submodule update --init --depth 1 third_party/mgba third_party/zlib third_party/melonds third_party/armgba third_party/dsperate-lr
+    - cmake -S linux -B build/linux-static -DCMAKE_BUILD_TYPE=Release -DPOCKET_STATIC_CORES=ON -DPOCKET_STATIC_DS=ON -DPOCKET_STATIC_DS_FALLBACK=ON
     - cmake --build build/linux-static -j4
     - ctest --test-dir build/linux-static -R "diagnostic|static-host" --output-on-failure
 

@@ -292,9 +292,14 @@ bool pk_ndsm_init(const char* romPath, const char* savePath, int sampleRate)
     // the handler before it (crash reporting's, set up at app start; pk_wide.c's guard). Off where melonDS can't
     // (IsFastMemSupported: page sizes other than 4 / 16 KB), or by us running translated (pk_nds_abi_translated); 32-bit
     // ARM has no JIT at all.
+    // A host may ask for less (no host but the Switch's does): PK_NDS_INTERP = the interpreter, PK_NDS_NOFASTMEM = the
+    // JIT without fast memory. The Switch's host sets them for a start after one that didn't get going (switch_host.c).
     const bool translated = pk_nds_abi_translated();
     if (translated) LOGI("translated ABI (an x86 device): the JIT without fast memory");
-    args.JIT = JITArgs {32, true, true, !translated};
+    if (getenv("PK_NDS_INTERP"))
+        args.JIT = std::nullopt;
+    else
+        args.JIT = JITArgs {32, true, true, !translated && getenv("PK_NDS_NOFASTMEM") == nullptr};
 #else
     args.JIT = std::nullopt;
 #endif

@@ -26,7 +26,9 @@
 #endif
 #include <SDL.h>
 #include <dirent.h>
-#ifdef _WIN32
+#if defined(POCKET_STATIC_CORES)
+#include "static_dl.h" // the core is linked in (the Switch's .nro): no dynamic loader
+#elif defined(_WIN32)
 #include "win32_dl.h"
 #else
 #include <dlfcn.h>
@@ -44,12 +46,15 @@
 #include <time.h>
 #include <unistd.h>
 #include "pd_fs.h"
+#ifdef PD_SWITCH
+#include "switch_host.h" // the Switch build's few calls into libnx (docs/plans/switch-port.md)
+#endif
 
 /* Pixel art stays pixel art: every texture scales nearest. SDL_SetTextureScaleMode came in SDL 2.0.12 and older firmware
    SDL lacks it (ArkOS's: a game start died on the missing symbol), so it's looked up at run time. Without it the texture keeps
    what SDL_HINT_RENDER_SCALE_QUALITY said when it was made, which is nearest ("0") everywhere but the library's covers. */
 static void texture_nearest(SDL_Texture *t) {
-#ifdef _WIN32
+#if defined(_WIN32) || defined(POCKET_STATIC_CORES)
   SDL_SetTextureScaleMode(t, SDL_ScaleModeNearest); // the SDL2 shipped beside the Windows build
 #else
   static int (*setScaleMode)(SDL_Texture *, int);
@@ -102,6 +107,9 @@ static bool open_url(const char *url) {
 #include <windows.h>
 #define PD_CORE_EXT ".dll"
 #define PD_HOST_NAME "PokeDaisy"
+#elif defined(PD_SWITCH)
+#define PD_CORE_EXT ".so" // the name static_cores.c knows the linked core by
+#define PD_HOST_NAME "PokeDaisy"
 #else
 #define PD_CORE_EXT ".so"
 #define PD_HOST_NAME "PokeDaisy Linux"
@@ -109,7 +117,7 @@ static bool open_url(const char *url) {
 
 // The window's size without POCKET_FULLSCREEN / POCKET_WINDOW. Windows / Xbox opens at 16:9 so EXPAND has room to widen
 // and a DS game can use its side-by-side layout (it needs at least 3:2); the 4:3 size is the Linux handhelds' screen.
-#ifdef _WIN32
+#if defined(_WIN32) || defined(PD_SWITCH) // the Switch's own screen in handheld mode; docked, the display's mode
 #define W 1280
 #define H 720
 #else
@@ -1007,6 +1015,11 @@ static struct {
   .volume = 100,
   .resume = true,
   .tips = true,
+#ifdef PD_SWITCH
+  // devkitPro's SDL maps the Joy-Con by position: SDL's A is the bottom button, which the Switch labels B. Swapped, the
+  // button printed A is the game's A (the setting still turns it back).
+  .swapAB = true,
+#endif
 };
 static char hostIni[PATH_MAX];
 static void host_save(void);
@@ -4079,6 +4092,12 @@ static bool core_beside(const char *name) {
 }
 static const char *core_for(const char *path) {
   const char *ext = strrchr(path, '.');
+#ifdef POCKET_STATIC_CORES
+  // Only the mGBA core is linked in (static_cores.c): it plays .gba too, and nothing else is offered.
+  if (ext && (!strcasecmp(ext, ".gba") || !strcasecmp(ext, ".gb") || !strcasecmp(ext, ".gbc")))
+    return "pokedaisy_gbc_libretro" PD_CORE_EXT;
+  return NULL;
+#endif
   if (ext && (!strcasecmp(ext, ".gba") || !strcasecmp(ext, ".gba2")))
     return "pokedaisy_gba_libretro" PD_CORE_EXT;
   if (ext && (!strcasecmp(ext, ".gb") || !strcasecmp(ext, ".gbc")))
@@ -4742,7 +4761,11 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
     const int *menuBase = frontRowsCore ? MENU_SHORT : MENU_FULL;
     const int menuBaseN = frontRowsCore ? (int)(sizeof MENU_SHORT / sizeof *MENU_SHORT) : (int)(sizeof MENU_FULL / sizeof *MENU_FULL);
     for (int i = 0; i < menuBaseN; i++)
-      if ((menuBase[i] != M_DOLPHIN || coreIsDolphin) && (menuBase[i] != M_DSCORE || dsChoice))
+      if ((menuBase[i] != M_DOLPHIN || coreIsDolphin) && (menuBase[i] != M_DSCORE || dsChoice)
+#ifdef PD_SWITCH // offline, and always the whole screen (docs/plans/switch-port.md)
+          && menuBase[i] != M_WEB && menuBase[i] != M_FULLSCREEN
+#endif
+      )
         menuMap[menuCount++] = menuBase[i];
     for (int i = 0; i < menuCount; i++)
       rowPtrs[i] = rows[menuMap[i]];
@@ -5614,6 +5637,11 @@ static int libRows[HR_COUNT], libRowCount;
 static int lib_rows_build(void) {
   libRowCount = 0;
   for (int r = HR_LCD; r <= HR_CONTROLLER; r++)
+#ifdef PD_SWITCH
+    if (r == HR_WEB) // the Switch build stays offline
+      continue;
+    else
+#endif
     if (r != HR_SHARED || sharedFound)
       libRows[libRowCount++] = r;
   if (windowedHost)
@@ -6303,6 +6331,10 @@ static void exe_dir(const char *argv0) {
   snprintf(exeDir, sizeof exeDir, "%s", p);
   (void)argv0;
   return; // the folder itself: nothing to cut off
+#elif defined(PD_SWITCH)
+  // The Homebrew Menu passes the .nro's own path ("sdmc:/switch/pokedaisy/pokedaisy.nro"); without it, the folder the
+  // install page names.
+  long n = pd_switch_self(argv0, p, sizeof p);
 #elif defined(_WIN32)
   long n = pd_exe_path(p, sizeof p); // GetModuleFileNameA: Windows has no /proc/self/exe
 #else
@@ -6350,9 +6382,13 @@ int main(int argc, char **argv) {
 #endif
   const char *rom = NULL, *shot = NULL;
   int frames = 0;
+  bool romFromList = false; // --from-list: the game list started this game (the Switch's fresh start per game)
+  bool dataGiven = false;
   for (int i = 1; i < argc; i++) {
     if (!strcmp(argv[i], "--data") && i + 1 < argc)
-      root = argv[++i];
+      root = argv[++i], dataGiven = true;
+    else if (!strcmp(argv[i], "--from-list"))
+      romFromList = true;
     else if (!strcmp(argv[i], "--save") && i + 1 < argc)
       saveFile = argv[++i];
     else if (!strcmp(argv[i], "--frames") && i + 1 < argc)
@@ -6363,6 +6399,21 @@ int main(int argc, char **argv) {
       rom = argv[i];
   }
   exe_dir(argv[0]);
+#ifdef PD_SWITCH
+  /* DATA beside the .nro, as the Linux build keeps it beside itself, and stderr (where the host says what it does) into
+   * DATA/host.log: the console shows no terminal. */
+  static char switchRoot[PATH_MAX + 8], switchLog[PATH_MAX + 16];
+  if (!dataGiven) {
+    snprintf(switchRoot, sizeof switchRoot, "%s/DATA", exeDir);
+    root = switchRoot;
+  }
+  pd_mkdir(root);
+  snprintf(switchLog, sizeof switchLog, "%s/host.log", root);
+  freopen(switchLog, "w", stderr);
+  pd_switch_init();
+#else
+  (void)dataGiven;
+#endif
   signal(SIGINT, stop);
   signal(SIGTERM, stop);
 #ifdef SIGHUP // a closed terminal or session: the save goes to the card like a quit (no SIGHUP on Windows)
@@ -6374,6 +6425,9 @@ int main(int argc, char **argv) {
   faceLabels = getenv("POCKET_FACE_LABELS") && !strcmp(getenv("POCKET_FACE_LABELS"), "1");
   ctl_defaults(); // the CONTROLLER page's defaults, before host.ini's own
   host_load();
+#ifdef PD_SWITCH
+  hostSet.web = false; // never on the Switch: it stays offline (docs/plans/switch-port.md)
+#endif
   set_paths();
   pd_mkdir(romsDir);
   pd_mkdir(savesDir);
@@ -6440,6 +6494,9 @@ int main(int argc, char **argv) {
                  (!strcmp(driver, "windows") || !strcmp(driver, "x11") || !strcmp(driver, "wayland") ||
                   !strcmp(driver, "cocoa"));
   bool fullscreen = hostSet.fullscreen || getenv("POCKET_FULLSCREEN") != NULL || gamescope;
+#ifdef PD_SWITCH
+  fullscreen = true; // the console's whole screen, at whatever mode it has (handheld or docked)
+#endif
   if (fullscreen && SDL_GetCurrentDisplayMode(0, &display))
     fullscreen = false;
   // POCKET_WINDOW=WxH: a window the size of a device's panel, for trying a layout on a desktop.
@@ -6506,9 +6563,13 @@ int main(int argc, char **argv) {
 #ifdef POCKET_CLOUD
   cloud_host_init(root, savesDir, POCKET_VERSION, cloud_backup);
 #endif
-  if (rom)
-    run_game(rom, frames, shot, false);
-  else {
+  if (rom) {
+    run_game(rom, frames, shot, romFromList);
+#ifdef PD_SWITCH
+    if (romFromList && running)
+      pd_switch_relaunch(NULL); // QUIT TO GAME LIST: the list again, in a fresh start
+#endif
+  } else {
     /* DATA/roms, then the folders POCKET_ROM_DIRS names (colon-separated on Linux: the PortMaster launcher passes
      * the firmware's own gba / gb / gbc / nds folders; a Windows drive letter owns the colon, so there a semicolon
      * separates them), by file name. Those hold every other game too, so only their Pokemon games are listed
@@ -6785,6 +6846,14 @@ int main(int argc, char **argv) {
         char picked[PATH_MAX];
         snprintf(picked, sizeof picked, "%s", game);
         appError = 0;
+#ifdef PD_SWITCH
+        // Every game starts in a fresh program, as RetroArch does on the console: the core is linked in, so nothing of
+        // the last game's statics can carry over. The Homebrew Menu's loader starts us again with the game.
+        if (pd_switch_relaunch(picked)) {
+          library_played(picked);
+          break;
+        }
+#endif
         library_pause(true); // no hashing or cover downloads while a game plays
         libraryUp = false;
         run_game(picked, 0, NULL, true); // the last game's result is the exit status
@@ -6833,5 +6902,8 @@ int main(int argc, char **argv) {
   SDL_DestroyRenderer(renderer);
   SDL_DestroyWindow(window);
   SDL_Quit();
+#ifdef PD_SWITCH
+  pd_switch_exit();
+#endif
   return appError;
 }

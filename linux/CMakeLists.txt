@@ -112,6 +112,16 @@ if(POCKET_CLOUD)
   target_link_libraries(pokedaisy-linux PRIVATE pd_json)
   pocket_cloud_keys(pokedaisy-linux)
 endif()
+# POCKET_STATIC_CORES: the mGBA core linked in instead of loaded (.gb / .gbc / .gba), the Switch build's way
+# (docs/plans/switch-port.md), so that path is tested on Linux: linux-host-test runs it like the loading build.
+option(POCKET_STATIC_CORES "Link the mGBA core into the host instead of loading cores" OFF)
+if(POCKET_STATIC_CORES)
+  include(static_cores.cmake)
+  target_sources(pokedaisy-linux PRIVATE static_cores.c)
+  target_compile_definitions(pokedaisy-linux PRIVATE POCKET_STATIC_CORES)
+  target_link_libraries(pokedaisy-linux PRIVATE ${PD_STATIC_CORE_OBJECT})
+  add_dependencies(pokedaisy-linux pd_static_core)
+endif()
 # PC fan games (Pokemon Essentials) on the mkxp-z libretro core, which draws with OpenGL: an offscreen EGL context
 # (hw_gl.c). Off by default while it's a spike (docs/specs/pc-fan-games.md).
 option(POCKET_PC_GAMES "PC fan games on the mkxp-z core (needs EGL)" OFF)
@@ -199,13 +209,22 @@ if(BUILD_TESTING)
   add_test(NAME rom-zip COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test_rom_zip.py $<TARGET_FILE:linux-rom-zip-test>
     ${CMAKE_CROSSCOMPILING_EMULATOR})
   add_test(NAME package-smoke COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test_package.py $<TARGET_FILE:pokedaisy-linux> ${ds_package_args})
-  # No SDL call past 2.0.10 (the old ArkOS's SDL): reads the ELF, so cross builds run it too.
-  add_test(NAME sdl-2010-symbols COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test_sdl_symbols.py $<TARGET_FILE:pokedaisy-linux>)
+  # No SDL call past 2.0.10 (the old ArkOS's SDL): reads the ELF, so cross builds run it too. Not for the static-core
+  # build, which only tests the Switch's path and is never packaged for a handheld (it calls SDL 2.0.12's scale mode).
+  if(NOT POCKET_STATIC_CORES)
+    add_test(NAME sdl-2010-symbols COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test_sdl_symbols.py $<TARGET_FILE:pokedaisy-linux>)
+  endif()
   # The launcher starts the binary itself, which a cross build can't without its emulator's sysroot.
   if(NOT CMAKE_CROSSCOMPILING)
     add_test(NAME portmaster-launcher COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test_portmaster.py $<TARGET_FILE:pokedaisy-linux>)
   endif()
   add_test(NAME diagnostic-roms COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/make_diagnostic.py)
+  if(POCKET_STATIC_CORES AND NOT CMAKE_CROSSCOMPILING)
+    add_test(NAME static-host COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test_static_host.py
+      $<TARGET_FILE:pokedaisy-linux> ${PD_STATIC_CORE_OBJECT} ${CMAKE_CURRENT_BINARY_DIR})
+    set_tests_properties(static-host PROPERTIES FIXTURES_REQUIRED diagnostics TIMEOUT 120
+      ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy;SDL_RENDER_DRIVER=software")
+  endif()
   set_tests_properties(diagnostic-roms PROPERTIES FIXTURES_SETUP diagnostics)
   set(POCKET_TEST_CORES "" CACHE PATH "Folder with the GB, GBA and DS libretro cores for linux-host-test")
   if(POCKET_TEST_CORES AND NOT CMAKE_CROSSCOMPILING)

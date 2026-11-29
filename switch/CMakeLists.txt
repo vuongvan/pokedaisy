@@ -1,0 +1,63 @@
+cmake_minimum_required(VERSION 3.18)
+project(pokedaisy_switch C)
+# PokeDaisy for a Nintendo Switch that runs homebrew: pokedaisy.nro, opened from the Homebrew Menu. Not released
+# (docs/plans/switch-port.md, whose legal rules hold for everything here: a plain homebrew program, never a key,
+# firmware file, decryption, .nsp or network call). It is the Linux host (linux/main.c, the same SDL2 libretro
+# frontend) with the mGBA core linked in (linux/static_cores.cmake: the .nro has no dynamic loader), playing .gb,
+# .gbc and .gba. Built with devkitPro's devkitA64 + libnx and its SDL2 (the switch-sdl2 package), from the repo root:
+#   docker run --rm -v "$PWD":/src -w /src devkitpro/devkita64:20260219 sh -c \
+#     'cmake -S switch -B build/switch -DCMAKE_TOOLCHAIN_FILE=/opt/devkitpro/cmake/Switch.cmake -DCMAKE_BUILD_TYPE=Release &&
+#      cmake --build build/switch -j8'
+# -> build/switch/pokedaisy.nro. Its tests are the Linux build of the same (linux/CMakeLists.txt's POCKET_STATIC_CORES):
+# never a Switch emulator, which would want the console's keys.
+set(CMAKE_C_STANDARD 11)
+set(CMAKE_C_STANDARD_REQUIRED ON)
+if(NOT CMAKE_BUILD_TYPE)
+  set(CMAKE_BUILD_TYPE Release)
+endif()
+if(NOT NINTENDO_SWITCH)
+  message(FATAL_ERROR "Build with devkitPro's Switch toolchain: -DCMAKE_TOOLCHAIN_FILE=/opt/devkitpro/cmake/Switch.cmake")
+endif()
+
+find_package(PkgConfig REQUIRED)
+pkg_check_modules(SDL2 REQUIRED IMPORTED_TARGET sdl2)
+
+# The core, as one object whose only globals are retro_* (built with this toolchain by its own CMake project).
+include(../linux/static_cores.cmake)
+
+file(GLOB PD_CORE CONFIGURE_DEPENDS ../3ds/core/*.c)
+add_library(pd_puff STATIC ../third_party/zlib/contrib/puff/puff.c)
+target_include_directories(pd_puff PUBLIC ../third_party/zlib/contrib/puff)
+# Zipped ROMs: zlib's inflate (linux/rom_zip.c).
+add_library(pd_inflate STATIC ../third_party/zlib/adler32.c ../third_party/zlib/crc32.c ../third_party/zlib/inffast.c
+  ../third_party/zlib/inflate.c ../third_party/zlib/inftrees.c ../third_party/zlib/zutil.c)
+set(PD_ZLIB_GEN ${CMAKE_CURRENT_BINARY_DIR}/zlib)
+file(MAKE_DIRECTORY ${PD_ZLIB_GEN})
+set(PD_ZCONF ${CMAKE_CURRENT_SOURCE_DIR}/../third_party/zlib/zconf.h)
+if(NOT EXISTS ${PD_ZCONF})
+  set(PD_ZCONF ${PD_ZCONF}.included)
+endif()
+configure_file(${PD_ZCONF} ${PD_ZLIB_GEN}/zconf.h COPYONLY)
+target_include_directories(pd_inflate PUBLIC ${PD_ZLIB_GEN} ../third_party/zlib)
+
+# SETTINGS > VERSION and the Homebrew Menu's version: the app's versionName.
+file(STRINGS ${CMAKE_CURRENT_SOURCE_DIR}/../app/build.gradle.kts POCKET_VERSION_LINE REGEX "versionName = ")
+string(REGEX MATCH "\"[^\"]+\"" POCKET_VERSION "${POCKET_VERSION_LINE}")
+string(REPLACE "\"" "" PD_VERSION_TEXT "${POCKET_VERSION}")
+
+# No web.c: the web companion is a server, and this build opens no socket (web_off.c answers "off").
+add_executable(pokedaisy ../linux/main.c ../linux/library.c ../linux/cover_png.c ../linux/rom_zip.c
+  ../linux/shared_save.c ../linux/web_off.c ../linux/static_cores.c ../linux/switch_host.c ../3ds/desktop/pd_png.c
+  ${PD_CORE})
+target_include_directories(pokedaisy PRIVATE ../3ds/core ../linux ../third_party/mgba/src/platform/libretro)
+target_compile_definitions(pokedaisy PRIVATE PD_SWITCH POCKET_STATIC_CORES _GNU_SOURCE)
+if(POCKET_VERSION)
+  target_compile_definitions(pokedaisy PRIVATE POCKET_VERSION=${POCKET_VERSION})
+endif()
+target_compile_options(pokedaisy PRIVATE -Wall -Wextra)
+target_link_libraries(pokedaisy PRIVATE ${PD_STATIC_CORE_OBJECT} pd_puff pd_inflate PkgConfig::SDL2 m)
+add_dependencies(pokedaisy pd_static_core)
+
+# The Homebrew Menu's entry: our name, our icon (switch/make_icon.py), the version. Nothing of Nintendo's.
+nx_generate_nacp(pokedaisy.nacp NAME "PokeDaisy" AUTHOR "PokeDaisy" VERSION "${PD_VERSION_TEXT}")
+nx_create_nro(pokedaisy NACP pokedaisy.nacp ICON ${CMAKE_CURRENT_SOURCE_DIR}/icon.jpg)

@@ -1,0 +1,61 @@
+"""pokedaisy-linux built with POCKET_STATIC_CORES (the mGBA core linked in, the Switch build's way:
+docs/plans/switch-port.md), headless on the diagnostic ROMs: test_static_host.py BINARY CORE_OBJECT DIAGNOSTICS_DIR.
+No core file is anywhere near it: the GB ROM writes its save marker, the GBA ROM's stripes reach the window (mGBA plays
+.gba there), a zipped GB ROM plays, and a DS ROM is turned away. The core object's only defined globals are retro_*, so
+its mGBA and its copy of 3ds/core never meet the host's."""
+from pathlib import Path
+import os,re,shutil,struct,subprocess,sys,tempfile,zipfile,zlib
+
+def png_pixels(path):
+    data=path.read_bytes();assert data[:8]==b'\x89PNG\r\n\x1a\n',path
+    pos,idat=8,b''
+    while pos<len(data):
+        n,kind=struct.unpack('>I4s',data[pos:pos+8]);body=data[pos+8:pos+8+n];pos+=12+n
+        if kind==b'IHDR':w,h,depth,color=struct.unpack('>IIBB',body[:10])
+        if kind==b'IDAT':idat+=body
+    assert depth==8 and color in (2,6),(depth,color)
+    bpp=3 if color==2 else 4;raw=zlib.decompress(idat);stride=w*bpp;rows=[];prev=bytearray(stride)
+    for y in range(h):
+        f=raw[y*(stride+1)];line=bytearray(raw[y*(stride+1)+1:(y+1)*(stride+1)])
+        for i in range(stride):
+            a=line[i-bpp] if i>=bpp else 0;b=prev[i];c=prev[i-bpp] if i>=bpp else 0
+            if f==1:line[i]=(line[i]+a)&255
+            elif f==2:line[i]=(line[i]+b)&255
+            elif f==3:line[i]=(line[i]+(a+b)//2)&255
+            elif f==4:
+                p=a+b-c;pa,pb,pc=abs(p-a),abs(p-b),abs(p-c)
+                line[i]=(line[i]+(a if pa<=pb and pa<=pc else b if pb<=pc else c))&255
+        rows.append(bytes(line));prev=line
+    return w,h,bpp,rows
+
+binary,core,diag=(Path(a).resolve() for a in sys.argv[1:4])
+
+nm=os.environ.get('NM','nm')
+syms=subprocess.run([nm,'-g','--defined-only',str(core)],capture_output=True,text=True,check=True).stdout
+names={line.split()[-1] for line in syms.splitlines() if line.strip()}
+assert names and all(n.startswith('retro_') for n in names),sorted(n for n in names if not n.startswith('retro_'))[:20]
+
+with tempfile.TemporaryDirectory(prefix='pd-static-') as d:
+    d=Path(d);(d/'roms').mkdir();(d/'no-cores').mkdir()
+    env=dict(os.environ,POCKET_CORE_DIR=str(d/'no-cores'),SDL_AUDIODRIVER='dummy')
+    env.setdefault('SDL_VIDEODRIVER','dummy');env.setdefault('SDL_RENDER_DRIVER','software')
+    def run(*args,ok=True):
+        r=subprocess.run([str(binary),'--data',str(d),*args],env=env,capture_output=True,text=True,timeout=60)
+        assert (r.returncode==0)==ok,(args,r.returncode,r.stderr[-2000:])
+        return r.stderr
+    for rom in ('diagnostic.gb','diagnostic.gba'):shutil.copy(diag/rom,d/'roms'/rom)
+    (d/'roms/diagnostic.nds').write_bytes(b'\0'*0x200) # turned away by its name: no DS core is linked in
+    run(str(d/'roms/diagnostic.gb'),'--frames','120','--shot',str(d/'gb.png'))
+    assert (d/'saves/diagnostic.gb.sav').read_bytes()[:1]==b'\x5a','the GB save marker'
+    w,h,bpp,rows=png_pixels(d/'gb.png');assert len(set(rows))>1,'the GB frame is one colour'
+    log=run(str(d/'roms/diagnostic.gba'),'--frames','120','--shot',str(d/'gba.png'))
+    w,h,bpp,rows=png_pixels(d/'gba.png')
+    row=rows[h//2];seen={tuple(row[i:i+3]) for i in range(0,w*bpp,bpp)}
+    assert any(r>120 and g>120 and b>120 for r,g,b in seen) and any(r>120 and g>120 and b<60 for r,g,b in seen),(seen,log[-500:])
+    packed=d/'roms'/'Packed.zip'
+    with zipfile.ZipFile(packed,'w',zipfile.ZIP_DEFLATED) as z:z.write(diag/'diagnostic.gb','inside.gb')
+    run(str(packed),'--frames','120')
+    assert (d/'saves/inside.sav').read_bytes()[:1]==b'\x5a','the zipped ROM'
+    log=run(str(d/'roms/diagnostic.nds'),'--frames','30',ok=False)
+    assert re.search('Unsupported ROM',log),log[-500:]
+print('static host: ok')

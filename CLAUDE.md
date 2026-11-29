@@ -337,6 +337,18 @@ game's Town Map (`PcTownMap`'s tile size and origin); the mailbox is read 4 time
 once: older engines (`PokeDaisyClassic`) read X as up while Escape is down (`hook_pad_cancel`; Insurgence's menu never opened from a pad).
 Texts in `TrPcGames.kt`; manual draft `docs/manual-drafts/pc-games.md` (back in drafts 2026-12-01: into `docs/manual/` with the HUD / library / EXPAND lines again when the flag goes; NEW tag `PC_GAMES` on the TOOLS cards). EXPAND (`ASPECT` on it, set as the game starts) is the preload `linux/pc_games/pokedaisy_wide.rb`: inert as shipped (`ASPECT = nil`, the Linux host builds every preload in), written with the screen's aspect by `PcGames.installPreloads(wideAspect)`; it widens the game's screen while `Graphics.width` stays the game's, moves everything right by the margin and opens only the map's viewports (docs/specs/pc-fan-games.md's EXPAND). A resume state made at another width isn't loaded. The pad reaches the core as a PC keyboard: the app sends START as B's keys (the game's menu) and SELECT as Alt (the speed-up; `pcGameMask`, the companion preload's `hook_speedup` for Infinite Fusion's AUX1); the companion's SETTINGS is `PcGameActivity.pcSettings` (`shownRows`: the rows that work in a PC game).
 
+## Switch homebrew (`switch/`, not released; docs/plans/switch-port.md)
+
+`pokedaisy.nro` (2026-11-30, the user's call: careful): the Linux host built with devkitA64 + libnx, the mGBA core
+(`libretro/`) linked in as one object exporting only `retro_*` (`linux/static_dl.h` stands in for `dlfcn.h`;
+`POCKET_STATIC_CORES` builds the same on Linux, which is how it's tested), `.gb` / `.gbc` / `.gba` only, one folder
+`sdmc:/switch/pokedaisy/`, no network. **Its legal rules (the plan's list) are firm**: never Nintendo's keys, firmware,
+system files or any decryption; `.nro` only, never an `.nsp` / forwarder; never a modding guide, link or exploit name
+anywhere (site, manual, posts); players warned about bans and the user agreement; **no Switch emulator for testing or
+CI** (they need `prod.keys`): headless Linux, then players' own consoles; our own name and icon, no Nintendo branding.
+Nothing public about it (manual page is a draft, `docs/manual-drafts/switch.md`; `legal.md`'s lines wait) until the
+user says it ships.
+
 ## Testing: quick by default, full runs only with the user's OK
 
 The user runs several agents at once and runs the full suites about once a day, so (the user's rule, 2026-11-01):

@@ -36,6 +36,9 @@ anything of the console's own, and it doesn't go online. It doesn't play Switch 
    you dumped from your own cartridges.
 4. Put the card back, open the Homebrew Menu and start PokeDaisy.
 
+Opened from the Homebrew Menu over a game, PokeDaisy gets all the memory it can have. Opened another way it gets less,
+and a DS game may not start: PokeDaisy says so once, the first time.
+
 ## Saves and states
 
 Your saves are in `switch/pokedaisy/DATA/saves/`, named after the game, and your save states in
@@ -57,11 +60,13 @@ While a DS game runs, the console runs at its boost speed, the one it uses itsel
 when the game ends. It makes DS games smoother and uses more battery. To turn it off, put `switch_boost=0` on a line
 of its own in `switch/pokedaisy/DATA/host.ini`.
 
+Games' clocks (day and night, berries) follow the console's own date, time and time zone.
+
 ## Controls
 
 The Joy-Con and the Pro Controller work as the game's buttons, with the companion and the menus on the same keys as the
 Linux version (see [Linux: controls](linux-install.md)). Press `+` and `-` together for PokeDaisy's own menu. The
-HOME button leaves to the console's menu as in every program.
+HOME button leaves to the console's menu as in every program. The game list's SEARCH opens the console's own keyboard.
 
 ## What it doesn't do yet
 

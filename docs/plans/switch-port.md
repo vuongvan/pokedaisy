@@ -126,10 +126,17 @@ When it ships, `docs/manual/legal.md` gains:
    renamed entry points (and the C++ library's), the DS diagnostic cart's screen reaches the window on melonDS with its
    recompiler (x64's there) in two runs and on the fallback build, the GB / GBA cases as before; the fallback modes of
    the shared engine (`PK_NDS_INTERP`, `PK_NDS_NOFASTMEM`) pass the same test. The `.nro` is 20 MB.
-7. [ ] A beta for players with their own consoles; the FPS line and memory in applet mode vs a game's (title
+7. [x] Console fixes before a beta (2026-11-30): the games' clocks in the console's time zone (newlib's `localtime()`
+   gives UTC there: `switch_host.c` sets `TZ` from the time service's rule at each start), the touch screen read from
+   SDL's finger events (devkitPro's SDL makes no mouse events of them), SEARCH typed on the console's own keyboard
+   (`swkbd`; SDL's text input is known to bring the console down), the boost put back every 10 s when the system has
+   changed the clocks (docking does), a one-time notice on the screen when started as an applet (less memory), the
+   closing down watched once the save is on the card (5 s, then the program ends by itself: the sound's close has been
+   known to never return), and a game's `host.log` kept as `host-previous.log` across the game list's restart.
+8. [ ] A beta for players with their own consoles; the FPS line and memory in applet mode vs a game's (title
    override) noted here, DS games' speed above all, and whether the recompiler's code memory works on hardware (the log
    says each step: `[jit] code memory`).
-8. [ ] Fast memory on the Switch (melonDS's two 4 GB views of the DS memory and libnx's exception handler for misses),
+9. [ ] Fast memory on the Switch (melonDS's two 4 GB views of the DS memory and libnx's exception handler for misses),
    on a console.
 
 ## What the build needed
@@ -139,4 +146,5 @@ When it ships, `docs/manual/legal.md` gains:
 - Not tried on hardware yet. Things to watch in the beta: speed (mGBA, not armGBA: the 3DS port's `PK_WIDE_CACHE` may
   help EXPAND there; DS on melonDS's recompiler without fast memory), whether the SD card really refuses a rename onto a file (the fallback works either way), the
   Joy-Con layout in handheld vs a single Joy-Con, docking while a game runs, sleep, and the Homebrew Menu's loader
-  restarting us with a ROM name that has spaces.
+  restarting us with a ROM name that has spaces, the touch screen's taps (finger events), the clock's hour against the
+  console's, SEARCH's keyboard in applet mode.

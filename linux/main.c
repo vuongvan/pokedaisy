@@ -836,6 +836,31 @@ static void events(void) {
       mouseWindowX = e.motion.x, mouseWindowY = e.motion.y;
       pointer_at(e.motion.x, e.motion.y);
     }
+#ifdef PD_SWITCH
+    /* The touch screen (handheld): devkitPro's SDL sends finger events and makes no mouse events of them, so the first
+     * finger down is the mouse's left button here, at its place on the screen (0..1 each way). */
+    if (e.type == SDL_FINGERDOWN || e.type == SDL_FINGERUP || e.type == SDL_FINGERMOTION) {
+      static SDL_FingerID finger;
+      static bool fingerDown;
+      int ww = 0, wh = 0;
+      SDL_GetWindowSize(window, &ww, &wh);
+      const int fx = (int)(e.tfinger.x * ww), fy = (int)(e.tfinger.y * wh);
+      if (e.type == SDL_FINGERDOWN && !fingerDown) {
+        fingerDown = true;
+        finger = e.tfinger.fingerId;
+        mouseWindowX = fx, mouseWindowY = fy;
+        pointer_at(fx, fy);
+        pointerHeld = true;
+        pointerPulse = 1;
+        libraryClick = true;
+      } else if (fingerDown && e.tfinger.fingerId == finger) {
+        mouseWindowX = fx, mouseWindowY = fy;
+        pointer_at(fx, fy);
+        if (e.type == SDL_FINGERUP)
+          fingerDown = pointerHeld = false;
+      }
+    }
+#endif
     if (e.type == SDL_MOUSEWHEEL) {
       int steps = e.wheel.direction == SDL_MOUSEWHEEL_FLIPPED ? -e.wheel.y : e.wheel.y;
       wheelSteps += steps;
@@ -4491,6 +4516,7 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
   web_set_game(dsGame);
   const bool dsMelonCore = !strcmp(coreName, DS_CORE_MELON);
 #ifdef PD_SWITCH
+  fprintf(stderr, "game: %s\n", strrchr(path, '/') ? strrchr(path, '/') + 1 : path); // (pd_switch_log keeps a game's log as host-previous.log)
   if (dsGame && hostSet.switchBoost)
     pd_switch_boost(true);
 #endif
@@ -5593,6 +5619,8 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
 #ifdef PD_SWITCH
     if (dsGame && frames == 600)
       pd_switch_ds_running(); // 10 s in: the core got going
+    if (dsGame && frames % 600 == 0)
+      pd_switch_boost_check(); // docking sets the clocks again
 #endif
 #ifdef POCKET_PC_GAMES
     if (pcGame)
@@ -5628,6 +5656,7 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
   cloud_host_after(); // the save as the game left it goes up, in the background
 #endif
 #ifdef PD_SWITCH
+  pd_switch_exit_watch(true); // the save is on the card: the core's closing down is watched
   if (dsGame) {
     pd_switch_ds_running(); // ended normally
     pd_switch_boost(false);
@@ -5655,6 +5684,9 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
     SDL_ClearQueuedAudio(audio);
   muted = false;
   held = pressed = 0;
+#ifdef PD_SWITCH
+  pd_switch_exit_watch(false);
+#endif
 }
 
 // By the file name, whichever folder it is in.
@@ -6440,16 +6472,16 @@ int main(int argc, char **argv) {
   exe_dir(argv[0]);
 #ifdef PD_SWITCH
   /* DATA beside the .nro, as the Linux build keeps it beside itself, and stderr (where the host says what it does) into
-   * DATA/host.log: the console shows no terminal. */
-  static char switchRoot[PATH_MAX + 8], switchLog[PATH_MAX + 16];
+   * DATA/host.log (a game's last one kept as host-previous.log): the console shows no terminal. */
+  static char switchRoot[PATH_MAX + 8];
   if (!dataGiven) {
     snprintf(switchRoot, sizeof switchRoot, "%s/DATA", exeDir);
     root = switchRoot;
   }
   pd_mkdir(root);
-  snprintf(switchLog, sizeof switchLog, "%s/host.log", root);
-  freopen(switchLog, "w", stderr);
-  pd_switch_init();
+  pd_switch_log(root);
+  if (!pd_switch_init(root))
+    return 0; // the player left at the album's notice
 #else
   (void)dataGiven;
 #endif
@@ -6494,6 +6526,10 @@ int main(int argc, char **argv) {
   // A window manager can give another window the focus over the game (plorpOS's in-game menu on the GKD): the
   // controller has to keep reaching the host then.
   SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");
+#ifdef PD_SWITCH
+  // The touch screen is read from its finger events (events()): no mouse events made from them as well.
+  SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");
+#endif
 #ifdef PD_UWP
   // Xbox reports the controller's B button as a system Back request. SDL only marks it handled when this hint is set;
   // otherwise the shell closes the app to the dashboard. The controller event still reaches the game separately.
@@ -6619,6 +6655,27 @@ int main(int argc, char **argv) {
     bool ctlPage = false; // the CONTROLLER page over it
     const char *typeAt = getenv("POCKET_TEXT"); // "TICK:text": typed into an open SEARCH field at that tick, for tests
     while (running && !library_quit()) {
+#ifdef PD_SWITCH
+      // SEARCH and CHEATS' form on the console's own keyboard (SDL's text input has brought the console down). SEARCH:
+      // what's typed replaces the search, closing it without text leaves the search as it was. The form: a field at a
+      // time, while its own page takes the buttons (A types the picked field).
+      const char *fieldText = NULL;
+      const int cheatField = library_cheat_typing(&fieldText);
+      if (cheatField >= 0) {
+        char typed[2048];
+        library_cheat_typed(pd_switch_keyboard(pd_tr(cheatField == 0 ? "NAME" : "CODE"), fieldText, typed, sizeof typed)
+                                ? typed
+                                : NULL);
+        held = pressed = 0;
+      } else if (library_searching() && !library_cheat_form()) {
+        char typed[64];
+        if (pd_switch_keyboard(pd_tr("SEARCH"), library_query(), typed, sizeof typed))
+          library_search_set(typed);
+        else
+          library_search_key(LIB_SEARCH_DONE);
+        held = pressed = 0;
+      }
+#else
       // SEARCH and CHEATS' form (library_searching) and the RetroAchievements sign-in (library_ra_prompt) take text.
       if ((library_searching() || library_ra_prompt()) != libraryText) {
         libraryText = library_searching() || library_ra_prompt();
@@ -6627,6 +6684,7 @@ int main(int argc, char **argv) {
         else
           SDL_StopTextInput();
       }
+#endif
       if (typeAt) {
         unsigned at = 0;
         const char *colon = strchr(typeAt, ':');
@@ -6917,6 +6975,9 @@ int main(int argc, char **argv) {
     library_close();
     library_textures_free();
   }
+#ifdef PD_SWITCH
+  pd_switch_exit_watch(true); // every save is on the card: from here the closing down is watched
+#endif
   if (js)
     SDL_JoystickClose(js);
   if (controller)

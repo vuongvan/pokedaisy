@@ -3356,6 +3356,12 @@ static int cheatCount, cheatCursor, cheatScroll;
 static bool cheatFormEdit;
 static char cheatFormName[CHEAT_NAME], cheatFormCode[CHEAT_CODE], cheatPath[PATH_MAX];
 static int cheatFormField;
+#ifdef PD_SWITCH
+/* The console types each field on its own keyboard (SDL's text input has brought it down): the field to type next (0
+ * the name, 1 the code, -1 none), and whether the code follows the name (an ADD / EDIT just opened). */
+static int cheatFormType = -1;
+static bool cheatFormBoth;
+#endif
 static void cheatsFormCancel(void);
 
 static uint32_t rom_crc_file(const char *path) {
@@ -3482,7 +3488,12 @@ static void cheats_begin_add(void) {
   cheatFormEdit = false;
   cheatFormField = 0;
   cheatFormName[0] = cheatFormCode[0] = 0;
+#ifdef PD_SWITCH
+  cheatFormType = 0;
+  cheatFormBoth = true;
+#else
   SDL_StartTextInput();
+#endif
 }
 
 static void cheats_begin_edit(void) {
@@ -3493,7 +3504,12 @@ static void cheats_begin_edit(void) {
   cheatFormField = 0;
   snprintf(cheatFormName, sizeof cheatFormName, "%s", cheats[cheatCursor].name);
   snprintf(cheatFormCode, sizeof cheatFormCode, "%s", cheats[cheatCursor].code);
+#ifdef PD_SWITCH
+  cheatFormType = 0;
+  cheatFormBoth = true;
+#else
   SDL_StartTextInput();
+#endif
 }
 
 static void cheats_form_done(void) {
@@ -3518,7 +3534,11 @@ static void cheats_form_done(void) {
 
 static void cheatsFormCancel(void) {
   cheatFormOpen = false;
+#ifdef PD_SWITCH
+  cheatFormType = -1;
+#else
   SDL_StopTextInput();
+#endif
 }
 
 static void cheats_remove(void) {
@@ -3794,7 +3814,14 @@ void library_keys(unsigned down) {
   if (cheatFormOpen) {
     if (down & (LIB_LEFT | LIB_RIGHT | LIB_UP | LIB_DOWN))
       cheatFormField ^= 1;
+#ifdef PD_SWITCH
+    if (down & LIB_A) { // the picked field, on the console's keyboard
+      cheatFormType = cheatFormField;
+      cheatFormBoth = false;
+    } else if (down & LIB_START)
+#else
     if (down & (LIB_A | LIB_START))
+#endif
       cheats_form_done();
     if (down & (LIB_B | LIB_MENU))
       cheatsFormCancel();
@@ -4863,7 +4890,11 @@ void library_draw_top(struct pd_canvas *c, uint32_t clear) {
     pd_text(c, fx, fy + 48, "CODE", PD_LABEL, PD_LABEL_SHADOW);
     pd_round_rect(c, fx, fy + 64, fw, 20, 3, cheatFormField == 1 ? PD_ROW_SELECTED : PD_LIST_FILL);
     pd_text_fit(c, fx + 5, fy + 68, fw - 10, cheatFormCode[0] ? cheatFormCode : "XXXXXXXX YYYYYYYY", PD_VALUE, PD_VALUE_SHADOW);
+#ifdef PD_SWITCH
+    pd_text(c, fx, y + h - f - 20, "A TYPE   + SAVE   B CANCEL", PD_LABEL, PD_LABEL_SHADOW);
+#else
     pd_text(c, fx, y + h - f - 20, "TAB SWITCH   ENTER SAVE   ESC CANCEL", PD_LABEL, PD_LABEL_SHADOW);
+#endif
   }
   if (menuOpen && selected < shownCount) {
     const struct game *g = &games[shown[selected]];
@@ -4973,6 +5004,33 @@ static void wheel_games(int dir) {
 /* SEARCH's field or CHEATS' ADD / EDIT form takes the keyboard: the host turns text input on. */
 bool library_searching(void) { return searchOpen || cheatFormOpen; }
 
+#ifdef PD_SWITCH
+bool library_cheat_form(void) { return cheatFormOpen; }
+
+int library_cheat_typing(const char **text) {
+  if (!cheatFormOpen || cheatFormType < 0)
+    return -1;
+  cheatFormField = cheatFormType;
+  *text = cheatFormType == 0 ? cheatFormName : cheatFormCode;
+  return cheatFormType;
+}
+
+void library_cheat_typed(const char *utf8) {
+  if (!cheatFormOpen || cheatFormType < 0)
+    return;
+  if (utf8) {
+    char *dst = cheatFormType == 0 ? cheatFormName : cheatFormCode;
+    snprintf(dst, cheatFormType == 0 ? sizeof cheatFormName : sizeof cheatFormCode, "%s", utf8);
+  }
+  if (cheatFormType == 0 && cheatFormBoth) { // the name, then the code
+    cheatFormType = cheatFormField = 1;
+    return;
+  }
+  cheatFormType = -1;
+  cheatFormBoth = false;
+}
+#endif
+
 void library_text(const char *utf8) {
   if (!utf8)
     return;
@@ -4984,6 +5042,17 @@ void library_text(const char *utf8) {
   if (!searchOpen || n + add >= sizeof query)
     return;
   memcpy(query + n, utf8, add + 1);
+  relist();
+}
+
+const char *library_query(void) { return query; }
+
+void library_search_set(const char *utf8) {
+  if (!searchOpen)
+    return;
+  snprintf(query, sizeof query, "%s", utf8);
+  searchOpen = false;
+  focus = F_GAMES;
   relist();
 }
 

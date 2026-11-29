@@ -1,28 +1,166 @@
 /* switch_host.h on libnx. */
 #include "switch_host.h"
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <switch.h>
+#include <time.h>
 #include <unistd.h>
 
 #define PD_SWITCH_DIR "sdmc:/switch/pokedaisy"
 static char self[512];
 
-void pd_switch_init(void) {
+/* The console's time zone for localtime(): newlib reads TZ, which nothing sets here, so every core's clock (mGBA's RTC,
+ * the DS's) ran on UTC, the hours off by the player's zone (HeartGold's day and night, Emerald's berries). The zone's
+ * offset now, from the time service's rule for the console, as a fixed POSIX TZ: the program starts again for each game,
+ * so a change of summer time is picked up at the next one. */
+static void time_zone(void) {
+  u64 now = 0;
+  TimeCalendarTime cal;
+  TimeCalendarAdditionalInfo info;
+  if (R_FAILED(timeGetCurrentTime(TimeType_Default, &now)) || R_FAILED(timeToCalendarTimeWithMyRule(now, &cal, &info))) {
+    fprintf(stderr, "Switch: the console's time zone couldn't be read, clocks on UTC\n");
+    return;
+  }
+  // POSIX counts the other way: "LOC-3" is three hours east of UTC.
+  s32 off = info.offset;
+  unsigned a = (unsigned)(off < 0 ? -off : off);
+  char tz[48];
+  snprintf(tz, sizeof tz, "LOC%c%u:%02u:%02u", off >= 0 ? '-' : '+', a / 3600, a / 60 % 60, a % 60);
+  setenv("TZ", tz, 1);
+  tzset();
+  fprintf(stderr, "Switch: time zone %.8s (%s), %04u-%02u-%02u %02u:%02u\n", info.timezoneName, tz, cal.year, cal.month,
+          cal.day, cal.hour, cal.minute);
+}
+
+/* Started from the album, the program runs as an applet, with far less memory than one started over a game: said once
+ * on the screen (a marker in DATA afterwards), before SDL takes it. A goes on, + leaves. */
+static bool album_notice(const char *dataDir) {
+  char marker[1024];
+  snprintf(marker, sizeof marker, "%s/album-notice-shown", dataDir);
+  if (!access(marker, F_OK))
+    return true;
+  FILE *f = fopen(marker, "wb");
+  if (f)
+    fclose(f);
+  PadState pad;
+  padConfigureInput(1, HidNpadStyleSet_NpadStandard);
+  padInitializeDefault(&pad);
+  consoleInit(NULL);
+  printf("\n\n  PokeDaisy is running with less memory than it can have.\n\n"
+         "  Started this way, a homebrew program gets only part of the console's memory,\n"
+         "  so a DS game may not start. Game Boy and Game Boy Advance games are fine.\n\n"
+         "  For the full memory, start PokeDaisy from the Homebrew Menu opened over a game.\n\n"
+         "  This is said once.\n\n"
+         "  A: go on        +: leave\n");
+  consoleUpdate(NULL);
+  bool go = true;
+  while (appletMainLoop()) {
+    padUpdate(&pad);
+    u64 down = padGetButtonsDown(&pad);
+    if (down & HidNpadButton_A)
+      break;
+    if (down & HidNpadButton_Plus) {
+      go = false;
+      break;
+    }
+    consoleUpdate(NULL);
+  }
+  consoleExit(NULL);
+  return go;
+}
+
+bool pd_switch_init(const char *dataDir) {
+  time_zone();
   // What the host has to work with, for the beta's reports: an applet (the Homebrew Menu from the album) gets far less
   // memory than a program started over a game.
   AppletType type = appletGetAppletType();
+  const bool full = type == AppletType_Application || type == AppletType_SystemApplication;
   u64 total = 0, used = 0;
   svcGetInfo(&total, InfoType_TotalMemorySize, CUR_PROCESS_HANDLE, 0);
   svcGetInfo(&used, InfoType_UsedMemorySize, CUR_PROCESS_HANDLE, 0);
   fprintf(stderr, "Switch: %s, %llu of %llu MB in use\n",
-          type == AppletType_Application || type == AppletType_SystemApplication ? "started over a game (full memory)"
-                                                                                  : "started as an applet (less memory)",
+          full ? "started over a game (full memory)" : "started as an applet (less memory)",
           (unsigned long long)(used >> 20), (unsigned long long)(total >> 20));
+  return full || album_notice(dataDir);
+}
+
+/* host.log as the last one left: kept as host-previous.log when it was a game's (a "game:" line), so the game list's
+ * few lines after QUIT (a fresh start of the program) don't replace the log of the game just played. */
+void pd_switch_log(const char *dataDir) {
+  char log[1024], previous[1024], line[256];
+  snprintf(log, sizeof log, "%s/host.log", dataDir);
+  snprintf(previous, sizeof previous, "%s/host-previous.log", dataDir);
+  FILE *f = fopen(log, "r");
+  bool game = false;
+  if (f) {
+    while (!game && fgets(line, sizeof line, f))
+      game = !strncmp(line, "game: ", 6);
+    fclose(f);
+  }
+  if (game) {
+    remove(previous); // the card won't rename onto a file
+    rename(log, previous);
+  }
+  freopen(log, "w", stderr);
 }
 
 void pd_switch_exit(void) {
   pd_switch_boost(false);
+}
+
+/* ---- the closing down, watched ----
+ * Closing a game or the program has been known to stop for good on this console (the sound's close never coming back),
+ * with the save already on the card. While armed, the program ends by itself 5 s after: back to the HOME Menu rather
+ * than the Homebrew Menu, nothing lost. */
+static volatile u64 watchDeadline; // armGetSystemTick's, 0 = not armed
+static Thread watchThread;
+static bool watchStarted;
+
+static void watch_main(void *arg) {
+  (void)arg;
+  for (;;) {
+    svcSleepThread(100000000ull);
+    u64 d = watchDeadline;
+    if (d && armGetSystemTick() > d) {
+      fprintf(stderr, "exit: stuck for 5 s after the save, ending here\n");
+      fflush(stderr);
+      svcExitProcess();
+    }
+  }
+}
+
+void pd_switch_exit_watch(bool on) {
+  if (!on) {
+    watchDeadline = 0;
+    return;
+  }
+  if (!watchStarted) {
+    // Its own small thread on another core, so a stuck main thread can't hold it up.
+    if (R_FAILED(threadCreate(&watchThread, watch_main, NULL, NULL, 0x4000, 0x2C, 1)) ||
+        R_FAILED(threadStart(&watchThread)))
+      return;
+    watchStarted = true;
+  }
+  watchDeadline = armGetSystemTick() + armNsToTicks(5000000000ull);
+}
+
+/* ---- typing: the console's own keyboard ----
+ * SDL's text input has brought this console down; the system's keyboard applet types instead. False when it's closed
+ * without text. */
+bool pd_switch_keyboard(const char *guide, const char *initial, char *out, size_t size) {
+  SwkbdConfig kbd;
+  if (!size || R_FAILED(swkbdCreate(&kbd, 0)))
+    return false;
+  swkbdConfigMakePresetDefault(&kbd);
+  swkbdConfigSetGuideText(&kbd, guide);
+  if (initial)
+    swkbdConfigSetInitialText(&kbd, initial);
+  // Past 32 characters the keyboard is a box of several lines, its Return a new line (a cheat's code lines).
+  swkbdConfigSetStringLenMax(&kbd, (u32)(size - 1 < 500 ? size - 1 : 500));
+  Result rc = swkbdShow(&kbd, out, size);
+  swkbdClose(&kbd);
+  return R_SUCCEEDED(rc);
 }
 
 /* ---- a DS game: melonDS with its recompiler, or the build without it ----
@@ -89,6 +227,30 @@ static void clock_set(PcvModuleId module, u32 fast, u32 *before, bool on) {
     *before = 0;
   }
   clkrstCloseSession(&s);
+}
+
+/* While boosted: the system sets its own clocks again when the console is docked or taken out (and now and then by
+ * itself). Then the speed it chose is the one to put back later, and the boost goes on again. Two short sessions,
+ * every 10 s at most (main.c). */
+static void clock_check(PcvModuleId module, u32 fast, u32 *before) {
+  ClkrstSession s;
+  if (R_FAILED(clkrstOpenSession(&s, module, 3)))
+    return;
+  u32 cur = 0;
+  if (R_SUCCEEDED(clkrstGetClockRate(&s, &cur)) && cur && cur < fast && R_SUCCEEDED(clkrstSetClockRate(&s, fast))) {
+    *before = cur;
+    fprintf(stderr, "boost: %s changed by the system to %u MHz, back to %u\n",
+            module == PcvModuleId_CpuBus ? "processor" : "memory", cur / 1000000, fast / 1000000);
+  }
+  clkrstCloseSession(&s);
+}
+
+void pd_switch_boost_check(void) {
+  if (!boosted || R_FAILED(clkrstInitialize()))
+    return;
+  clock_check(PcvModuleId_CpuBus, 1785000000u, &cpuBefore);
+  clock_check(PcvModuleId_EMC, 1600000000u, &memBefore);
+  clkrstExit();
 }
 
 void pd_switch_boost(bool on) {

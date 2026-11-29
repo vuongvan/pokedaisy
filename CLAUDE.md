@@ -347,7 +347,9 @@ in as one object each (`libretro/core_object.cmake`: only the entry points globa
 (`switch/melonds/`: our ARMJIT_Global.cpp and checked copies of two melonDS files, the submodule untouched; fast memory
 off for now) plus the same engine without the recompiler (`pd_dsi_retro_*`) that a start falls back to when the last
 one with it didn't get going (`DATA/ds-recompiler-starting`) or L is held; the clock service's boost while a DS game
-runs (`switch_boost`), one folder `sdmc:/switch/pokedaisy/`, no network. **Its legal rules (the plan's list) are firm**: never Nintendo's keys, firmware,
+runs (`switch_boost`, put back after docking), one folder `sdmc:/switch/pokedaisy/`, no network. On the console newlib's
+`localtime()` is UTC (`switch_host.c` sets `TZ` from the console's zone), devkitPro's SDL sends the touch screen as finger
+events only, and text is typed on the system keyboard (`pd_switch_keyboard`), never SDL's text input. **Its legal rules (the plan's list) are firm**: never Nintendo's keys, firmware,
 system files or any decryption; `.nro` only, never an `.nsp` / forwarder; never a modding guide, link or exploit name
 anywhere (site, manual, posts); players warned about bans and the user agreement; **no Switch emulator for testing or
 CI** (they need `prod.keys`): headless Linux, then players' own consoles; our own name and icon, no Nintendo branding.

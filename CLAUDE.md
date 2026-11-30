@@ -337,7 +337,7 @@ game's Town Map (`PcTownMap`'s tile size and origin); the mailbox is read 4 time
 once: older engines (`PokeDaisyClassic`) read X as up while Escape is down (`hook_pad_cancel`; Insurgence's menu never opened from a pad).
 Texts in `TrPcGames.kt`; manual draft `docs/manual-drafts/pc-games.md` (back in drafts 2026-12-01: into `docs/manual/` with the HUD / library / EXPAND lines again when the flag goes; NEW tag `PC_GAMES` on the TOOLS cards). EXPAND (`ASPECT` on it, set as the game starts) is the preload `linux/pc_games/pokedaisy_wide.rb`: inert as shipped (`ASPECT = nil`, the Linux host builds every preload in), written with the screen's aspect by `PcGames.installPreloads(wideAspect)`; it widens the game's screen while `Graphics.width` stays the game's, moves everything right by the margin and opens only the map's viewports (docs/specs/pc-fan-games.md's EXPAND). A resume state made at another width isn't loaded. The pad reaches the core as a PC keyboard: the app sends START as B's keys (the game's menu) and SELECT as Alt (the speed-up; `pcGameMask`, the companion preload's `hook_speedup` for Infinite Fusion's AUX1); the companion's SETTINGS is `PcGameActivity.pcSettings` (`shownRows`: the rows that work in a PC game).
 
-## Switch homebrew (`switch/`, not released; docs/plans/switch-port.md)
+## Switch homebrew (`switch/`, a preview from the next first beta; docs/plans/switch-port.md)
 
 `pokedaisy.nro` (2026-11-30, the user's call: careful): the Linux host built with devkitA64 + libnx, its cores linked
 in as one object each (`libretro/core_object.cmake`: only the entry points global, renamed `pd_gbc_retro_*` /
@@ -353,8 +353,9 @@ events only, and text is typed on the system keyboard (`pd_switch_keyboard`), ne
 system files or any decryption; `.nro` only, never an `.nsp` / forwarder; never a modding guide, link or exploit name
 anywhere (site, manual, posts); players warned about bans and the user agreement; **no Switch emulator for testing or
 CI** (they need `prod.keys`): headless Linux, then players' own consoles; our own name and icon, no Nintendo branding.
-Nothing public about it (manual page is a draft, `docs/manual-drafts/switch.md`; `legal.md`'s lines wait) until the
-user says it ships.
+Public since 2026-11-30 (the user's call): `docs/manual/switch.md`, `legal.md`'s "The Nintendo Switch version", the site's
+NINTENDO SWITCH card (`downloads.js`, a drawing of our own: `handheld`) and README; CI's `switch` job runs on tags and
+`stage_files.sh` puts `pokedaisy.nro` in the release. Everything said about it keeps to the legal rules above.
 
 ## Testing: quick by default, full runs only with the user's OK
 

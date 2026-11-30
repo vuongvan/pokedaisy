@@ -1,8 +1,8 @@
 # PokeDaisy on a modified Nintendo Switch (homebrew)
 
-Started 2026-11-30, the user's call: "let's be careful with it". Not released, not announced: no line in the manual,
-README, website or release notes until the user decides it ships (then `docs/manual-drafts/switch.md` moves into
-`docs/manual/`, with the `legal.md` lines below).
+Started 2026-11-30, the user's call: "let's be careful with it". The same day the user decided it ships as a preview:
+`docs/manual/switch.md` (moved from the drafts), the `legal.md` lines below, the site's card, README, and the `.nro`
+in every release from the next first beta on (step 8's beta).
 
 ## What it is
 
@@ -89,7 +89,7 @@ homebrew program:
 7. The usual ones still hold: no games, BIOS or art bundled or linked (`legal.md`); the code under GPL v3 on GitLab;
    the `.nro` hosted on pokedaisy.com like the other downloads.
 
-When it ships, `docs/manual/legal.md` gains:
+`docs/manual/legal.md` has (since it shipped):
 
 - Nintendo Switch in the trademark sentence.
 - Under "No games included": "The Nintendo Switch build comes with no Switch firmware, keys or patches, and doesn't
@@ -119,7 +119,7 @@ When it ships, `docs/manual/legal.md` gains:
    saves written through `pd_rename`'s Switch way (the old file steps aside as `.old` until the new one is in;
    `pd_rename_recover` brings it back after a power cut).
 5. [x] CI: `switch` (the devkitA64 image pinned by digest) and `linux-static-core` (the test above), on `ci/*`, a web
-   run and `dev` when their files change; never on a tag, never staged into a release.
+   run and `dev` when their files change; since it ships, also on a tag, its `.nro` staged into the release (`stage_files.sh`).
 6. [x] DS (2026-11-30): first DSperate without its recompiler, then the app's melonDS engine with melonDS's ARM64
    recompiler and its build without one as the fallback (`POCKET_STATIC_DS_FALLBACK`), the start marker, L to choose
    the fallback, the CPU boost. Linux checks (the same three objects linked into one program): each keeps only its

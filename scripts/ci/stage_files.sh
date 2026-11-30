@@ -10,6 +10,8 @@ cp dist/PokeDaisy-*.apk "$dir/"
 cp dist/libpk_n3ds-arm64-*.so.gz "$dir/"
 cp linux-artifacts/*.zip windows-out/*.zip "$dir/"
 cp 3ds-out/pokedaisy.cia 3ds-out/pokedaisy.3dsx 3ds-out/pokedaisy-cia-qr.png "$dir/"
+# The Switch homebrew program (the switch job; docs/manual/switch.md).
+cp build/switch/pokedaisy.nro "$dir/"
 cp source-out/*-source.tar.gz "$dir/"
 if [ -d ios-out ]; then cp ios-out/PokeDaisy.ipa ios-out/*source.json "$dir/"; fi # source.json for a release only
 ls -l "$dir"

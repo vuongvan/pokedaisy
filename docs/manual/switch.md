@@ -1,19 +1,19 @@
 ---
 title: Nintendo Switch (homebrew)
 summary: "Install PokeDaisy on a Nintendo Switch that runs homebrew, where its games and saves go, and what it plays."
-section: install
-order: 30
+section: start
+order: 82
 keywords: [switch, nintendo switch, homebrew, nro, homebrew menu, hbmenu, joy-con, pro controller, ds, nds]
 ---
-
-> DRAFT, not published. The Switch build isn't released yet (docs/plans/switch-port.md). When it ships: move this
-> file into `docs/manual/`, set `order` among the install pages, add the two lines the plan names to `legal.md`, and
-> add the download to the site's DOWNLOAD cards and README's "Download and install". DS games' speed on a real console
-> isn't known yet (the plan's step 7): say what the beta found before this goes out.
 
 PokeDaisy runs on a Nintendo Switch that can start homebrew programs, as a program you open from the Homebrew Menu.
 It plays Game Boy, Game Boy Color, Game Boy Advance and DS games with the companion beside them, like the
 [Linux version](linux-install.md).
+
+> [!WARNING]
+> The Switch version is an early preview, in the betas for now. How well DS games run depends on the game and on your
+> console. If something goes wrong, [tell us](https://pokedaisy.com/feedback/#bug) which game you played and how you
+> opened PokeDaisy.
 
 ## Before you start
 
@@ -27,9 +27,9 @@ and Nintendo's user agreement says it can make a modified console stop working. 
 PokeDaisy for Switch comes with no games, no Switch firmware, no console keys and no patches. It never reads or changes
 anything of the console's own, and it doesn't go online. It doesn't play Switch games.
 
-## Install
+## Put it on the SD card
 
-1. Download `pokedaisy.nro` from [pokedaisy.com](https://pokedaisy.com).
+1. Download `pokedaisy.nro` from [PokeDaisy's site](https://pokedaisy.com/#download-switch).
 2. Put the SD card in your computer and copy the file to the `switch/pokedaisy/` folder on it (make the folder if it
    isn't there).
 3. Put your games in `switch/pokedaisy/DATA/roms/`: `.gb`, `.gbc`, `.gba` and `.nds` files, zipped or not. Only games

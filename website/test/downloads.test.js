@@ -8,6 +8,7 @@ test('a release file counts, anything else is refused or let through uncounted',
   assert.deepEqual(parseDownload('/dl/v1.7.0/PokeDaisy.ipa'), { tag: 'v1.7.0', file: 'PokeDaisy.ipa', counts: true, pack: false });
   assert.deepEqual(parseDownload('/dl/v1.7.0/source.json'), { tag: 'v1.7.0', file: 'source.json', counts: false, pack: false });
   assert.equal(parseDownload('/dl/v1.6.2.2/pokedaisy.cia/').counts, true);
+  assert.equal(parseDownload('/dl/v1.7.0/pokedaisy.nro').counts, true);
   assert.equal(parseDownload('/dl/v1.7.0-beta.1/pokedaisy-1.7.0-beta.1-source.tar.gz').counts, true);
   assert.equal(parseDownload('/dl/v1.6.2.2/pokedaisy-cia-qr.png').counts, false);
   // The app's cores count as packs, apart from the app's downloads.

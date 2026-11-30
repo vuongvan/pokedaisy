@@ -74,6 +74,16 @@ The Joy-Con and the Pro Controller work as the game's buttons, with the companio
 Linux version (see [Linux: controls](linux-install.md)). Press `+` and `-` together for PokeDaisy's own menu. The
 HOME button leaves to the console's menu as in every program. The game list's SEARCH opens the console's own keyboard.
 
+## Helping us test
+
+If we ask you to try something on your console, we'll send you a `test-runs.txt` file. Put it in
+`switch/pokedaisy/DATA/` on the SD card, start PokeDaisy once and leave it running: it plays each test by itself,
+starting again between them, and goes back to the Homebrew Menu after the last one. If it stops or the console shows
+an error, start PokeDaisy again: it notes which test stopped and goes on with the next.
+Send us the `test-results` folder it leaves in `DATA` (the pictures, the timings and the logs). Nothing in it is sent
+anywhere by itself. The tests use the games in your own `roms` folder; if one is missing, that test says `FAILED` in its
+`summary.txt` and the others still run. The next time you start PokeDaisy it opens the game list as usual.
+
 ## What it doesn't do yet
 
 - The other systems the Android app plays (3DS, GameCube and Wii, PC fan games).

@@ -13,6 +13,7 @@
 #include "pd_settings.h"
 #include "pd_tr.h"
 #include "status_bar.h"
+#include "test_runs.h"
 #ifdef POCKET_PC_GAMES
 #include "hw_gl.h"
 #include "pc_companion.h"
@@ -3899,10 +3900,15 @@ static void perf_frame(uint64_t start, double hz) {
   static uint64_t windowStart;
   if (on < 0)
     on = getenv("POCKET_PERF") != NULL;
-  if (!on)
+  if (!on && !pd_test_run_active())
     return;
   uint64_t end = SDL_GetPerformanceCounter(), f = SDL_GetPerformanceFrequency();
   double work = (double)(end - start) * 1000.0 / f;
+  pd_test_run_frame(emuMs, work); // a test run's timing.csv
+  if (!on) {
+    presentMs = emuMs = 0;
+    return;
+  }
   if (!windowStart)
     windowStart = end;
   n++;
@@ -5642,7 +5648,11 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
       pc_test_cheat(frames);
 #endif
     present_game(NULL);
+    char testShot[PATH_MAX + 128];
+    if (pd_test_run_shot(frames, testShot, sizeof testShot) && !capture(testShot))
+      fprintf(stderr, "test run: no picture at frame %d\n", frames);
     if (maxFrames && frames >= maxFrames) {
+      perf_frame(frameStart, hz); // the last frame is timed too
       if (shot && !capture(shot))
         appError = 1;
       break;
@@ -6525,6 +6535,10 @@ int main(int argc, char **argv) {
     volatile int *nowhere = NULL;
     *nowhere = 1;
   }
+  // DATA/test-runs.txt (test_runs.h): its next run plays instead of the game list, its log in its results folder.
+  static char testGame[PATH_MAX];
+  if (!rom && pd_test_run_start(root, romsDir, testGame, sizeof testGame, &frames))
+    rom = testGame;
   // The app's RETRO look for the host's own windows (its menu, HOTKEYS, KEYBOARD, the game list), as the cores draw
   // the companion: the game list applies the player's THEME and DARK MODE over it (library.c's pd_look_apply).
   pd_style_enable(true);
@@ -6655,6 +6669,13 @@ int main(int argc, char **argv) {
 #endif
   if (rom) {
     run_game(rom, frames, shot, romFromList);
+    if (pd_test_run_active()) {
+      pd_test_run_end(appError == 0);
+#ifdef PD_SWITCH
+      if (pd_test_runs_left(root))
+        pd_switch_relaunch(NULL); // the next run, in a fresh start
+#endif
+    }
 #ifdef PD_SWITCH
     if (romFromList && running)
       pd_switch_relaunch(NULL); // QUIT TO GAME LIST: the list again, in a fresh start

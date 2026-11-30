@@ -133,10 +133,18 @@ homebrew program:
    changed the clocks (docking does), a one-time notice on the screen when started as an applet (less memory), the
    closing down watched once the save is on the card (5 s, then the program ends by itself: the sound's close has been
    known to never return), and a game's `host.log` kept as `host-previous.log` across the game list's restart.
-8. [ ] A beta for players with their own consoles; the FPS line and memory in applet mode vs a game's (title
+8. [x] Testing on players' consoles, as there's no emulator to run (2026-12-06): the docked stylus cursor (the right
+   stick over the touch screen, ZL the stylus: the DS core's `StylusCursor`, headless-tested with `POCKET_RSTICK`), and
+   test runs from a file (`linux/test_runs.c`, the format in `test_runs.h`): `DATA/test-runs.txt` lists runs (a game,
+   frames, pictures at chosen frames, `POCKET_KEYS` presses, `POCKET_RSTICK` pushes, variables like `PK_NDS_NOFASTMEM`);
+   each start plays the next into `DATA/test-results/<run>/` (`log.txt`, `timing.csv` a frame, `summary.txt`,
+   `shot-<frame>.png`), the `.nro` starts itself again for the next, a run that never ended is marked `CRASHED` in
+   `progress.txt` and skipped, and the file becomes `test-runs-done.txt` at the end. The same code runs on Linux and
+   Windows, which is how it's tested.
+9. [ ] A beta for players with their own consoles; the FPS line and memory in applet mode vs a game's (title
    override) noted here, DS games' speed above all, and whether the recompiler's code memory works on hardware (the log
    says each step: `[jit] code memory`).
-9. [ ] Fast memory on the Switch (melonDS's two 4 GB views of the DS memory and libnx's exception handler for misses),
+10. [ ] Fast memory on the Switch (melonDS's two 4 GB views of the DS memory and libnx's exception handler for misses),
    on a console.
 
 ## What the build needed

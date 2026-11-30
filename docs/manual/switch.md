@@ -3,7 +3,7 @@ title: Nintendo Switch (homebrew)
 summary: "Install PokeDaisy on a Nintendo Switch that runs homebrew, where its games and saves go, and what it plays."
 section: start
 order: 82
-keywords: [switch, nintendo switch, homebrew, nro, homebrew menu, hbmenu, joy-con, pro controller, ds, nds]
+keywords: [switch, nintendo switch, homebrew, nro, homebrew menu, hbmenu, joy-con, pro controller, ds, nds, docked, stylus, cursor, touch screen]
 ---
 
 PokeDaisy runs on a Nintendo Switch that can start homebrew programs, as a program you open from the Homebrew Menu.
@@ -52,7 +52,10 @@ different copies kept.
 ## DS games
 
 A DS game shows both of its screens on the Switch's one, with the companion a button away, as in the
-[Linux version](linux-install.md). Tap the touch screen's picture to use the stylus, in handheld mode. PokeDaisy
+[Linux version](linux-install.md). In handheld mode, tap the touch screen's picture to use the stylus. Docked, or
+whenever you'd rather not reach for the screen, push the right stick while the touch screen is showing (`ZR` brings it up when the game
+doesn't): a cursor comes up over it, and `ZL` is the stylus (hold it to drag). The cursor goes after three seconds of not moving it, and
+`ZL` opens the companion again. PokeDaisy
 doesn't need the DS's own system files: if you have dumps of your own console's, put them (`bios7.bin`, `bios9.bin`,
 `firmware.bin`) in `switch/pokedaisy/DATA/` and it uses them.
 

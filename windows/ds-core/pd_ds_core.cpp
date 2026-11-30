@@ -107,6 +107,18 @@ bool quickFf;
 float lookX = 0, lookY = 0;
 bool lookDragging = false;
 int lookDragX = 0, lookDragY = 0;
+// The stylus cursor, for a player with no touch screen at hand (a docked Switch, a pad on a desktop): while the game's
+// touch screen is on show, the right stick moves a cursor over it and the companion button (L2, the Switch's ZL) is the
+// stylus. It comes up with the stick's first push (not while that button is already held) and goes after 3 s of
+// neither; until then the button is the stylus's, not the companion's. Its place is in DS pixels, kept between shows.
+struct StylusCursor {
+    float x = PK_NDS_W / 2, y = PK_NDS_H / 2;
+    int idle = 0;       // frames with neither the stick nor the button
+    bool shown = false; // up, and the button is the stylus
+    bool down = false;  // the button held: the game's touch screen is pressed there
+} stylus;
+constexpr int STYLUS_IDLE_FRAMES = 180;
+constexpr float STYLUS_SPEED = 180.0f / 60.0f; // DS pixels a frame at full push (the push squared: slow is precise)
 
 bool option(const char* key, std::string& value)
 {
@@ -460,6 +472,78 @@ bool margins_blank(const std::vector<uint32_t>& pixels)
     return true;
 }
 
+// The game's touch screen on the canvas, while it is on show: a chosen layout's bottom screen (or R2's), or ONE
+// SCREEN's floating panel.
+bool touch_rect(DsRect& r)
+{
+    if (overlay_menu_open()) return false;
+    if (layout.mode == Layout::Arrange && arrangement.touch.w > 0) {
+        r = arrangement.touch;
+        return true;
+    }
+    if (layout.mode == Layout::Wide && overlay_touch_screen()) {
+        r = touch_panel_rect(overlay_battle());
+        return true;
+    }
+    return false;
+}
+
+// This frame's stylus cursor (StylusCursor): true while it is up. [held]: the pad in libretro's ids. [companionOpen]: the
+// companion has the picture, so the cursor goes.
+bool update_stylus(bool companionOpen, uint32_t held)
+{
+    DsRect r;
+    if (companionOpen || !touch_rect(r)) {
+        stylus.shown = stylus.down = false;
+        stylus.idle = 0;
+        return false;
+    }
+    float dx = 0, dy = 0;
+    const int16_t ax = input_cb(0, RETRO_DEVICE_ANALOG, RETRO_DEVICE_INDEX_ANALOG_RIGHT, RETRO_DEVICE_ID_ANALOG_X);
+    const int16_t ay = input_cb(0, RETRO_DEVICE_ANALOG, RETRO_DEVICE_INDEX_ANALOG_RIGHT, RETRO_DEVICE_ID_ANALOG_Y);
+    if (std::abs(ax) > 6553) dx = ax / 32767.0f;
+    if (std::abs(ay) > 6553) dy = ay / 32767.0f;
+    const bool pressed = (held & (1u << overlay_companion_button())) != 0;
+    if ((dx || dy) && !stylus.shown && !pressed) stylus.shown = true;
+    if (!stylus.shown) return false;
+    stylus.x = std::clamp(stylus.x + dx * std::fabs(dx) * STYLUS_SPEED, 0.0f, PK_NDS_W - 1.0f);
+    stylus.y = std::clamp(stylus.y + dy * std::fabs(dy) * STYLUS_SPEED, 0.0f, PK_NDS_H - 1.0f);
+    stylus.idle = dx || dy || pressed ? 0 : stylus.idle + 1;
+    if (stylus.idle > STYLUS_IDLE_FRAMES) {
+        stylus.shown = stylus.down = false;
+        return false;
+    }
+    stylus.down = pressed;
+    return true;
+}
+
+// The cursor drawn at its place on a picture of the touch screen: [r] its rectangle there (the DS's 256 x 192 scaled to
+// it). A plus in white with a dark edge, the focus ring's orange while the stylus is down.
+void draw_stylus(uint32_t* pixels, int w, int h, const DsRect& r)
+{
+    if (!stylus.shown || r.w <= 0 || r.h <= 0) return;
+    const int unit = std::max(1, r.w / PK_NDS_W); // one DS pixel on this picture
+    const int cx = r.x + (int) stylus.x * r.w / PK_NDS_W + unit / 2, cy = r.y + (int) stylus.y * r.h / PK_NDS_H + unit / 2;
+    const uint32_t ink = stylus.down ? 0xFFFFB238u : 0xFFFFFFFFu, edge = 0xFF101010u;
+    auto plot = [&](int x, int y, uint32_t c) {
+        if (x >= 0 && y >= 0 && x < w && y < h) pixels[(size_t) y * w + x] = c;
+    };
+    // The arms 4 DS pixels long, a DS pixel wide, with a gap at the middle so the point tapped stays in view; the edge
+    // first, then the ink over it.
+    const int inkHalf = (unit - 1) / 2, edgeHalf = inkHalf + std::max(1, unit / 2);
+    for (int pass = 0; pass < 2; ++pass) {
+        const int half = pass ? inkHalf : edgeHalf;
+        const int reach = 4 * unit + (pass ? 0 : edgeHalf - inkHalf);
+        for (int i = -reach; i <= reach; ++i) {
+            if (std::abs(i) < unit) continue;
+            for (int t = -half; t <= half; ++t) {
+                plot(cx + i, cy + t, pass ? ink : edge);
+                plot(cx + t, cy + i, pass ? ink : edge);
+            }
+        }
+    }
+}
+
 void compose()
 {
     canvas.assign((size_t) layout.w * layout.h, 0xFF000000u);
@@ -572,6 +656,7 @@ void compose()
             // frame's own pixels get. Without this the touch window's reds and blues are swapped.
             panelPixels.resize(PK_NDS_W * PK_NDS_H);
             for (size_t i = 0; i < panelPixels.size(); ++i) panelPixels[i] = xrgb(bottom[i]);
+            draw_stylus(panelPixels.data(), PK_NDS_W, PK_NDS_H, DsRect {0, 0, PK_NDS_W, PK_NDS_H});
             pd_touch_panel msg { panelPixels.data(), PK_NDS_W, PK_NDS_H, px, py, pw, ph, 1 };
             native_panel = env_cb && env_cb(PD_ENV_SET_TOUCH_PANEL, &msg);
         }
@@ -581,6 +666,7 @@ void compose()
         env_cb(PD_ENV_SET_TOUCH_PANEL, &msg);
     }
     if (layout.mode == Layout::Wide && touch) draw_touch_panel(canvas, layout.w, layout.h, battle, native_panel);
+    if (DsRect r; !native_panel && touch_rect(r)) draw_stylus(canvas.data(), layout.w, layout.h, r);
     // OVERLAY: a frame around the game's picture, DAISY or PIXEL.
     if (const int style = overlay_style(); style && !overlay_menu_open()) {
         const uint32_t c1 = style == 1 ? 0xF2A7C0u : 0x101010u, c2 = style == 1 ? 0xFFF3D6u : 0xE8E8E8u;
@@ -693,6 +779,13 @@ void update_touch(bool overlayOnly)
     const int modelX = page ? webTouchNX * presentedW / 65535 : (int) ((long) (nx + 0x7FFF) * layout.w / 0xFFFE);
     const int modelY = page ? webTouchNY * presentedH / 65535 : (int) ((long) (ny + 0x7FFF) * layout.h / 0xFFFE);
     const int px = modelX, py = modelY;
+    // The stylus cursor stands in for a pointer that isn't pressed (a real touch on the screen still wins).
+    if (stylus.shown && !down && !overlayOnly) {
+        static const bool stylusLog = std::getenv("PD_DS_TOUCH") != nullptr;
+        if (stylusLog && stylus.down) fprintf(stderr, "ds touch: %d,%d (stylus cursor)\n", (int) stylus.x, (int) stylus.y);
+        pk_ndsm_touch(stylus.down, (int) stylus.x, (int) stylus.y);
+        return;
+    }
     // The game's touch screen is drawn above the HUD (the panel is the last thing on the picture, and the HUD's buttons may
     // sit in its corner), so a click inside it is the game's, not the HUD's: picture in picture and large + small keep both.
     bool on_panel = false;
@@ -929,7 +1022,9 @@ RETRO_API void retro_run(void)
     }
     // The overlay first: L2 opens the companion (a tap toggles it, held for a moment it opens the quick menu), and while
     // it shows it takes the pad, so the game doesn't walk away underneath it.
-    const uint32_t heldInput = read_input_mask();
+    uint32_t heldInput = read_input_mask();
+    // The stylus cursor first: while it is up the companion button is the stylus, so the overlay never sees it.
+    if (update_stylus(overlay_open(), heldInput)) heldInput &= ~(1u << overlay_companion_button());
     const uint32_t eaten = overlay_keys(heldInput & ~lastInputMask, heldInput);
     lastInputMask = heldInput;
     // The companion and screen buttons are the host's, never the game's (a remap onto X or Y would press it there too),
@@ -1002,7 +1097,7 @@ RETRO_API void retro_run(void)
         wideEnabled = wantWide;
     }
     // The view comes back once the field is done (a battle, a menu), as the app's camera does.
-    update_look(wantWide && pk_ndsm_wide_scene() <= 2);
+    update_look(wantWide && pk_ndsm_wide_scene() <= 2 && !stylus.shown); // the cursor has the stick
     if (wantWide) {
         const int s = std::max(1, layoutScale);
         pk_ndsm_wide_window(-layout.x + (int) llround(lookX * s), -layout.y + (int) llround(lookY * s), layout.w, layout.h);

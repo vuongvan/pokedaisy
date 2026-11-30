@@ -3613,6 +3613,18 @@ static int16_t analog_state(unsigned index, unsigned id) {
   bool right = index == RETRO_DEVICE_INDEX_ANALOG_RIGHT;
   if ((!left && !right) || (id != RETRO_DEVICE_ID_ANALOG_X && id != RETRO_DEVICE_ID_ANALOG_Y))
     return 0; // not a stick: the triggers are the pad's own buttons
+  if (right && getenv("POCKET_RSTICK")) {
+    // POCKET_RSTICK="TICK:X:Y[:HOLD],...": the right stick pushed to X / Y (-32767 .. 32767) from that tick for HOLD
+    // ticks (30), for tests (a headless run has no controller); the same tick numbering as POCKET_KEYS.
+    char buf[256], *save = NULL;
+    snprintf(buf, sizeof buf, "%s", getenv("POCKET_RSTICK"));
+    for (char *t = strtok_r(buf, ",", &save); t; t = strtok_r(NULL, ",", &save)) {
+      unsigned at, hold = 30;
+      int x, y;
+      if (sscanf(t, "%u:%d:%d:%u", &at, &x, &y, &hold) >= 3 && tick >= at && tick < at + hold)
+        return (int16_t)(id == RETRO_DEVICE_ID_ANALOG_X ? x : y);
+    }
+  }
   if (controller) {
     SDL_GameControllerAxis a = id != RETRO_DEVICE_ID_ANALOG_X
                                    ? (right ? SDL_CONTROLLER_AXIS_RIGHTY : SDL_CONTROLLER_AXIS_LEFTY)

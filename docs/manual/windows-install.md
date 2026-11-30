@@ -63,7 +63,9 @@ open the server, the feedback page and this manual in your browser. The `COMPANI
 IVS` and `BATTLE VIEW` (`BUTTONS`, `INFO` or `SUGGESTIONS`). The desktop DS rows work on Windows as on Linux:
 `GAME SPEED` with `SPEED OPTIONS`, `AUDIO EFFECTS` and `CLICK SOUND`, `BOSS RETRY`, `LOW HP BEEP`, `ITEM POPUPS`,
 `OVERLAY`, `LIGHT COMPANION`, `FONT`, `POKéMON PICTURES`, `BATTLE FOCUS`, `JUMP TO BATTLE`, `SWAP SCREENS`,
-`SINGLE SCREEN` and `DS TOUCH SCREEN`. `GAME BUTTONS` and `HOTKEYS` show `IN MENU`, where they are changed. `ONE-TAP MOVES`, `CHALLENGE
+`SINGLE SCREEN` and `DS TOUCH SCREEN`. In a DS game the mouse is the stylus; with a controller, push the right stick
+while the touch screen is showing and a cursor comes up over it, with `L2` as the stylus until the cursor goes three
+seconds after you stop. `GAME BUTTONS` and `HOTKEYS` show `IN MENU`, where they are changed. `ONE-TAP MOVES`, `CHALLENGE
 ICONS`, `COMPANION LOOK`, `STYLUS SPEED`, `TOUCH CONTROLS`, `HIDE BATTLE MENU`, `TAB ANIMATIONS`, `BATTLE BUTTONS` and
 the ROM patches (`NO HMS NEEDED`, `LEVEL CAP`, `TRADE EVOS`, `SHINY ODDS`, `FIELD POISON`, `CHEATS`, `FLY STYLE`,
 `RUN INDOORS`) say `N/A` on the Windows melonDS core.

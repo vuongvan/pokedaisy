@@ -27,6 +27,9 @@ and Nintendo's user agreement says it can make a modified console stop working. 
 PokeDaisy for Switch comes with no games, no Switch firmware, no console keys and no patches. It never reads or changes
 anything of the console's own, and it doesn't go online. It doesn't play Switch games.
 
+PokeDaisy is free and open source. The licences of PokeDaisy and of everything it's built from are inside the program:
+the game list's `SETTINGS` > `LICENSES`.
+
 ## Put it on the SD card
 
 1. Download `pokedaisy.nro` from [PokeDaisy's site](https://pokedaisy.com/#download-switch).

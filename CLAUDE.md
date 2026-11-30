@@ -355,7 +355,10 @@ anywhere (site, manual, posts); players warned about bans and the user agreement
 CI** (they need `prod.keys`): headless Linux, then players' own consoles; our own name and icon, no Nintendo branding.
 Public since 2026-11-30 (the user's call): `docs/manual/switch.md`, `legal.md`'s "The Nintendo Switch version", the site's
 NINTENDO SWITCH card (`downloads.js`, a drawing of our own: `handheld`) and README; CI's `switch` job runs on tags and
-`stage_files.sh` puts `pokedaisy.nro` in the release. Everything said about it keeps to the legal rules above.
+`stage_files.sh` puts `pokedaisy.nro` in the release. Everything said about it keeps to the legal rules above. The `.nro`
+is one file, so the game list's SETTINGS > LICENSES carries NOTICE and every licence's text inside it
+(`linux/licenses.cmake`, devkitPro's libraries' texts in `switch/licenses/`): a library added to its link adds its text
+there and its line to NOTICE.
 
 ## Testing: quick by default, full runs only with the user's OK
 

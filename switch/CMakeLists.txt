@@ -67,6 +67,23 @@ target_link_libraries(pokedaisy PRIVATE ${PD_STATIC_CORE_OBJECTS} ${PD_STATIC_CO
 add_dependencies(pokedaisy ${PD_STATIC_CORE_TARGETS})
 set_target_properties(pokedaisy PROPERTIES LINKER_LANGUAGE CXX) # the DS core is C++
 
+# SETTINGS > LICENSES: the .nro is one file, so the notices its parts' licences ask for go inside it (linux/licenses.cmake):
+# NOTICE, then each licence's text. Ours and the submodules' from the repo; devkitPro's libraries (libnx, SDL2, Mesa's
+# EGL / glapi, libdrm_nouveau, newlib: the toolchain's image carries none of their texts) from switch/licenses/, copied
+# from each project's own repository. A library added to the link adds its text here and to NOTICE.
+include(../linux/licenses.cmake)
+pd_embed_licenses(pokedaisy
+  "GNU General Public License 3.0 (PokeDaisy, melonDS)" ${CMAKE_CURRENT_SOURCE_DIR}/../LICENSE
+  "Mozilla Public License 2.0 (mGBA)" ${CMAKE_CURRENT_SOURCE_DIR}/../third_party/mgba/LICENSE
+  "GNU Lesser General Public License 2.1 (blip_buf, in mGBA)" ${CMAKE_CURRENT_SOURCE_DIR}/../third_party/mgba/src/third-party/blip_buf/license.txt
+  "BSD license (inih, in mGBA)" ${CMAKE_CURRENT_SOURCE_DIR}/../third_party/mgba/src/third-party/inih/LICENSE.txt
+  "zlib license (zlib)" ${CMAKE_CURRENT_SOURCE_DIR}/../third_party/zlib/LICENSE
+  "ISC license (libnx)" ${CMAKE_CURRENT_SOURCE_DIR}/licenses/libnx.txt
+  "zlib license (SDL2 for Switch)" ${CMAKE_CURRENT_SOURCE_DIR}/licenses/SDL2.txt
+  "MIT license (Mesa: EGL, glapi)" ${CMAKE_CURRENT_SOURCE_DIR}/licenses/mesa.txt
+  "MIT license (libdrm_nouveau)" ${CMAKE_CURRENT_SOURCE_DIR}/licenses/libdrm.txt
+  "newlib's licences (the C library)" ${CMAKE_CURRENT_SOURCE_DIR}/licenses/newlib.txt)
+
 # The Homebrew Menu's entry: our name, our icon (switch/make_icon.py), the version. Nothing of Nintendo's.
 nx_generate_nacp(pokedaisy.nacp NAME "PokeDaisy" AUTHOR "PokeDaisy" VERSION "${PD_VERSION_TEXT}")
 nx_create_nro(pokedaisy NACP pokedaisy.nacp ICON ${CMAKE_CURRENT_SOURCE_DIR}/icon.jpg)

@@ -33,6 +33,7 @@
 #include <unistd.h>
 
 #include "cover_png.h"
+#include "licenses.h"
 #include "pd_bps.h"
 #include "pd_ds_save.h"
 #include "pd_fs.h"
@@ -117,6 +118,10 @@ static int importGame;
 /* SEND A BUG REPORT's question (bug_report.h): asked from SETTINGS, or by itself after a crash ([bugAskCrash]). */
 static bool bugAsk, bugAskCrash;
 static bool infoOpen;   // a game's INFO window (its menu's INFO)
+static bool licensesOpen; // SETTINGS > LICENSES' text over the library (licenses.h)
+static int licensesTop;   // its first line shown
+static int licenses_page_lines(void);
+static int licenses_section(int from, int dir);
 static bool searchOpen; // SEARCH's field in the header takes the keyboard (or Steam's on-screen keyboard)
 static char query[64];  // what SEARCH filters the list by (kept after the field closes, until cleared)
 static bool sortOpen;   // the header's sort button opened its pick-list (NAME / LAST PLAYED / DATE ADDED)
@@ -133,7 +138,7 @@ static const char *picked;
 enum {
   LIB_HIT_RAIL = 1, LIB_HIT_SORT, LIB_HIT_GRID, LIB_HIT_SEARCH, LIB_HIT_PILL, LIB_HIT_GAME, LIB_HIT_SETTING, LIB_HIT_TOOL, LIB_HIT_MENU, LIB_HIT_CLOSE, LIB_HIT_SORT_PICK, LIB_HIT_IMPORT,
   LIB_HIT_PATCH, LIB_HIT_LINK, LIB_HIT_COLLECTION, LIB_HIT_DS_ROW,
-  LIB_HIT_RA_ROW, LIB_HIT_SEASONAL, LIB_HIT_CHEAT, LIB_HIT_BUG,
+  LIB_HIT_RA_ROW, LIB_HIT_SEASONAL, LIB_HIT_CHEAT, LIB_HIT_BUG, LIB_HIT_LICENSES,
 };
 struct lib_hit {
   int x, y, w, h, action, arg;
@@ -3197,12 +3202,14 @@ static void step_view(int dir) {
   state_save();
 }
 
-/* SETTINGS' rows: the library's three, then the host's, BUTTON COLORS (after the host's A/B BUTTONS), then VERSION. */
+/* SETTINGS' rows: the library's three, then the host's, BUTTON COLORS (after the host's A/B BUTTONS), then VERSION and
+ * LICENSES. */
 enum { SET_DARK, SET_THEME, SET_ASPECT, SET_OWN };
 static int host_rows(void) { return host ? host->settings : 0; }
-// + BUTTON COLORS, HIDDEN GAMES, SEND A BUG REPORT (where this build can send one), VERSION
+// + BUTTON COLORS, HIDDEN GAMES, SEND A BUG REPORT (where this build can send one), VERSION, LICENSES
 static int bug_row(void) { return pd_bug_available() ? SET_OWN + host_rows() + 2 : -1; }
-static int settings_rows(void) { return SET_OWN + host_rows() + (pd_bug_available() ? 4 : 3); }
+static int settings_rows(void) { return SET_OWN + host_rows() + (pd_bug_available() ? 5 : 4); }
+static int licenses_row(void) { return settings_rows() - 1; }
 static int hidden_count(void) {
   int n = 0;
   for (int i = 0; i < gameCount; i++)
@@ -3246,6 +3253,8 @@ static void setting_label(int row, char *label, int llen, char *value, int vlen)
     snprintf(label, (size_t)llen, "SEND A BUG REPORT");
     // The last code sent this session, to read it again; while one is on its way, says so.
     snprintf(value, (size_t)vlen, "%s", pd_bug_sending() ? "..." : pd_bug_last_code());
+  } else if (row == licenses_row()) {
+    snprintf(label, (size_t)llen, "LICENSES");
   } else {
     snprintf(label, (size_t)llen, "VERSION");
     snprintf(value, (size_t)vlen, "%s", host && host->version ? host->version : "");
@@ -3282,6 +3291,9 @@ static void setting_step(int row, int dir) {
     state_save();
     relist();
     say("Hidden games are back in the list");
+  } else if (row == licenses_row()) {
+    licensesOpen = true;
+    licensesTop = 0;
   } else if (row == bug_row()) {
     bugAsk = true;
     bugAskCrash = false;
@@ -3779,6 +3791,24 @@ static void seasonal_finish(bool wear) {
 void library_keys(unsigned down) {
   if (!down)
     return;
+  if (licensesOpen) {
+    // A line with UP / DOWN, a page with LEFT / RIGHT, the previous / next licence with L / R; draw_licenses keeps it
+    // in the text.
+    const int pageLines = licenses_page_lines();
+    if (down & LIB_UP)
+      licensesTop--;
+    if (down & LIB_DOWN)
+      licensesTop++;
+    if (down & LIB_LEFT)
+      licensesTop -= pageLines;
+    if (down & LIB_RIGHT)
+      licensesTop += pageLines;
+    if (down & (LIB_L | LIB_R))
+      licensesTop = licenses_section(licensesTop, down & LIB_R ? 1 : -1);
+    if (down & (LIB_A | LIB_B | LIB_START | LIB_MENU))
+      licensesOpen = false;
+    return;
+  }
   if (patchStage != PS_NONE) {
     patch_keys(down);
     return;
@@ -4817,7 +4847,118 @@ static void draw_info(struct pd_canvas *c, const struct game *g) {
   }
 }
 
-bool library_dimmed(void) { return menuOpen || closeAsk || bugAsk || sortOpen || infoOpen || importAsk || seasonalAsk || cheatsOpen || cheatFormOpen; }
+/* ---- SETTINGS > LICENSES: the text (licenses.h) word-wrapped to the window, kept until the width changes ---- */
+static char **licLines;
+static int licCount, licWidth, licPageLines = 10, licensesMidY;
+static int licenses_page_lines(void) { return licPageLines > 2 ? licPageLines - 1 : 1; }
+/* The first line of the next (dir 1) or previous (dir -1) licence's title ("==== ... ====", licenses.cmake) from line
+ * [from]: the top or the end when there's none. */
+static int licenses_section(int from, int dir) {
+  for (int i = from + dir; i >= 0 && i < licCount; i += dir)
+    if (!strncmp(licLines[i], "==== ", 5))
+      return i;
+  return dir > 0 ? licCount : 0;
+}
+static void licenses_add(const char *s, size_t n) {
+  if (!(licCount & 255)) {
+    char **grown = realloc(licLines, (size_t)(licCount + 256) * sizeof *licLines);
+    if (!grown)
+      return;
+    licLines = grown;
+  }
+  char *line = malloc(n + 1);
+  if (!line)
+    return;
+  memcpy(line, s, n);
+  line[n] = 0;
+  licLines[licCount++] = line;
+}
+static bool licenses_fits(char *buf, size_t from, size_t to, int width) {
+  char keep = buf[to];
+  buf[to] = 0;
+  int w = pd_text_width(buf + from);
+  buf[to] = keep;
+  return w <= width;
+}
+static void licenses_wrap(int width) {
+  for (int i = 0; i < licCount; i++)
+    free(licLines[i]);
+  licCount = 0;
+  licWidth = width;
+  char buf[1024];
+  for (const char *p = pd_licenses_text(); *p;) {
+    // One line of the text, tabs as spaces, cut to the buffer (no licence has a line that long).
+    size_t n = 0;
+    for (; *p && *p != '\n'; p++)
+      if (n < sizeof buf - 1)
+        buf[n++] = *p == '\t' || *p == '\f' || *p == '\r' ? ' ' : *p;
+    if (*p)
+      p++;
+    buf[n] = 0;
+    // Greedy word wrap: the most whole words that fit; a word wider than the line alone is cut where it stops fitting.
+    size_t at = 0;
+    if (!n)
+      licenses_add("", 0);
+    while (at < n) {
+      size_t best = at;
+      for (size_t e = at; e < n;) {
+        while (e < n && buf[e] == ' ')
+          e++;
+        while (e < n && buf[e] != ' ')
+          e++;
+        if (!licenses_fits(buf, at, e, width))
+          break;
+        best = e;
+      }
+      if (best == at) { // the first word alone is too wide
+        best = at + 1;
+        while (best < n && licenses_fits(buf, at, best + 1, width))
+          best++;
+        while (best < n && best > at + 1 && (buf[best] & 0xC0) == 0x80) // never inside a UTF-8 character
+          best--;
+      }
+      licenses_add(buf + at, best - at);
+      at = best;
+      while (at < n && buf[at] == ' ')
+        at++;
+    }
+  }
+}
+static void draw_licenses(struct pd_canvas *c) {
+  const int lineH = 18;
+  int w = c->w - 2 * M, h = c->h - 2 * M, x = M, y = M;
+  int hf = pd_header_box(c, x, y, w, 26);
+  pd_text(c, x + hf + 6, pd_text_y(y, 26), pd_tr("LICENSES"), PD_HEADER_TEXT, PD_HEADER_SHADOW);
+  // B closes it, said as the legend says it (the legend itself is hidden while it's up).
+  const char *close = pd_tr("CLOSE");
+  int cw = pd_text_width(close);
+  pd_text(c, x + w - hf - 6 - cw, pd_text_y(y, 26), close, PD_HEADER_TEXT, PD_HEADER_SHADOW);
+  face(c, x + w - hf - 6 - cw - 22, y + (26 - 18) / 2, 'B');
+  hit_add(x, y, w, 26, LIB_HIT_LICENSES, 0);
+  int lf = pd_list_box(c, x, y + 27, w, h - 27);
+  int tx = x + lf + 10, tw = w - 2 * lf - 20, ty = y + 27 + lf + 4, th = h - 27 - 2 * lf - 8;
+  if (tw < 40 || th < lineH)
+    return;
+  if (tw != licWidth || !licCount)
+    licenses_wrap(tw);
+  licPageLines = th / lineH;
+  licensesMidY = ty + th / 2;
+  if (licensesTop > licCount - licPageLines)
+    licensesTop = licCount - licPageLines;
+  if (licensesTop < 0)
+    licensesTop = 0;
+  pd_clip(c, tx, ty, tw, th);
+  for (int i = 0; i < licPageLines && licensesTop + i < licCount; i++)
+    pd_text(c, tx, pd_text_y(ty + i * lineH, lineH), licLines[licensesTop + i], PD_LABEL, PD_LABEL_SHADOW);
+  pd_unclip(c);
+  // Where in the text: a thin bar along the right edge.
+  if (licCount > licPageLines) {
+    int barH = th * licPageLines / licCount, barY = ty + (th - barH) * licensesTop / (licCount - licPageLines);
+    pd_fill(c, x + w - lf - 5, barY, 3, barH < 8 ? 8 : barH, PD_MUTED);
+  }
+}
+
+bool library_dimmed(void) { return licensesOpen || menuOpen || closeAsk || bugAsk || sortOpen || infoOpen || importAsk || seasonalAsk || cheatsOpen || cheatFormOpen; }
 
 void library_draw_top(struct pd_canvas *c, uint32_t clear) {
   pd_fill(c, 0, 0, c->w, c->h, clear);
@@ -4830,7 +4971,8 @@ void library_draw_top(struct pd_canvas *c, uint32_t clear) {
   if (collectionOpen)
     return;
   // The button legend, floating bottom right (the launcher's ButtonLegend).
-  if (!menuOpen && !closeAsk && !bugAsk && !sortOpen && !infoOpen && !importAsk && !seasonalAsk && !cheatsOpen && !cheatFormOpen) {
+  if (!licensesOpen && !menuOpen && !closeAsk && !bugAsk && !sortOpen && !infoOpen && !importAsk && !seasonalAsk && !cheatsOpen &&
+      !cheatFormOpen) {
     static const char *const GAMES_LEGEND[][2] = {{"A", "OPEN"}, {"B", "OPTIONS"}, {"Y", "SETTINGS"}};
     static const char *const PAGE_LEGEND[][2] = {{"A", "CHOOSE"}, {"B", "BACK"}};
     bool gamesPage = page == P_GAMES;
@@ -4911,6 +5053,8 @@ void library_draw_top(struct pd_canvas *c, uint32_t clear) {
   }
   if (infoOpen && selected < shownCount)
     draw_info(c, &games[shown[selected]]);
+  if (licensesOpen)
+    draw_licenses(c);
   if (sortOpen) {
     int w = 240, h = 2 * 6 + 24 + S_COUNT * 24 + 4;
     int x = (c->w - w) / 2, y = (c->h - h) / 2;
@@ -5123,6 +5267,18 @@ void library_menu_at(int x, int y) {
 }
 
 void library_pointer(int x, int y, bool click, int wheel) {
+  if (licensesOpen) {
+    // A tap on its title closes it; on the text's upper half a page back, the lower half a page on. A wheel: 3 lines.
+    const int under = click ? hit_under(x, y) : -1;
+    const struct lib_hit *h = under >= 0 ? &libHits[under] : NULL;
+    if (h && h->action == LIB_HIT_LICENSES)
+      licensesOpen = false;
+    else if (click)
+      licensesTop += (y < licensesMidY ? -1 : 1) * licenses_page_lines();
+    else if (wheel)
+      licensesTop -= 3 * wheel;
+    return;
+  }
   if (patchStage != PS_NONE) {
     patch_pointer(x, y, click, wheel);
     return;

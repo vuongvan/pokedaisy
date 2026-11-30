@@ -70,8 +70,11 @@ static void texture_nearest(SDL_Texture *t) {
 /* A link the companion opens (PD_ENV_OPEN_URL) in the desktop's browser. SDL_OpenURL came in SDL 2.0.14, past the
    oldest firmware SDL (2.0.10, linux/test_sdl_symbols.py), so it's looked up at run time too: without it, no link. */
 static bool open_url(const char *url) {
-#ifdef _WIN32
-  return SDL_OpenURL(url) == 0;
+#if defined(PD_SWITCH)
+  (void)url;
+  return false; // the Switch build stays offline
+#elif defined(_WIN32) || defined(POCKET_STATIC_CORES)
+  return SDL_OpenURL(url) == 0; // (a static build has no dlsym of its own: static_dl.h)
 #else
   static int (*openUrl)(const char *);
   static bool looked;

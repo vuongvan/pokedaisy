@@ -385,7 +385,7 @@ linux-static-core:
   script:
     - *apt_base
     - apt-get install -y -qq --no-install-recommends libsdl2-dev zlib1g-dev >/dev/null
-    - git submodule update --init --depth 1 third_party/mgba third_party/zlib third_party/melonds third_party/armgba third_party/dsperate-lr
+    - git submodule update --init --depth 1 third_party/mgba third_party/zlib third_party/melonds third_party/armgba third_party/dsperate-lr third_party/rcheevos
     - cmake -S linux -B build/linux-static -DCMAKE_BUILD_TYPE=Release -DPOCKET_STATIC_CORES=ON -DPOCKET_STATIC_DS=ON -DPOCKET_STATIC_DS_FALLBACK=ON
     - cmake --build build/linux-static -j4
     - ctest --test-dir build/linux-static -R "diagnostic|static-host" --output-on-failure

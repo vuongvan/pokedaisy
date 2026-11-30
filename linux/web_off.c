@@ -16,3 +16,6 @@ void web_panel(const void *pixels, int w, int h) {
   (void)w;
   (void)h;
 }
+unsigned web_game_buttons(void) { return 0; }
+bool web_ff_on(void) { return false; }
+void web_set_game(int ds) { (void)ds; }

@@ -208,8 +208,9 @@ fun guideId(game: GameKind?, live: GuideTables?): GuideId? = live?.guide ?: when
     // A Game Boy game: no GBA tables; its guide carries its own (GameGuide.world).
     GameKind.POLISHED_CRYSTAL -> GuideId.POLISHED_CRYSTAL
     GameKind.YELLOW -> GuideId.YELLOW
-    GameKind.RED -> GuideId.RED
-    GameKind.BLUE -> GuideId.BLUE
+    // Shin Pokémon Red runs as RED, but its trainers and wild Pokémon weren't checked against Red's: no guide.
+    GameKind.RED -> if (gen1Shin) null else GuideId.RED
+    GameKind.BLUE -> if (gen1Shin) null else GuideId.BLUE
     GameKind.GREEN_JP -> GuideId.GREEN
     GameKind.CRYSTAL -> GuideId.CRYSTAL
     GameKind.YELLOW_LEGACY -> GuideId.YELLOW_LEGACY

@@ -16,6 +16,8 @@ change to any of the places listed under "Where it's decided" updates its rows h
 | Red / Blue (GB) | DE (Rote Edition / Blaue Edition) | ✅ ¹² | ✅ | ✅ ¹ | ✅ ⁸ | ◐ ⁶⁵ | ✅ ¹³ | ✅ ⁵⁸ | n/a | n/a | ✅ ¹³ | ✅ ¹³ ⁷³ | ✅ ⁴⁸ | ◐ ⁵⁹ | n/a | — | — | ✅ ³⁶ | — |
 | Red / Blue (GB) | FR / IT / ES (Version Rouge / Version Bleue, Versione Rossa / Versione Blu, Edición Roja / Edición Azul) | ✅ ¹² | ✅ | ✅ ¹ | ✅ ⁸ | ◐ ⁶⁵ | ✅ ¹³ | ✅ ⁵⁸ | n/a | n/a | ✅ ¹³ | ✅ ¹³ ⁷³ | ✅ ⁴⁸ | ◐ ⁵⁹ | n/a | — | — | ✅ ³⁶ | — |
 | Red Gen II Graphics (GB) | 2.0 ⁵⁶ | — | ✅ | ✅ ¹ | ✅ ⁸ | — | ✅ ⁵⁶ | — | n/a | n/a | ✅ ⁵⁶ | ✅ ⁵⁶ | — | n/a | n/a | — | — | — ³⁶ | — |
+| Shin Pokémon Red (GB) | 1.25.0 ⁸⁰ | — | ◐ ⁸⁰ | ◐ ⁸⁰ | ◐ ⁸⁰ | — | — | — | n/a | n/a | — | — | — | n/a | n/a | — | — | ✅ | — |
+| Shin Pokémon Blue (GB) | 1.25.0 ⁸⁰ | — | ◐ ⁸⁰ | ◐ ⁸⁰ | ◐ ⁸⁰ | — | — | — | n/a | n/a | — | — | — | n/a | n/a | — | — | ✅ | — |
 | Yellow Gen II Graphics (GB) | 1.1 ⁵⁶ | — | ✅ | ✅ ¹ | ✅ ⁸ | — | — | — | n/a | n/a | — | — | — | n/a | n/a | — | — | — ³⁶ | — |
 | Brown (GB) | 6.0.1, 6.1.2 | — | ✅ ³⁸ | ✅ ³⁸ | ✅ ³⁸ | — | ✅ ³⁸ | — | n/a | n/a | ✅ ³⁸ | ✅ ³⁸ | ✅ ⁴⁸ | n/a | n/a | — | — | — ³⁶ | — |
 | Green (Translated) (GB) | JP v1.0, LandaR | ✅ ⁷⁰ | ✅ ⁷⁰ | ✅ ⁷⁰ | ✅ ⁷⁰ | — | ✅ ⁷⁰ | — | n/a | n/a | ✅ ⁷⁰ | ✅ ⁷⁰ | ✅ ⁷⁰ | ◐ ⁷⁰ | n/a | — | — | ✅ ³⁶ | — |
@@ -1510,3 +1512,12 @@ Hacks that are not in the table have no DEX, CARD or GUIDE yet. The MAP tab draw
     setwildbattle is the newer expansion's (a second Pokémon's fields after the first). Its own RELIC type (19) and a Dragon on
     Fairy of 0.5x are in its type chart. The MAP tab names the place (its region map picture isn't read); no DEX or GUIDE yet.
     EXPAND, field items, FLY, field reads and WILD ENCOUNTERS aren't mapped.
+80. Shin Pokémon Red and Shin Pokémon Blue (1.25.0, jojobear13's pret/pokered fork; 2026-12-02): run as RED / BLUE with Red's RAM to the byte
+    (every pokered.sym symbol scripts/port_gen1.py maps lands on Red's address) and its own ROM tables (moved; Shin Blue's at
+    Shin Red's places): its art and Pokédex pages (each picture's bank in base stats' byte 27, MEW in the main table), its
+    BIDE / METRONOME / STRUGGLE typeless (printed TYPELESS), NIGHT SHADE's power, GHOST 2x on PSYCHIC and three item names
+    (gen_gen1_tables.py shin_red). Retail Red's save stops at a blank screen after Shin's warp question, so the fixtures are a
+    new game played headless with the retail save's party copied in, saved in game (Shin Blue loads it as is). Its battle menus
+    read as Red's (the action menu waiting at `shin_red_battle`), but the battle buttons, one-press picks and the POKéMON switch
+    weren't driven headless. No GUIDE (its trainers and wild Pokémon weren't checked against Red's), field helpers, STEADY
+    music, EXPAND, boxes or card yet.

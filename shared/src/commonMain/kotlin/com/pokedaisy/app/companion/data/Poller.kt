@@ -76,6 +76,8 @@ class TelemetrySampler {
     private var gbBrownV601 = false
     /** The Game Boy cart is a Gen II Graphics hack ([gen1Gen2Graphics]). */
     private var gbGen2Graphics = false
+    /** The Game Boy cart is Shin Pokémon Red ([gen1Shin]). */
+    private var gbShin = false
     private var dsRedux = false
     private var dsBoundless = false
     /** The DS cart's language letter before its text is read: its header's, but English for Origin HeartGold. */
@@ -445,6 +447,7 @@ class TelemetrySampler {
             quetzalV084 = base?.quetzalV084 == true
             brownV601 = gbBrownV601
             gen1Gen2Graphics = gbGen2Graphics
+            gen1Shin = gbShin
             quetzalV1 = base?.quetzalV1 == true
             gen2Cfg?.let { activeGen2 = it }
             // A DS cart: its own text's language (NdsArt.names: a French Sacred Gold is an IPKE HeartGold, GitHub #230).
@@ -1000,9 +1003,13 @@ class TelemetrySampler {
         val hash = if (off == size && size > 0) digest.digest().hex() else null
         gbBrownV601 = hash == BROWN_V6_0_1_SHA1
         gbGen2Graphics = hash == RED_GEN2_GRAPHICS_V2_0_SHA1 || hash == YELLOW_GEN2_GRAPHICS_V1_1_SHA1
+        gbShin = hash == SHIN_RED_V1_25_0_SHA1 || hash == SHIN_BLUE_V1_25_0_SHA1
         when {
             GAME_BOY_SUPPORT && hash == RED_SHA1 -> { kind = GameKind.RED; gen1Cfg = GEN1_RED }
             GAME_BOY_SUPPORT && hash == RED_GEN2_GRAPHICS_V2_0_SHA1 -> { kind = GameKind.RED; gen1Cfg = GEN1_RED_GEN2_GRAPHICS }
+            GAME_BOY_SUPPORT && hash == SHIN_RED_V1_25_0_SHA1 -> { kind = GameKind.RED; gen1Cfg = GEN1_SHIN_RED }
+            // Shin Blue keeps every table at Shin Red's places (checked): the same config, as BLUE.
+            GAME_BOY_SUPPORT && hash == SHIN_BLUE_V1_25_0_SHA1 -> { kind = GameKind.BLUE; gen1Cfg = GEN1_SHIN_RED }
             GAME_BOY_SUPPORT && hash == BLUE_SHA1 -> { kind = GameKind.BLUE; gen1Cfg = GEN1_BLUE }
             GAME_BOY_SUPPORT && hash == RED_DE_SHA1 -> { kind = GameKind.RED; gen1Cfg = GEN1_RED_DE }
             GAME_BOY_SUPPORT && hash == BLUE_DE_SHA1 -> { kind = GameKind.BLUE; gen1Cfg = GEN1_BLUE_DE }
@@ -1509,6 +1516,9 @@ class TelemetrySampler {
         const val RED_SHA1 = "ea9bcae617fdf159b045185467ae58b2e4a48b9a"
         // Pokémon Red Gen II Graphics V2.0
         const val RED_GEN2_GRAPHICS_V2_0_SHA1 = "ad1adc824456f593f5bdb4cbfeb0ec12b24abb6d"
+        // Shin Pokémon Red v1.25.0 (jojobear13's pokered fork, the release's BPS over Red): Red's RAM, its own ROM (a plain shasum).
+        const val SHIN_RED_V1_25_0_SHA1 = "0785d2831939eda071648440b98581d2b7690567"
+        const val SHIN_BLUE_V1_25_0_SHA1 = "b3f063e50d6f6c5daaa71c7ed759d9236f02740a"
         const val BLUE_SHA1 = "d7037c83e1ae5b39bde3c30787637ba1d4c48ce2"
         // Pokémon Rote / Blaue Edition (Germany) (SGB Enhanced): English Red's code translated (GEN1_RED_DE). Plain `shasum`s.
         const val RED_DE_SHA1 = "87d523fe1a0c548db7c5477b451ddec1eb083c06"
@@ -1636,7 +1646,7 @@ class TelemetrySampler {
         )
 
         /** The Game Boy / Color carts the companion reads ([CompanionSupport] checks imports against it). */
-        val SUPPORTED_GB_SHA1S = setOf(YELLOW_SHA1, YELLOW_GEN2_GRAPHICS_V1_1_SHA1, YELLOW_DE_SHA1, YELLOW_FR_SHA1, YELLOW_IT_SHA1, YELLOW_ES_SHA1, RED_SHA1, RED_GEN2_GRAPHICS_V2_0_SHA1, BLUE_SHA1,
+        val SUPPORTED_GB_SHA1S = setOf(YELLOW_SHA1, YELLOW_GEN2_GRAPHICS_V1_1_SHA1, YELLOW_DE_SHA1, YELLOW_FR_SHA1, YELLOW_IT_SHA1, YELLOW_ES_SHA1, RED_SHA1, RED_GEN2_GRAPHICS_V2_0_SHA1, SHIN_RED_V1_25_0_SHA1, SHIN_BLUE_V1_25_0_SHA1, BLUE_SHA1,
             RED_DE_SHA1, BLUE_DE_SHA1, RED_FR_SHA1, BLUE_FR_SHA1, RED_IT_SHA1, BLUE_IT_SHA1, RED_ES_SHA1, BLUE_ES_SHA1) +
             CRYSTAL_SHA1S + CRYSTAL_DE_SHA1 + CRYSTAL_CLEAR_SHA1S + PRISM_V0_95_254_SHA1 + GOLD_SHA1 + SILVER_SHA1 + GOLD_DE_SHA1 + SILVER_DE_SHA1 + GEN2_EUROPE_SHA1S + POLISHED_CRYSTAL_SHA1S +
             PURE_RED_V2_7_6_SHA1 + PURE_BLUE_V2_7_6_SHA1 + YELLOW_LEGACY_V1_0_10_SHA1 + CRYSTAL_LEGACY_V1_3_1_SHA1 +

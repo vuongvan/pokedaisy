@@ -213,6 +213,8 @@ ROM hacks, **in the exact version listed** (another version shows a "not support
 | Yellow Legacy (GB)             | 1.0.10                     |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   ✅   |
 | Red Gen II Graphics (GB)       | 2.0                        |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   ✅   |
 | Yellow Gen II Graphics (GB)    | 1.1                        |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   ✅   |
+| Shin Pokémon Red (GB)          | 1.25.0                     |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   —   |
+| Shin Pokémon Blue (GB)         | 1.25.0                     |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   —   |
 | Brown (GB)                     | 6.0.1, 6.1.2               |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   —   |
 | Green (Translated) (GB)        | JP v1.0, LandaR            |  ✅   | ✅  |   ◐    | ✅  |   ✅    |  ✅   |
 | Gold / Silver (GBC)            | USA/Europe                 |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   —   |

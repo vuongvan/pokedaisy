@@ -138,6 +138,10 @@ var brownV601 = false
 /** A Gen II Graphics hack (Red V2.0, Yellow V1.1) is running: retail's game, its own art files. Set with [activeGame] by the Poller. */
 @Volatile
 var gen1Gen2Graphics = false
+/** Shin Pokémon Red is running: Red's game, its own art files, a few moves, chart entries and item names of its own. Set with
+ * [activeGame] by the Poller. */
+@Volatile
+var gen1Shin = false
 // Yellow Legacy: Yellow's species, types, items and places (gen_gen1_tables.py checks them), its own moves and chart.
 private inline val yellowLegacy get() = activeGame == GameKind.YELLOW_LEGACY
 // Pokémon Crystal (Game Boy Color): Gen 2's own tables (gen_gen2_tables.py), keyed by National Dex number. Crystal
@@ -507,6 +511,7 @@ val activeMoveData: Map<Int, MoveInfo> get() = localText?.moveData ?: when {
     pureRgb -> moveDataPureRgb
     brown -> if (brownV601) moveDataBrownV601 else moveDataBrown
     yellowLegacy -> moveDataYellowLegacy
+    redBlue && gen1Shin -> moveDataShinRed
     yellow -> moveDataYellow
     polished -> if (faithful) moveDataPolishedCrystalFaithful else moveDataPolishedCrystal
     prism -> moveDataPrism
@@ -558,6 +563,7 @@ val activeItemNames: Map<Int, String> get() = localText?.items ?: when {
     platinum -> NdsArt.names?.itemsMerged(false) ?: itemNamesPlatinum
     pureRgb -> itemNamesPureRgb
     brown -> if (brownV601) itemNamesBrownV601 else itemNamesBrown
+    redBlue && gen1Shin -> itemNamesShinRed
     yellow -> itemNamesYellow
     polished -> if (faithful) itemNamesPolishedCrystalFaithful else itemNamesPolishedCrystal
     prism -> itemNamesPrism
@@ -675,6 +681,7 @@ val activeTypeEffectiveness: Map<Int, Int> get() = when {
     pureRgb -> typeEffectivenessPureRgb
     brown -> typeEffectivenessBrown
     yellowLegacy -> typeEffectivenessYellowLegacy
+    redBlue && gen1Shin -> typeEffectivenessShinRed
     yellow -> typeEffectivenessYellow
     polished -> typeEffectivenessPolishedCrystal
     prism -> typeEffectivenessPrism
@@ -716,6 +723,7 @@ val activeTypeNames: Map<Int, String> get() = when {
     pureRgb -> typeNamesPureRgb
     brown -> typeNamesBrown
     yellowLegacy -> typeNamesYellowLegacy
+    redBlue && gen1Shin -> typeNamesShinRed
     yellow -> typeNamesYellow
     polished -> typeNamesPolishedCrystal
     prism -> typeNamesPrism
@@ -889,6 +897,7 @@ private val regionMapImagesRechargedEmerald = arrayOf("recharged_emerald")
 val activeRegionMapImages: Array<String> get() = when {
     mercury || activeGame.usesMappedExpansion -> emptyArray()
     redBlue && gen1Gen2Graphics -> arrayOf(Gen1Art.RED_GEN2_GRAPHICS_TOWN_MAP_NAME)
+    redBlue && gen1Shin -> arrayOf(Gen1Art.SHIN_RED_TOWN_MAP_NAME)
     redBlue -> arrayOf(Gen1Art.RED_BLUE_TOWN_MAP_NAME)   // Red's / Blue's town map, in their own colours (Gen1Art)
     greenJp -> arrayOf(Gen1Art.GREEN_TOWN_MAP_NAME)   // Green's own, from its ROM (Gen1Art)
     brown -> arrayOf(Gen1Art.BROWN_TOWN_MAP_NAME)   // Rijon's, from its ROM (Gen1Art)
@@ -947,6 +956,7 @@ val activeRegionMapImages: Array<String> get() = when {
 val activeMonSpriteDir: String get() = when {
     unbound -> "pokemon-unbound"
     redBlue && gen1Gen2Graphics -> Gen1Art.RED_GEN2_GRAPHICS_ICONS
+    redBlue && gen1Shin -> Gen1Art.SHIN_RED_ICONS
     redBlue -> Gen1Art.RED_BLUE_ICONS
     pureRgb -> Gen1Art.pureIcons(activeGame)
     brown -> Gen1Art.BROWN_ICONS

@@ -12,7 +12,8 @@ after each step (mgba_dump's dump / vdump). Each address is then the one that ag
   CAMERA_OFFSET  sFieldCameraOffset { xPixelOffset, yPixelOffset, xTileOffset, yTileOffset }: the pixel offsets
                  are 8 x the tile ones (mod 256) and BG1HOFS = xPixelOffset + sHorizontalCameraPan
   PAN            sHorizontal / sVerticalCameraPan (s16 x 2): VOFS = yPixelOffset + vertical pan + 8
-  SPRITES        gSprites[64] (0x44 each): the in-use entries' OamData is in the frame's OAM
+  SPRITES        gSprites[64] (0x44 each; --sprites N for a build with more): the in-use entries' OamData is in the
+                 frame's OAM
   SPRITE_ORDER   sSpriteOrder (u8[64]): a permutation of 0..63
   COORD_OFFSET   gSpriteCoordOffsetX / Y (s16, s16): the player's sprite's OAM position minus its own
   OBJECT_EVENTS  gObjectEvents[16] (0x24 each): the player's currentCoords = pos + 7
@@ -85,6 +86,7 @@ def main():
     ap.add_argument("--boot", default=os.path.join(ROOT, "native-capture", "boot", "default.txt"))
     ap.add_argument("--extra", default="", help="commands after the boot, comma separated")
     ap.add_argument("--keep", help="dump into this dir (and keep it)")
+    ap.add_argument("--sprites", type=int, default=64, help="MAX_SPRITES (64; Monomyth and Generation 3 Evolved 80)")
     ap.add_argument("--pos", type=lambda v: int(v, 0), default=0,
                     help="where SaveBlock1's pos is (Heart and Soul 4, Quetzal 0x470: pk_wide.h's SB1_POS)")
     a = ap.parse_args()
@@ -142,7 +144,7 @@ def main():
 
     def sprites(x):
         hits = 0
-        for i in range(64):
+        for i in range(a.sprites):
             e = D[0].mem(x + 0x44 * i, 0x44)
             if not e:
                 return 0
@@ -162,7 +164,8 @@ def main():
     else:
         one("SPRITES", [])
 
-    one("SPRITE_ORDER", scan(lambda x: all(d.mem(x, 64) and sorted(d.mem(x, 64)) == list(range(64)) for d in D), step=1))
+    n = a.sprites
+    one("SPRITE_ORDER", scan(lambda x: all(d.mem(x, n) and sorted(d.mem(x, n)) == list(range(n)) for d in D), step=1))
 
     # The player's sprite: gObjectEvents[0] with currentCoords = pos + 7.
     def objects(x):
@@ -179,7 +182,7 @@ def main():
             for i in range(16):
                 e = D[0].mem(found["OBJECT_EVENTS"] + 0x24 * i, 0x24)
                 if e[0] & 1:
-                    sp = D[0].mem(found["SPRITES"] + 0x44 * e[off], 0x44) if e[off] < 64 else None
+                    sp = D[0].mem(found["SPRITES"] + 0x44 * e[off], 0x44) if e[off] < a.sprites else None
                     if not sp or (sp[0x3E] & 3) != 3:
                         return False
             return True

@@ -118,7 +118,7 @@ change to any of the places listed under "Where it's decided" updates its rows h
 | Super Dark Worship | 2.0.3 (English) ⁷⁷ | — | ✅ | ✅ ⁷⁷ | — | — | — | — | — | — | — | — | — | — | — | — | — | ✅ | — |
 | Ceruleum | 1.1.1 (2 builds) | — | ✅ ⁴⁶ | ✅ ⁴⁶ | ✅ ⁴⁶ | — | — | — | — | — | — ⁴⁶ | — | — | — | — | — | — | — ³⁶ | — |
 | RecordKeepers | 1.2.1 | — | — ⁴⁷ | — ⁴⁷ | — ⁴⁷ | — | — | — | — | — | — | — | — | — | — | — | — | — ³⁶ | — |
-| Generation 3 Evolved | 1.0.17, 1.0.22, 1.0.26 | — | ✅ ⁶⁶ | ✅ ⁶⁶ | ✅ ⁶⁶ | — | — | — | — | — | — ⁶⁶ | — | — | — | — | — | — | — | — |
+| Generation 3 Evolved | 1.0.17, 1.0.22, 1.0.26 | ✅ ⁸⁴ | ✅ ⁶⁶ | ✅ ⁶⁶ | ✅ ⁶⁶ | — | — | — | ◐ ⁶ | — | — ⁶⁶ | — | — | — | — | — | — | — | — |
 | Generation 3 Evolved | 1.0.0 ⁷⁴ | — | — | — | — | — | — | — | — | — | — | ✅ ⁷¹ | — | — | — | — | — | — |
 | Heart and Soul | 2.0.6 | ✅ | ✅ | ✅ | ✅ | — | ✅ ³⁴ | — | ◐ ⁶ | — | ✅ | ✅ | — | — | — | — | ✅ ³³ | ✅ | — |
 | Heart and Soul | German patch (CRC32 DCC4406E) ⁷⁴ | — | — | — | — | — | — | — | — | — | — | ✅ ⁷¹ | — | — | — | — | — | — |
@@ -1546,3 +1546,11 @@ Hacks that are not in the table have no DEX, CARD or GUIDE yet. The MAP tab draw
     FireRed, Emerald, Ruby, Rogue, Heart and Soul, Lazarus, Recharged Yellow and Unbound stayed exact). The walk is exact (440 of
     440 frames on both); its battles are fought on the field, so the map check ran through one too (M9.16 1205 of 1205, M9.17f
     1192 of 1195: a move effect's sprite caught mid-load). Its var-picked people aren't drawn past the edges.
+84. Generation 3 Evolved EXPAND (1.0.17, 1.0.22, 1.0.26, 2026-12-02): pokeemerald-expansion's FireRed build, a family of its own
+    (`PK_WIDE_FAMILY_EX80`: 80 sprites) and two kinds of map: its Kanto layouts (MapLayout +0x18 = 1) carry FireRed's tilesets
+    (u32 attributes, 640 tiles, 7 palettes) and their border's size at +0x19 / +0x1A, its Hoenn ones (0) Emerald's
+    (`LAYOUT_VERSIONED` 2: `syncSplit` switches the tileset layout per map). Addresses by `find_wide_addrs.py --sprites 80` on its
+    own save (each build's gSprites and gMapGroups its own), the controls lock the byte the START menu sets. Exact headless:
+    the walk (440 of 440), the battle (880 of 880) and warps into Hoenn's towns and routes (440 of 440 each). A warp onto a
+    door plays its opening into the tilemap, which the check counts as a difference. Far-off people aren't drawn yet (one live
+    object in the save's bedroom: the graphics table not proven).

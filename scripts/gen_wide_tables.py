@@ -296,6 +296,29 @@ HACKS = [
              CONTROLS_LOCKED=0x03000AB3, PRIMARY_OVERRIDE=640, LAYOUT_VERSIONED=1,
              OBJ_GFX_INFO=0x08BDC5C0, OBJ_PALETTES=0x08AEFAF4, OBJ_FACING=0x08B06E68, ELEVATION_PRIO=0x08B0716C,
              OBJ_GFX_VAR_FROM=0xFFFF, OBJ_GFX_COUNT=243, SB1_OFFSETS=0x138C | 0x1ABC << 16)),
+    # Generation 3 Evolved: pokeemerald-expansion 1.16.3's FireRed build (EX80: 80 sprites; LAYOUT_VERSIONED 2: its FireRed
+    # layouts, MapLayout +0x18 = 1, have FireRed's tilesets - u32 attributes, 640 tiles and metatiles, 7 palettes - and their
+    # border's size at +0x19 / +0x1A; its Emerald ones, 0 there, Emerald's). find_wide_addrs.py --sprites 80 on its own save;
+    # gMapGroups from the current map's header (19 code references); the controls lock the byte its START menu sets.
+    # Far-off people aren't drawn (one live object in its bedroom: the graphics table not proven).
+    dict(name="Generation 3 Evolved v1.0.22", sha1="558de0902cc92f67d10f0524724a46a37afbe003", family="EX80",
+         save="gen3_evolved", boot_file="gen3_evolved.txt", script=0x0820B154, script_ram=0x0203F000, a=dict(
+             VMAP=0x0300261C, MAP_HEADER=0x02001B88, MAP_GROUPS=0x090C57A8, SAVE_BLOCK1_PTR=0x030052E0,
+             CAMERA_OFFSET=0x030013A8, OBJECT_EVENTS=0x02001628, SPRITES=0x02037168, COORD_OFFSET=0x02036C22,
+             COORD_OFFSET_Y=0x02036C24, SPRITE_ORDER=0x02036BD0, GMAIN=0x030067DC, CONTROLS_LOCKED=0x0300178C,
+             PAN_OFF=12, PRIMARY_OVERRIDE=640, LAYOUT_VERSIONED=2)),
+    # 1.0.17 and 1.0.26: 1.0.22's RAM but gSprites and what follows it, their own gMapGroups (the same finders).
+    *[dict(name=f"Generation 3 Evolved v{v}", sha1=sha, family="EX80", save=save, boot_file="gen3_evolved.txt",
+           script=script, script_ram=0x0203F000, a=dict(
+               VMAP=0x0300261C, MAP_HEADER=0x02001B88, MAP_GROUPS=groups, SAVE_BLOCK1_PTR=0x030052E0,
+               CAMERA_OFFSET=0x030013A8, OBJECT_EVENTS=0x02001628, SPRITES=spr, COORD_OFFSET=coord,
+               COORD_OFFSET_Y=coord + 2, SPRITE_ORDER=order, GMAIN=0x030067DC, CONTROLS_LOCKED=0x0300178C,
+               PAN_OFF=12, PRIMARY_OVERRIDE=640, LAYOUT_VERSIONED=2))
+      for v, sha, save, script, groups, spr, coord, order in [
+          ("1.0.17", "35dd71e1831e39ca6ac5ec1f76a49eaab9812095", "gen3_evolved_v1_0_17", 0x0820AEA4, 0x090C52B0, 0x02037100,
+           0x02036BBA, 0x02036B68),
+          ("1.0.26", "26d9feea3e8dde937a6f43ebb24758e515be8a61", "gen3_evolved_v1_0_26", 0x0820B554, 0x090C5E10, 0x02037154,
+           0x02036C0E, 0x02036BBC)]],
     dict(name="Too Many Types 2 v1.5.2", sha1="3fa8e61ec1727cc51540c54677623f736a446e1b", family="EX", save="tmt2",
          boot=["press B", "wait 30"] * 3, script=0x081DC368, a=dict(
              VMAP=0x030046A8, MAP_HEADER=0x02001BBC, MAP_GROUPS=0x09047730, SAVE_BLOCK1_PTR=0x030057D8,

@@ -148,7 +148,7 @@ change to any of the places listed under "Where it's decided" updates its rows h
 | Too Many Types 2 | 1.5.2 | ✅ | ✅ | ✅ | ✅ | — | ✅ ³⁴ | — | ◐ ⁶ | — | ✅ | — | — | — | ✅ ¹⁹ | — | — | ✅ | — |
 | Ultra Violet | 1.22 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ ³⁴ | — | ✅ | ✅ | ✅ | ✅ | ✅ ¹⁵ | ✅ ¹⁸ | ✅ ¹⁹ | ✅ | ✅ | ✅ | — |
 | Unbound | 2.1.1.1, 2.1.1.1 French, 2.1.1.1 Italian (patch v7), 2.1.1.1 Spanish (v1.25, No ZA) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ ³⁴ ⁴⁰ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ ¹⁶ | — | ✅ ¹⁹ | ✅ | ✅ ³³ | ✅ | — |
-| Wishes of Tomorrow | 1.2.6 | — | ✅ ²¹ | ✅ ²¹ | ✅ ²¹ | — | — | — | — | — | — ²¹ | — | — | — | — | — | — | ◐ ³⁶ | — |
+| Wishes of Tomorrow | 1.2.6 | ✅ ⁹⁰ | ✅ ²¹ | ✅ ²¹ | ✅ ²¹ | — | — | — | ◐ ⁶ | — | — ²¹ | — | — | — | — | — | — | ◐ ³⁶ | — |
 | Crestfall | 2.0.0 ⁷⁴ | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — |
 | Petalburg Dynasty | 1.11.1 ⁷⁴ | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — |
 | Mercury | DE Beta 28 ⁷⁴ | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — |
@@ -1579,3 +1579,10 @@ Hacks that are not in the table have no DEX, CARD or GUIDE yet. The MAP tab draw
     its own new game (its gSpriteCoordOffsetY sits before X: found apart), gMapGroups through the current map's header (16 code
     references), the controls lock the byte its ScriptContext_SetupScript sets. Exact headless: 440 of 440 map and 1124 of
     1124 battle frames, and warps into Hoenn (440 of 440 each). Far-off people aren't drawn yet.
+90. Wishes of Tomorrow EXPAND (1.2.6, 2026-12-03): expansion 1.15.3 on the EX family (its camera pans at +12, like
+    Generation 3 Evolved). `find_wide_addrs.py` on its own new game (from two steps up and left of the bedroom door: the
+    first walk met a wall), gMapGroups through the current map's header, the controls lock the byte its
+    ScriptContext_SetupScript sets (find_wide_objects.py's lock pair agrees; 0 on the field, 1 under a script). Exact
+    headless: 440 of 440 map and 1078 of 1078 battle frames, and warps into five more of its towns and routes (440 of 440
+    each; on one snowy route 166 of 167, a column the game redrew a frame late). Far-off people aren't drawn yet (its
+    graphics table matched only two of three live objects).

@@ -364,6 +364,16 @@ HACKS = [
              CAMERA_OFFSET=0x0300151C, OBJECT_EVENTS=0x02001F1C, SPRITES=0x0203CDEC, COORD_OFFSET=0x0203C916,
              COORD_OFFSET_Y=0x0203C914, SPRITE_ORDER=0x0203CDA8, GMAIN=0x03006798, CONTROLS_LOCKED=0x030018FC,
              PRIMARY_OVERRIDE=640, LAYOUT_VERSIONED=2)),
+    # Wishes of Tomorrow 1.2.6: expansion 1.15.3 (find_wide_addrs.py on its own new game, two steps up and left of its
+    # bedroom door; PAN_OFF 12 like Generation 3 Evolved), gMapGroups through the current map's header, the controls lock
+    # the byte its ScriptContext_SetupScript sets (find_wide_objects.py's lock pair agrees). Far-off people not drawn
+    # (its graphics table matched only 2 of 3 live objects).
+    dict(name="Wishes of Tomorrow v1.2.6", sha1="60182b934d2e8eb3eef226a9bbc25e5df6becd4f", family="EX", save="wishes", boot_file="wishes.txt",
+         script=0x081FDCC9, script_ram=0x0203FC00, a=dict(
+             VMAP=0x03002568, MAP_HEADER=0x02001AE8, MAP_GROUPS=0x08F90738, SAVE_BLOCK1_PTR=0x0300522C,
+             CAMERA_OFFSET=0x030012DC, OBJECT_EVENTS=0x020015D4, SPRITES=0x02035880, COORD_OFFSET=0x020353FA,
+             COORD_OFFSET_Y=0x020353FC, SPRITE_ORDER=0x020353B8, GMAIN=0x03006728, CONTROLS_LOCKED=0x03001710,
+             PAN_OFF=12)),
     dict(name="Too Many Types 2 v1.5.2", sha1="3fa8e61ec1727cc51540c54677623f736a446e1b", family="EX", save="tmt2",
          boot=["press B", "wait 30"] * 3, script=0x081DC368, a=dict(
              VMAP=0x030046A8, MAP_HEADER=0x02001BBC, MAP_GROUPS=0x09047730, SAVE_BLOCK1_PTR=0x030057D8,

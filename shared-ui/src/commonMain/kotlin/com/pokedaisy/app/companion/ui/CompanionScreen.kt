@@ -1128,7 +1128,7 @@ fun CompanionScreen(
                                         infoPlayer, infoFoes, foeHeading,
                                         onBack = { showBattleStats = false },
                                     )
-                                    else -> if (battleFocus) BattleFocusScreen(
+                                    else -> androidx.compose.runtime.CompositionLocalProvider(LocalFoeIvs provides showFoeIvs) { if (battleFocus) BattleFocusScreen(
                                         focusFoe,
                                         party = snapshot.party,
                                         // focusPlayer is empty in previews, which build the snapshot by hand
@@ -1167,7 +1167,7 @@ fun CompanionScreen(
                                         dexTables = snapshot.pokedex?.tables,
                                         // The foe that's out, not a FOE TEAM pick (a wild battle has no team anyway).
                                         catchChances = if (selectedFoe == null) com.pokedaisy.app.companion.data.CatchChance.forSnapshot(snapshot) else emptyList(),
-                                    )
+                                    ) }
                                 }
                             }
                         }

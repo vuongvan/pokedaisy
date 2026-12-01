@@ -46,7 +46,8 @@ class EngineSitesTest {
     /**
      * Homestead v1.0.1 (pokeemerald-expansion 1.16.3, no config of its own): the save block pointers and gMain were read
      * in the running game headless (2026-12-02: both pointers into EWRAM, gMain.callback2 a Thumb ROM pointer); the rest
-     * is what the sites say, nearly unanimously.
+     * is what the sites say, nearly unanimously (gPokemonStoragePtr, the word after the two save block pointers as in
+     * the engine's own builds, since the reference builds teach the table too).
      */
     @Test fun anUnmappedGame() {
         val found = find("Pokemon Homestead (v1.0.1).gba").mapValues { it.value.address }
@@ -57,7 +58,8 @@ class EngineSitesTest {
                 "battlerPartyIndexes" to 0x02000164L, "battlerPositions" to 0x020001E8L, "battlersCount" to 0x020000D0L,
                 "enemyParty" to 0x02033C28L, "gMain" to 0x03005464L, "mapHeader" to 0x02001D48L, "moveCursor" to 0x02000348L,
                 "objectEvents" to 0x02001834L, "partyMenu" to 0x02033074L, "playerParty" to 0x020339D0L,
-                "playerPartyCount" to 0x020339C8L, "saveBlock1Ptr" to 0x03003F68L, "saveBlock2Ptr" to 0x03003F64L,
+                "playerPartyCount" to 0x020339C8L, "pokemonStoragePtr" to 0x03003F6CL, "saveBlock1Ptr" to 0x03003F68L,
+                "saveBlock2Ptr" to 0x03003F64L,
             ),
             found,
         )

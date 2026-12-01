@@ -114,8 +114,8 @@ change to any of the places listed under "Where it's decided" updates its rows h
 | FireRed & LeafGreen+ | 1.5.1 ⁷⁸ | — | ✅ | ✅ ⁷⁸ | ✅ ⁷⁸ | — | — | — | — | — | — | — | — ⁷⁸ | — | — | — | — | ✅ | — |
 | Platinum Emerald | 0.52.1 ⁸² | — | ✅ | ✅ ⁸² | ✅ ⁸² | — | — | — | — | — | — | — | — | — | — | — | — | — | — |
 | Pisces | 1.5.4 ⁷⁹ | — | ✅ | ✅ ⁷⁹ | ✅ ⁷⁹ | — | — | — | — | — | — | — | — | — | — | — | — | ✅ | — |
-| Azoth | Beta 33 (English) ⁸¹ | — | ✅ | ✅ ⁸¹ | ✅ ⁸¹ | — | — | — | — | — | — | — | — | — | — | — | — | ✅ | — |
-| Super Dark Worship | 2.0.3 (English) ⁷⁷ | — | ✅ | ✅ ⁷⁷ | — | — | — | — | — | — | — | — | — | — | — | — | — | ✅ | — |
+| Azoth | Beta 33 (English) ⁸¹ | ✅ ⁸⁶ | ✅ | ✅ ⁸¹ | ✅ ⁸¹ | — | — | — | ✅ ⁸⁶ | — | — | — | — | — | — | — | — | ✅ | — |
+| Super Dark Worship | 2.0.3 (English) ⁷⁷ | ✅ ⁸⁶ | ✅ | ✅ ⁷⁷ | — | — | — | — | ✅ ⁸⁶ | — | — | — | — | — | — | — | — | ✅ | — |
 | Ceruleum | 1.1.1 (2 builds) | — | ✅ ⁴⁶ | ✅ ⁴⁶ | ✅ ⁴⁶ | — | — | — | — | — | — ⁴⁶ | — | — | — | — | — | — | — ³⁶ | — |
 | RecordKeepers | 1.2.1 | — | — ⁴⁷ | — ⁴⁷ | — ⁴⁷ | — | — | — | — | — | — | — | — | — | — | — | — | — ³⁶ | — |
 | Generation 3 Evolved | 1.0.17, 1.0.22, 1.0.26 | ✅ ⁸⁴ | ✅ ⁶⁶ | ✅ ⁶⁶ | ✅ ⁶⁶ | — | — | — | ◐ ⁶ | — | — ⁶⁶ | — | — | — | — | — | — | — | — |
@@ -1560,3 +1560,8 @@ Hacks that are not in the table have no DEX, CARD or GUIDE yet. The MAP tab draw
     past Emerald's: its Items pocket holds 90). Exact headless: the battle (1127 of 1127), Hoenn warps (440 of 440 each) and the
     walk but a door's opening (380 of 429: the game draws it into the tilemap). Field reads: the lock, text and the player's
     state read (`fieldinfo`).
+86. Azoth and Super Dark Worship EXPAND (2026-12-02): CFRU on FireRed rev 0, so their rows map through rev 0's literal pools
+    like Unbound's; gMapGroups Azoth's repointed table (0x08B3B100, through the current map's header), Super Dark Worship's
+    at rev 0's address (rewritten in place). Exact headless on their own new games: Azoth 440 of 440 map and 911 of 911
+    battle frames, Super Dark Worship 440 of 440 and 894 of 894; the field reads (lock, text, the player's state) read right.
+    Far-off people aren't drawn: their CFRU graphics lookups aren't mapped yet.

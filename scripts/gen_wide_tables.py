@@ -153,6 +153,16 @@ HACKS = [
     dict(name="GS Chronicles v2.7.6", sha1="25f8840ecb58e584edf18ffde35f845e94f3f17c", family="FR", mapped=True,
          save="gs_chronicles", boot_file="gs_chronicles.txt", script_ram=0x0203F400,
          a=dict(MAP_GROUPS=0x083526A8, PRIMARY_OVERRIDE=512, **cfru(0x081C68F4, 0x09D0C80C), **CFRU_FLAGS)),
+    # Azoth Beta 33 (English): CFRU on FireRed rev 0, its own new game's save; gMapGroups repointed (FireRed's groups kept,
+    # its own appended: found through the current map's header). Far-off people not drawn (its graphics lookup not mapped).
+    dict(name="Azoth Beta 33", sha1="bc9abacb849d622ef7d7692c55bcc2b08140a0ad", family="FR", mapped=True,
+         save="azoth", boot_file="azoth.txt",
+         a=dict(MAP_GROUPS=0x08B3B100, OBJ_GFX_INFO=0, OBJ_PALETTES=0, OBJ_FACING=0, ELEVATION_PRIO=0, **CFRU_FLAGS)),
+    # Super Dark Worship v2.0.3 (English): CFRU on FireRed rev 0 edited in place, its own new game's save; gMapGroups at
+    # rev 0's address (rewritten in place: the AREA map scan's). Far-off people not drawn (its graphics lookup not mapped).
+    dict(name="Super Dark Worship v2.0.3", sha1="dcbeb6ca23a566b8ebff7979acfbe49fc2182355", family="FR", mapped=True,
+         save="super_dark_worship", boot_file="super_dark_worship.txt",
+         a=dict(MAP_GROUPS=0x083526A8, OBJ_GFX_INFO=0, OBJ_PALETTES=0, OBJ_FACING=0, ELEVATION_PRIO=0, **CFRU_FLAGS)),
     dict(name="Ultra Violet v1.22", sha1="3b6c51d8fb6b513bdd01b7bda3ed8965bc985d58", family="FR", mapped=True,
          save="ultra_violet", a=dict(MAP_GROUPS=0x0872AF04, OBJ_GFX_INFO=0x08741100)),
     # FireRed Rocket Edition and Ash Gray: FireRed rev 0 edited in place, booted with retail FireRed's save (their own

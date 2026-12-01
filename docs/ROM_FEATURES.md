@@ -113,7 +113,7 @@ change to any of the places listed under "Where it's decided" updates its rows h
 | Oops All Eevees! | 1.3.2 | — | ✅ | ✅ ⁴⁵ | — | — | — | — | — | — | — | — | — | — | — | — | — | — ³⁶ | — |
 | FireRed & LeafGreen+ | 1.5.1 ⁷⁸ | — | ✅ | ✅ ⁷⁸ | ✅ ⁷⁸ | — | — | — | — | — | — | — | — ⁷⁸ | — | — | — | — | ✅ | — |
 | Platinum Emerald | 0.52.1 ⁸² | — | ✅ | ✅ ⁸² | ✅ ⁸² | — | — | — | — | — | — | — | — | — | — | — | — | — | — |
-| Pisces | 1.5.4 ⁷⁹ | — | ✅ | ✅ ⁷⁹ | ✅ ⁷⁹ | — | — | — | — | — | — | — | — | — | — | — | — | ✅ | — |
+| Pisces | 1.5.4 ⁷⁹ | ✅ ⁸⁷ | ✅ | ✅ ⁷⁹ | ✅ ⁷⁹ | — | — | — | ✅ ⁸⁷ | — | — | — | — | — | — | — | — | ✅ | — |
 | Azoth | Beta 33 (English) ⁸¹ | ✅ ⁸⁶ | ✅ | ✅ ⁸¹ | ✅ ⁸¹ | — | — | — | ✅ ⁸⁶ | — | — | — | — | — | — | — | — | ✅ | — |
 | Super Dark Worship | 2.0.3 (English) ⁷⁷ | ✅ ⁸⁶ | ✅ | ✅ ⁷⁷ | — | — | — | — | ✅ ⁸⁶ | — | — | — | — | — | — | — | — | ✅ | — |
 | Ceruleum | 1.1.1 (2 builds) | — | ✅ ⁴⁶ | ✅ ⁴⁶ | ✅ ⁴⁶ | — | — | — | — | — | — ⁴⁶ | — | — | — | — | — | — | — ³⁶ | — |
@@ -1565,3 +1565,8 @@ Hacks that are not in the table have no DEX, CARD or GUIDE yet. The MAP tab draw
     at rev 0's address (rewritten in place). Exact headless on their own new games: Azoth 440 of 440 map and 911 of 911
     battle frames, Super Dark Worship 440 of 440 and 894 of 894; the field reads (lock, text, the player's state) read right.
     Far-off people aren't drawn: their CFRU graphics lookups aren't mapped yet.
+87. Pisces EXPAND (1.5.4, 2026-12-02): Emerald's family, mapped through retail's literal pools (an agbcc build, Super Mariomon's
+    shape) with its moved RAM from `find_wide_addrs.py`, gMapGroups its one code reference (0x0879B400) and triple-layer
+    metatiles (24 bytes, as Lazarus: its tilesets' metatiles run 0x3000 bytes to their attributes). Exact headless on its own new
+    game: 440 of 440 map and 1097 of 1097 battle frames; the field reads (lock, text, the player's state) read right. Far-off
+    people aren't drawn (its SaveBlock1 grew: the templates at 0x16FC, its flags and vars not proven).

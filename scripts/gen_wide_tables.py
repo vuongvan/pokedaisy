@@ -225,6 +225,16 @@ HACKS = [
              OBJ_GFX_INFO=0x085353B0, OBJ_PALETTES=0x0853C4B4, OBJ_FACING=0x0853535D, ELEVATION_PRIO=0x0853F004,
              SPRITE_PAL_TAGS=0x03000CF0, OBJ_GFX_VAR_FROM=301, OBJ_GFX_COUNT=300, TEMPLATE_KIND_AT=1,
              SB1_OFFSETS=0xDD8 | 0x1510 << 16)),
+    # Pisces v1.5.4: an agbcc build of an older pokeemerald-expansion (Super Mariomon's shape), its own new game's save; RAM
+    # by find_wide_addrs.py (gMain and the save pointers moved from retail's), triple-layer metatiles (24 bytes, as
+    # Lazarus), gMapGroups its one code reference. Far-off
+    # people not drawn (its SaveBlock1 grew: the templates at 0x16FC, its flags / vars not proven).
+    dict(name="Pisces v1.5.4", sha1="31ba55bedc00addf7104debf0e47ca29a6483fd7", family="EM", mapped=True, save="pisces",
+         boot_file="pisces.txt", script=0x080E6378, script_ram=0x0203F400,
+         a=dict(VMAP=0x030048E0, MAP_HEADER=0x02038798, MAP_GROUPS=0x0879B400, SAVE_BLOCK1_PTR=0x030048AC,
+                CAMERA_OFFSET=0x03000E20, OBJECT_EVENTS=0x020387D0, SPRITES=0x02020630, COORD_OFFSET=0x02021B3C,
+                COORD_OFFSET_Y=0x02021B3E, SPRITE_ORDER=0x02021774, GMAIN=0x03002920, METATILE_SIZE=24,
+                OBJ_GFX_INFO=0, OBJ_PALETTES=0, OBJ_FACING=0, ELEVATION_PRIO=0)),
     # R.O.W.E.: Emerald's code (mapped), its own maps - 12-bit metatile ids (elevation in the top 4 bits) and a 2048-
     # metatile primary tileset; gSprites moved: 0x02020538, from the symbol table the ROM carries (0x08FB0670) -
     # find_wide_addrs.py's 0x0201F5D0 was 58 entries early, which left every sprite past the sixth undrawn (the player,

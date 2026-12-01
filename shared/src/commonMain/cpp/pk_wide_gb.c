@@ -83,7 +83,18 @@ static const struct GbGame { uint32_t crc; int gen; uint32_t a[GB_CONFIG]; } GB_
                       0xCFC4, 0xD5A6, 0xD5CE, 0x01AEu, GB_LINEAR(0x03, 0x423D), 0xCC2D, 0xD747 }
     { 0x9F7FDD53u, 1, GB_RED_BLUE },
     { 0xD6DA8A1Au, 1, GB_RED_BLUE },
+    // Pokémon Brown 6.1.2 / 6.0.1: Red's RAM and its map header tables at Red's addresses (the code that loads them is Red's
+    // byte for byte). Checked headless (widecheck) on its own saves.
+    { 0x350B9EEAu, 1, GB_RED_BLUE },
+    { 0x31085CC3u, 1, GB_RED_BLUE },
 #undef GB_RED_BLUE
+    // Shin Pokémon Red / Blue 1.25.0: Red's RAM to the byte, MapHeaderBanks at Red's place and MapHeaderPointers a byte
+    // lower (0x01AD: the code that loads them, matched to Red's). Checked headless (widecheck) on its own save.
+#define GB_SHIN { 0xC100, 0xC200, 0xC6E8, 0xD35F, 0xD361, 0xD363, 0xD367, 0xD368, 0xD370, 0xD52B, 0xD3AD, 0xD057, \
+                  0xCFC4, 0xD5A6, 0xD5CE, 0x01ADu, GB_LINEAR(0x03, 0x423D), 0xCC2D, 0xD747 }
+    { 0x699F59EFu, 1, GB_SHIN },   // Shin Pokémon Red
+    { 0xEBA69FDDu, 1, GB_SHIN },   // Shin Pokémon Blue
+#undef GB_SHIN
     // Pokémon Rote / Blaue Edition (German Red / Blue): English Red's code, its RAM 5 bytes on from wOnSGB (CF1B) up
     // (scripts/port_gen1.py on pokered.sym, the same in both carts), the map header tables where English's are.
 #define GB_RED_BLUE_DE { 0xC100, 0xC200, 0xC6E8, 0xD364, 0xD366, 0xD368, 0xD36C, 0xD36D, 0xD375, 0xD530, 0xD3B2, 0xD05C, \

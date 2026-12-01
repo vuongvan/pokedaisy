@@ -16,10 +16,10 @@ change to any of the places listed under "Where it's decided" updates its rows h
 | Red / Blue (GB) | DE (Rote Edition / Blaue Edition) | ✅ ¹² | ✅ | ✅ ¹ | ✅ ⁸ | ◐ ⁶⁵ | ✅ ¹³ | ✅ ⁵⁸ | n/a | n/a | ✅ ¹³ | ✅ ¹³ ⁷³ | ✅ ⁴⁸ | ◐ ⁵⁹ | n/a | — | — | ✅ ³⁶ | — |
 | Red / Blue (GB) | FR / IT / ES (Version Rouge / Version Bleue, Versione Rossa / Versione Blu, Edición Roja / Edición Azul) | ✅ ¹² | ✅ | ✅ ¹ | ✅ ⁸ | ◐ ⁶⁵ | ✅ ¹³ | ✅ ⁵⁸ | n/a | n/a | ✅ ¹³ | ✅ ¹³ ⁷³ | ✅ ⁴⁸ | ◐ ⁵⁹ | n/a | — | — | ✅ ³⁶ | — |
 | Red Gen II Graphics (GB) | 2.0 ⁵⁶ | — | ✅ | ✅ ¹ | ✅ ⁸ | — | ✅ ⁵⁶ | — | n/a | n/a | ✅ ⁵⁶ | ✅ ⁵⁶ | — | n/a | n/a | — | — | — ³⁶ | — |
-| Shin Pokémon Red (GB) | 1.25.0 ⁸⁰ | — | ◐ ⁸⁰ | ◐ ⁸⁰ | ◐ ⁸⁰ | — | — | — | n/a | n/a | — | — | — | n/a | n/a | — | — | ✅ | — |
-| Shin Pokémon Blue (GB) | 1.25.0 ⁸⁰ | — | ◐ ⁸⁰ | ◐ ⁸⁰ | ◐ ⁸⁰ | — | — | — | n/a | n/a | — | — | — | n/a | n/a | — | — | ✅ | — |
+| Shin Pokémon Red (GB) | 1.25.0 ⁸⁰ | ✅ ⁹⁵ | ◐ ⁸⁰ | ◐ ⁸⁰ | ◐ ⁸⁰ | — | — | — | n/a | n/a | — | — | — | n/a | n/a | — | — | ✅ | — |
+| Shin Pokémon Blue (GB) | 1.25.0 ⁸⁰ | ✅ ⁹⁵ | ◐ ⁸⁰ | ◐ ⁸⁰ | ◐ ⁸⁰ | — | — | — | n/a | n/a | — | — | — | n/a | n/a | — | — | ✅ | — |
 | Yellow Gen II Graphics (GB) | 1.1 ⁵⁶ | — | ✅ | ✅ ¹ | ✅ ⁸ | — | — | — | n/a | n/a | — | — | — | n/a | n/a | — | — | — ³⁶ | — |
-| Brown (GB) | 6.0.1, 6.1.2 | — | ✅ ³⁸ | ✅ ³⁸ | ✅ ³⁸ | — | ✅ ³⁸ | — | n/a | n/a | ✅ ³⁸ | ✅ ³⁸ | ✅ ⁴⁸ | n/a | n/a | — | — | — ³⁶ | — |
+| Brown (GB) | 6.0.1, 6.1.2 | ✅ ⁹⁵ | ✅ ³⁸ | ✅ ³⁸ | ✅ ³⁸ | — | ✅ ³⁸ | — | n/a | n/a | ✅ ³⁸ | ✅ ³⁸ | ✅ ⁴⁸ | n/a | n/a | — | — | — ³⁶ | — |
 | Green (Translated) (GB) | JP v1.0, LandaR | ✅ ⁷⁰ | ✅ ⁷⁰ | ✅ ⁷⁰ | ✅ ⁷⁰ | — | ✅ ⁷⁰ | — | n/a | n/a | ✅ ⁷⁰ | ✅ ⁷⁰ | ✅ ⁷⁰ | ◐ ⁷⁰ | n/a | — | — | ✅ ³⁶ | — |
 | PureRed / PureBlue (GB) | 2.7.6 | n/a | ✅ | ✅ ¹ | ✅ ⁸ | — | ✅ ¹³ | — | n/a | n/a | ✅ ¹³ | ✅ ¹³ | — | n/a | n/a | — | — | — ³⁶ | — |
 | Gold / Silver (GBC) | USA/Europe | ✅ ¹² | ✅ | ✅ ¹ | ✅ ⁸ | ◐ ⁶⁴ | ✅ ¹³ | ✅ ⁵⁸ | n/a | n/a | ✅ ¹³ | ✅ ¹³ ⁷³ | ✅ ⁴⁸ | ◐ ⁵⁹ | ✅ ⁵⁵ | — | — | ✅ ³⁶ | — |
@@ -1522,7 +1522,7 @@ Hacks that are not in the table have no DEX, CARD or GUIDE yet. The MAP tab draw
     new game played headless with the retail save's party copied in, saved in game (Shin Blue loads it as is). Its battle menus
     read as Red's (the action menu waiting at `shin_red_battle`), but the battle buttons, one-press picks and the POKéMON switch
     weren't driven headless. No GUIDE (its trainers and wild Pokémon weren't checked against Red's), field helpers, STEADY
-    music, EXPAND, boxes or card yet.
+    music, boxes or card yet (EXPAND: note 95).
 81. Azoth (English Beta 33, sum-light's Johto and Kanto on CFRU with DPE; 2026-12-02): FireRed rev 0's RAM (CFRU keeps its
     EWRAM) on a new game played headless (it ignores retail FireRed's save; the party and items through rev 0's
     ScriptContext_SetupScript, saved from its START menu once the story gives the Bag). Its tables through FireRed 1.0's literal
@@ -1609,3 +1609,8 @@ Hacks that are not in the table have no DEX, CARD or GUIDE yet. The MAP tab draw
     4 bytes before the camera offset (`PAN_OFF` -4, like Team Rocket Edition 2026); otherwise Wishes of Tomorrow's recipe
     (note 90) on its own new game. Exact headless: 440 of 440 map and 1324 of 1324 battle frames, and warps into five more
     maps (440 of 440 each). Field reads too. Far-off people aren't drawn yet.
+95. Brown and Shin Pokémon Red / Blue EXPAND (Brown 6.1.2 / 6.0.1, Shin 1.25.0, 2026-12-03): Red's Game Boy row
+    (`pk_wide_gb.c`), as all three keep Red's RAM. Brown loads its map headers from Red's tables at Red's addresses; Shin's
+    MapHeaderPointers is a byte lower (0x01AD), its banks table at Red's (the code that loads them matched to Red's, the
+    table by its contents). Exact headless (`widecheck` on the walk): Brown from both its saves (a town), Shin Red and Blue
+    in the player's house and outdoors in Pallet Town (440 of 440 frames each).

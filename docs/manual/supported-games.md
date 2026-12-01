@@ -191,7 +191,13 @@ A new release of a hack often moves where the game keeps things in memory, so th
 
 ### DS hacks on a retail cart's code
 
-Some DS hacks change a game's data (its Pokémon, trainers, items and maps) and leave its program alone. PokeDaisy checks your own file for that, helper by helper: where the code a helper uses is exactly the original cart's, the hack gets that helper. Renegade Platinum, Sacred Gold and Storm Silver pass for all of them, so they have `EXP SHARE`, `NO HMS NEEDED`, `TRADE EVOS` and the bag's `USE`, `GIVE` and `TAKE` like the cart they're built on. Hacks that rewrote that code (Blaze Black 2 Redux, Volt White 2 Redux, Heartfelt Gold) keep those rows at `N/A`.
+Some DS hacks change a game's data (its Pokémon, trainers, items and maps) and leave most of its program alone. PokeDaisy checks your own file for that, helper by helper: where the code a helper uses is exactly the original cart's, the hack gets that helper.
+
+| Hack | What it gets |
+|---|---|
+| Renegade Platinum, Sacred Gold, Storm Silver | `EXP SHARE`, `NO HMS NEEDED`, `TRADE EVOS` and the bag's `USE`, `GIVE` and `TAKE`, like the cart they're built on |
+| Blaze Black 2 Redux, Volt White 2 Redux | `EXP SHARE`, `NO HMS NEEDED` and `TRADE EVOS`. The bag stays the game's own, because these hacks may have changed what items do |
+| Heartfelt Gold | `NO HMS NEEDED`. It rewrote the rest, so those rows stay `N/A` |
 
 ### Newer hacks PokeDaisy has never seen
 

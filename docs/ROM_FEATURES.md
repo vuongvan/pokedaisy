@@ -761,6 +761,11 @@ change to any of the places listed under "Where it's decided" updates its rows h
     (the command menu's input state read, FIGHT pressed through the touch screen); WILD ENCOUNTERS OFF: no battle in 120 steps of surfing, where one came within 16
     with it on. All eight builds pass the same check and read their own species records (`Black2ReduxTest`).
 
+    The helpers without a column are on since 2026-12-02 where `DsRetailCode` proves their code from the file: EXP SHARE,
+    NO HMS NEEDED and TRADE EVOS (the battle overlay grew at its front and loads 0x180 lower, its code where retail's is:
+    34 halfwords differ, the type count and the chart's pointer). The bag's USE stays off: Gen 5's goes by the app's list
+    of the retail items' effects. Headless on Blaze Black 2 Redux: NO HMS NEEDED's hooks in and out, the game's own party
+    move check answering through them; EXP SHARE's payout not replayed (no wild battle came up).
 36. AREA maps (`AreaMap.kt`; docs/DEVELOPMENT.md's "AREA maps"): a cave's or a building's own map with its floors, and a town's or a route's own map outdoors (one floor, no label;
     `AreaMap.OUTDOOR_AREAS` turns that off), on the MAP tab and the HUD's minimap. Every building has one, a Pokémon Center,
     a mart or a house too: under SETTINGS > MAP OPENS ON's AUTO a floor bigger than the screen opens on it, a room of a
@@ -809,6 +814,10 @@ change to any of the places listed under "Where it's decided" updates its rows h
     OFF walked 160 steps of Route 29's grass with no battle, ON met one, and its maps' own rates (`HeartfeltGold.Data.wildRates`,
     its map headers' banks into its own `/a/0/3/7`) are what it puts back. Bike / surf weren't tried. Its battles are
     HeartGold's own battle system, read by the companion (a wild battle, headless).
+    NO HMS NEEDED is on since 2026-12-02: `DsRetailCode` proves the two party move checks and what the helper calls are
+    HeartGold's (hg-engine rewrote the EXP routine, the bag's functions and the evolution: those stay off). Headless, the
+    game's own check called directly: nobody for Surf / Cut / Rock Climb with the hooks out, slot 0 with them in, nobody
+    for a move that isn't an HM either way.
 38. Pokémon Brown (6.1.2, 6.0.1; 2026-11-16) is a 2 MB hack of Red with Red's RAM (`GEN1_BROWN`) and Red's battle menus and
     party menus at Red's places. Its controls were run through the app's own `BattleInputController` against the running
     game (`BrownLiveControlsTest`, mgba_dump's `gbwram` read every frame; opt-in, POKEDAISY_GB_LIVE=1): FIGHT and a move from

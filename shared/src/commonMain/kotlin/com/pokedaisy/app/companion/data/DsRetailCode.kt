@@ -17,17 +17,17 @@ enum class DsHelper {
     CALLS,
 }
 
-/** One retail cart's fingerprints (DsRetailCodeGen.kt): per helper, `binary:offset:length:crc32` windows. */
+/** One retail cart's fingerprints (DsRetailCodeGen.kt): per helper, `binary:address:length:crc32` windows. */
 class DsRetailCart(val code: String, val revision: Int, features: Map<String, String>) {
-    /** [binary] -1 = the ARM9, else an overlay's id; [offset] into it unpacked. */
-    class Window(val binary: Int, val offset: Int, val length: Int, val crc: Long)
+    /** [binary] -1 = the ARM9, else an overlay's id; [address] where the window sits in RAM. */
+    class Window(val binary: Int, val address: Long, val length: Int, val crc: Long)
 
     val windows: Map<DsHelper, List<Window>> by lazy {
         features.mapNotNull { (name, text) ->
             val helper = DsHelper.entries.firstOrNull { it.name == name } ?: return@mapNotNull null
             helper to text.split(',').filter { it.isNotEmpty() }.map {
                 val p = it.split(':')
-                Window(p[0].toInt(), p[1].toInt(16), p[2].toInt(16), p[3].toLong(16))
+                Window(p[0].toInt(), p[1].toLong(16), p[2].toInt(16), p[3].toLong(16))
             }
         }.toMap()
     }
@@ -37,13 +37,15 @@ class DsRetailCart(val code: String, val revision: Int, features: Map<String, St
  * A DS hack that keeps its retail cart's header (Renegade Platinum, Sacred Gold / Storm Silver, the Redux pair, Heartfelt
  * Gold) runs on that cart's native tables, so a helper is safe there exactly when the code it patches, hooks and calls is
  * still the retail cart's. That is proven from the player's own file, helper by helper: every address a helper's table
- * names is a window of code fingerprinted on the retail cart (DsRetailCodeGen.kt, scripts/gen_ds_retail_code.py), and
- * the hack's bytes there, in the same binary at the same place, must have the same CRC32. One window off and the helper
- * stays off for that game.
+ * names is a window of code fingerprinted on the retail cart (DsRetailCodeGen.kt, scripts/gen_ds_retail_code.py: one
+ * routine each, by RAM address), and the hack's bytes at that address, in the same binary, must have the same CRC32. One
+ * window off and the helper stays off for that game.
  *
  * Measured 2026-12-02: Renegade Platinum v1.2.0 / v1.3.0 (its four builds) and Sacred Gold / Storm Silver v1.05 prove all
- * five (they change data tables, never this code); Blaze Black 2 / Volt White 2 Redux prove only the PC / FLY calls (their
- * battle overlay moved, and the Pokémon data getter every other helper calls is rewritten); Heartfelt Gold proves none.
+ * five (they change data tables, never this code). Blaze Black 2 / Volt White 2 Redux's battle overlay grew at its front
+ * (the type chart with a new type) and loads 0x180 lower, so its code sits where retail's does: 34 halfwords differ, the
+ * type count and the chart's pointer; it proves all five too. Heartfelt Gold (hg-engine) proves the party move checks and the
+ * PC / FLY calls, not the battle's EXP, the bag or the evolution.
  * The native side still checks each routine's first word and each patch's bytes before it acts.
  */
 object DsRetailCode {
@@ -69,25 +71,27 @@ object DsRetailCode {
 
     internal fun proof(f: FileHandle, cart: DsRetailCart): Proof {
         val header = f.readFully(0, 0x200)
-        val binaries = HashMap<Int, ByteArray?>()
-        fun binary(id: Int): ByteArray? = binaries.getOrPut(id) {
-            runCatching { if (id < 0) Gen5Lz.arm9(f, header)?.bytes else overlay(f, header, id) }.getOrNull()
+        // Each binary unpacked once, with the RAM address this cart loads it at.
+        val binaries = HashMap<Int, Pair<Long, ByteArray>?>()
+        fun binary(id: Int): Pair<Long, ByteArray>? = binaries.getOrPut(id) {
+            runCatching { if (id < 0) Gen5Lz.arm9(f, header)?.let { it.ramBase to it.bytes } else overlay(f, header, id) }.getOrNull()
         }
         val out = LinkedHashSet<DsHelper>()
         val off = ArrayList<String>()
         for ((helper, windows) in cart.windows) {
             val bad = windows.firstOrNull { w ->
-                val b = binary(w.binary)
-                b == null || w.offset + w.length > b.size || crc32(b, w.offset, w.length) != w.crc
+                val (ram, b) = binary(w.binary) ?: return@firstOrNull true
+                val at = w.address - ram
+                at < 0 || at + w.length > b.size || crc32(b, at.toInt(), w.length) != w.crc
             }
             if (bad == null && windows.isNotEmpty()) out += helper
-            else off += "$helper (${if (bad == null) "no windows" else (if (bad.binary < 0) "arm9" else "overlay ${bad.binary}") + "+" + bad.offset.toString(16)})"
+            else off += "$helper (${if (bad == null) "no windows" else (if (bad.binary < 0) "arm9" else "overlay ${bad.binary}") + " at " + bad.address.toString(16)})"
         }
         return Proof(out, "retail code: ${out.joinToString(" ").ifEmpty { "none" }}${if (off.isEmpty()) "" else "; changed: " + off.joinToString(", ")}")
     }
 
-    /** ARM9 overlay [id], unpacked: the overlay table at the header's 0x50, its file in the FAT (0x48). */
-    private fun overlay(f: FileHandle, header: ByteArray, id: Int): ByteArray? {
+    /** ARM9 overlay [id]: where it loads and its bytes unpacked (the overlay table at the header's 0x50, its file in the FAT, 0x48). */
+    private fun overlay(f: FileHandle, header: ByteArray, id: Int): Pair<Long, ByteArray>? {
         val table = u32le(header, 0x50)
         if (id * 32L + 32 > u32le(header, 0x54)) return null
         val entry = f.readFully(table + id * 32L, 32)
@@ -97,6 +101,6 @@ object DsRetailCode {
         val end = u32le(fat, 4)
         if (end <= start || end - start > (4L shl 20)) return null
         val raw = f.readFully(start, (end - start).toInt())
-        return if (packed) Gen5Lz.blz(raw) else raw
+        return (if (packed) Gen5Lz.blz(raw) else raw)?.let { u32le(entry, 0x04) to it }
     }
 }

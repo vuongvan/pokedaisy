@@ -6447,7 +6447,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         val options = currentGameOptions() ?: return
         if (!romIsNds || romBlocked != null) return
         // Hacks that keep retail's header: only where the file proves the battle's EXP code is the retail cart's
-        // (DsRetailCode: Renegade Platinum and Sacred Gold / Storm Silver; not Heartfelt Gold's hg-engine or the Redux pair).
+        // (DsRetailCode: Renegade Platinum, Sacred Gold / Storm Silver and the Redux pair; not Heartfelt Gold's hg-engine).
         val hack = romData?.let { com.pokedaisy.app.companion.data.DsWildRates.expShareUnproven(it.toOkioPath(), romCode, romRev) } ?: true
         val found = com.pokedaisy.app.companion.data.ExpShare.dsFind(romCode, romRev, dsperate, hack)
         dsExpOnMelonDs = found == null && com.pokedaisy.app.companion.data.ExpShare.dsFind(romCode, romRev, false, hack) != null

@@ -10,7 +10,7 @@ import java.io.File
 
 /**
  * [DsRetailCode] over the DS carts at hand (each skips when its file isn't there): a retail cart proves itself, the hacks
- * that only changed data prove every helper, the ones that rewrote code prove only what they left alone.
+ * that left the helpers' routines alone prove every helper, the ones that rewrote some prove only the rest.
  */
 class DsRetailCodeTest {
     private val dir = File(RETAIL_ROM_DIR).parentFile.resolve("nds")
@@ -52,14 +52,18 @@ class DsRetailCodeTest {
         assertEquals(all, proven("Pokemon Storm Silver (v1.05) (Complete).nds", "IPGE", 0))
     }
 
-    /** The Redux pair moved the battle overlay and rewrote the Pokémon data getter: only the PC / FLY calls hold. */
-    @Test fun blazeBlack2Redux() {
-        assertEquals(setOf(DsHelper.CALLS), proven("Pokemon Blaze Black 2 Redux (v1.4.1) (EVless).nds", "IREO", 0))
+    /**
+     * The Redux pair's battle overlay grew at its front (the type chart with a new type) and loads 0x180 lower, so its code
+     * sits where retail's does; in the ARM9 it changes the shiny odds, in a routine of its own. Every helper's routines hold.
+     */
+    @Test fun blazeBlack2AndVoltWhite2Redux() {
+        assertEquals(all, proven("Pokemon Blaze Black 2 Redux (v1.4.1) (EVless).nds", "IREO", 0))
+        assertEquals(all, proven("Pokemon Volt White 2 Redux (v1.4.1) (EVless).nds", "IRDO", 0))
     }
 
-    /** hg-engine hooks most of what the helpers call. */
+    /** hg-engine rewrote the battle's EXP, the bag's and the evolution's code; the party move checks and the PC / FLY calls it left. */
     @Test fun heartfeltGold() {
-        assertEquals(emptySet<DsHelper>(), proven("Pokemon Heartfelt Gold (v1.0.15) (Zoomed In).nds", "IPKE", 0))
+        assertEquals(setOf(DsHelper.CALLS, DsHelper.HM), proven("Pokemon Heartfelt Gold (v1.0.15) (Zoomed In).nds", "IPKE", 0))
     }
 
     /** What the helpers' gates then say: the proven hacks get their retail cart's helpers, the others none. */
@@ -80,13 +84,14 @@ class DsRetailCodeTest {
             assertTrue(f.hmFree && exp)
             ran++
         }
+        // Gen 5's bag USE goes by the app's list of the retail items' effects, so a hack keeps the game's own bag.
         features("Pokemon Blaze Black 2 Redux (v1.4.1) (EVless).nds", "IREO", 0)?.let { (f, exp) ->
-            assertEquals(DsCartFeatures(), f)
-            assertFalse(exp)
+            assertEquals(DsCartFeatures(hmFree = true, tradeEvo = true), f)
+            assertTrue(exp)
             ran++
         }
         features("Pokemon Heartfelt Gold (v1.0.15) (Zoomed In).nds", "IPKE", 0)?.let { (f, exp) ->
-            assertEquals(DsCartFeatures(), f)
+            assertEquals(DsCartFeatures(hmFree = true), f)
             assertFalse(exp)
             ran++
         }

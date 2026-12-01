@@ -44,7 +44,8 @@ object DsWildRates {
     /**
      * Resolves which proved melonDS features ([DsBag], [DsHmFree], [DsTradeEvo]) apply to the cart at [path]. One of the
      * hacks on a retail header gets a helper only where its own file proves the helper's code is the retail cart's
-     * ([DsRetailCode]: Renegade Platinum and Sacred Gold / Storm Silver all of them, Heartfelt Gold none).
+     * ([DsRetailCode]: Renegade Platinum, Sacred Gold / Storm Silver and the Redux pair all of them, Heartfelt Gold the party
+     * move checks alone).
      */
     fun cartFeatures(path: Path?, code: String, revision: Int?): DsCartFeatures {
         if (code.isEmpty()) return DsCartFeatures()
@@ -52,7 +53,9 @@ object DsWildRates {
             DsRetailCode.proof(p, code, revision).also { Logs.i("DS hack on $code's header, ${it.report}") }.helpers
         }
         fun ok(h: DsHelper) = proven == null || h in proven
-        val bag = DsBag.proved(code, revision) && ok(DsHelper.BAG)
+        // Gen 5's USE applies the effects the app lists for the retail items (DsBag.effect), which a hack's item data may
+        // not match: the bag stays the game's own there until that data is checked too.
+        val bag = DsBag.proved(code, revision) && ok(DsHelper.BAG) && !(proven != null && DsBag.gen5(code))
         return DsCartFeatures(
             bag = bag,
             bagGen5 = bag && DsBag.gen5(code),
@@ -62,7 +65,7 @@ object DsWildRates {
     }
 
     /** EXP SHARE's answer for [ExpShare.dsFind]'s `hack`: a hack on a retail header whose battle EXP code isn't proven the
-     * retail cart's ([DsRetailCode]: the Redux pair's moved, Heartfelt Gold's is its own engine's). */
+     * retail cart's ([DsRetailCode]: Heartfelt Gold's is its own engine's). */
     fun expShareUnproven(path: Path, code: String, revision: Int?): Boolean =
         isBattleHack(path, code) && DsHelper.EXP !in DsRetailCode.proven(path, code, revision)
 

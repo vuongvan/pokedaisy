@@ -59,8 +59,8 @@ object ExpShare {
      * The DS games EXP SHARE knows: Gen 4's US carts (Platinum rev 1, HeartGold, SoulSilver: pret's BtlCmd_CalcExpGain)
      * and Gen 5's (Black, White, Black 2, White 2: their battle overlay's EXP routine), at the addresses pk_nds_field.cpp
      * patches, checked headless; on melonDS only - DSperate's recompiler wouldn't see a code patch. [hack]: a hack that
-     * keeps retail's header and whose battle EXP code isn't proven the retail cart's ([DsWildRates.expShareUnproven]: the
-     * Redux builds' moved, Heartfelt Gold's is hg-engine's; Renegade Platinum and Sacred Gold / Storm Silver prove it).
+     * keeps retail's header and whose battle EXP code isn't proven the retail cart's ([DsWildRates.expShareUnproven]:
+     * Heartfelt Gold's is hg-engine's; Renegade Platinum, Sacred Gold / Storm Silver and the Redux builds prove it).
      */
     fun dsFind(code: String, rev: Int, dsperate: Boolean, hack: Boolean): Found? = when {
         dsperate || hack -> null

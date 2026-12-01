@@ -397,6 +397,22 @@ HACKS = [
              CAMERA_OFFSET=0x03000BD8, OBJECT_EVENTS=0x02000C90, SPRITES=0x0203C8E4, COORD_OFFSET=0x0203C45E,
              COORD_OFFSET_Y=0x0203C460, SPRITE_ORDER=0x0203C41C, GMAIN=0x03005CCC, CONTROLS_LOCKED=0x03001FCC,
              PAN_OFF=-4, METATILE_SIZE=24, PRIMARY_OVERRIDE=640)),
+    # Ceruleum v1.1.1: expansion 1.13.2, Wishes of Tomorrow's recipe (find_wide_addrs.py on its own new game, camera pans
+    # at +12, gMapGroups through the current map's header, the controls lock the byte its ScriptContext_SetupScript sets).
+    # Far-off people not drawn yet.
+    dict(name="Ceruleum v1.1.1", sha1="2b0b608666cc2d553ce08d88fa76dce1fa577e51", family="EX", save="ceruleum", boot_file="ceruleum.txt",
+         script=0x081E2869, script_ram=0x0203F000, a=dict(
+             VMAP=0x03002544, MAP_HEADER=0x02006808, MAP_GROUPS=0x08FA4FC4, SAVE_BLOCK1_PTR=0x03005220,
+             CAMERA_OFFSET=0x030012D4, OBJECT_EVENTS=0x0200B864, SPRITES=0x0203B0D0, COORD_OFFSET=0x0203AC4A,
+             COORD_OFFSET_Y=0x0203AC4C, SPRITE_ORDER=0x0203AC08, GMAIN=0x0300671C, CONTROLS_LOCKED=0x030016E8,
+             PAN_OFF=12)),
+    # Ceruleum's other v1.1.1 build: the same RAM, its data 0x30 lower, its code past 0x081E0000 0x1C lower.
+    dict(name="Ceruleum v1.1.1 (other build)", sha1="1e27af00f8969375428a4393faccc87eebb93dca", family="EX",
+         save="ceruleum", boot_file="ceruleum.txt", script=0x081E284D, script_ram=0x0203F000, a=dict(
+             VMAP=0x03002544, MAP_HEADER=0x02006808, MAP_GROUPS=0x08FA4F94, SAVE_BLOCK1_PTR=0x03005220,
+             CAMERA_OFFSET=0x030012D4, OBJECT_EVENTS=0x0200B864, SPRITES=0x0203B0D0, COORD_OFFSET=0x0203AC4A,
+             COORD_OFFSET_Y=0x0203AC4C, SPRITE_ORDER=0x0203AC08, GMAIN=0x0300671C, CONTROLS_LOCKED=0x030016E8,
+             PAN_OFF=12)),
     dict(name="Too Many Types 2 v1.5.2", sha1="3fa8e61ec1727cc51540c54677623f736a446e1b", family="EX", save="tmt2",
          boot=["press B", "wait 30"] * 3, script=0x081DC368, a=dict(
              VMAP=0x030046A8, MAP_HEADER=0x02001BBC, MAP_GROUPS=0x09047730, SAVE_BLOCK1_PTR=0x030057D8,

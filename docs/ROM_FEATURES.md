@@ -116,7 +116,7 @@ change to any of the places listed under "Where it's decided" updates its rows h
 | Pisces | 1.5.4 ⁷⁹ | ✅ ⁸⁷ | ✅ | ✅ ⁷⁹ | ✅ ⁷⁹ | — | — | — | ✅ ⁸⁷ | — | — | — | — | — | — | — | — | ✅ | — |
 | Azoth | Beta 33 (English) ⁸¹ | ✅ ⁸⁶ | ✅ | ✅ ⁸¹ | ✅ ⁸¹ | — | — | — | ✅ ⁸⁶ | — | — | — | — | — | — | — | — | ✅ | — |
 | Super Dark Worship | 2.0.3 (English) ⁷⁷ | ✅ ⁸⁶ | ✅ | ✅ ⁷⁷ | — | — | — | — | ✅ ⁸⁶ | — | — | — | — | — | — | — | — | ✅ | — |
-| Ceruleum | 1.1.1 (2 builds) | — | ✅ ⁴⁶ | ✅ ⁴⁶ | ✅ ⁴⁶ | — | — | — | — | — | — ⁴⁶ | — | — | — | — | — | — | — ³⁶ | — |
+| Ceruleum | 1.1.1 (2 builds) | ✅ ⁹² | ✅ ⁴⁶ | ✅ ⁴⁶ | ✅ ⁴⁶ | — | — | — | ◐ ⁶ | — | — ⁴⁶ | — | — | — | — | — | — | — ³⁶ | — |
 | RecordKeepers | 1.2.1 | — | — ⁴⁷ | — ⁴⁷ | — ⁴⁷ | — | — | — | — | — | — | — | — | — | — | — | — | — ³⁶ | — |
 | Generation 3 Evolved | 1.0.17, 1.0.22, 1.0.26 | ✅ ⁸⁴ | ✅ ⁶⁶ | ✅ ⁶⁶ | ✅ ⁶⁶ | — | — | — | ◐ ⁶ | — | — ⁶⁶ | — | — | — | — | — | — | — | — |
 | Generation 3 Evolved | 1.0.0 ⁷⁴ | — | — | — | — | — | — | — | — | — | — | ✅ ⁷¹ | — | — | — | — | — | — |
@@ -1595,3 +1595,8 @@ Hacks that are not in the table have no DEX, CARD or GUIDE yet. The MAP tab draw
     (Spanish, expansion 1.14.4) has the same metatiles: its own RAM (`find_wide_addrs.py` on its save, its camera pans 4
     bytes before the camera offset), exact headless on 440 of 440 map and 1066 of 1066 battle frames and on warps into six
     more maps (440 of 440 each), field reads too. 3.0.9 isn't covered (no ROM here to check it on).
+92. Ceruleum EXPAND (1.1.1, both builds, 2026-12-03): expansion 1.13.2 on the EX family, Wishes of Tomorrow's recipe (note
+    90: camera pans at +12, gMapGroups through the current map's header, the controls lock the byte its
+    ScriptContext_SetupScript sets). The other build has the same RAM and its gMapGroups 0x30 lower. Exact headless on both:
+    440 of 440 map and 1131 of 1131 battle frames, and warps into six of its towns and routes (two on the other build; 440
+    of 440 each). Far-off people aren't drawn yet.

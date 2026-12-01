@@ -319,6 +319,17 @@ HACKS = [
            0x02036BBA, 0x02036B68),
           ("1.0.26", "26d9feea3e8dde937a6f43ebb24758e515be8a61", "gen3_evolved_v1_0_26", 0x0820B554, 0x090C5E10, 0x02037154,
            0x02036C0E, 0x02036BBC)]],
+    # Modern Emerald v3.6: resetes12's pokeemerald built with gcc, expansion's object events (spriteId +0x23, u16 template
+    # graphics ids); its RAM is its tag's build's (gMapHeader, gSaveBlock1Ptr, gSprites, gObjectEvents from the .map, the
+    # statics by find_wide_addrs.py), gMapGroups through the current map's header, the objects by find_wide_objects.py
+    # (SaveBlock1's templates / flags / vars 0xF4 past Emerald's: its Items pocket holds 90).
+    dict(name="Modern Emerald v3.6", sha1="ab3bc012598d73dce965450df79893aeff97c834", family="EX", save="modern_emerald",
+         boot_file="modern_emerald.txt", script=0x081D940C, script_ram=0x0203FD00, a=dict(
+             VMAP=0x030024F4, MAP_HEADER=0x0200C22C, MAP_GROUPS=0x08CDEC28, SAVE_BLOCK1_PTR=0x030036F0,
+             CAMERA_OFFSET=0x03002484, OBJECT_EVENTS=0x0200682C, SPRITES=0x0203D86C, COORD_OFFSET=0x0203EDF8,
+             COORD_OFFSET_Y=0x0203EDFA, SPRITE_ORDER=0x0203EA30, GMAIN=0x03001574, CONTROLS_LOCKED=0x03003B78,
+             OBJ_GFX_INFO=0x08801B00, OBJ_PALETTES=0x088133E8, OBJ_FACING=0x08801AAC, ELEVATION_PRIO=0x0881647C,
+             SPRITE_PAL_TAGS=0x03004B8C, SB1_OFFSETS=0xD64 | 0x1490 << 16)),
     dict(name="Too Many Types 2 v1.5.2", sha1="3fa8e61ec1727cc51540c54677623f736a446e1b", family="EX", save="tmt2",
          boot=["press B", "wait 30"] * 3, script=0x081DC368, a=dict(
              VMAP=0x030046A8, MAP_HEADER=0x02001BBC, MAP_GROUPS=0x09047730, SAVE_BLOCK1_PTR=0x030057D8,

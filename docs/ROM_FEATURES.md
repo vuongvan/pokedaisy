@@ -125,7 +125,7 @@ change to any of the places listed under "Where it's decided" updates its rows h
 | Heart and Soul Legends | M9.16, M9.17f ⁶⁹ | ✅ ⁸³ | — | — | — | — | — | — | ◐ ⁶ | — | — | — | — | — | — | — | — | — | — |
 | Heart and Soul Legends | M8.1b ⁷⁴ | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — |
 | Lazarus | 2.0 | ✅ | ✅ | ✅ | ✅ | — | ✅ ³⁴ | ✅ | ✅ | ✅ | ✅ | ✅ | — | — | ✅ ¹⁹ | — | ✅ ³³ | ✅ | — |
-| Modern Emerald | 3.6 | — | ✅ | ✅ | ✅ | — | — | — | — | — | — | — | — | — | — | — | — | ✅ | — |
+| Modern Emerald | 3.6 | ✅ ⁸⁵ | ✅ | ✅ | ✅ | — | — | — | ✅ ⁸⁵ | — | — | — | — | — | — | — | — | ✅ | — |
 | Epsilon Emerald | 1.0.0, 1.0.3, 1.0.4 | ✅ ³⁹ | ✅ | ✅ | ✅ | — | ✅ ³⁹ | — | ✅ ³⁹ | — | ✅ ³⁹ | ✅ ³⁹ | — | — | — | — | — | — | — |
 | Monomyth | 1.0, 1.1 | ✅ ²³ | ✅ | ✅ | ✅ | — | — | — | ✅ ²³ | — | — ²³ | ✅ ²³ | — | — | — | — | — | ✅ | ✅ ⁶³ |
 | Monomyth | 1.2 | ✅ ²³ | ✅ | ✅ | ✅ | — | — | — | ✅ ²³ | — | — ²³ | ✅ ²³ | — | — | — | — | — | ✅ | — ⁶³ |
@@ -1554,3 +1554,9 @@ Hacks that are not in the table have no DEX, CARD or GUIDE yet. The MAP tab draw
     the walk (440 of 440), the battle (880 of 880) and warps into Hoenn's towns and routes (440 of 440 each). A warp onto a
     door plays its opening into the tilemap, which the check counts as a difference. Far-off people aren't drawn yet (one live
     object in the save's bedroom: the graphics table not proven).
+85. Modern Emerald EXPAND (3.6, 2026-12-02): on the EX family (expansion's object events: spriteId +0x23, u16 template graphics
+    ids). Its RAM is its tag's build's (`$DECOMPS/pokemodernemerald`'s .map, the statics by `find_wide_addrs.py`), gMapGroups
+    through the current map's header, the far-off people by `find_wide_objects.py` (SaveBlock1's templates, flags and vars 0xF4
+    past Emerald's: its Items pocket holds 90). Exact headless: the battle (1127 of 1127), Hoenn warps (440 of 440 each) and the
+    walk but a door's opening (380 of 429: the game draws it into the tilemap). Field reads: the lock, text and the player's
+    state read (`fieldinfo`).

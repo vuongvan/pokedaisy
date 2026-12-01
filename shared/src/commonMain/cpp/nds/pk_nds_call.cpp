@@ -358,9 +358,12 @@ const ItemFns HEARTGOLD_ITEMS = {
 };
 
 // The Gen 4 carts the bag's and TRADE EVOLUTIONS' US tables stand for: 1 Platinum's, 2 HeartGold / SoulSilver's, 0
-// neither. Beside the US carts themselves (and the German / French HeartGold on call set 2, which each table's first
-// words then check), the builds whose code is the US cart's at every address those tables name, every routine compared
-// (scripts/gen_ds_retail_code.py's windows, 2026-12-02): the English carts sold in Europe (rev 10) and US Platinum rev 0.
+// neither. Beside the US carts themselves (call set 2 is the German and French HeartGold / SoulSilver too), the builds
+// whose code is the US cart's at every address those tables name, every routine compared (scripts/gen_ds_retail_code.py's
+// windows, 2026-12-02): byte for byte on the English carts sold in Europe (rev 10) and US Platinum rev 0; on the German,
+// French and Italian HeartGold / SoulSilver and Spanish SoulSilver but for three words, each routine's pointer to that
+// cart's own data (the tables name routines only). The Japanese, Korean and Spanish HeartGold and the French / Spanish
+// Platinum have them elsewhere: nothing. Each table's first words are still checked before a job.
 static int usCodeFamily(const PkNdsFieldGame* game)
 {
     const int set = game->callSet;
@@ -372,6 +375,7 @@ static int usCodeFamily(const PkNdsFieldGame* game)
     if (set >= 100 && set < 100 + PK_NDS_PORTS4_COUNT) {
         const PkNdsPort4& p = PK_NDS_PORTS4[set - 100];
         if ((!strcmp(p.code, "IPKE") || !strcmp(p.code, "IPGE")) && p.revision == 10) return 2;
+        if ((!strcmp(p.code, "IPKI") || !strcmp(p.code, "IPGI") || !strcmp(p.code, "IPGS")) && p.revision == 0) return 2;
     }
     return 0;
 }

@@ -12,8 +12,9 @@ package com.pokedaisy.app.companion.data
  * ALAKAZAM, an Everstone refused); the pair that evolve by trading for each other never get the button (the partner
  * given is the Pokémon itself).
  *
- * US / English carts only so far, the English ones sold in Europe and US Platinum rev 0 included (their code is the US
- * cart's: [DsBag.US_CODE_BUILDS]; the other languages' functions aren't mapped), and the hacks on a retail header whose
+ * The US carts and the builds with their code ([DsBag.US_CODE_BUILDS]: the English ones sold in Europe, US Platinum
+ * rev 0, the German, French and Italian HeartGold / SoulSilver, Spanish SoulSilver; the other carts' functions aren't
+ * mapped), and the hacks on a retail header whose
  * own file proves these functions are the retail cart's ([DsRetailCode]: Renegade Platinum, Sacred Gold / Storm Silver, the
  * Redux pair; not Heartfelt Gold, and Origin HeartGold has its own engine).
  */

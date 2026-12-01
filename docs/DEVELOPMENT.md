@@ -1947,7 +1947,9 @@ carts (not the Korean ones). Gen 5's other languages would need the same for rou
 
 The bag and TRADE EVOS name many more routines (11 and 21), so they aren't ported this way. They run on the builds
 whose code is the US cart's at every one of those routines (`DsBag.US_CODE_BUILDS`, `usCodeFamily` in
-pk_nds_call.cpp): comparing `gen_ds_retail_code.py`'s windows across the carts shows which builds those are.
+pk_nds_call.cpp): comparing `gen_ds_retail_code.py`'s windows across the carts shows which builds those are. A
+window that differs only in words that are data addresses on both carts (a routine's pointer to its cart's own
+tables or globals) is still the same code: the tables name routines, not data.
 
 
 ## Launch from a frontend (Cocoon, iiSU, ES-DE, ...)

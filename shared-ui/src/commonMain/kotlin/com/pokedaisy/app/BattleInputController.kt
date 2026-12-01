@@ -1225,9 +1225,10 @@ fun battleSwitchAddrsFor(
     // Gaia: FireRed's addresses and FireRed's own one-column list (DOWN 0 -> 1; gaia_battle's README).
     game == com.pokedaisy.app.companion.data.GameKind.GAIA ->
         BattleInputController.SwitchAddrs(partyMenu = 0x0203B0A0L, party = 0x02024284L)
-    // Odyssey, Sword and Shield and GS Chronicles: CFRU's grid at FireRed's addresses, like Unbound (their fixtures' READMEs).
+    // Odyssey, Sword and Shield, GS Chronicles and Azoth: CFRU's grid at FireRed's addresses, like Unbound (their fixtures'
+    // READMEs; Azoth headless: a written POKéMON cell + A opened it, DOWN 0 -> 2, A, Replace sent slot 2 in).
     game == com.pokedaisy.app.companion.data.GameKind.ODYSSEY || game == com.pokedaisy.app.companion.data.GameKind.SWORD_SHIELD ||
-        game == com.pokedaisy.app.companion.data.GameKind.GS_CHRONICLES ->
+        game == com.pokedaisy.app.companion.data.GameKind.GS_CHRONICLES || game == com.pokedaisy.app.companion.data.GameKind.AZOTH ->
         BattleInputController.SwitchAddrs(partyMenu = 0x0203B0A0L, party = 0x02024284L, grid = true)
     // Heart and Soul: gPartyMenu found by its slotId walking 0 -> 7 -> 0 with one Pokémon (CANCEL at 7); a list
     // (DOWN 0 -> 1 with three). Headless: a written POKéMON cell opened it, DOWN, A, SHIFT sent slot 1 in.

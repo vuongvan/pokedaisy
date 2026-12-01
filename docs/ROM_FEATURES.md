@@ -114,7 +114,7 @@ change to any of the places listed under "Where it's decided" updates its rows h
 | FireRed & LeafGreen+ | 1.5.1 ⁷⁸ | — | ✅ | ✅ ⁷⁸ | ✅ ⁷⁸ | — | — | — | — | — | — | — | — ⁷⁸ | — | — | — | — | ✅ | — |
 | Platinum Emerald | 0.52.1 ⁸² | — | ✅ | ✅ ⁸² | ✅ ⁸² | — | — | — | — | — | — | — | — | — | — | — | — | — | — |
 | Pisces | 1.5.4 ⁷⁹ | — | ✅ | ✅ ⁷⁹ | ✅ ⁷⁹ | — | — | — | — | — | — | — | — | — | — | — | — | ✅ | — |
-| Azoth | Beta 33 (English) ⁸¹ | — | ✅ | ✅ ⁸¹ | — | — | — | — | — | — | — | — | — | — | — | — | — | ✅ | — |
+| Azoth | Beta 33 (English) ⁸¹ | — | ✅ | ✅ ⁸¹ | ✅ ⁸¹ | — | — | — | — | — | — | — | — | — | — | — | — | ✅ | — |
 | Super Dark Worship | 2.0.3 (English) ⁷⁷ | — | ✅ | ✅ ⁷⁷ | — | — | — | — | — | — | — | — | — | — | — | — | — | ✅ | — |
 | Ceruleum | 1.1.1 (2 builds) | — | ✅ ⁴⁶ | ✅ ⁴⁶ | ✅ ⁴⁶ | — | — | — | — | — | — ⁴⁶ | — | — | — | — | — | — | — ³⁶ | — |
 | RecordKeepers | 1.2.1 | — | — ⁴⁷ | — ⁴⁷ | — ⁴⁷ | — | — | — | — | — | — | — | — | — | — | — | — | — ³⁶ | — |
@@ -1528,7 +1528,8 @@ Hacks that are not in the table have no DEX, CARD or GUIDE yet. The MAP tab draw
     ScriptContext_SetupScript, saved from its START menu once the story gives the Bag). Its tables through FireRed 1.0's literal
     pools (`gen_cfru_tables.py azoth`; gItems is CFRU's copy, found by its records), Fairy as CFRU's 23. One-press picks: a
     written move cell + A used THUNDER WAVE (its PP 20 -> 19) in `azoth_battle`. Its Johto and Kanto map and the AREA map from the
-    ROM. The POKéMON switch, field items, FLY, EXPAND and the field reads weren't tried.
+    ROM. The POKéMON switch is CFRU's grid at FireRed's gPartyMenu (headless: a written POKéMON cell + A, DOWN 0 -> 2, A, Replace
+    sent slot 2 in). Field items, FLY, EXPAND and the field reads weren't tried.
 82. Platinum Emerald (0.52.1, built by its own patcher from Emerald, FireRed 1.0, Platinum and SoulSilver; pokeemerald-expansion
     1.17.1; 2026-12-02): no save existed, so its fixtures are a new game played headless (Kanto picked as the start; the party
     through expansion's `callnative ScrCmd_createmon`; saved in game). Every RAM address read in its captures (the save blocks

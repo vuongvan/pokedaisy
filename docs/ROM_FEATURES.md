@@ -113,6 +113,7 @@ change to any of the places listed under "Where it's decided" updates its rows h
 | Oops All Eevees! | 1.3.2 | — | ✅ | ✅ ⁴⁵ | — | — | — | — | — | — | — | — | — | — | — | — | — | — ³⁶ | — |
 | FireRed & LeafGreen+ | 1.5.1 ⁷⁸ | — | ✅ | ✅ ⁷⁸ | ✅ ⁷⁸ | — | — | — | — | — | — | — | — ⁷⁸ | — | — | — | — | ✅ | — |
 | Pisces | 1.5.4 ⁷⁹ | — | ✅ | ✅ ⁷⁹ | ✅ ⁷⁹ | — | — | — | — | — | — | — | — | — | — | — | — | ✅ | — |
+| Azoth | Beta 33 (English) ⁸¹ | — | ✅ | ✅ ⁸¹ | — | — | — | — | — | — | — | — | — | — | — | — | — | ✅ | — |
 | Super Dark Worship | 2.0.3 (English) ⁷⁷ | — | ✅ | ✅ ⁷⁷ | — | — | — | — | — | — | — | — | — | — | — | — | — | ✅ | — |
 | Ceruleum | 1.1.1 (2 builds) | — | ✅ ⁴⁶ | ✅ ⁴⁶ | ✅ ⁴⁶ | — | — | — | — | — | — ⁴⁶ | — | — | — | — | — | — | — ³⁶ | — |
 | RecordKeepers | 1.2.1 | — | — ⁴⁷ | — ⁴⁷ | — ⁴⁷ | — | — | — | — | — | — | — | — | — | — | — | — | — ³⁶ | — |
@@ -1521,3 +1522,9 @@ Hacks that are not in the table have no DEX, CARD or GUIDE yet. The MAP tab draw
     read as Red's (the action menu waiting at `shin_red_battle`), but the battle buttons, one-press picks and the POKéMON switch
     weren't driven headless. No GUIDE (its trainers and wild Pokémon weren't checked against Red's), field helpers, STEADY
     music, EXPAND, boxes or card yet.
+81. Azoth (English Beta 33, sum-light's Johto and Kanto on CFRU with DPE; 2026-12-02): FireRed rev 0's RAM (CFRU keeps its
+    EWRAM) on a new game played headless (it ignores retail FireRed's save; the party and items through rev 0's
+    ScriptContext_SetupScript, saved from its START menu once the story gives the Bag). Its tables through FireRed 1.0's literal
+    pools (`gen_cfru_tables.py azoth`; gItems is CFRU's copy, found by its records), Fairy as CFRU's 23. One-press picks: a
+    written move cell + A used THUNDER WAVE (its PP 20 -> 19) in `azoth_battle`. Its Johto and Kanto map and the AREA map from the
+    ROM. The POKéMON switch, field items, FLY, EXPAND and the field reads weren't tried.

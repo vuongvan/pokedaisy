@@ -73,6 +73,7 @@ class SiteDataExportTest {
                 TelemetrySampler.HNS_LEGENDS_M8_1B_SHA1 to "M8.1b",
                 TelemetrySampler.HNS_LEGENDS_M9_17F_SHA1 to "M9.17f",
                 TelemetrySampler.MERCURY_DE_B28_SHA1 to "DE Beta 28",
+                TelemetrySampler.AZOTH_BETA_33_EN_SHA1 to "Beta 33 (English)",
                 TelemetrySampler.QUETZAL_V9_1_ALPHA_DE_V017_SHA1 to "Alpha 9 v1 (DE v0.17)",
                 TelemetrySampler.SOULGOLD_V1_2_DE_ALPHA1_SHA1 to "v1.2 German Alpha 1",
             )

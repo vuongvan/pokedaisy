@@ -2923,6 +2923,26 @@ val NATIVE_AMETHYST_V1_4_3 = NATIVE_AMETHYST_V1_4_1.copy(
     handleInputChooseTarget = 0x0890CB8DL,
 )
 
+// ---- gamedata/gen3/hacks/azoth.toml ----
+
+// Pokémon Azoth English Beta 33 (sum-light; BPRE rev 0, 32 MB, sha1 bc9abacb…; the BPS over FireRed 1.0): Johto and Kanto on
+// CFRU with DPE, FireRed rev 0's RAM (CFRU keeps its EWRAM: gPlayerParty, gEnemyParty, the battle globals and the save blocks
+// read where rev 0 has them in its own captures). It ignores retail FireRed's save, so `azoth` is a new game played headless
+// (givemon / additem through rev 0's ScriptContext_SetupScript, saved from its own START menu once Mom gives the Bag).
+// Its tables through FireRed 1.0's literal pools (scripts/gen_cfru_tables.py azoth): gMonIconTable 0x097BFC18,
+// gMonIconPaletteIndices 0x097BF606, sItemIconTable 0x093C8100; gItems is CFRU's copy at 0x087C7E00 (its pool words were
+// patched over). Battle (a scripted wild BULBASAUR, `azoth_battle`): rev 0's handlers (read live at the action menu) and the
+// battle cursors: a written move cell + A used THUNDER WAVE (PP 20 -> 19).
+val NATIVE_AZOTH = NATIVE_FIRERED_REV0.copy(
+    itemDescs = vanillaItems(0x087C7E00L),
+    monIconTable = 0x097BFC18L,
+    monIconPaletteIndices = 0x097BF606L,
+    itemIconTable = 0x093C8100L,
+    enemyParty = 0x0202402CL,
+    actionCursor = 0x02023FF8L,
+    moveCursor = 0x02023FFCL,
+)
+
 // ---- gamedata/gen3/hacks/celia.toml ----
 
 // Pokemon Celia's Stupid Romhack v1.1.4 - BPRE rev 0, ~28.7 MB, no source.
@@ -6683,6 +6703,7 @@ internal fun kitBaseConfig(key: String): NativeConfig? = when (key) {
     "amethyst" -> NATIVE_AMETHYST
     "amethyst_v1_4_1" -> NATIVE_AMETHYST_V1_4_1
     "amethyst_v1_4_3" -> NATIVE_AMETHYST_V1_4_3
+    "azoth" -> NATIVE_AZOTH
     "celia" -> NATIVE_CELIA
     "ceruleum" -> NATIVE_CERULEUM
     "ceruleum_alt" -> NATIVE_CERULEUM_ALT
@@ -6826,6 +6847,7 @@ internal val KIT_BASE_KEYS: List<String> = listOf(
     "amethyst",
     "amethyst_v1_4_1",
     "amethyst_v1_4_3",
+    "azoth",
     "celia",
     "ceruleum",
     "ceruleum_alt",

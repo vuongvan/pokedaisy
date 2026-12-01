@@ -191,6 +191,7 @@ object GameTitleCatalog {
         "6df2b5dcf6bcea936c643929146b336246c4a210" to "Pokémon Rhythm",
         "4234507f92101a322aa5c0518a6aa1f1fe807832" to "Pokémon Oops All Eevees!",
         TelemetrySampler.SUPER_DARK_WORSHIP_V2_0_3_EN_SHA1 to "Pokémon Super Dark Worship",
+        TelemetrySampler.AZOTH_BETA_33_EN_SHA1 to "Pokémon Azoth",
         TelemetrySampler.FRLG_PLUS_V1_5_1_SHA1 to "Pokémon FireRed & LeafGreen+",
         TelemetrySampler.PISCES_V1_5_4_SHA1 to "Pokémon Pisces",
         TelemetrySampler.SHIN_RED_V1_25_0_SHA1 to "Shin Pokémon Red",

@@ -388,7 +388,11 @@ Turn on `NO HMS NEEDED` in the companion's `SETTINGS`, `GAMEPLAY` > `QUALITY OF 
 
 The companion's own `FLY`, `TAKE OFF` and `FLASH` (on the [map](map.md) and in the [quick menu](#the-quick-menu)) follow it too: with the badge, they no longer need someone who knows the move. The badges stay: a move the game would refuse without its badge is still refused.
 
-It works in the original FireRed, LeafGreen, Emerald, Ruby and Sapphire, in every language and revision, and in many hacks built on their code. On the Game Boy it works in Red, Blue, Yellow, Gold, Silver and Crystal, in English, French, German, Italian and Spanish:
+It works in the original FireRed, LeafGreen, Emerald, Ruby and Sapphire, in every language and revision, and in many hacks built on their code.
+
+It also works in most hacks rebuilt from newer source code, such as Lazarus, SoulGold, Emerald Imperium, Emerald Seaglass, Wishes of Tomorrow, Too Many Types 2, Dreamstone Mysteries, Ceruleum, Recharged Yellow, Quetzal, Monomyth and Super Mariomon, and in newer hacks PokeDaisy has never seen. Two things differ there: your first Pokémon always does the move, even when another one knows it, and anything else the game checks the same way passes too, like the move that opens a secret base. A hack with a rule of its own shows `N/A`: Generation 3 Evolved asks for the HM in your bag, and Heart and Soul lets a Pokémon that could learn the move use it.
+
+On the Game Boy it works in Red, Blue, Yellow, Gold, Silver and Crystal, in English, French, German, Italian and Spanish:
 
 - In Red, Blue and Yellow you only ever use these moves from the party menu. With the badge, they show in every Pokémon's menu there, after its own (four at most), and work as if it knew them.
 - In Gold, Silver and Crystal, press A at the tree, the boulder, the water, the whirlpool or the waterfall as above. The party menu also gets the moves for flying and for lighting up a cave, when there's room for them. Butting a tree and breaking a rock come from TMs in these games, so they still need a Pokémon that knows them.

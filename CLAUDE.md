@@ -1266,6 +1266,11 @@ ROM) to answer the first Pokémon that isn't an egg when nobody knows the move (
 rule), and PartyHasMonWithSurf's `beq` becomes a `nop` (the A press on water). Both found by agbcc's code, all or nothing, cross-checked
 (same GetMonData / MonKnowsMove / gPlayerParty, gSpecialVar_Result = 0x8004 + 0x10). `HmFree.active` makes FLY / FREE FLIGHT / FLASH's
 `flyer` / `flasher` fall back the same way. Played headless with `rompatch` (FireRed Cut / Surf, Emerald Rock Smash, Ruby by calls).
+Builds of another shape (2026-12-02, `HmFree.locateNewer`: gcc's expansion hacks and Recharged Yellow, agbcc builds that changed
+either function): no rewrite, the two tests' branches changed in place - the script command table by shape, command 0x7C bounded by
+the next command, MonKnowsMove as the one routine both it and a `movs r1, #57` call test. The first non-egg Pokémon always answers
+there (no knower-first) and Secret Power's check passes too; a hack with its own rule (Generation 3 Evolved: the HM in the bag; Heart
+and Soul: could learn it) finds nothing. Each found game was played headless (the command and PartyHasMonWithSurf called, both ways).
 **EXP SHARE** (2026-11-14, GAMEPLAY on the companion, `Prefs.expShare` OFF / SPLIT / FULL EXP, NEW tag; `ExpShare.kt`): Gen 3's getexp pays the
 Pokémon in gSentPokesToOpponent (nothing else reads it), the EXP divided by their count. SPLIT: the engine writes the party's non-egg slots there
 every frame (`ExpShare.mark`, mask from each sample; per frame because the battle's first turn resets it after the intro). FULL EXP: also the two

@@ -122,7 +122,7 @@ change to any of the places listed under "Where it's decided" updates its rows h
 | Generation 3 Evolved | 1.0.0 ⁷⁴ | — | — | — | — | — | — | — | — | — | — | ✅ ⁷¹ | — | — | — | — | — | — |
 | Heart and Soul | 2.0.6 | ✅ | ✅ | ✅ | ✅ | — | ✅ ³⁴ | — | ◐ ⁶ | — | ✅ | ✅ | — | — | — | — | ✅ ³³ | ✅ | — |
 | Heart and Soul | German patch (CRC32 DCC4406E) ⁷⁴ | — | — | — | — | — | — | — | — | — | — | ✅ ⁷¹ | — | — | — | — | — | — |
-| Heart and Soul Legends | M9.16, M9.17f ⁶⁹ | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — |
+| Heart and Soul Legends | M9.16, M9.17f ⁶⁹ | ✅ ⁸³ | — | — | — | — | — | — | ◐ ⁶ | — | — | — | — | — | — | — | — | — | — |
 | Heart and Soul Legends | M8.1b ⁷⁴ | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — |
 | Lazarus | 2.0 | ✅ | ✅ | ✅ | ✅ | — | ✅ ³⁴ | ✅ | ✅ | ✅ | ✅ | ✅ | — | — | ✅ ¹⁹ | — | ✅ ³³ | ✅ | — |
 | Modern Emerald | 3.6 | — | ✅ | ✅ | ✅ | — | — | — | — | — | — | — | — | — | — | — | — | ✅ | — |
@@ -1538,3 +1538,11 @@ Hacks that are not in the table have no DEX, CARD or GUIDE yet. The MAP tab draw
     gPartyMenu's slot walked 0 -> 1 -> 2 with DOWN (a list), A, SHIFT sent party slot 1 in. Not mapped: gBattlerPartyIndexes and
     gBattleStruct (no NEXT pill on the FOE TEAM), the MAP picture, the AREA map (its tilesets are laid out
     its own way), field items, FLY, EXPAND and the field reads weren't done.
+83. Heart and Soul Legends EXPAND (M9.16 and M9.17f, 2026-12-02): every address found headless on Heart and Soul's Discord save
+    (`find_wide_addrs.py --pos 4`, `find_wide_objects.py`; M9.17f's tables by M9.16's contents, its gSprites the same as M9.16's:
+    the finder took the shadows' part of the array for its start). gMapGroups from the current map's header; the controls lock is
+    the byte its ScriptContext_SetupScript sets. Its follower is moved after the game has built the frame's OAM, so pk_wide.c's
+    buildPieces now takes a world sprite's place from its own OamData when the two are a few pixels apart (a no-op elsewhere:
+    FireRed, Emerald, Ruby, Rogue, Heart and Soul, Lazarus, Recharged Yellow and Unbound stayed exact). The walk is exact (440 of
+    440 frames on both); its battles are fought on the field, so the map check ran through one too (M9.16 1205 of 1205, M9.17f
+    1192 of 1195: a move effect's sprite caught mid-load). Its var-picked people aren't drawn past the edges.

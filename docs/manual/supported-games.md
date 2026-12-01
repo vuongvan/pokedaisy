@@ -122,7 +122,7 @@ They play from a decrypted `.3ds` or `.cci` dump of your own cart. The companion
 | Pokémon Crestfall | 2.0.0 (party, bag, battle information and place names) |
 | Pokémon Petalburg Dynasty | 1.11.1 (party, bag, battle information and place names) |
 | Pokémon Mercury | DE Beta 28 (party, bag, battle information and place names) |
-| Pokémon Heart and Soul Legends | M9.16, M9.17f (party, bag and map; battles not yet) |
+| Pokémon Heart and Soul Legends | M9.16, M9.17f (party, bag, map and EXPAND; battles not yet) |
 | Pokémon Heart and Soul Legends | M8.1b (party, bag and place names) |
 | Pokémon Dreamstone Mysteries | its one release (the game shows no version) |
 | Pokémon Monomyth | 1.0, 1.1 and 1.2 |

@@ -275,6 +275,27 @@ HACKS = [
              CONTROLS_LOCKED=0x03001FDD, PRIMARY_OVERRIDE=640, LAYOUT_VERSIONED=1,
              OBJ_GFX_INFO=0x0850C6F4, OBJ_PALETTES=0x085036B0, OBJ_FACING=0x084FFF58, ELEVATION_PRIO=0x08500360,
              OBJ_GFX_VAR_FROM=0xFFFF, OBJ_GFX_COUNT=0x224, SB1_OFFSETS=0x138C | 0x1ABC << 16)),
+    # Heart and Soul Legends M9.16: Heart and Soul rebuilt on expansion 1.15.2, its save and layouts (SaveBlock1's pos 4 bytes
+    # in, FireRed's 640 primaries on its own layouts), every RAM address moved (scripts/find_wide_addrs.py --pos 4 on the
+    # Discord save, find_wide_objects.py); gMapGroups from the current map's header (its 50 code references); the controls lock
+    # the byte its START menu's inlined LockPlayerFieldControls sets. Its var-picked graphics aren't drawn far off.
+    dict(name="Heart and Soul Legends M9.16", sha1="18624b59e398eb1406d236150bfac2c685e84c45", family="EX",
+         save="heart_and_soul_legends", boot_file="rhh_splash.txt", script=0x082B44FC, a=dict(
+             VMAP=0x03003F24, MAP_HEADER=0x0201FBD0, MAP_GROUPS=0x0927D97C, SAVE_BLOCK1_PTR=0x030035C8, SB1_POS=4,
+             CAMERA_OFFSET=0x03000E8C, OBJECT_EVENTS=0x020009A8, SPRITES=0x0201D9F4, COORD_OFFSET=0x0201FB76,
+             COORD_OFFSET_Y=0x0201FB78, SPRITE_ORDER=0x0203B9B0, GMAIN=0x03003650,
+             CONTROLS_LOCKED=0x03000A7B, PRIMARY_OVERRIDE=640, LAYOUT_VERSIONED=1,
+             OBJ_GFX_INFO=0x08B30510, OBJ_PALETTES=0x08A42C38, OBJ_FACING=0x08A5C89C, ELEVATION_PRIO=0x08A5C964,
+             OBJ_GFX_VAR_FROM=0xFFFF, OBJ_GFX_COUNT=243, SB1_OFFSETS=0x138C | 0x1ABC << 16)),
+    # M9.17f: M9.16's layout with its globals moved (the same finders; its tables found by M9.16's contents).
+    dict(name="Heart and Soul Legends M9.17f", sha1="60eeefa2f55c689b5004b95ee8959279ee78f183", family="EX",
+         save="heart_and_soul_legends_m9_17f", boot_file="rhh_splash.txt", script=0x082B54F0, a=dict(
+             VMAP=0x03003F70, MAP_HEADER=0x0201FBD0, MAP_GROUPS=0x093BBE44, SAVE_BLOCK1_PTR=0x03003610, SB1_POS=4,
+             CAMERA_OFFSET=0x03000EC8, OBJECT_EVENTS=0x020009A8, SPRITES=0x0201D9F4, COORD_OFFSET=0x0201FB76,
+             COORD_OFFSET_Y=0x0201FB78, SPRITE_ORDER=0x0203C1AC, GMAIN=0x03003698,
+             CONTROLS_LOCKED=0x03000AB3, PRIMARY_OVERRIDE=640, LAYOUT_VERSIONED=1,
+             OBJ_GFX_INFO=0x08BDC5C0, OBJ_PALETTES=0x08AEFAF4, OBJ_FACING=0x08B06E68, ELEVATION_PRIO=0x08B0716C,
+             OBJ_GFX_VAR_FROM=0xFFFF, OBJ_GFX_COUNT=243, SB1_OFFSETS=0x138C | 0x1ABC << 16)),
     dict(name="Too Many Types 2 v1.5.2", sha1="3fa8e61ec1727cc51540c54677623f736a446e1b", family="EX", save="tmt2",
          boot=["press B", "wait 30"] * 3, script=0x081DC368, a=dict(
              VMAP=0x030046A8, MAP_HEADER=0x02001BBC, MAP_GROUPS=0x09047730, SAVE_BLOCK1_PTR=0x030057D8,

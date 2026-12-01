@@ -1550,6 +1550,18 @@ static int buildPieces(const struct Snap* s, struct Piece* out) {
         if (world) {
             x += s->coordX;
             y += s->coordY;
+            // UpdateOamCoords wrote the same sum into the sprite's own OamData while building the frame's OAM; a sprite
+            // moved after that in the frame (Heart and Soul Legends' follower) shows where its OamData says. Off by a
+            // few pixels only (the 9 / 8-bit wrap aside): a revealed (invisible) one's OamData isn't kept up to date.
+            if (!(fl & 4)) {
+                int dx = (int) ((a1 - (uint32_t) x) & 0x1FF), dy = (int) ((a0 - (uint32_t) y) & 0xFF);
+                if (dx >= 256) dx -= 512;
+                if (dy >= 128) dy -= 256;
+                if (dx >= -8 && dx <= 8 && dy >= -8 && dy <= 8) {
+                    x += dx;
+                    y += dy;
+                }
+            }
         } else {        // a sprite in screen space (weather, effects) relies on OAM's 9 / 8-bit wrap
             int bh = (a0 >> 14) <= 2 ? OBJ_DIMS[a0 >> 14][a1 >> 14][1] : 8;
             x &= 0x1FF;

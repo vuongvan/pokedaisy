@@ -95,11 +95,11 @@ change to any of the places listed under "Where it's decided" updates its rows h
 | Celia's Stupid Romhack | 1.1.4 | ✅ | ✅ | ✅ | ✅ | — | — | — | ✅ | ✅ | ✅ | — | ✅ ¹⁵ | — | — | — | — | ✅ | — |
 | Dreamstone Mysteries | the one release | ✅ ⁹⁶ | ✅ | ✅ | ✅ | — | ✅ ²² | — | ✅ ²² | ✅ ²² | ✅ ²² | ✅ ²² | — | — | ✅ ²² | — | — | ✅ | — |
 | Elite Redux | 2.65.3b, 2.65.4.1b | ✅ | ✅ ¹⁰ | ✅ ¹⁰ | ✅ | — | — | — | ✅ ¹⁰ | ✅ ¹⁰ | ✅ ¹⁰ | — ¹⁰ | n/a ¹⁵ | — | ✅ ¹⁹ | — | — | ✅ | — |
-| Emerald Imperium | 1.3.1 | ✅ | ✅ | ✅ | ✅ | — | ✅ ³⁴ | ✅ | ✅ | ✅ | ✅ | ✅ | — | ✅ ¹⁸ | ✅ ¹⁹ | — | ✅ ³³ | ✅ | — |
+| Emerald Imperium | 1.3.1 | ✅ | ✅ | ✅ | ✅ | — | ✅ ³⁴ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ ¹⁶ | ✅ ¹⁸ | ✅ ¹⁹ | — | ✅ ³³ | ✅ | — |
 | Emerald Kaizo | 2.0 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ ⁴ ³⁴ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ ¹⁵ | ✅ ¹⁸ | ✅ ¹⁹ | ✅ | ✅ | ✅ | — |
 | Emerald Legacy | 1.1.4 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ ³⁴ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ ¹⁵ | ✅ ¹⁸ | ✅ ¹⁹ | ✅ ³³ | ✅ ³³ | ✅ | — |
 | Emerald Rogue | 2.2.1-EX | ✅ | — | — | — | — | — | — | ◐ ⁶ | — | — | — | — | — | — | — | — | ✅ | — |
-| Emerald Seaglass | 3.0 | ✅ | ✅ | ✅ | ✅ | — | ✅ ³⁴ | — | ✅ | ✅ | ✅ | ✅ | — | — | ✅ ¹⁹ | — | — | ✅ | — |
+| Emerald Seaglass | 3.0 | ✅ | ✅ | ✅ | ✅ | — | ✅ ³⁴ | — | ✅ | ✅ | ✅ | ✅ | ✅ ¹⁵ | — | ✅ ¹⁹ | — | — | ✅ | — |
 | FireRed Rocket Edition | the one release | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ ³⁴ | — | ◐ ⁹ | ◐ ⁹ | ◐ ⁹ | ◐ ⁹ | ✅ ¹⁵ | — | ✅ ¹⁹ | ✅ | — ³³ | ✅ | — |
 | Gaia | 3.2 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ ³⁴ | — | ✅ | ✅ | ✅ | ✅ | — | — | ✅ ¹⁹ | ✅ | ✅ ³³ | ✅ | — |
 | Ghost Grey (blocked ¹¹) | 1.0.1, 1.0.2, 1.0.4 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ ¹¹ ³⁴ | — | ✅ ¹¹ | ✅ ¹¹ | ✅ ¹¹ | ✅ ¹¹ | — | — | — | ✅ | ✅ ³³ | — ¹¹ | — |
@@ -116,16 +116,16 @@ change to any of the places listed under "Where it's decided" updates its rows h
 | Pisces | 1.5.4 ⁷⁹ | ✅ ⁸⁷ | ✅ | ✅ ⁷⁹ | ✅ ⁷⁹ | — | — | — | ✅ ⁸⁷ | — | ✅ ⁹⁷ | — | — | — | — | — | — | ✅ | — |
 | Azoth | Beta 33 (English) ⁸¹ | ✅ ⁸⁶ | ✅ | ✅ ⁸¹ | ✅ ⁸¹ | — | — | — | ✅ ⁸⁶ | — | ◐ ⁹⁷ | — | — | — | — | — | — | ✅ | — |
 | Super Dark Worship | 2.0.3 (English) ⁷⁷ | ✅ ⁸⁶ | ✅ | ✅ ⁷⁷ | — | — | — | — | ✅ ⁸⁶ | — | ✅ ⁹⁷ | — | — | — | — | — | — | ✅ | — |
-| Ceruleum | 1.1.1 (2 builds) | ✅ ⁹² | ✅ ⁴⁶ | ✅ ⁴⁶ | ✅ ⁴⁶ | — | — | — | ◐ ⁶ | — | ✅ ⁹⁷ | — | — | — | — | — | — | ◐ ³⁶ | — |
+| Ceruleum | 1.1.1 (2 builds) | ✅ ⁹² | ✅ ⁴⁶ | ✅ ⁴⁶ | ✅ ⁴⁶ | — | — | — | ◐ ⁶ | — | ✅ ⁹⁷ | — | ✅ ¹⁶ | — | — | — | — | ◐ ³⁶ | — |
 | RecordKeepers | 1.2.1 | ✅ ⁹⁴ | — ⁴⁷ | — ⁴⁷ | — ⁴⁷ | — | — | — | ◐ ⁶ | — | ✅ ⁹⁷ | — | — | — | — | — | — | ◐ ³⁶ | — |
-| Generation 3 Evolved | 1.0.17, 1.0.22, 1.0.26 | ✅ ⁸⁴ | ✅ ⁶⁶ | ✅ ⁶⁶ | ✅ ⁶⁶ | — | — | — | ◐ ⁶ | — | ✅ ⁹⁷ | — | — | — | — | — | — | ◐ ³⁶ | — |
+| Generation 3 Evolved | 1.0.17, 1.0.22, 1.0.26 | ✅ ⁸⁴ | ✅ ⁶⁶ | ✅ ⁶⁶ | ✅ ⁶⁶ | — | — | — | ◐ ⁶ | — | ✅ ⁹⁷ | — | ✅ ¹⁶ | — | — | — | — | ◐ ³⁶ | — |
 | Generation 3 Evolved | 1.0.0 ⁷⁴ | — | — | — | — | — | — | — | — | — | — | ✅ ⁷¹ | — | — | — | — | — | — |
-| Heart and Soul | 2.0.6 | ✅ | ✅ | ✅ | ✅ | — | ✅ ³⁴ | — | ◐ ⁶ | — | ✅ | ✅ | — | — | — | — | ✅ ³³ | ✅ | — |
+| Heart and Soul | 2.0.6 | ✅ | ✅ | ✅ | ✅ | — | ✅ ³⁴ | — | ◐ ⁶ | — | ✅ | ✅ | ✅ ¹⁵ | — | — | — | ✅ ³³ | ✅ | — |
 | Heart and Soul | German patch (CRC32 DCC4406E) ⁷⁴ | — | — | — | — | — | — | — | — | — | — | ✅ ⁷¹ | — | — | — | — | — | — |
 | Hasep | 2.0.6.PLUS.11+ | ✅ ⁹⁸ | ✅ | ✅ | ✅ | ◐ ⁹⁸ | ✅ ⁹⁸ | — | ✅ ⁹⁸ | ✅ ⁹⁸ | ✅ | ✅ ⁹⁸ | — | — | ✅ ⁹⁸ | — | ✅ ⁹⁸ | — | — |
-| Heart and Soul Legends | M9.16, M9.17f ⁶⁹ | ✅ ⁸³ | — | — | — | — | — | — | ◐ ⁶ | — | — | — | — | — | — | — | — | ◐ ³⁶ | — |
+| Heart and Soul Legends | M9.16, M9.17f ⁶⁹ | ✅ ⁸³ | — | — | — | — | — | — | ◐ ⁶ | — | — | — | ✅ ¹⁵ | — | — | — | — | ◐ ³⁶ | — |
 | Heart and Soul Legends | M8.1b ⁷⁴ | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — |
-| Lazarus | 2.0 | ✅ | ✅ | ✅ | ✅ | — | ✅ ³⁴ | ✅ | ✅ | ✅ | ✅ | ✅ | — | — | ✅ ¹⁹ | — | ✅ ³³ | ✅ | — |
+| Lazarus | 2.0 | ✅ | ✅ | ✅ | ✅ | — | ✅ ³⁴ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ ¹⁶ | — | ✅ ¹⁹ | — | ✅ ³³ | ✅ | — |
 | Modern Emerald | 3.6 | ✅ ⁸⁵ | ✅ | ✅ | ✅ | — | — | — | ✅ ⁸⁵ | — | ✅ ⁹⁷ | — | — | — | — | — | — | ✅ | — |
 | Epsilon Emerald | 1.0.0, 1.0.3, 1.0.4, 1.0.5 | ✅ ³⁹ | ✅ | ✅ | ✅ | — | ✅ ³⁹ | — | ✅ ³⁹ | — | ✅ ³⁹ | ✅ ³⁹ | — | — | — | — | — | — | — |
 | Monomyth | 1.0, 1.1 | ✅ ²³ | ✅ | ✅ | ✅ | — | — | — | ✅ ²³ | — | ✅ ²³ | ✅ ²³ | — | — | — | — | — | ✅ | ✅ ⁶³ |
@@ -145,11 +145,11 @@ change to any of the places listed under "Where it's decided" updates its rows h
 | Super Mariomon | 1.2.1-1.3, 1.5.1, 1.5.2 | ✅ | ✅ | ✅ | ✅ | — | ◐ ³⁴ | — | ✅ | ✅ | ✅ | ◐ | — | — | ✅ ¹⁹ | — | — | ✅ | — |
 | Sword and Shield Ultimate Plus | 1.2.1.2 + its 3 patches | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ ³⁴ | — | ✅ | ✅ | ✅ | ✅ | — | — | ✅ ¹⁹ | ✅ | ✅ ³³ | ◐ ³⁶ | — |
 | Team Rocket Dragonsden | 1.5 | ✅ ⁹¹ | ✅ | ✅ | ✅ | — | — | — | ◐ ⁶ | — | ✅ ⁹⁷ | — | — | — | ✅ ¹⁹ | — | — | ◐ ³⁶ | — |
-| Team Rocket Dragonsden | 2026 3.0.9, 3.1 (Spanish) | ◐ ⁹¹ | ✅ | ✅ | ✅ | — | — | — | ◐ ⁶ ⁹¹ | — | ◐ ⁹⁷ | — | — | — | — | — | — | ◐ ³⁶ | — |
-| Too Many Types 2 | 1.5.2 | ✅ | ✅ | ✅ | ✅ | — | ✅ ³⁴ | — | ◐ ⁶ | — | ✅ | — | — | — | ✅ ¹⁹ | — | — | ✅ | — |
+| Team Rocket Dragonsden | 2026 3.0.9, 3.1 (Spanish) | ◐ ⁹¹ | ✅ | ✅ | ✅ | — | — | — | ◐ ⁶ ⁹¹ | — | ◐ ⁹⁷ | — | ✅ ¹⁶ | — | — | — | — | ◐ ³⁶ | — |
+| Too Many Types 2 | 1.5.2 | ✅ | ✅ | ✅ | ✅ | — | ✅ ³⁴ | — | ◐ ⁶ | — | ✅ | — | ✅ ¹⁶ | — | ✅ ¹⁹ | — | — | ✅ | — |
 | Ultra Violet | 1.22 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ ³⁴ | — | ✅ | ✅ | ✅ | ✅ | ✅ ¹⁵ | ✅ ¹⁸ | ✅ ¹⁹ | ✅ | ✅ | ✅ | — |
 | Unbound | 2.1.1.1, 2.1.1.1 French, 2.1.1.1 Italian (patch v7), 2.1.1.1 Spanish (v1.25, No ZA) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ ³⁴ ⁴⁰ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ ¹⁶ | — | ✅ ¹⁹ | ✅ | ✅ ³³ | ✅ | — |
-| Wishes of Tomorrow | 1.2.6 | ✅ ⁹⁰ | ✅ ²¹ | ✅ ²¹ | ✅ ²¹ | — | — | — | ◐ ⁶ | — | ✅ ²¹ | — | — | — | — | — | — | ◐ ³⁶ | — |
+| Wishes of Tomorrow | 1.2.6 | ✅ ⁹⁰ | ✅ ²¹ | ✅ ²¹ | ✅ ²¹ | — | — | — | ◐ ⁶ | — | ✅ ²¹ | — | ✅ ¹⁵ | — | — | — | — | ◐ ³⁶ | — |
 | Crestfall | 2.0.0 ⁷⁴ | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — |
 | Petalburg Dynasty | 1.11.1 ⁷⁴ | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — |
 | Mercury | DE Beta 28 ⁷⁴ | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — |
@@ -353,12 +353,24 @@ change to any of the places listed under "Where it's decided" updates its rows h
     Ultra Violet (FireRed's save, over a forgotten move), Emerald, Kaizo, German and Japanese Emerald (Emerald's save),
     Emerald Legacy, Ruby and Celia (their own saves, a TM given by AddBagItem or an `additem` script); `romcheck` read the
     file's bytes through the overlay and the swap. The other languages and revisions share those sites' code (the test).
-    n/a: Elite Redux keeps no counts at all.
+    n/a: Elite Redux keeps no counts at all. **The hacks on pokeemerald-expansion** (2026-12-02, `ReusableTms.readNewer`,
+    any ROM with the engine's RHHEXP block from 1.6 on) keep the rule as data: the party menu removes a taught TM
+    `if (!GetItemImportance(item))`, so each TM's record in gItemsInfo gets the byte its HMs have (importance 1), one
+    byte a TM and no code touched. The table comes from the Game Freak header, the record's size from the first four
+    items' names (Balls), the TMs and HMs from their names (two capitals and a number, any language), the byte from
+    what the HMs, the TMs and the Balls hold there. Played headless on real saves with a TM given by an `additem`
+    script and taught from the bag, with and without the bytes changed: Wishes of Tomorrow (pointer names, 0x10 ->
+    0x11: gone from the bag without, still there and usable again with) and Emerald Seaglass (the older record with
+    the name inside, 0x00 -> 0x01: the same). Heart and Soul and Heart and Soul Legends are found the same way (0x18 ->
+    0x19), not replayed. A TM that stays this way can't be sold either, as an HM can't.
 16. Built into the game: its own TMs never run out, so there's nothing to patch and the row shows ON, greyed
     (`ReusableTms.BUILT_IN`). Radical Red, Unbound and SoulGold checked headless on their saves (a TM taught, unpatched,
     stayed in the TM Case / bag: SoulGold v1.1.4 and v1.2's third build, the others share its code); Prism and Polished
     Crystal keep a bit per TM, no count. Origin HeartGold checked headless on a new game (TM01 taught from the bag, still
-    there with its count of 1); it runs as HEARTGOLD, so `ReusableTms.builtIn` checks its flag too.
+    there with its count of 1); it runs as HEARTGOLD, so `ReusableTms.builtIn` checks its flag too. A hack on
+    pokeemerald-expansion built with reusable TMs is told by its data (note 15's byte: every TM already holds the HMs'
+    value, `ReusableTms.alreadyReusable`): Lazarus, Emerald Imperium, Too Many Types 2, Generation 3 Evolved, Ceruleum
+    and Team Rocket 2026, read from their ROMs, not replayed (SoulGold reads the same and was).
 17. SoulGold: the Repels only (USE on the bag, the QUICK MENU's REPEL), its own item ids 114..116 and its expansion
     Repel rules (a Lure's bit 15 in VAR_REPEL_STEP_COUNT, VAR_LAST_REPEL_LURE_USED 0x40BD), every build
     (`scripts/find_field_items_soulgold.py`); checked headless on v1.2 with a player's save (GitHub #242: the bag 5 -> 4,
@@ -1156,7 +1168,8 @@ change to any of the places listed under "Where it's decided" updates its rows h
   `GbField.kt`, held by the engine every frame while OFF (note 13).
 - **Reusable TMs**: `ReusableTms.find` (the sites by their code, counted per engine by the header's game code, all
   calling one function; the native patch checks them again, `pk_cheats_patch`) and `ReusableTms.BUILT_IN` (by
-  `GameKind`). The newer-engine hacks build that check another way: each needs its own site.
+  `GameKind`). The hacks on pokeemerald-expansion keep the rule as data: `ReusableTms.readNewer` (a byte a TM, or
+  "already reusable", from the ROM's own item table; note 15).
 - **Player look**: `PlayerLook.scan` (every hero's graphics by fingerprint, `PlayerLookSigsGen.kt`) and
   `PlayerLookAssets` (retail carts, `GameTitleCatalog.isRetail` or a collection dump of one (`RetailDumps`), and
   `PlayerLook.HACKS`).

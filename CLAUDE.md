@@ -1214,7 +1214,10 @@ and the hacks on that code (Kaizo, Emerald Legacy, Orange Islands, Rocket Editio
 TMs never run out by themselves (checked headless), so `ReusableTms.BUILT_IN` shows the row ON, greyed. Game-option patches are a
 list beside the cheats' in `pk_cheats.c` (`sOptions`: loading cheats never drops them), with the same overlay / RA swap, so the
 Poller's hash and RetroAchievements' see the file; they don't pause achievements. Played headless with mgba_dump's `rompatch`
-(docs/ROM_FEATURES.md note 15). The newer-engine hacks build the check another way: each needs its own site.
+(docs/ROM_FEATURES.md note 15). The hacks on pokeemerald-expansion (RHHEXP block, 1.6+) keep the rule as data
+(`ReusableTms.readNewer`, 2026-12-02): a TM is used up `if (!GetItemImportance(item))`, so each TM's item record gets its HMs'
+byte, a one-byte option patch a TM (`PK_MAX_OPTIONS` 320 for it), the table / record size / TMs / byte all read from the ROM, no
+language's words; a hack built with reusable TMs reads ON, greyed (`alreadyReusable` -> `GameOptions.reusableTmsBuiltIn`).
 **WILD PIN** (2026-11-11, a PIN on GUIDE > HERE's and the HUD WILD's GRASS / CAVE, SURFING, ROCK SMASH and rod rows - water / rock /
 fishing 2026-11-16; GAMEPLAY > QUALITY OF LIFE > WILD PIN ON, NEW tag, OFF hides them; `WildPin.kt` the pure contract, `WildPins.kt` its Compose state + the
 activity's host, `ui/WildPinUi.kt`): the next encounter that way on the map is the pinned species. While pinned, the method's slots

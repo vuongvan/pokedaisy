@@ -1942,7 +1942,12 @@ Rerun the script with the carts at hand after changing `PLATINUM_HM` / `HEARTGOL
 stale; it needs the carts, so `make check` doesn't run it). Checking a cart headless: boot it in `nds_dump`, `peek32`
 the two checks, `hmfree 1`, peek again (the first word is `0x46C04778`, the fourth the helper's address), `hmfree 0`,
 and the bytes are the cart's again. On a cart with a save, call the field check with the party and a move, as
-ROM_FEATURES' note on the US carts describes. Gen 5's other languages would need the same for routines in overlays.
+ROM_FEATURES' note on the US carts describes: the US HeartGold / SoulSilver saves load in the Japanese and Spanish
+carts (not the Korean ones). Gen 5's other languages would need the same for routines in overlays.
+
+The bag and TRADE EVOS name many more routines (11 and 21), so they aren't ported this way. They run on the builds
+whose code is the US cart's at every one of those routines (`DsBag.US_CODE_BUILDS`, `usCodeFamily` in
+pk_nds_call.cpp): comparing `gen_ds_retail_code.py`'s windows across the carts shows which builds those are.
 
 
 ## Launch from a frontend (Cocoon, iiSU, ES-DE, ...)

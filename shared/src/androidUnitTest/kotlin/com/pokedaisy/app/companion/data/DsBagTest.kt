@@ -15,7 +15,10 @@ class DsBagTest {
 
     @Test fun provedCartsOnly() {
         assertTrue(DsBag.proved("CPUE", 1))
-        assertFalse(DsBag.proved("CPUE", 0))
+        // The builds with the US cart's code: US Platinum rev 0, the English carts sold in Europe.
+        for ((code, rev) in listOf("CPUE" to 0, "CPUE" to 10, "IPKE" to 10, "IPGE" to 10)) assertTrue(code, DsBag.proved(code, rev))
+        assertFalse(DsBag.proved("IPKJ", 0))
+        assertFalse(DsBag.proved("CPUF", 0))
         assertTrue(DsBag.proved("IPKE", 0))
         assertTrue(DsBag.proved("IPGE", 0))
         assertFalse(DsBag.proved("IPKD", 0))

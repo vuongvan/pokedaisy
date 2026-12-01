@@ -20,8 +20,10 @@ package com.pokedaisy.app.companion.data
  * two Korean carts, Spanish HeartGold, French / Spanish Platinum; the German, French, Italian and Europe rev 10 carts
  * and Spanish SoulSilver sit at the US addresses). The native side picks the table whose seven routines' first words
  * are in the game's memory, and hooks only where the check's own bytes are. Checked headless on each of those carts:
- * the hooks in at its two checks and out again, its own bytes back. Not played on their fields (the US saves don't load
- * in them); Gen 5's other languages aren't done (their checks sit in overlays).
+ * the hooks in at its two checks and out again, its own bytes back; and on Japanese and Spanish HeartGold with a US
+ * save (they load it) the field check's answers with the hooks out, in and out, as on the US carts. French / Spanish
+ * Platinum only with an empty party; the Korean carts start a new game on a US save. Gen 5's other languages aren't
+ * done (their checks sit in overlays).
  */
 object DsHmFree {
     /** Platinum / HeartGold / SoulSilver builds beside the US ones, each read by scripts/gen_ds_hm_ports.py from the cart

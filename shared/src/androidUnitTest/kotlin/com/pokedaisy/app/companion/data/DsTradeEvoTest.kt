@@ -16,7 +16,9 @@ class DsTradeEvoTest {
         assertTrue(DsTradeEvo.proved("CPUE", 1))
         assertTrue(DsTradeEvo.proved("IPKE", 0))
         assertTrue(DsTradeEvo.proved("IPGE", 0))
-        assertFalse(DsTradeEvo.proved("CPUE", 0))
+        // The builds with the US cart's code: US Platinum rev 0, the English carts sold in Europe.
+        for ((code, rev) in listOf("CPUE" to 0, "CPUE" to 10, "IPKE" to 10, "IPGE" to 10)) assertTrue(code, DsTradeEvo.proved(code, rev))
+        assertFalse(DsTradeEvo.proved("IPKJ", 0))
         assertFalse(DsTradeEvo.proved("CPUF", 0))
         assertFalse(DsTradeEvo.proved("IPKD", 0))
         assertTrue(DsTradeEvo.proved("IRBO", 0))

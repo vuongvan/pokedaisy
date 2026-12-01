@@ -357,10 +357,29 @@ const ItemFns HEARTGOLD_ITEMS = {
     },
 };
 
+// The Gen 4 carts the bag's and TRADE EVOLUTIONS' US tables stand for: 1 Platinum's, 2 HeartGold / SoulSilver's, 0
+// neither. Beside the US carts themselves (and the German / French HeartGold on call set 2, which each table's first
+// words then check), the builds whose code is the US cart's at every address those tables name, every routine compared
+// (scripts/gen_ds_retail_code.py's windows, 2026-12-02): the English carts sold in Europe (rev 10) and US Platinum rev 0.
+static int usCodeFamily(const PkNdsFieldGame* game)
+{
+    const int set = game->callSet;
+    if (set == 1 || set == 2) return set;
+    if (set >= 300 && set < 300 + PK_NDS_PORTS4P_COUNT) {
+        const PkNdsPort4P& p = PK_NDS_PORTS4P[set - 300];
+        if (!strcmp(p.code, "CPUE") && (p.revision == 0 || p.revision == 10)) return 1;
+    }
+    if (set >= 100 && set < 100 + PK_NDS_PORTS4_COUNT) {
+        const PkNdsPort4& p = PK_NDS_PORTS4[set - 100];
+        if ((!strcmp(p.code, "IPKE") || !strcmp(p.code, "IPGE")) && p.revision == 10) return 2;
+    }
+    return 0;
+}
+
 const ItemFns* itemFnsFor(const PkNdsFieldGame* game)
 {
     if (!game) return nullptr;
-    switch (game->callSet) {
+    switch (usCodeFamily(game)) {
     case 1: return &PLATINUM_ITEMS;
     case 2: return &HEARTGOLD_ITEMS;
     default: return nullptr;
@@ -521,7 +540,7 @@ const EvoFns HEARTGOLD_EVO = {
 const EvoFns* evoFnsFor(const PkNdsFieldGame* game)
 {
     if (!game) return nullptr;
-    switch (game->callSet) {
+    switch (usCodeFamily(game)) {
     case 1: return &PLATINUM_EVO;
     case 2: return &HEARTGOLD_EVO;
     default: return nullptr;

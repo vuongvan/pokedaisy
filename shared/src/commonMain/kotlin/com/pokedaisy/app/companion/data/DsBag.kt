@@ -14,7 +14,12 @@ package com.pokedaisy.app.companion.data
  */
 object DsBag {
     /** Game code and revision of the carts the jobs were proved on. */
-    val CARTS = setOf("CPUE" to 1, "IPKE" to 0, "IPGE" to 0, "IRBO" to 0, "IRAO" to 0, "IREO" to 0, "IRDO" to 0)
+    /** Builds whose code is the US cart's at every address the helper's native table names, each routine compared byte
+     * for byte (scripts/gen_ds_retail_code.py's windows, 2026-12-02): the English carts sold in Europe (rev 10) and US
+     * Platinum rev 0. The same jobs ran headless on each beside its US cart, on one save, with the same results. */
+    val US_CODE_BUILDS = setOf("CPUE" to 0, "CPUE" to 10, "IPKE" to 10, "IPGE" to 10)
+
+    val CARTS = setOf("CPUE" to 1, "IPKE" to 0, "IPGE" to 0, "IRBO" to 0, "IRAO" to 0, "IREO" to 0, "IRDO" to 0) + US_CODE_BUILDS
 
     /** Gen 5 (Black, White and their sequels): USE by [effect], GIVE / TAKE keep the form items out. */
     fun gen5(code: String): Boolean = code.startsWith("IR")

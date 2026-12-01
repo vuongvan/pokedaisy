@@ -1042,7 +1042,9 @@ checks in each Platinum / HeartGold / SoulSilver cart's ARM9 (the US routine wit
 seven routines from their calls and writes `pk_nds_hm_ports_gen.h` for the builds that aren't at the US addresses; `DsHmFree.GEN4_BUILDS`
 lists the carts (the script prints it: **rerun it with the carts at hand after touching `PLATINUM_HM` / `HEARTGOLD_HM`**). The native
 side picks the table by the seven first words in memory (`hmFnsIn`), never Origin HeartGold (callSet 7; `cartFeatures` turns it away
-too: it sits on the Japanese cart's header). Hooks in / out checked headless on 21 carts; their fields weren't played.
+too: it sits on the Japanese cart's header). Hooks in / out checked headless on 21 carts; the helper's answers on Japanese and
+Spanish HeartGold with the player's HeartGold save. The bag and TRADE EVOS also run on the four builds whose code is the US cart's
+(`DsBag.US_CODE_BUILDS`: Europe rev 10 HeartGold / SoulSilver / Platinum, US Platinum rev 0; `usCodeFamily` natively).
 **French DS carts (2026-11-06)**: Platinum rev 0, HeartGold / SoulSilver, Black, White (`CPUF`, `IPKF`, `IPGF`, `IRBF`, `IRAF`): the US builds at other addresses, each run headless beside its US
 cart with one script; everything but the addresses is shared. Another language: `scripts/port_nds_fns.py` (functions matched by structure and call anchors, wrong = 0 on
 every known pair: `--check scripts/port_nds_fns_known.txt`, `scripts/test_port_nds_fns.py`; an UNRESOLVED hint is a lead to check live,

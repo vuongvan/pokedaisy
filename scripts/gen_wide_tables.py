@@ -355,6 +355,15 @@ HACKS = [
              COORD_OFFSET_Y=0x0203EDFA, SPRITE_ORDER=0x0203EA30, GMAIN=0x03001574, CONTROLS_LOCKED=0x03003B78,
              OBJ_GFX_INFO=0x08801B00, OBJ_PALETTES=0x088133E8, OBJ_FACING=0x08801AAC, ELEVATION_PRIO=0x0881647C,
              SPRITE_PAL_TAGS=0x03004B8C, SB1_OFFSETS=0xD64 | 0x1490 << 16)),
+    # Platinum Emerald v0.52.1: expansion 1.17.1 (find_wide_addrs.py on its own new game; gSpriteCoordOffsetY sits before X
+    # there), Generation 3 Evolved's two kinds of map (LAYOUT_VERSIONED 2: its Kanto layouts FireRed's) on 64 sprites, gMapGroups through the current map's header, the controls lock its ScriptContext_SetupScript's. Far-off people
+    # not drawn (not mapped yet).
+    dict(name="Platinum Emerald v0.52.1", sha1="d3361269f980993e7765e1e52b6f7be7009b3e9c", family="EX",
+         save="platinum_emerald", boot_file="platinum_emerald.txt", script=0x081DD4D0, script_ram=0x0203F400, a=dict(
+             VMAP=0x030025D0, MAP_HEADER=0x0200244C, MAP_GROUPS=0x0991273C, SAVE_BLOCK1_PTR=0x030052A0,
+             CAMERA_OFFSET=0x0300151C, OBJECT_EVENTS=0x02001F1C, SPRITES=0x0203CDEC, COORD_OFFSET=0x0203C916,
+             COORD_OFFSET_Y=0x0203C914, SPRITE_ORDER=0x0203CDA8, GMAIN=0x03006798, CONTROLS_LOCKED=0x030018FC,
+             PRIMARY_OVERRIDE=640, LAYOUT_VERSIONED=2)),
     dict(name="Too Many Types 2 v1.5.2", sha1="3fa8e61ec1727cc51540c54677623f736a446e1b", family="EX", save="tmt2",
          boot=["press B", "wait 30"] * 3, script=0x081DC368, a=dict(
              VMAP=0x030046A8, MAP_HEADER=0x02001BBC, MAP_GROUPS=0x09047730, SAVE_BLOCK1_PTR=0x030057D8,

@@ -112,7 +112,7 @@ change to any of the places listed under "Where it's decided" updates its rows h
 | Rhythm | 1.4.0, 1.6.0 | — | ✅ | ✅ ⁴⁴ | — | — | — | — | — | — | — | — | — | — | — | — | — | — ³⁶ | — |
 | Oops All Eevees! | 1.3.2 | — | ✅ | ✅ ⁴⁵ | — | — | — | — | — | — | — | — | — | — | — | — | — | — ³⁶ | — |
 | FireRed & LeafGreen+ | 1.5.1 ⁷⁸ | ✅ ⁸⁸ | ✅ | ✅ ⁷⁸ | ✅ ⁷⁸ | — | — | — | ✅ ⁸⁸ | — | — | — | — ⁷⁸ | — | — | — | — | ✅ | — |
-| Platinum Emerald | 0.52.1 ⁸² | — | ✅ | ✅ ⁸² | ✅ ⁸² | — | — | — | — | — | — | — | — | — | — | — | — | — | — |
+| Platinum Emerald | 0.52.1 ⁸² | ✅ ⁸⁹ | ✅ | ✅ ⁸² | ✅ ⁸² | — | — | — | ◐ ⁶ | — | — | — | — | — | — | — | — | — | — |
 | Pisces | 1.5.4 ⁷⁹ | ✅ ⁸⁷ | ✅ | ✅ ⁷⁹ | ✅ ⁷⁹ | — | — | — | ✅ ⁸⁷ | — | — | — | — | — | — | — | — | ✅ | — |
 | Azoth | Beta 33 (English) ⁸¹ | ✅ ⁸⁶ | ✅ | ✅ ⁸¹ | ✅ ⁸¹ | — | — | — | ✅ ⁸⁶ | — | — | — | — | — | — | — | — | ✅ | — |
 | Super Dark Worship | 2.0.3 (English) ⁷⁷ | ✅ ⁸⁶ | ✅ | ✅ ⁷⁷ | — | — | — | — | ✅ ⁸⁶ | — | — | — | — | — | — | — | — | ✅ | — |
@@ -1574,3 +1574,8 @@ Hacks that are not in the table have no DEX, CARD or GUIDE yet. The MAP tab draw
     fork: rev 0's code, moved), sSpriteOrder (no pool word) by `find_wide_addrs.py`. Exact headless on its own new game (440 of
     440 map and 891 of 891 battle frames) and warps into Pallet Town and Viridian City (440 of 440 each, the people past the
     edges drawn right); the field reads (lock, text, the player's state) read right.
+89. Platinum Emerald EXPAND (0.52.1, 2026-12-02): expansion 1.17.1 on the EX family with Generation 3 Evolved's two kinds of map
+    (`LAYOUT_VERSIONED` 2: its Kanto layouts carry FireRed's tilesets and border size; on 64 sprites). `find_wide_addrs.py` on
+    its own new game (its gSpriteCoordOffsetY sits before X: found apart), gMapGroups through the current map's header (16 code
+    references), the controls lock the byte its ScriptContext_SetupScript sets. Exact headless: 440 of 440 map and 1124 of
+    1124 battle frames, and warps into Hoenn (440 of 440 each). Far-off people aren't drawn yet.

@@ -549,7 +549,7 @@ static void take(struct Snap* s) {
              : C[PK_WIDE_LAYOUT_VERSIONED] == 2 ? 512 : C[PK_WIDE_PRIMARY_METATILES];
     // Sizes from memory are only trusted within reason: nothing below multiplies a garbage one.
     if (s->width <= 0 || s->height <= 0 || s->width > MAX_MAP_DATA || s->height > MAX_MAP_DATA) return;
-    if (C[PK_WIDE_BORDER_SIZED]) {
+    if (C[PK_WIDE_BORDER_SIZED] || C[PK_WIDE_LAYOUT_VERSIONED] == 2) {   // LAYOUT_VERSIONED 2: a FireRed layout's own size
         layoutBorder(layout, &s->bw, &s->bh);
         if (s->bw <= 0 || s->bh <= 0) return;
     }
@@ -749,7 +749,7 @@ static struct Foreign* foreignFor(const struct Snap* s, const struct Conn* k) {
 // the neighbour on that side - so the scenery doesn't change as you cross from one map to the next.
 static int borderAt(const struct Snap* s, uint32_t border, int bw, int bh, int x, int y, int ox, int oy) {
     uint32_t mask = (uint32_t) C[PK_WIDE_METATILE_MASK];
-    if (!C[PK_WIDE_BORDER_SIZED]) return (int) (r16(border + 2 * (uint32_t) (((x - ox + MAP_OFFSET + 1) & 1) + (((y - oy + MAP_OFFSET + 1) & 1) << 1))) & mask);
+    if (!C[PK_WIDE_BORDER_SIZED] && C[PK_WIDE_LAYOUT_VERSIONED] != 2) return (int) (r16(border + 2 * (uint32_t) (((x - ox + MAP_OFFSET + 1) & 1) + (((y - oy + MAP_OFFSET + 1) & 1) << 1))) & mask);
     int xp = ((x - ox) % bw + bw) % bw, yp = ((y - oy) % bh + bh) % bh;
     return (int) (r16(border + 2 * (uint32_t) (xp + yp * bw)) & mask);
 }

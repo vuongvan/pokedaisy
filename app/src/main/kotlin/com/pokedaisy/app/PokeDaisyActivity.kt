@@ -1806,6 +1806,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         override val expShareSupported get() = currentGameOptions()?.expShareSupported == true
         override val dsMelonDsOnly get() = dsMelonDsOnly()
         override val expShareModernSupported get() = currentGameOptions()?.expShareModernSupported == true
+        override val expShareGameDivides get() = currentGameOptions()?.expShareGameDivides == true
         override fun setLevelCap(on: Boolean) {
             if (!coopRefuses()) stored.setLevelCap(on)
         }

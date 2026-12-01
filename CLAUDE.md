@@ -1274,7 +1274,11 @@ the first boss NEXT BOSS has ahead (`LevelCap.next`: the guide's bosses and the 
 `level-cap` thread every 2 s at most). getexp's two `cmp r0, #100` (before the EXP message; before each one-level step of
 Task_GiveExpToMon, which hands the rest back) become `cmp r0, #cap` + `bcc` / `bcs`, a game-option patch re-applied as the cap moves.
 Both it and EXP SHARE take getexp from `ExpShare.getexp`, which wants its address in a command table the code loads: CFRU's hacks keep
-the old getexp but run their own (N/A there). N/A without a NEXT BOSS list (`LevelCap.hasBosses`). Doesn't pause achievements.
+the old getexp but run their own (LEVEL CAP N/A there). EXP SHARE also has `ExpShare.findNewer` (2026-12-02): in a game whose getexp
+was built from C with gcc (the expansion hacks, Recharged, Elite Redux, CFRU's own routine) gSentPokesToOpponent is the one byte array
+loaded by `(battler & 2) >> 1`; the bits alone, no patch, so the row is OFF / ON there (`Found.gameDivides`,
+`CompanionSettings.expShareGameDivides`) and the game's own setting divides the EXP. `QolCoverageReport` (opt-in) lists which GBA ROM
+each helper finds its code in. N/A without a NEXT BOSS list (`LevelCap.hasBosses`). Doesn't pause achievements.
 **AUTO REFILL** (2026-11-15, GAMEPLAY on the companion, `Prefs.repelRefill` OFF, NEW tag; `RepelRefill.kt`): a REPEL with 1..20 steps left
 (samples come once a second out of battle, ~15 bike steps) gets one more on top, from the activity's `updateRepelRefill` (each sample, a
 field item job): GBA `refillRepel` (the field items' VarSet / RemoveBagItem past the "still working" check), DS `useGen4Repel` /

@@ -334,6 +334,7 @@ internal class IosCompanionSettings(
     ) = levelUpAll()?.apply(planned, rules, done) ?: done(com.pokedaisy.app.companion.data.LevelUpResult.FAILED)
     override val expShareSupported get() = options()?.expShareSupported == true
     override val expShareModernSupported get() = options()?.expShareSupported == true && options()?.discovery?.exp?.modern != null
+    override val expShareGameDivides get() = options()?.expShareGameDivides == true
     override val levelCapSupported get() = options()?.levelCapSupported == true
     override val levelCapLevel get() = options()?.levelCapNow?.level
     private fun dsCodeModsSupported(): Boolean =

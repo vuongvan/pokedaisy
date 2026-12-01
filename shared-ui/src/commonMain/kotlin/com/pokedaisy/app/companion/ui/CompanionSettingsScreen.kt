@@ -1038,12 +1038,26 @@ private fun homeRows(
         // The whole party gains EXP from a win (ExpShare.kt: getexp's sent-out bits set, FULL also its division skipped).
         // Three values: a pick-list.
         SettingRow(
-            tk("EXP SHARE"), if (s.expShareSupported) s.expShare.effective(s.expShareModernSupported).label else tk("N/A"), setting = SharedSetting.EXP_SHARE,
+            tk("EXP SHARE"),
+            when {
+                !s.expShareSupported -> tk("N/A")
+                s.expShareGameDivides -> if (s.expShare == com.pokedaisy.app.companion.data.ExpShare.Mode.OFF) tk("OFF") else tk("ON")
+                else -> s.expShare.effective(s.expShareModernSupported).label
+            },
+            setting = SharedSetting.EXP_SHARE,
             enabled = s.expShareSupported, labelBadge = s.gameplayModifiersBadge ?: NewFeatures.badge(NewFeatures.EXP_SHARE),
             subtitle = melonDsOnly(s, SharedSetting.EXP_SHARE, "The whole party gains EXP from a win"),
             alwaysSubtitle = SharedSetting.EXP_SHARE in s.dsMelonDsOnly,
         ) {
-            if (s.expShareSupported) {
+            if (s.expShareSupported && s.expShareGameDivides) {
+                // The game divides the EXP its own way: on or off (ON is stored as SPLIT, the bits alone).
+                val on = s.expShare != com.pokedaisy.app.companion.data.ExpShare.Mode.OFF
+                select(
+                    Selector(tk("EXP SHARE"), listOf(tk("OFF"), tk("ON")), if (on) tk("ON") else tk("OFF"), note = EXP_SHARE_NOTE_GAME) { l ->
+                        s.setExpShare(if (l == tk("ON")) com.pokedaisy.app.companion.data.ExpShare.Mode.SPLIT else com.pokedaisy.app.companion.data.ExpShare.Mode.OFF)
+                    },
+                )
+            } else if (s.expShareSupported) {
                 val modern = s.expShareModernSupported
                 val modes = com.pokedaisy.app.companion.data.ExpShare.Mode.entries.filter { modern || it != com.pokedaisy.app.companion.data.ExpShare.Mode.MODERN }
                 select(
@@ -1825,6 +1839,7 @@ private const val SHINY_ODDS_CHECKER_NOTE = "Save checkers may flag these shinie
 
 /** EXP SHARE's pick-list: what the two ways do. */
 private const val EXP_SHARE_NOTE = "SPLIT shares a win's EXP across the party. FULL EXP gives each one all of it. Achievements pause."
+private const val EXP_SHARE_NOTE_GAME = "ON counts your whole party as having fought. This game then shares a win's EXP its own way. Achievements pause."
 private const val EXP_SHARE_NOTE_MODERN = "SPLIT shares a win's EXP across the party. FULL EXP gives each one all of it. MODERN: all of it to those that fought, half to the rest, in one line. Achievements pause."
 
 /** A QoL row's grey line: why it's N/A when the running DS game has it on melonDS only ([CompanionSettings.dsMelonDsOnly]),

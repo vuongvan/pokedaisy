@@ -90,6 +90,9 @@ interface CompanionSettings : StoredCompanionSettings {
     /** EXP SHARE's MODERN works here ([com.pokedaisy.app.companion.data.ExpShare.Found.modern]); else the pick-list leaves it
      * out and a stored MODERN shows and runs as FULL EXP. */
     val expShareModernSupported: Boolean get() = false
+    /** EXP SHARE is a plain ON / OFF here ([com.pokedaisy.app.companion.data.ExpShare.Found.gameDivides]: a game on the
+     * newer engine divides a win's EXP its own way); any stored mode but OFF shows and runs as ON. */
+    val expShareGameDivides: Boolean get() = false
     /** LEVEL CAP - see [com.pokedaisy.app.Prefs.levelCap]; [levelCapSupported]: the game's getexp is known
      * ([com.pokedaisy.app.companion.data.LevelCap]); [levelCapLevel]: the cap now (null = none worked out yet, or no
      * boss left). */

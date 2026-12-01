@@ -17,6 +17,11 @@ it was measured; a ROM's answers are still checked live before anything is shown
 
 Written: 32-bit fingerprints by global. No ROM bytes, no addresses.
 
+Two more teachers, when they're at hand: plain builds of pokeemerald-expansion with their symbols (REFERENCES, under
+$EXPANSION_REFS, default ~/Projects/tests/decomps: `make` / `make firered` of a release tag). Their ELFs name every
+global, so they also teach ones no config has: gSentPokesToOpponent (EXP SHARE on the newer engine). A missing
+reference build is skipped with a note, and the table then knows less: rerun with them before committing it.
+
     python3 scripts/gen_engine_sites.py [<gba ROM dir>]         write EngineSitesGen.kt
     python3 scripts/gen_engine_sites.py --loo [<gba ROM dir>]   hold each family out, print what the rest finds
     python3 scripts/gen_engine_sites.py --rom <file.gba> [<gba ROM dir>]   what the table finds in one ROM
@@ -43,6 +48,23 @@ ROM_IS_CONFIGS = 0.9       # ... and a ROM must load this share of them
 # A global wins with at least MIN_VOTES sites and this share of its votes (EngineSites.kt has the same numbers).
 MIN_VOTES, MIN_SHARE = 2, 0.8
 MULT = 1000003
+
+# Reference builds with symbols: (folder under $EXPANSION_REFS, ROM, ELF). Each counts as a family of its own.
+REFERENCES = [
+    ("pokeemerald-expansion-1.15.2", "pokeemerald.gba", "pokeemerald.elf"),
+    ("pokeemerald-expansion", "pokefirered.gba", "pokefirered.elf"),
+]
+# Their symbols -> the global's name here (a NativeConfig field's, or one of EXTRA_GLOBALS).
+SYMBOLS = {
+    "gPlayerParty": "playerParty", "gPlayerPartyCount": "playerPartyCount", "gEnemyParty": "enemyParty",
+    "gBattleMons": "battleMons", "gBattlerPositions": "battlerPositions", "gBattlersCount": "battlersCount",
+    "gBattleTypeFlags": "battleTypeFlags", "gMain": "gMain", "gSaveBlock1Ptr": "saveBlock1Ptr", "gSaveBlock2Ptr": "saveBlock2Ptr",
+    "gObjectEvents": "objectEvents", "gMapHeader": "mapHeader", "gBagPockets": "bagPockets",
+    "gBattlerControllerFuncs": "battlerControllerFuncs", "gBattlerPartyIndexes": "battlerPartyIndexes",
+    "gBattleStruct": "battleStructPtr", "gActionSelectionCursor": "actionCursor", "gMoveSelectionCursor": "moveCursor",
+    "gPartyMenu": "partyMenu", "gPokemonStoragePtr": "pokemonStoragePtr",
+    "gSentPokesToOpponent": "sentPokesToOpponent",
+}
 
 
 def is_ram(v):
@@ -103,9 +125,39 @@ def sites(path):
     return hashes, values
 
 
+def reference_builds():
+    """(family, key) -> (ROM path, {field: address}) for the reference builds at hand."""
+    import subprocess
+    root = Path(os.path.expanduser(os.environ.get("EXPANSION_REFS", "~/Projects/tests/decomps")))
+    out = {}
+    for folder, rom, elf in REFERENCES:
+        if not (root / folder / rom).is_file() or not (root / folder / elf).is_file():
+            print(f"  no reference build {folder} under {root}: skipped", file=sys.stderr)
+            continue
+        fields = {}
+        for line in subprocess.run(["nm", str(root / folder / elf)], capture_output=True, text=True).stdout.splitlines():
+            p = line.split()
+            if len(p) == 3 and p[2] in SYMBOLS and is_ram(int(p[0], 16)):
+                fields[SYMBOLS[p[2]]] = int(p[0], 16)
+        out[("reference:" + folder, folder)] = (root / folder / rom, fields)
+    return out
+
+
 def learn(rom_dir, configs):
     """ROM path -> ((family, key), {fingerprint: set of fields})."""
     out = {}
+    for key, (rom, fields) in reference_builds().items():
+        configs[key] = fields
+        hashes, values = sites(rom)
+        inv = collections.defaultdict(list)
+        for f, a in fields.items():
+            inv[a].append(f)
+        d = collections.defaultdict(set)
+        for x, v in zip(hashes, values):
+            for f in inv.get(v, ()):
+                d[x].add(f)
+        out[str(rom)] = (key, d, hashes, values)
+        print(f"  {rom.name}: reference build {key[1]} ({len(fields)} symbols)", file=sys.stderr)
     for rom in sorted(Path(rom_dir).glob("*.gba")):
         if rom.stat().st_size < 1 << 20:
             continue

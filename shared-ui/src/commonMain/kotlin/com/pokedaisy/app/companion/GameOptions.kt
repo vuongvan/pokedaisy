@@ -79,6 +79,8 @@ class GameOptions internal constructor(
     val hmFreeSupported get() = allowed() && discovery.hm != null
     val expShareSupported get() = allowed() && discovery.exp != null
     val expShareModernSupported get() = allowed() && discovery.exp?.modern != null
+    /** EXP SHARE is ON / OFF here ([ExpShare.Found.gameDivides]). */
+    val expShareGameDivides get() = allowed() && discovery.exp?.gameDivides == true
     val expShareActive get() = !closed.value && allowed() && expMetadata.value != null && expMode.value != ExpShare.Mode.OFF
     /** A DS game's EXP SHARE ([ExpShare.Found.ds]: its native side marks the battle and patches FULL EXP itself, each
      * frame): the mode's id while it's on, else 0; [expSharePartyMask] the party it marks. */

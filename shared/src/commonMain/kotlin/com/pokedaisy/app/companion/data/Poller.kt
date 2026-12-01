@@ -322,7 +322,7 @@ class TelemetrySampler {
         // The player's pick (here or in the library's INFO) reads with its ROM-side parts as this ROM has them.
         beMatch?.takeIf { beSource == BestEffortStore.Source.PICKED }?.let { m ->
             val checked = v.fits.firstOrNull { it.candidate === m.candidate }?.match() ?: return@let
-            if (checked.off != m.off || checked.full != m.full) { useBestEffort(checked); save(checked, beSource, beVerified) }
+            if (checked.off != m.off || checked.full != m.full || checked.moved != m.moved) { useBestEffort(checked); save(checked, beSource, beVerified) }
         }
         val current = beMatch
         // A confirmed match isn't judged again (that look was only for the picker's order).

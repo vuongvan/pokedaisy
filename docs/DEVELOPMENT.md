@@ -1808,6 +1808,42 @@ build of Emerald (no row of its own): map 440 / 440 and battle 1124 / 1124 frame
 cursor walked by RIGHT and a written RUN + A ending the battle. Rerun the generator after touching `pk_wide_games.h`'s
 retail rows or the retail cursor / party addresses.
 
+## Engine sites (unknown rebuilds read by their own code)
+
+A rebuild (a pokeemerald-expansion hack, a gcc pokefirered, a new build of a hack we support) moves every RAM global, so
+the retail engine proof above fails and a config of another build reads nothing. But the code that loads each global is
+still the code we've seen in the games we mapped: where the compiler was the same, a function comes out the same but for
+what a rebuild moves, its call targets and its literal pools' words.
+
+- **The table.** `scripts/gen_engine_sites.py` goes over the ROMs of the games in `gamedata/gen3` (a ROM is a config's
+  when it loads nearly all of that config's RAM addresses). A site is a `ldr rN, [pc, #imm]` whose pool word is one of
+  the game's known globals; its fingerprint is a 32-bit hash of the 5 instructions before it, itself and the 6 after,
+  with every pc-relative load's offset and every `bl` blanked. A fingerprint is kept when games of two or more files in
+  `gamedata/gen3` load the same global there and none loads another: `EngineSitesGen.kt`, about 21,800 fingerprints for
+  20 globals (the party, the save block pointers, gMain, the map header, the object events, the bag, the battle
+  globals, the menus' cursors, gPartyMenu, the storage pointer). Fingerprints only, no ROM bytes or addresses.
+- **Reading a ROM.** `EngineSites.find` scans the ROM once (about a second for 32 MB): every site whose fingerprint is in
+  the table votes "this global is my pool word"; a global is found with 2 or more votes and 8 in 10 agreeing.
+- **How good.** `--loo` holds each game family out and finds its globals from the others: 448 right, 0 wrong, 17 not found
+  over 28 families (2026-12-02). On a game nothing mapped (Homestead v1.0.1, expansion 1.16.3) it found 19, and the save
+  block pointers and gMain were checked in the running game headless.
+- **What uses it.** BEST EFFORT (`BestEffort.romText` keeps the globals; `NativeConfig.movedTo`): when the ROM's code
+  names other globals than a candidate's config, the candidate is tried as that game rebuilt, its layouts and ROM tables
+  with the globals where this ROM has them. What only held at the old addresses is dropped (the battle menus' handlers,
+  the bag's and FLY's functions, the card, LEVEL UP ALL, missions), and the ROM tables are checked part by part as
+  always. A moved match is used unasked only when it would be SURE, the ROM holds 95% of the game's own names and the config knows 85% of the ROM's, table
+  by table (`MOVED_IN_ROM_MIN`, `MOVED_COVERS_MIN`: any config of the engine reads a party once moved, and another game's would bring its own
+  map and look); a config that reads the ROM as it is always wins over a moved one. Otherwise it's a pick in WHICH GAME
+  IS THIS?. The moved globals are kept with the match (`best-effort.tsv`'s 7th column).
+- **Not yet.** A config whose save blocks are static (Ruby / Sapphire) or whose bag isn't gBagPockets (Quetzal, Elite
+  Redux) is never moved. The handlers' code addresses, the ROM tables a rebuild moved (icons, DEX, GUIDE: they switch
+  off) and names for species a hack added are the next steps.
+
+Checking it: `EngineSitesTest` (the reader agrees with the generator on mapped games; Homestead's answers pinned),
+`MovedBuildTest` (SoulGold v1.2 and v1.2.1 read through each other's config, the same party, bag and place as their own
+config reads; Super Mariomon v1.3 through v1.5.1's is a pick, not unasked) and `BestEffortTest` (nothing known is read
+as another game). Rerun the generator after mapping a new game or build, then those three.
+
 ## Launch from a frontend (Cocoon, iiSU, ES-DE, ...)
 
 Frontends can open a game in PokeDaisy directly, with no library screen in

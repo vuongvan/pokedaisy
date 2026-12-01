@@ -181,6 +181,14 @@ Many hacks are made by editing the English FireRed or Emerald directly, with a m
 
 A hack that rebuilt the game from its source code doesn't pass this check, and nothing changes for it.
 
+### A version PokeDaisy hasn't seen of a game it knows
+
+A new release of a hack often moves where the game keeps things in memory, so the version PokeDaisy knows no longer reads it. PokeDaisy looks at the ROM's own code to find where they went, then reads the new version the way it reads the one it knows: your party, your bag, the map and battles.
+
+- If the ROM carries nearly all of that game's own names, the companion uses the match without asking.
+- If it doesn't (another game built on the same engine, or a version with many new Pokémon), the game is offered in **WHICH GAME IS THIS?** and the choice is yours.
+- Until PokeDaisy learns that version properly, the parts tied to the old version stay off: battle buttons, bag `USE`, `FLY`, the trainer card, and often the sprites, `DEX` and `GUIDE`.
+
 ## WHICH GAME IS THIS?
 
 When more than one game could fit, or none fits clearly, the companion shows **WHICH GAME IS THIS?** in place of your party. The likely ones come first, tagged `LIKELY`. Pick the game your ROM is a version of, or the base game the hack was built on.

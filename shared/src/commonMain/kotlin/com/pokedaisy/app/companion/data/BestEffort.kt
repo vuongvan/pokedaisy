@@ -212,7 +212,6 @@ object BestEffort {
             Candidate("CERULEUM", GameKind.CERULEUM, NATIVE_CERULEUM, EMERALD, "Pokémon Ceruleum"),
             Candidate("CERULEUM_ALT", GameKind.CERULEUM, NATIVE_CERULEUM_ALT, EMERALD, "Pokémon Ceruleum"),
             Candidate("RECORDKEEPERS", GameKind.RECORDKEEPERS, NATIVE_RECORDKEEPERS, EMERALD, "Pokémon RecordKeepers"),
-            Candidate("CRESTFALL", GameKind.CRESTFALL, NATIVE_CRESTFALL, EMERALD, "Pokémon Crestfall"),
             Candidate("RUBY", GameKind.EMERALD, NATIVE_RUBY, RUBY_SAPPHIRE, "Pokémon Ruby"),
             Candidate("SAPPHIRE", GameKind.EMERALD, NATIVE_SAPPHIRE, RUBY_SAPPHIRE, "Pokémon Sapphire"),
         )

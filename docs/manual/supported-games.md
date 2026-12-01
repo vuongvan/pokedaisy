@@ -189,6 +189,21 @@ A new release of a hack often moves where the game keeps things in memory, so th
 - If it doesn't (another game built on the same engine, or a version with many new Pokémon), the game is offered in **WHICH GAME IS THIS?** and the choice is yours.
 - Until PokeDaisy learns that version properly, the parts tied to the old version stay off: battle buttons, bag `USE`, `FLY`, the trainer card, and often the sprites, `DEX` and `GUIDE`.
 
+### Newer hacks PokeDaisy has never seen
+
+Many recent hacks are built on the same modern engine. When PokeDaisy doesn't know such a hack at all, it reads the game by itself: it finds the game's own tables in your ROM and where the game keeps your save in memory, with no game picked and nothing borrowed from another game. The library tags it `PARTIALLY SUPPORTED`.
+
+What you get:
+
+- `PARTY`, with each Pokémon's summary, moves and types, by the names your ROM uses.
+- `BAG`, with item descriptions and your money. These show a moment after the game loads, once PokeDaisy is sure how the game stores them. Pockets the hack added show under `ITEMS`.
+- The name of the place you're in, and the sprites.
+- In a battle, both sides on the `BATTLE` tab.
+
+What it can't do for such a game yet: the `DEX`, the `GUIDE`, the map picture, battle buttons, bag `USE`, `FLY` and `EXPAND`. Those come when the hack gets proper support, so [asking for it](#not-supported-and-ask-for-support) from the game's `INFO` in the library still helps. The website's ROM check doesn't know these hacks yet and says they aren't supported.
+
+If what it reads stops making sense, PokeDaisy goes back to treating the ROM as unknown for that session.
+
 ## WHICH GAME IS THIS?
 
 When more than one game could fit, or none fits clearly, the companion shows **WHICH GAME IS THIS?** in place of your party. The likely ones come first, tagged `LIKELY`. Pick the game your ROM is a version of, or the base game the hack was built on.

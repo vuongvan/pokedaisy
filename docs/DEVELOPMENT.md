@@ -1836,13 +1836,53 @@ what a rebuild moves, its call targets and its literal pools' words.
   map and look); a config that reads the ROM as it is always wins over a moved one. Otherwise it's a pick in WHICH GAME
   IS THIS?. The moved globals are kept with the match (`best-effort.tsv`'s 7th column).
 - **Not yet.** A config whose save blocks are static (Ruby / Sapphire) or whose bag isn't gBagPockets (Quetzal, Elite
-  Redux) is never moved. The handlers' code addresses, the ROM tables a rebuild moved (icons, DEX, GUIDE: they switch
-  off) and names for species a hack added are the next steps.
+  Redux) is never moved. The handlers' code addresses and the ROM tables a rebuild moved (icons, DEX, GUIDE: they switch
+  off) aren't followed yet.
 
 Checking it: `EngineSitesTest` (the reader agrees with the generator on mapped games; Homestead's answers pinned),
 `MovedBuildTest` (SoulGold v1.2 and v1.2.1 read through each other's config, the same party, bag and place as their own
 config reads; Super Mariomon v1.3 through v1.5.1's is a pick, not unasked) and `BestEffortTest` (nothing known is read
 as another game). Rerun the generator after mapping a new game or build, then those three.
+
+## Expansion hacks read by themselves (no config at all)
+
+A pokeemerald-expansion hack nobody mapped has no config to move. `ExpansionAuto.kt` builds one from the game itself, so
+it opens with its own names instead of NOT SUPPORTED (`GameKind.EXPANSION`, the generic kind beside Crestfall's:
+`usesMappedExpansion`, every name through `MappedExpansionText`):
+
+- **Its tables, from the ROM** (`describe`). The RHHEXP block gives the version and the species / move / item counts; the
+  Game Freak header (0x100) gives gSpeciesInfo, gItemsInfo, gMovesInfo, the icon palettes, SaveBlock2's gender offset and
+  SaveBlock1's party offset (the money sits right after the party; a party past Emerald's 0x238 is a build with fields of
+  its own in front, and the player's position moves with it). Record sizes come from the names: BULBASAUR then IVYSAUR
+  in gSpeciesInfo, POUND then KARATE CHOP behind gMovesInfo's name pointers, four Balls behind gItemsInfo's. The place
+  names are gRegionMapEntries, found as the ROM's longest run of `{ x, y, w, h, name }` records with text names (every
+  place at least a tile wide: the menus' `{ 0, name }` lists are longer). Each refusal has a number (`ExpansionAuto.why`,
+  logged).
+- **Its RAM globals, from its code**: the engine sites above.
+- **What a build picks freely, from the running game** (`settle`, each sample until done). gBagPockets by its shape when
+  the code didn't name it (five or more `{ pointer into SaveBlock1, capacity }` whose slots lie side by side). The key
+  the bag's quantities and the money are hidden with: the SaveBlock2 word that makes the money at most 999,999 and every
+  quantity 1 to 999, tried where the mapped builds keep it, then nowhere (a build that hides nothing), then anywhere in
+  SaveBlock2's first 0x200 bytes if every fit holds the same value; a key's upper half is never empty. **The bag and the
+  money aren't read until the key is known** (a wrong key is wrong numbers). In a battle, the BattlePokemon size at which
+  the second battler is a Pokémon of the game too, from the sizes the mapped builds have.
+- **Where it sits.** `Poller.unsupportedRom` tries it for a ROM with no kept BEST EFFORT match; a kit, a blocked game and
+  the player's own pick all come before it. A party that doesn't read five samples running turns it off for the run
+  (`checkExpansionAuto`), back to BEST EFFORT. The library tags such a ROM PARTIALLY SUPPORTED
+  (`ExpansionAuto.reads` from `RomSupportClassifier` / `CompanionSupport.verdict`: the whole file is read once, only
+  when the header has the block) and an import doesn't ask "add anyway?".
+- **What it gives and doesn't.** PARTY with summaries, BAG with item text, money, the place's name, sprites, the
+  battle's Pokémon. No DEX, GUIDE, map picture, battle buttons, bag USE, FLY or EXPAND: those need addresses nothing
+  finds yet. Extra pockets past Emerald's five show under ITEMS.
+- **Which games.** Expansion 1.10 and later with the RHHEXP block and name pointers in gItemsInfo. Left to BEST EFFORT:
+  1.9 (Lazarus), inline item names (Imperium, Dreamstone), a species table of another shape (Ceruleum), no block at all
+  (RecordKeepers), more than 2,047 species or moves or 1,023 items.
+
+Checking it: `ExpansionAutoTest` (Wishes of Tomorrow and Generation 3 Evolved with no config: the same party, bag, money,
+place, key offset, pocket count, sprite tables and battle record size as their hand-made configs), `ExpansionAutoSamplerTest`
+(the real sampler on Wishes with a byte changed so no hash knows it, and on Homestead v1.0.1, which nothing mapped: a new
+game played headless, the `homestead_party` fixture, checked against the game's own party and bag screens) and
+`ExpansionAutoLibraryTest` (the library's answer per ROM). The website's ROM check doesn't know these yet.
 
 ## Launch from a frontend (Cocoon, iiSU, ES-DE, ...)
 

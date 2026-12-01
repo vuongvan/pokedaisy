@@ -38,7 +38,11 @@ object CompanionSupport {
         // Best effort only ever matches a Gen 3 base game's code: anything else (another console's ROM in a frontend's
         // folder) is turned away without hashing the whole file.
         if (RomIdentity.gameCode(rom)?.let(com.pokedaisy.app.companion.data.BestEffort::canTry) != true) return Verdict.UNSUPPORTED
-        val e = BestEffortStore.load(RomIdentity.sha1(rom)) ?: return Verdict.TRYABLE
+        val e = BestEffortStore.load(RomIdentity.sha1(rom))
+            // An expansion hack the app reads by itself (ExpansionAuto): PARTIALLY SUPPORTED, no picker needed.
+            ?: return if (com.pokedaisy.app.companion.data.ExpansionAuto.reads(
+                    RomArchive.romSize(rom), { off, len -> RomArchive.readAt(rom, off, len) }, { RomArchive.open(rom).use { it.readBytes() } },
+                )) Verdict.PARTIAL else Verdict.TRYABLE
         return if (e.full) Verdict.MATCHED else Verdict.PARTIAL
     }
 

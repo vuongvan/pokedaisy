@@ -173,6 +173,93 @@ class TelemetrySampler {
         }
         // Look at it on the first sample: a guess or a sure match shows up at once.
         beSamples = EVALUATE_EVERY
+        // No match kept for it: an expansion hack is read by itself (its own names, nothing borrowed from another game).
+        // NONE OF THESE was about the games the picker listed, so it doesn't turn this away.
+        if (beMatch == null) findExpansionAuto(reader, size)
+    }
+
+    // An expansion hack read without a config of its own (ExpansionAuto): what its ROM says, the config in use and its
+    // names; [autoOn] while that's what reads the game (not after the player picked a game or said none).
+    private class AutoGame(val rom: ExpansionAuto.Rom, var cfg: NativeConfig, val text: HackText)
+    private var auto: AutoGame? = null
+    private var autoOn = false
+    private var autoKeyed = false
+    private var autoBattle = false
+    private var autoBad = 0
+    private var autoTries = 0
+
+    /** Stops reading the game by itself (a kit, a blocked game, the player's pick or a party that doesn't read). */
+    private fun leaveExpansionAuto() {
+        if (!autoOn) return
+        autoOn = false
+        mappedText = null
+    }
+
+    /**
+     * What it reads must be a party: a count past six, a Pokémon that doesn't decode or one no game could hold, five
+     * samples running, and the game goes back to what an unknown ROM gets (BEST EFFORT, the picker) for this run.
+     */
+    private fun checkExpansionAuto(t: Telemetry) {
+        val a = auto ?: return
+        val mons = t.party.take(t.partyCount)
+        val bad = t.partyCount > PARTY_SIZE || mons.size < t.partyCount ||
+            mons.any { it.species !in 1..a.rom.speciesCount || it.level !in 1..100 || it.maxHp !in 1..999 || it.hp > it.maxHp }
+        if (!bad) { autoBad = 0; return }
+        if (++autoBad < AUTO_BAD_SAMPLES) return
+        Logs.i("expansion auto: the party doesn't read (${t.partyCount} Pokémon), left to best effort")
+        leaveExpansionAuto()
+        auto = null
+        kind = if (BestEffort.isFireRedFamily(beCode)) GameKind.FIRERED else GameKind.EMERALD
+        nativeCfg = null
+        unsupportedHackLabel = beLabel
+        itemTextChosen = false
+        resetNativeBagCache()
+    }
+
+    private fun findExpansionAuto(reader: MemoryReader, size: Long) {
+        val t0 = TimeSource.Monotonic.markNow()
+        val rom = ExpansionAuto.describe(reader, size)
+        if (rom == null) {
+            Logs.i("expansion auto: not read (${ExpansionAuto.why})")
+            return
+        }
+        val globals = runCatching {
+            EngineSites.find(size) { off, len -> reader.readCoreMemory(0x08000000L + off, len) }.mapValues { it.value.address }
+        }.getOrDefault(emptyMap())
+        val cfg = ExpansionAuto.config(rom, globals)
+        val text = runCatching { rom.text().read(reader) }.getOrNull()
+        Logs.i("expansion auto: $rom, ${globals.size} globals, ${if (cfg == null) "a global missing" else "read"} in ${t0.elapsedNow().inWholeMilliseconds} ms")
+        if (cfg == null || text == null) return
+        auto = AutoGame(rom, cfg, text)
+        useExpansionAuto()
+    }
+
+    private fun useExpansionAuto() {
+        val a = auto ?: return
+        kind = GameKind.EXPANSION
+        nativeCfg = a.cfg
+        baseCfg = null
+        mappedText = a.text
+        unsupportedHackLabel = null
+        autoOn = true
+        itemTextChosen = false
+        resetNativeBagCache()
+    }
+
+    /** What the running game settles of the config (ExpansionAuto.settle): until the save key is found, then until a battle has shown its layout. */
+    private fun settleExpansionAuto(reader: MemoryReader) {
+        val a = auto?.takeIf { autoOn && (!autoKeyed || !autoBattle) } ?: return
+        // A bag that never keys (an empty one, or a build that keeps it another way) is looked at less often.
+        if (!autoKeyed && ++autoTries > AUTO_EAGER_TRIES && autoTries % AUTO_SLOW_EVERY != 0) return
+        val s = runCatching { ExpansionAuto.settle(reader, a.rom, a.cfg) }.getOrNull() ?: return
+        autoKeyed = autoKeyed || s.keyed
+        autoBattle = autoBattle || s.battleSeen
+        if (s.cfg != a.cfg) {
+            Logs.i("expansion auto: key +${s.cfg.encryptionKeyOff.toString(16)}, ${s.cfg.bagPocketCount} pockets, battle record ${s.cfg.battleMonLayout.size.toString(16)}")
+            a.cfg = s.cfg
+            nativeCfg = s.cfg
+            resetNativeBagCache()
+        }
     }
 
     /** A listed game: no config, no BEST EFFORT, no picker - only its notice ([SnapshotView.blocked]). */
@@ -195,6 +282,8 @@ class TelemetrySampler {
         beCode = null
         beMatch = null
         beSha1 = null
+        leaveExpansionAuto()
+        auto = null
         kind = kit.kind
         fireRedEngine = kit.game.engine == com.pokedaisy.app.companion.kits.KitEngine.FIRERED
         nativeCfg = kit.config!!
@@ -217,6 +306,10 @@ class TelemetrySampler {
     }
 
     private fun block(b: BlockedGame) {
+        // Nothing of ours reads a blocked game, the expansion's own tables included.
+        leaveExpansionAuto()
+        auto = null
+        if (kind == GameKind.EXPANSION) kind = null
         blocked = b
         kind = kind ?: GameKind.FIRERED
         nativeCfg = null
@@ -227,6 +320,7 @@ class TelemetrySampler {
     }
 
     private fun useBestEffort(m: BestEffort.Match) {
+        leaveExpansionAuto()
         kind = m.candidate.kind
         nativeCfg = m.config
         baseCfg = m.candidate.cfg
@@ -250,6 +344,7 @@ class TelemetrySampler {
         itemTextChosen = false
         moveSplitChosen = false
         resetNativeBagCache()
+        leaveExpansionAuto()
     }
 
     private fun save(m: BestEffort.Match, source: BestEffortStore.Source, verified: Boolean) {
@@ -306,6 +401,8 @@ class TelemetrySampler {
      */
     private fun runBestEffort(reader: MemoryReader) {
         val code = beCode ?: return
+        // Read by itself (ExpansionAuto): nothing to look for until the player picks a game.
+        if (autoOn) return
         val unresolved = beMatch == null && !beDeclined
         val unverified = beMatch != null && !beVerified && !beDoubt
         if (beVerdict != null && !unresolved && !unverified) return
@@ -418,6 +515,7 @@ class TelemetrySampler {
             if (beCode != null) {
                 takeAnswers(reader)
                 runBestEffort(reader)
+                settleExpansionAuto(reader)
             }
             if (kind != null && !itemTextChosen) {
                 itemTextChosen = true
@@ -474,9 +572,10 @@ class TelemetrySampler {
                 val text = when (kind) {
                     GameKind.CRESTFALL -> CRESTFALL_ROM_TEXT
                     GameKind.HEART_AND_SOUL -> HEART_AND_SOUL_DE_ROM_TEXT
+                    GameKind.EXPANSION -> auto?.rom?.text()
                     else -> PETALBURG_DYNASTY_ROM_TEXT
                 }
-                mappedText = text.read(reader).also { emeraldHack = it }
+                mappedText = text?.read(reader)?.also { emeraldHack = it }
             }
             // Quetzal picks each kind of name's language from its own options (a few bytes a sample).
             quetzalNames = nativeCfg?.takeIf { it.quetzalPlacesDefault >= 0 }
@@ -525,6 +624,7 @@ class TelemetrySampler {
                 }
             }
             lastError = null
+            if (autoOn) checkExpansionAuto(telemetry)
             val locationName = mappedText?.mapSecs?.get(telemetry.regionMapSectionId)?.takeIf { telemetry.mapWidth > 0 }
             return buildSnapshotView(if (locationName == null) telemetry else telemetry.copy(mapSecName = locationName))
         } catch (e: TelemetryDecodeException) {
@@ -1791,6 +1891,11 @@ class TelemetrySampler {
 // instead of only working on the very first boot.
 /** Samples (~1 a second) between best effort's looks while it has something to settle. */
 private const val EVALUATE_EVERY = 5
+/** Samples running whose party doesn't read before an expansion hack read by itself is given up on. */
+private const val AUTO_BAD_SAMPLES = 5
+/** [ExpansionAuto.settle] every sample this many times, then every [AUTO_SLOW_EVERY]th while the bag's key isn't known. */
+private const val AUTO_EAGER_TRIES = 60
+private const val AUTO_SLOW_EVERY = 20
 /** How long a guess from the ROM's names stands without a party to confirm it (~10 minutes). */
 private const val GUESS_SAMPLES = 600
 

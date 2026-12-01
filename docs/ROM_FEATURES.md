@@ -109,8 +109,8 @@ change to any of the places listed under "Where it's decided" updates its rows h
 | Crystal Advance Redux | 22-11-25 build | ✅ ⁶⁸ | ✅ | ✅ ⁶⁸ | — | — | — | — | ✅ ⁶⁸ | — | — | — | — | — | — | — | — | — | — |
 | Glazed | 9.2.0 | ✅ | ✅ | ✅ | ✅ | ✅ | ◐ ⁷ ³⁴ | ✅ | ✅ | ✅ | ✅ | ✅ | — | — | ✅ ¹⁹ | ✅ | ✅ ³³ | ✅ | — |
 | GS Chronicles | 2.7.6 | ✅ | ✅ | ✅ | ✅ | ✅ | ◐ ⁹ ³⁴ | — | ◐ ⁹ | ◐ ⁹ | ◐ ⁹ | ◐ ⁹ | — | — | ✅ ¹⁹ | ✅ | ✅ ³³ | — ³⁶ | — |
-| Rhythm | 1.4.0, 1.6.0 | — | ✅ | ✅ ⁴⁴ | — | — | — | — | — | — | — | — | — | — | — | — | — | — ³⁶ | — |
-| Oops All Eevees! | 1.3.2 | — | ✅ | ✅ ⁴⁵ | — | — | — | — | — | — | — | — | — | — | — | — | — | — ³⁶ | — |
+| Rhythm | 1.4.0, 1.6.0 | ✅ ⁹³ | ✅ | ✅ ⁴⁴ | — | — | — | — | ✅ ⁹³ | — | — | — | — | — | — | — | — | — ³⁶ | — |
+| Oops All Eevees! | 1.3.2 | ✅ ⁹³ | ✅ | ✅ ⁴⁵ | — | — | — | — | ✅ ⁹³ | — | — | — | — | — | — | — | — | — ³⁶ | — |
 | FireRed & LeafGreen+ | 1.5.1 ⁷⁸ | ✅ ⁸⁸ | ✅ | ✅ ⁷⁸ | ✅ ⁷⁸ | — | — | — | ✅ ⁸⁸ | — | — | — | — ⁷⁸ | — | — | — | — | ✅ | — |
 | Platinum Emerald | 0.52.1 ⁸² | ✅ ⁸⁹ | ✅ | ✅ ⁸² | ✅ ⁸² | — | — | — | ◐ ⁶ | — | — | — | — | — | — | — | — | — | — |
 | Pisces | 1.5.4 ⁷⁹ | ✅ ⁸⁷ | ✅ | ✅ ⁷⁹ | ✅ ⁷⁹ | — | — | — | ✅ ⁸⁷ | — | — | — | — | — | — | — | — | ✅ | — |
@@ -1600,3 +1600,8 @@ Hacks that are not in the table have no DEX, CARD or GUIDE yet. The MAP tab draw
     ScriptContext_SetupScript sets). The other build has the same RAM and its gMapGroups 0x30 lower. Exact headless on both:
     440 of 440 map and 1131 of 1131 battle frames, and warps into six of its towns and routes (two on the other build; 440
     of 440 each). Far-off people aren't drawn yet.
+93. Rhythm and Oops All Eevees! EXPAND (Rhythm 1.4.0 / 1.6.0, Oops All Eevees! 1.3.2, 2026-12-03): CFRU on FireRed rev 0,
+    mapped through rev 0's literal pools like Azoth (note 86); both keep gMapGroups at rev 0's address (Rhythm with its own
+    groups added). Exact headless on their own saves (1.6.0 boots 1.4.0's): 440 of 440 map frames each, 889 of 889 (Rhythm)
+    and 1087 of 1087 (Oops All Eevees!) battle frames, and warps into four of each game's maps (440 of 440, or every frame
+    checked). Field reads too. Far-off people aren't drawn yet (their graphics lookups not mapped).

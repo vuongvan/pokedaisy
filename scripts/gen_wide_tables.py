@@ -163,6 +163,18 @@ HACKS = [
     dict(name="Super Dark Worship v2.0.3", sha1="dcbeb6ca23a566b8ebff7979acfbe49fc2182355", family="FR", mapped=True,
          save="super_dark_worship", boot_file="super_dark_worship.txt",
          a=dict(MAP_GROUPS=0x083526A8, OBJ_GFX_INFO=0, OBJ_PALETTES=0, OBJ_FACING=0, ELEVATION_PRIO=0, **CFRU_FLAGS)),
+    # Rhythm v1.4.0 / v1.6.0: CFRU on FireRed rev 0, its own new game's save (v1.6.0 boots v1.4.0's); gMapGroups at rev 0's
+    # address with its own groups appended. Oops All Eevees v1.3.2: CFRU on rev 0 edited in place, gMapGroups rev 0's. Far-off
+    # people not drawn (their graphics lookups not mapped).
+    dict(name="Rhythm v1.4.0", sha1="b0d6b91356ee4d4c8f8c70020fe0352c391a12e2", family="FR", mapped=True,
+         save="rhythm", boot_file="rhythm.txt",
+         a=dict(MAP_GROUPS=0x083526A8, OBJ_GFX_INFO=0, OBJ_PALETTES=0, OBJ_FACING=0, ELEVATION_PRIO=0, **CFRU_FLAGS)),
+    dict(name="Rhythm v1.6.0", sha1="6df2b5dcf6bcea936c643929146b336246c4a210", family="FR", mapped=True,
+         save="rhythm_v1_6_0", boot_file="rhythm_v1_6_0.txt",
+         a=dict(MAP_GROUPS=0x083526A8, OBJ_GFX_INFO=0, OBJ_PALETTES=0, OBJ_FACING=0, ELEVATION_PRIO=0, **CFRU_FLAGS)),
+    dict(name="Oops All Eevees v1.3.2", sha1="4234507f92101a322aa5c0518a6aa1f1fe807832", family="FR", mapped=True,
+         save="oops_all_eevees", boot_file="oops_all_eevees.txt",
+         a=dict(MAP_GROUPS=0x083526A8, OBJ_GFX_INFO=0, OBJ_PALETTES=0, OBJ_FACING=0, ELEVATION_PRIO=0, **CFRU_FLAGS)),
     # FireRed & LeafGreen+ v1.5.1: an agbcc pokefirered fork (rev 0's code, moved), its own new game's save: mapped through
     # rev 0's literal pools like a retail port; sSpriteOrder (no pool word) by find_wide_addrs.py.
     dict(name="FireRed & LeafGreen+ v1.5.1", sha1="c34a4401f2fe86c515fc6d9a6d231224a98f55d5", family="FR", mapped=True,

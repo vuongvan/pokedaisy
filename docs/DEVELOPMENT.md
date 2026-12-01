@@ -2868,7 +2868,7 @@ secondary tiles start from the tile data (the split under which the maps' second
 tiles, 98% at least). EXPAND rows whose ROM isn't on hand take a sibling build's row (same game, same gMapGroups).
 `--report` draws a few indoor maps of each ROM to look at (LZ77 only; `AreaMapTest`'s `every row reads its own ROM` writes
 one per ROM, smol included, to `app/build/area-maps/all/`). Its `LATER` list keeps out what passed the numbers but drew
-wrong (Team Rocket Edition 2026) or is blocked; the file ends with every ROM left out and why. Then
+wrong (Homestead) or is blocked; the file ends with every ROM left out and why. Then
 `python3 scripts/gen_area_maps.py` (`make gamedata`) writes `AreaMapTablesGen.kt`; `make check` / CI fail while it's stale.
 
 Three marker numbers per ROM sit in the same rows, written by `python3 scripts/gen_area_maps.py --markers <folder of GBA ROMs>`

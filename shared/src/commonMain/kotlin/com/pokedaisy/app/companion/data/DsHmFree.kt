@@ -9,8 +9,9 @@ package com.pokedaisy.app.companion.data
  *
  * Checked headless on each cart: the field check and (Gen 4) the script command answering slot 0 for the HMs with nobody
  * knowing them and the game's own answer for other moves, back as it was when off; Black 2 surfing from the field with
- * nobody knowing Surf. US / English carts only; not the hacks (Renegade Platinum and Blaze Black 2 / Volt White 2 Redux
- * keep the retail header, Origin HeartGold has its own engine); DSperate: N/A.
+ * nobody knowing Surf. US / English carts only, and the hacks on a retail header whose own file proves this code is the
+ * retail cart's ([DsRetailCode]: Renegade Platinum, Sacred Gold / Storm Silver; not the Redux pair or Heartfelt Gold; Origin
+ * HeartGold has its own engine); DSperate: N/A.
  */
 object DsHmFree {
     /** The carts it was checked on: code to revision. */

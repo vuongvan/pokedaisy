@@ -1030,6 +1030,12 @@ INSTANT TEXT / REUSABLE TMS's code writes (`pk_ndsb_code_write` says no). Its hi
 (uncapped FF on Black's Route 2): the 2D on its own thread at every scale, lazy frame ends, the adaptive scheduler slice
 (`slice_idle` 512, only for carts the field read knows: Golden Sun: Dark Dawn broke with it on BananaOS), at most 240 frames a
 second read back in uncapped FF and the sound mixed a quarter as often between them.
+**DS hacks on a retail header get a helper only where their code proves it (2026-12-02)**: `DsRetailCode.kt` compares the player's
+file with the retail cart's code at every address a helper's native table names (`DsRetailCodeGen.kt` from
+`scripts/gen_ds_retail_code.py`, which parses `pk_nds_call.cpp` / `pk_nds_field.cpp`: **rerun it after changing a native table**, with
+the retail carts at hand; `--hack FILE` says what a hack proves). `DsWildRates.cartFeatures` / `expShareUnproven` gate EXP SHARE, NO
+HMS NEEDED, TRADE EVOS and the bag on it: Renegade Platinum and Sacred Gold / Storm Silver prove all, the Redux pair only the PC / FLY
+calls, Heartfelt Gold none. `DsRetailCodeTest`; docs/DEVELOPMENT.md's "DS hacks proven by their code".
 **French DS carts (2026-11-06)**: Platinum rev 0, HeartGold / SoulSilver, Black, White (`CPUF`, `IPKF`, `IPGF`, `IRBF`, `IRAF`): the US builds at other addresses, each run headless beside its US
 cart with one script; everything but the addresses is shared. Another language: `scripts/port_nds_fns.py` (functions matched by structure and call anchors, wrong = 0 on
 every known pair: `--check scripts/port_nds_fns_known.txt`, `scripts/test_port_nds_fns.py`; an UNRESOLVED hint is a lead to check live,

@@ -1078,7 +1078,7 @@ object PokeDaisyHost {
                         ready = { currentOptions.settingsChanged(currentSettings) },
                         gameBoy = gameBoy)
                 } else if (nds && !blocked) {
-                    val hack = com.pokedaisy.app.companion.data.DsWildRates.isBattleHack(romPath.toPath(), code.orEmpty())
+                    val hack = com.pokedaisy.app.companion.data.DsWildRates.expShareUnproven(romPath.toPath(), code.orEmpty(), revision)
                     val exp = com.pokedaisy.app.companion.data.ExpShare.dsFind(code.orEmpty(), revision, dsperate = false, hack = hack)
                     currentOptions.setExpFound(exp)
                     currentOptions.settingsChanged(currentSettings)

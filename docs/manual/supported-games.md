@@ -189,6 +189,10 @@ A new release of a hack often moves where the game keeps things in memory, so th
 - If it doesn't (another game built on the same engine, or a version with many new Pokémon), the game is offered in **WHICH GAME IS THIS?** and the choice is yours.
 - Until PokeDaisy learns that version properly, the parts tied to the old version stay off: battle buttons, bag `USE`, `FLY`, the trainer card, and often the sprites, `DEX` and `GUIDE`.
 
+### DS hacks on a retail cart's code
+
+Some DS hacks change a game's data (its Pokémon, trainers, items and maps) and leave its program alone. PokeDaisy checks your own file for that, helper by helper: where the code a helper uses is exactly the original cart's, the hack gets that helper. Renegade Platinum, Sacred Gold and Storm Silver pass for all of them, so they have `EXP SHARE`, `NO HMS NEEDED`, `TRADE EVOS` and the bag's `USE`, `GIVE` and `TAKE` like the cart they're built on. Hacks that rewrote that code (Blaze Black 2 Redux, Volt White 2 Redux, Heartfelt Gold) keep those rows at `N/A`.
+
 ### Newer hacks PokeDaisy has never seen
 
 Many recent hacks are built on the same modern engine. When PokeDaisy doesn't know such a hack at all, it reads the game by itself: it finds the game's own tables in your ROM and where the game keeps your save in memory, with no game picked and nothing borrowed from another game. The library tags it `PARTIALLY SUPPORTED`.

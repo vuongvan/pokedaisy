@@ -646,6 +646,10 @@ change to any of the places listed under "Where it's decided" updates its rows h
     SpeedUpPatch 21 bytes of the ARM9 (text, the HP / EXP bars, the 30 fps cap) and overlay 16; none is read or called by the
     app, `matches` and the tables hold, and the Speed Up build boots and plays headless. The patches stack: a combination
     reads the same, titled by its file name.
+    The helpers its table has no column for (EXP SHARE, NO HMS NEEDED, TRADE EVOS, the bag's USE / GIVE / TAKE) are on
+    since 2026-12-02: `DsRetailCode` proves from the file that each one's code is US Platinum's (every build above: all
+    five helpers), and headless on v1.3.0 EXP SHARE's three patch sites went in on FULL EXP and out on SPLIT in a wild
+    battle, NO HMS NEEDED's two hooks in and out on the field.
 33. TMs from the bag and FLASH on the hacks edited into retail's code: FireRed rev 0's tables (`tmFnsFor` /
     `flashFnsFor` by kind, `FIRERED_REV0_HACKS`) and Emerald's (Glazed, Kaizo), each checked by
     `scripts/verify_tm_flash.py` on the hack's own save (the TM screen opened and backed out of, the field back after;
@@ -850,6 +854,9 @@ change to any of the places listed under "Where it's decided" updates its rows h
     (`SacredGold.Data.wildRates`, the reader proven on retail HeartGold against pokeheartgold's data); the rest (battle
     buttons, FLY, PC, the bike) is HeartGold's code but wasn't run on them yet. Storm Silver's Classic patch didn't rebuild to
     its own target MD5 from the user's SoulSilver dump, so it's left out.
+    The helpers without a column (EXP SHARE, NO HMS NEEDED, TRADE EVOS, the bag's USE / GIVE / TAKE) are on since
+    2026-12-02: these builds change no overlay and 212 bytes of the ARM9, none of them a helper's, which `DsRetailCode`
+    proves from the file (all five helpers, both games).
 44. Rhythm (1.4.0, a CFRU hack; 2026-11-18): FireRed rev 0's RAM on a new game played headless (it deletes retail FireRed's
     save). A written move cell + A used that move, so one-press picks are on; the switch, field items, FLY, EXPAND and the
     rest weren't mapped yet.

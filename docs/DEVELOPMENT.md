@@ -1884,6 +1884,34 @@ place, key offset, pocket count, sprite tables and battle record size as their h
 game played headless, the `homestead_party` fixture, checked against the game's own party and bag screens) and
 `ExpansionAutoLibraryTest` (the library's answer per ROM). The website's ROM check doesn't know these yet.
 
+## DS hacks proven by their code (which helpers a retail-header hack gets)
+
+A DS hack that keeps its retail cart's header (Renegade Platinum, Sacred Gold / Storm Silver, Blaze Black 2 / Volt White 2
+Redux, Heartfelt Gold) runs on that cart's native tables. Until 2026-12-02 the four it has no column for in
+docs/ROM_FEATURES.md (EXP SHARE, NO HMS NEEDED, TRADE EVOS, the bag's USE / GIVE / TAKE) were simply off on all of them
+(`DsWildRates.isBattleHack`), which players read as "everything greyed out". Whether a helper is safe on a hack is a
+fact about the hack's code, so it's proven from the player's file:
+
+- **The fingerprints.** `scripts/gen_ds_retail_code.py` reads the native tables (`pk_nds_call.cpp`'s CallFns / ItemFns /
+  EvoFns / HmFns per cart, `pk_nds_field.cpp`'s EXP_GAMES) and, on each retail US cart, turns every address a helper's
+  table names into a window of the code there: which binary (the ARM9, or an overlay by id, unpacked; an overlay address
+  is placed by the check word the table carries beside it), the offset, 0x100 bytes, its CRC32. `DsRetailCodeGen.kt`,
+  seven carts, five helpers (`DsHelper`: EXP, HM, BAG, EVO, CALLS).
+- **The proof.** `DsRetailCode.proof(rom, code, revision)` unpacks the hack's ARM9 and the overlays the windows are in and
+  compares CRCs: a helper is proven when every one of its windows matches. `DsWildRates.cartFeatures` and
+  `expShareUnproven` (-> `ExpShare.dsFind`'s `hack`) gate each helper on it; the answer and what differed are logged. The
+  native side still checks each routine's first word and each patch's bytes before it acts.
+- **What it finds** (`scripts/gen_ds_retail_code.py --hack FILE`, `DsRetailCodeTest`): Renegade Platinum v1.2.0 / v1.3.0
+  (four builds) and Sacred Gold / Storm Silver v1.05 prove all five: they change data tables and, in Renegade Platinum,
+  the shiny odds' byte. The Redux pair proves only CALLS: its battle overlay (167) moved and grew, and the Pokémon data
+  getter the other helpers call (ARM9 +0x18CF8) is rewritten. Heartfelt Gold (hg-engine) proves none.
+- **Checked live** on Renegade Platinum v1.3.0 with nds_dump (a wild battle started by a field script): `expshare 2`
+  turned the three sites into the patch, `expshare 1` put them back; `hmfree 1` / `0` put both hooks in and out on the
+  field. The EXP a battle then pays wasn't replayed on the hack: it's the retail code, byte for byte.
+
+Rerun the generator after changing a native table (it needs the retail carts, so it isn't in `make gen-check`).
+EXP SHARE on the Redux pair needs its moved routine found by code, and its BTL_POKEPARAM checked: not done.
+
 ## Launch from a frontend (Cocoon, iiSU, ES-DE, ...)
 
 Frontends can open a game in PokeDaisy directly, with no library screen in

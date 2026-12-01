@@ -93,7 +93,7 @@ change to any of the places listed under "Where it's decided" updates its rows h
 | Amethyst | 1.4.3 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ ³⁴ | — | ✅ | ✅ | ✅ | ✅ | — | — | — | — ³³ | ✅ ³³ | ✅ | — |
 | Ash Gray | 4.5.3, Fork Bug Fix 1.0 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ ³⁴ | — | ◐ ⁹ | ◐ ⁹ | ◐ ⁹ | ◐ ⁹ | — | — | ✅ ¹⁹ | ✅ | — ³³ | ✅ | — |
 | Celia's Stupid Romhack | 1.1.4 | ✅ | ✅ | ✅ | ✅ | — | — | — | ✅ | ✅ | ✅ | — | ✅ ¹⁵ | — | — | — | — | ✅ | — |
-| Dreamstone Mysteries | the one release | — | ✅ | ✅ | ✅ | — | — | — | — | — | — ²² | — | — | — | — | — | — | ✅ | — |
+| Dreamstone Mysteries | the one release | ✅ ⁹⁶ | ✅ | ✅ | ✅ | — | — | — | ◐ ⁶ | — | ✅ ²² | — | — | — | — | — | — | ✅ | — |
 | Elite Redux | 2.65.3b, 2.65.4.1b | ✅ | ✅ ¹⁰ | ✅ ¹⁰ | ✅ | — | — | — | ✅ ¹⁰ | ✅ ¹⁰ | ✅ ¹⁰ | — ¹⁰ | n/a ¹⁵ | — | ✅ ¹⁹ | — | — | ✅ | — |
 | Emerald Imperium | 1.3.1 | ✅ | ✅ | ✅ | ✅ | — | ✅ ³⁴ | ✅ | ✅ | ✅ | ✅ | ✅ | — | ✅ ¹⁸ | ✅ ¹⁹ | — | ✅ ³³ | ✅ | — |
 | Emerald Kaizo | 2.0 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ ⁴ ³⁴ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ ¹⁵ | ✅ ¹⁸ | ✅ ¹⁹ | ✅ | ✅ | ✅ | — |
@@ -148,7 +148,7 @@ change to any of the places listed under "Where it's decided" updates its rows h
 | Too Many Types 2 | 1.5.2 | ✅ | ✅ | ✅ | ✅ | — | ✅ ³⁴ | — | ◐ ⁶ | — | ✅ | — | — | — | ✅ ¹⁹ | — | — | ✅ | — |
 | Ultra Violet | 1.22 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ ³⁴ | — | ✅ | ✅ | ✅ | ✅ | ✅ ¹⁵ | ✅ ¹⁸ | ✅ ¹⁹ | ✅ | ✅ | ✅ | — |
 | Unbound | 2.1.1.1, 2.1.1.1 French, 2.1.1.1 Italian (patch v7), 2.1.1.1 Spanish (v1.25, No ZA) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ ³⁴ ⁴⁰ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ ¹⁶ | — | ✅ ¹⁹ | ✅ | ✅ ³³ | ✅ | — |
-| Wishes of Tomorrow | 1.2.6 | ✅ ⁹⁰ | ✅ ²¹ | ✅ ²¹ | ✅ ²¹ | — | — | — | ◐ ⁶ | — | — ²¹ | — | — | — | — | — | — | ◐ ³⁶ | — |
+| Wishes of Tomorrow | 1.2.6 | ✅ ⁹⁰ | ✅ ²¹ | ✅ ²¹ | ✅ ²¹ | — | — | — | ◐ ⁶ | — | ✅ ²¹ | — | — | — | — | — | — | ◐ ³⁶ | — |
 | Crestfall | 2.0.0 ⁷⁴ | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — |
 | Petalburg Dynasty | 1.11.1 ⁷⁴ | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — |
 | Mercury | DE Beta 28 ⁷⁴ | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — |
@@ -425,14 +425,16 @@ change to any of the places listed under "Where it's decided" updates its rows h
     controller handlers read live (the target screen's in a double battle), RIGHT / DOWN walked the action cursor 0 -> 1
     -> 2, a written move cell + A spent that move's PP, and the switch (Emerald's list at its own gPartyMenu) went
     written POKéMON cell + A, DOWN, A, SHIFT: party slot 1 out (`wishes_battle`'s README). `WildEncounters.find` finds its
-    switch (0x0203788C, where an expansion 1.15.3 build's sits plus the 0xAC every global around it moved), but without
-    field reads (no WIDE rows: EXPAND isn't mapped) the app never rolls it, so the row stays —. Its JOKAIM TOWN MAP is
+    switch (0x0203788C, where an expansion 1.15.3 build's sits plus the 0xAC every global around it moved), which the field
+    read rolls since EXPAND's row (note 90): pacing its snowy route's grass headless met nothing in 60 paces with it OFF and
+    a battle within two with it NORMAL. Its JOKAIM TOWN MAP is
     on the MAP tab (rebuilt from the ROM), but with no field item functions mapped there is no FLY button on it yet.
 22. Dreamstone Mysteries: its WILD ENCOUNTERS switch is found (`WildEncounters.find`: 0x02037F88) and was checked
-    headless - set, 160 steps in ROUTE 1's grass met nothing; left alone, a PIDOVE came - but the field read that rolls it
-    (`pk_field_state`) doesn't know the game: on its pokeemerald-expansion 1.11.2 the field-controls lock is a bit among the
-    special flags (FLAG 0x4005 at 0x0200179C), not the byte the field read tests. No EXPAND, field reads, field items, FLY
-    or PC yet for the same reason (no WIDE / field row, no field item functions mapped).
+    headless - set, 160 steps in ROUTE 1's grass met nothing; left alone, a PIDOVE came. The field read that rolls it
+    (`pk_field_state`) knows the game since EXPAND's row (note 96); ROUTE 1 paced headless again: 60 paces with it OFF met
+    nothing, NORMAL a battle within a few. (This note used to say its field-controls lock is a special flag's bit, FLAG
+    0x4005 at 0x0200179C: its ScriptContext_SetupScript sets that flag, but ArePlayerFieldControlsLocked reads a byte,
+    0x030015C0, like Wishes of Tomorrow's.) No field items, FLY or PC yet (no field item functions mapped).
 23. Monomyth (its own pokeemerald build, game code MONE, `NATIVE_MONOMYTH`), checked headless on the user's save: the five
     controller handlers read live, a written POKéMON cell + A opened its party grid (DOWN slot 0 -> 2, SHIFT sent slot 2 in),
     a written move cell + A used that move (its PP 19 -> 18). EXPAND and field reads: its own WIDE family
@@ -1617,3 +1619,8 @@ Hacks that are not in the table have no DEX, CARD or GUIDE yet. The MAP tab draw
     MapHeaderPointers is a byte lower (0x01AD), its banks table at Red's (the code that loads them matched to Red's, the
     table by its contents). Exact headless (`widecheck` on the walk): Brown from both its saves (a town), Shin Red and Blue
     in the player's house and outdoors in Pallet Town (440 of 440 frames each).
+96. Dreamstone Mysteries EXPAND (2026-12-03): expansion 1.11.2 on the EX family by Wishes of Tomorrow's recipe (note 90),
+    its camera pans 4 bytes before the camera offset (`PAN_OFF` -4). Its player always runs, so `find_wide_addrs.py` now
+    takes a step of two tiles (turned right first: a short press only turns the player). Exact headless: 440 of 440 map and
+    1093 of 1093 battle frames, and warps into five maps across its groups (440 of 440 each). Field reads too (note 22's
+    lock). Far-off people aren't drawn yet.

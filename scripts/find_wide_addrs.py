@@ -103,7 +103,9 @@ def main():
         sb = d.u32(a.save1)
         pos.append(struct.unpack("<hh", d.mem(sb + a.pos, 4)))
     print("pos per dump:", pos, " HOFS/VOFS:", [(d.hofs, d.vofs) for d in D])
-    if pos[1] != (pos[0][0] + 1, pos[0][1]) or pos[2] != (pos[1][0], pos[1][1] + 1):
+    # One step each, or two where the player always runs (Dreamstone Mysteries).
+    if not (pos[1][1] == pos[0][1] and 1 <= pos[1][0] - pos[0][0] <= 2 and
+            pos[2][0] == pos[1][0] and 1 <= pos[2][1] - pos[1][1] <= 2):
         sys.exit("the player didn't walk right then down - the boot didn't reach the field (try --extra)")
 
     lay = D[0].u32(a.header)

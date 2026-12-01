@@ -386,6 +386,17 @@ HACKS = [
              CAMERA_OFFSET=0x03000E20, OBJECT_EVENTS=0x02038314, SPRITES=0x02020630, COORD_OFFSET=0x02021BBC,
              COORD_OFFSET_Y=0x02021BBE, SPRITE_ORDER=0x020217F4, GMAIN=0x030032E0, CONTROLS_LOCKED=0x03000F2C,
              METATILE_SIZE=24, PRIMARY_OVERRIDE=640)),
+    # Team Rocket Edition 2026 v3.1 (Spanish): expansion 1.14.4 (find_wide_addrs.py on its own save; its camera pans 4
+    # bytes before the camera offset, PAN_OFF -4), gMapGroups through the current map's header, the controls lock the
+    # byte its ScriptContext_SetupScript sets; Dragonsden's triple-layer metatiles over 640 primaries. Far-off people not
+    # drawn (one live object).
+    dict(name="Team Rocket Edition 2026 v3.1", sha1="32d9e438ab791a0477fffe9f1cca750cab5a4a80", family="EX",
+         save="team_rocket_v3_1",
+         boot_file="team_rocket_v3_1.txt", script=0x081A4174, script_ram=0x02030100, a=dict(
+             VMAP=0x03002F90, MAP_HEADER=0x020011A0, MAP_GROUPS=0x093F99A4, SAVE_BLOCK1_PTR=0x030040F0,
+             CAMERA_OFFSET=0x03000BD8, OBJECT_EVENTS=0x02000C90, SPRITES=0x0203C8E4, COORD_OFFSET=0x0203C45E,
+             COORD_OFFSET_Y=0x0203C460, SPRITE_ORDER=0x0203C41C, GMAIN=0x03005CCC, CONTROLS_LOCKED=0x03001FCC,
+             PAN_OFF=-4, METATILE_SIZE=24, PRIMARY_OVERRIDE=640)),
     dict(name="Too Many Types 2 v1.5.2", sha1="3fa8e61ec1727cc51540c54677623f736a446e1b", family="EX", save="tmt2",
          boot=["press B", "wait 30"] * 3, script=0x081DC368, a=dict(
              VMAP=0x030046A8, MAP_HEADER=0x02001BBC, MAP_GROUPS=0x09047730, SAVE_BLOCK1_PTR=0x030057D8,

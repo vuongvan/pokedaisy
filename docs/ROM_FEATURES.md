@@ -144,7 +144,7 @@ change to any of the places listed under "Where it's decided" updates its rows h
 | Super Mariomon | 1.2.1-1.3, 1.5.1, 1.5.2 | ✅ | ✅ | ✅ | ✅ | — | ◐ ³⁴ | — | ✅ | ✅ | ✅ | ◐ | — | — | ✅ ¹⁹ | — | — | ✅ | — |
 | Sword and Shield Ultimate Plus | 1.2.1.2 + its 3 patches | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ ³⁴ | — | ✅ | ✅ | ✅ | ✅ | — | — | ✅ ¹⁹ | ✅ | ✅ ³³ | ◐ ³⁶ | — |
 | Team Rocket Dragonsden | 1.5 | ✅ ⁹¹ | ✅ | ✅ | ✅ | — | — | — | ◐ ⁶ | — | — | — | — | — | ✅ ¹⁹ | — | — | — ³⁶ | — |
-| Team Rocket Dragonsden | 2026 3.0.9, 3.1 (Spanish) | — | ✅ | ✅ | ✅ | — | — | — | — | — | — | — | — | — | — | — | — | — ³⁶ | — |
+| Team Rocket Dragonsden | 2026 3.0.9, 3.1 (Spanish) | ◐ ⁹¹ | ✅ | ✅ | ✅ | — | — | — | ◐ ⁶ ⁹¹ | — | — | — | — | — | — | — | — | — ³⁶ | — |
 | Too Many Types 2 | 1.5.2 | ✅ | ✅ | ✅ | ✅ | — | ✅ ³⁴ | — | ◐ ⁶ | — | ✅ | — | — | — | ✅ ¹⁹ | — | — | ✅ | — |
 | Ultra Violet | 1.22 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ ³⁴ | — | ✅ | ✅ | ✅ | ✅ | ✅ ¹⁵ | ✅ ¹⁸ | ✅ ¹⁹ | ✅ | ✅ | ✅ | — |
 | Unbound | 2.1.1.1, 2.1.1.1 French, 2.1.1.1 Italian (patch v7), 2.1.1.1 Spanish (v1.25, No ZA) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ ³⁴ ⁴⁰ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ ¹⁶ | — | ✅ ¹⁹ | ✅ | ✅ ³³ | ✅ | — |
@@ -1591,4 +1591,7 @@ Hacks that are not in the table have no DEX, CARD or GUIDE yet. The MAP tab draw
     its one code reference's (its group lists sit 2 bytes past a word, so the shape search missed them); the controls lock
     is ScriptContext2_Enable's byte. Exact headless: 440 of 440 map and 1131 of 1131 battle frames, and warps into five more
     of its towns, routes and seas (440 of 440 each; on one more, a door the warp left half open, which the game draws into
-    the tilemap, differs). Far-off people aren't drawn yet (no sprite palette tag list found).
+    the tilemap, differs). Far-off people aren't drawn yet (no sprite palette tag list found). The 2026 edition's 3.1
+    (Spanish, expansion 1.14.4) has the same metatiles: its own RAM (`find_wide_addrs.py` on its save, its camera pans 4
+    bytes before the camera offset), exact headless on 440 of 440 map and 1066 of 1066 battle frames and on warps into six
+    more maps (440 of 440 each), field reads too. 3.0.9 isn't covered (no ROM here to check it on).

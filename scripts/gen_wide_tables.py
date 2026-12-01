@@ -425,6 +425,15 @@ HACKS = [
              CAMERA_OFFSET=0x030012D4, OBJECT_EVENTS=0x0200B864, SPRITES=0x0203B0D0, COORD_OFFSET=0x0203AC4A,
              COORD_OFFSET_Y=0x0203AC4C, SPRITE_ORDER=0x0203AC08, GMAIN=0x0300671C, CONTROLS_LOCKED=0x030016E8,
              PAN_OFF=12)),
+    # RecordKeepers v1.2.1: a newer expansion (no RHHEXP block), Wishes of Tomorrow's recipe on its own new game; its camera
+    # pans 4 bytes before the camera offset (PAN_OFF -4, like Team Rocket Edition 2026); triple-layer metatiles. Far-off
+    # people not drawn yet.
+    dict(name="RecordKeepers v1.2.1", sha1="8df1c9720842c668448d5ad880e9c48bb29d7200", family="EX", save="recordkeepers",
+         boot_file="recordkeepers.txt", script=0x081D7BC5, script_ram=0x0203F000, a=dict(
+             VMAP=0x0300241C, MAP_HEADER=0x020017C0, MAP_GROUPS=0x09316A58, SAVE_BLOCK1_PTR=0x030050F8,
+             CAMERA_OFFSET=0x030011E4, OBJECT_EVENTS=0x02006820, SPRITES=0x0202D6E0, COORD_OFFSET=0x0202D25A,
+             COORD_OFFSET_Y=0x0202D25C, SPRITE_ORDER=0x0202D218, GMAIN=0x030065F4, CONTROLS_LOCKED=0x030015C4,
+             PAN_OFF=-4, METATILE_SIZE=24)),
     dict(name="Too Many Types 2 v1.5.2", sha1="3fa8e61ec1727cc51540c54677623f736a446e1b", family="EX", save="tmt2",
          boot=["press B", "wait 30"] * 3, script=0x081DC368, a=dict(
              VMAP=0x030046A8, MAP_HEADER=0x02001BBC, MAP_GROUPS=0x09047730, SAVE_BLOCK1_PTR=0x030057D8,

@@ -117,7 +117,7 @@ change to any of the places listed under "Where it's decided" updates its rows h
 | Azoth | Beta 33 (English) ⁸¹ | ✅ ⁸⁶ | ✅ | ✅ ⁸¹ | ✅ ⁸¹ | — | — | — | ✅ ⁸⁶ | — | — | — | — | — | — | — | — | ✅ | — |
 | Super Dark Worship | 2.0.3 (English) ⁷⁷ | ✅ ⁸⁶ | ✅ | ✅ ⁷⁷ | — | — | — | — | ✅ ⁸⁶ | — | — | — | — | — | — | — | — | ✅ | — |
 | Ceruleum | 1.1.1 (2 builds) | ✅ ⁹² | ✅ ⁴⁶ | ✅ ⁴⁶ | ✅ ⁴⁶ | — | — | — | ◐ ⁶ | — | — ⁴⁶ | — | — | — | — | — | — | — ³⁶ | — |
-| RecordKeepers | 1.2.1 | — | — ⁴⁷ | — ⁴⁷ | — ⁴⁷ | — | — | — | — | — | — | — | — | — | — | — | — | — ³⁶ | — |
+| RecordKeepers | 1.2.1 | ✅ ⁹⁴ | — ⁴⁷ | — ⁴⁷ | — ⁴⁷ | — | — | — | ◐ ⁶ | — | — | — | — | — | — | — | — | — ³⁶ | — |
 | Generation 3 Evolved | 1.0.17, 1.0.22, 1.0.26 | ✅ ⁸⁴ | ✅ ⁶⁶ | ✅ ⁶⁶ | ✅ ⁶⁶ | — | — | — | ◐ ⁶ | — | — ⁶⁶ | — | — | — | — | — | — | — | — |
 | Generation 3 Evolved | 1.0.0 ⁷⁴ | — | — | — | — | — | — | — | — | — | — | ✅ ⁷¹ | — | — | — | — | — | — |
 | Heart and Soul | 2.0.6 | ✅ | ✅ | ✅ | ✅ | — | ✅ ³⁴ | — | ◐ ⁶ | — | ✅ | ✅ | — | — | — | — | ✅ ³³ | ✅ | — |
@@ -1605,3 +1605,7 @@ Hacks that are not in the table have no DEX, CARD or GUIDE yet. The MAP tab draw
     groups added). Exact headless on their own saves (1.6.0 boots 1.4.0's): 440 of 440 map frames each, 889 of 889 (Rhythm)
     and 1087 of 1087 (Oops All Eevees!) battle frames, and warps into four of each game's maps (440 of 440, or every frame
     checked). Field reads too. Far-off people aren't drawn yet (their graphics lookups not mapped).
+94. RecordKeepers EXPAND (1.2.1, 2026-12-03): a newer expansion on the EX family with triple-layer metatiles, its camera pans
+    4 bytes before the camera offset (`PAN_OFF` -4, like Team Rocket Edition 2026); otherwise Wishes of Tomorrow's recipe
+    (note 90) on its own new game. Exact headless: 440 of 440 map and 1324 of 1324 battle frames, and warps into five more
+    maps (440 of 440 each). Field reads too. Far-off people aren't drawn yet.

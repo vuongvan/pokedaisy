@@ -59,7 +59,9 @@ object DsWildRates {
         return DsCartFeatures(
             bag = bag,
             bagGen5 = bag && DsBag.gen5(code),
-            hmFree = DsHmFree.proved(code, revision) && ok(DsHelper.HM),
+            // Origin HeartGold sits on the Japanese HeartGold's header with an engine of its own: never its checks.
+            hmFree = DsHmFree.proved(code, revision) && ok(DsHelper.HM) &&
+                !(code == OriginHeartGold.CODE && path != null && OriginHeartGold.matches(path)),
             tradeEvo = DsTradeEvo.proved(code, revision) && ok(DsHelper.EVO),
         )
     }

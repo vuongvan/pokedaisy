@@ -1921,6 +1921,30 @@ fact about the hack's code, so it's proven from the player's file:
 
 Rerun the generator after changing a native table (it needs the retail carts, so it isn't in `make gen-check`).
 
+## NO HMS NEEDED on the other Gen 4 carts
+
+`pk_nds_call.cpp` has the helper's table (`HmFns`) for US Platinum rev 1 and US HeartGold / SoulSilver: the two party
+move checks it hooks, the seven routines it calls and each one's first word. Every other build of those games has the
+same two checks, byte for byte but for their calls, and calls the same seven routines from them. So
+`scripts/gen_ds_hm_ports.py <nds ROM dir>`:
+
+- looks for each US check in a cart's ARM9 with its `bl`s left open (one place, or the cart is left out);
+- reads the cart's seven routines from the calls at the same places in its copy;
+- writes `pk_nds_hm_ports_gen.h`: a table for each set of addresses that isn't the US one, with the checks' first 16
+  bytes and the routines' first words read from that cart (carts with the same words share a table);
+- prints the carts for `DsHmFree.GEN4_BUILDS`.
+
+The native side doesn't go by game code: `hmFnsIn` takes the kind's US table or the generated one whose seven first
+words are in the game's memory, and a hook goes in only over the check's own 16 bytes. Origin HeartGold (the Japanese
+cart's header, its own engine) is call set 7 and never gets one; `DsWildRates.cartFeatures` turns it away too.
+
+Rerun the script with the carts at hand after changing `PLATINUM_HM` / `HEARTGOLD_HM` (`--check` says if the header is
+stale; it needs the carts, so `make check` doesn't run it). Checking a cart headless: boot it in `nds_dump`, `peek32`
+the two checks, `hmfree 1`, peek again (the first word is `0x46C04778`, the fourth the helper's address), `hmfree 0`,
+and the bytes are the cart's again. On a cart with a save, call the field check with the party and a move, as
+ROM_FEATURES' note on the US carts describes. Gen 5's other languages would need the same for routines in overlays.
+
+
 ## Launch from a frontend (Cocoon, iiSU, ES-DE, ...)
 
 Frontends can open a game in PokeDaisy directly, with no library screen in

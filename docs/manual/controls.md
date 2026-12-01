@@ -399,7 +399,7 @@ On the Game Boy it works in Red, Blue, Yellow, Gold, Silver and Crystal, in Engl
 
 Where it can't work the row shows `N/A`. Turning it off puts the game back as it was: nothing in your save changes either way.
 
-On the DS it works in the US Platinum, HeartGold and SoulSilver and the English Black, White, Black 2 and White 2, when the game runs on melonDS (`DS CORE`), and in Renegade Platinum, Sacred Gold and Storm Silver, Blaze Black 2 Redux, Volt White 2 Redux and Heartfelt Gold. Walk up to the tree, the rock, the boulder, the water or the waterfall and press A, as above. A move a game lists in its party menu only for a Pokémon that knows it stays that way there; the companion's `FLY` takes anyone. Black, White, Black 2 and White 2 ask for no badge before these moves, so there your bag has to hold the move's HM instead: once you've been given the HM, any Pokémon can do it, as with a badge in the other games.
+On the DS it works in HeartGold and SoulSilver in English, French, German, Italian, Spanish, Japanese and Korean, in Platinum in English, French and Spanish, and in the English Black, White, Black 2 and White 2, when the game runs on melonDS (`DS CORE`). It also works in Renegade Platinum, Sacred Gold and Storm Silver, Blaze Black 2 Redux, Volt White 2 Redux and Heartfelt Gold. Walk up to the tree, the rock, the boulder, the water or the waterfall and press A, as above. A move a game lists in its party menu only for a Pokémon that knows it stays that way there; the companion's `FLY` takes anyone. Black, White, Black 2 and White 2 ask for no badge before these moves, so there your bag has to hold the move's HM instead: once you've been given the HM, any Pokémon can do it, as with a badge in the other games.
 
 ## External controllers
 

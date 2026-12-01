@@ -1037,6 +1037,12 @@ the retail carts at hand; `--hack FILE` says what a hack proves). `DsWildRates.c
 HMS NEEDED, TRADE EVOS and the bag on it: Renegade Platinum, Sacred Gold / Storm Silver and the Redux pair prove all (a Gen 5 hack's
 bag stays off anyway: its USE goes by the app's list of retail item effects), Heartfelt Gold the party move checks and the PC / FLY calls.
 Windows are one routine each, by RAM address (the Redux battle overlay loads lower and keeps its code in place). `DsRetailCodeTest`; docs/DEVELOPMENT.md's "DS hacks proven by their code".
+**NO HMS NEEDED on the other Gen 4 DS carts (2026-12-02)**: `scripts/gen_ds_hm_ports.py <nds dir>` finds the helper's two party move
+checks in each Platinum / HeartGold / SoulSilver cart's ARM9 (the US routine with its calls left open, one place each), reads the
+seven routines from their calls and writes `pk_nds_hm_ports_gen.h` for the builds that aren't at the US addresses; `DsHmFree.GEN4_BUILDS`
+lists the carts (the script prints it: **rerun it with the carts at hand after touching `PLATINUM_HM` / `HEARTGOLD_HM`**). The native
+side picks the table by the seven first words in memory (`hmFnsIn`), never Origin HeartGold (callSet 7; `cartFeatures` turns it away
+too: it sits on the Japanese cart's header). Hooks in / out checked headless on 21 carts; their fields weren't played.
 **French DS carts (2026-11-06)**: Platinum rev 0, HeartGold / SoulSilver, Black, White (`CPUF`, `IPKF`, `IPGF`, `IRBF`, `IRAF`): the US builds at other addresses, each run headless beside its US
 cart with one script; everything but the addresses is shared. Another language: `scripts/port_nds_fns.py` (functions matched by structure and call anchors, wrong = 0 on
 every known pair: `--check scripts/port_nds_fns_known.txt`, `scripts/test_port_nds_fns.py`; an UNRESOLVED hint is a lead to check live,

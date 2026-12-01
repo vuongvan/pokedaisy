@@ -1131,6 +1131,22 @@ val POKEDEX_ELYSIUM_B = POKEDEX_ULTRA_VIOLET.copy(
 
 val POKEDEX_CLOVER = POKEDEX_ULTRA_VIOLET.copy(abilityNames = 0x0893A1C0L, categorySuffix = "Pokémon", probeCategory = "Anal Plant")
 
+/** Pokémon FireRed & LeafGreen+ v1.5.1: a rebuild of rev 0, its tables moved (each paired by its code sites, then read:
+ * BULBASAUR's SEED entry and 45 / 49 / 49, STENCH, its evolution at Lv16). Its TM learnsets are lists of TM numbers behind
+ * pointers (gTMHMLearnsets), not rev 0's bit table, so MOVES lists level-up moves alone. */
+val POKEDEX_FRLG_PLUS = POKEDEX_FIRERED_REV0.copy(
+    entries = 0x084E464CL,
+    frontPics = 0x08258E70L,
+    palettes = 0x0825B0D0L,
+    speciesInfo = 0x0827FC20L,
+    speciesToNational = 0x08279C9AL,
+    abilityNames = 0x082778ECL,
+    footprints = 0x084CBD88L,
+    evolutions = 0x08284BF0L,
+    tmhmLearnsets = 0L,
+    tmhmMoves = 0x084F14F0L,
+)
+
 /**
  * Pokémon Let's Go Pikachu / Eevee (both versions share these): FireRed's dex screens over 987 species, every table found
  * through rev 0's literal-pool words - entries 0x08AB7AF0 (No. 0-855: its own numbering, Kanto's 151 first; the newest

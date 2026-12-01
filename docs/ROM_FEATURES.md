@@ -109,6 +109,7 @@ change to any of the places listed under "Where it's decided" updates its rows h
 | GS Chronicles | 2.7.6 | ✅ | ✅ | ✅ | ✅ | ✅ | ◐ ⁹ ³⁴ | — | ◐ ⁹ | ◐ ⁹ | ◐ ⁹ | ◐ ⁹ | — | — | ✅ ¹⁹ | ✅ | ✅ ³³ | — ³⁶ | — |
 | Rhythm | 1.4.0, 1.6.0 | — | ✅ | ✅ ⁴⁴ | — | — | — | — | — | — | — | — | — | — | — | — | — | — ³⁶ | — |
 | Oops All Eevees! | 1.3.2 | — | ✅ | ✅ ⁴⁵ | — | — | — | — | — | — | — | — | — | — | — | — | — | — ³⁶ | — |
+| FireRed & LeafGreen+ | 1.5.1 ⁷⁸ | — | ✅ | ✅ ⁷⁸ | ✅ ⁷⁸ | — | — | — | — | — | — | — | — ⁷⁸ | — | — | — | — | ✅ | — |
 | Super Dark Worship | 2.0.3 (English) ⁷⁷ | — | ✅ | ✅ ⁷⁷ | — | — | — | — | — | — | — | — | — | — | — | — | — | ✅ | — |
 | Ceruleum | 1.1.1 (2 builds) | — | ✅ ⁴⁶ | ✅ ⁴⁶ | ✅ ⁴⁶ | — | — | — | — | — | — ⁴⁶ | — | — | — | — | — | — | — ³⁶ | — |
 | RecordKeepers | 1.2.1 | — | — ⁴⁷ | — ⁴⁷ | — ⁴⁷ | — | — | — | — | — | — | — | — | — | — | — | — | — ³⁶ | — |
@@ -1127,6 +1128,7 @@ against the app's recorded cards (`make -C 3ds test-card`), the GUIDE's boss tea
 | Kaizo | ✅ | ✅ ³¹ | ✅ ²⁹ |
 | Amethyst, Heart and Soul, Seaglass, Too Many Types 2, Super Mariomon, Dreamstone Mysteries, Ultra Violet | ✅ | — | ✅ ²⁹ |
 | Wishes of Tomorrow, Team Rocket Edition, Elite Redux | ✅ | — | ◐ ³⁰ |
+| FireRed & LeafGreen+ | ✅ ⁷⁸ | — | ◐ ⁷⁸ |
 | R.O.W.E., Emerald Rogue (EX) | ✅ | — | — |
 | Celia's Stupid Romhack | ◐ ²⁵ | — | ✅ |
 | Ghost Grey (blocked ¹¹) | ✅ | — | ✅ ²⁷ |
@@ -1489,3 +1491,13 @@ Hacks that are not in the table have no DEX, CARD or GUIDE yet. The MAP tab draw
     a written move cell + A used QUICK ATTACK (its PP 30 -> 29) in `super_dark_worship_battle`. Its region map and the AREA map
     from the ROM. The POKéMON switch, field items, FLY, EXPAND and the field reads weren't tried. On boot it calls its newest
     save copy corrupted and loads the previous one (the same game), on a save made headless.
+78. FireRed & LeafGreen+ (1.5.1, Deokishisu's pokefirered fork, its source public; 2026-12-02): a rebuild of FireRed rev 0 with
+    agbcc, so every address moved; each paired with rev 0's by the masked code around its literal-pool words, then read in its own
+    captures. Retail FireRed's save loads, but its bag doesn't fit FRLG+'s (seven pockets, key items and TMs packed as indices /
+    bits), so the fixtures are a new game played headless (givemon / additem through its ScriptContext_SetupScript, saved in game).
+    One-press picks: a written move cell + A used GROWL (its PP 40 -> 39) in `frlg_plus_battle`; a written POKéMON cell + A opened
+    the party menu, DOWN, A, SHIFT sent party slot 1 in (FireRed's list, its own gPartyMenu). The DEX reads its moved tables;
+    its TM learnsets are lists behind pointers, so MOVES lists level-up moves only. GUIDE: NEXT BOSS (FireRed's gym and League
+    trainers, their teams from its own gTrainers: its held-item, custom-moves records have an ability byte before the moves; the
+    EV parties of its Challenge rematches aren't read) and HERE; no area data, so no WHERE IS. It has infinite TMs of its own
+    (REUSABLE TMS isn't offered). EXPAND, field items, FLY, field reads and WILD ENCOUNTERS aren't mapped (its code moved).

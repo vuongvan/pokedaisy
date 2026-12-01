@@ -1399,6 +1399,8 @@ class TelemetrySampler {
             ELYSIUM_V2_5_0_A_SHA1 -> NATIVE_ELYSIUM_A
             ELYSIUM_V2_5_0_B_SHA1 -> NATIVE_ELYSIUM_B
             CRYSTAL_ADVANCE_REDUX_22_11_25_UNVERSIONED_SHA1 -> NATIVE_CRYSTAL_ADVANCE_REDUX
+            // A rebuild, not an edit, but FireRed's names and rules: its own addresses, FireRed's text.
+            FRLG_PLUS_V1_5_1_SHA1 -> NATIVE_FRLG_PLUS
             else -> null
         }
 
@@ -1417,6 +1419,8 @@ class TelemetrySampler {
         // Pokémon Oops All Eevees! v1.3.2 Alpha (the author's BPS over FireRed 1.0): Kanto on CFRU, 32 MB.
         const val OOPS_ALL_EEVEES_V1_3_2_SHA1 = "4234507f92101a322aa5c0518a6aa1f1fe807832"
         const val SUPER_DARK_WORSHIP_V2_0_3_EN_SHA1 = "dcbeb6ca23a566b8ebff7979acfbe49fc2182355"
+        // Pokémon FireRed & LeafGreen+ v1.5.1 (Deokishisu's pokefirered fork, 16 MB BPRE rev 0, its GPIO bytes zero).
+        const val FRLG_PLUS_V1_5_1_SHA1 = "c34a4401f2fe86c515fc6d9a6d231224a98f55d5"
 
         // Pokémon Elysium v2.5.0 (Hackdex's BPS patches over FireRed 1.0), its two parts: FireRed 1.0 edited in place, 16 MB.
         // Pokémon Crystal Advance Redux, its 22-11-25 build (32 MB, FireRed 1.0 edited in place, no version in the game).
@@ -1683,6 +1687,7 @@ class TelemetrySampler {
             GHOST_GREY_V1_0_1_SHA1, GHOST_GREY_V1_0_2_SHA1, GHOST_GREY_V1_0_4_SHA1,
             LETS_GO_PIKACHU_UNVERSIONED_SHA1, LETS_GO_PIKACHU_TRANSLATION_ONLY_UNVERSIONED_SHA1, CLOVER_V1_3_3_SHA1,
             ELYSIUM_V2_5_0_A_SHA1, ELYSIUM_V2_5_0_B_SHA1, CRYSTAL_ADVANCE_REDUX_22_11_25_UNVERSIONED_SHA1, RHYTHM_V1_4_0_SHA1, RHYTHM_V1_6_0_SHA1, OOPS_ALL_EEVEES_V1_3_2_SHA1, SUPER_DARK_WORSHIP_V2_0_3_EN_SHA1,
+            FRLG_PLUS_V1_5_1_SHA1,
             GEN3_EVOLVED_V1_0_0_SHA1, GEN3_EVOLVED_V1_0_22_SHA1, GEN3_EVOLVED_V1_0_17_SHA1, GEN3_EVOLVED_V1_0_26_SHA1,
             LETS_GO_EEVEE_UNVERSIONED_SHA1, LETS_GO_EEVEE_TRANSLATION_ONLY_UNVERSIONED_SHA1,
             ELITE_REDUX_V2_65_3B_SHA1, ELITE_REDUX_V2_65_4_1B_SHA1, TEAM_ROCKET_DRAGONSDEN_V1_5_SHA1,

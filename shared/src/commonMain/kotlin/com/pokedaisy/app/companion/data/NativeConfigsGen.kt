@@ -3558,6 +3558,60 @@ val NATIVE_EPSILON_EMERALD_V1_0_4 = NATIVE_EPSILON_EMERALD_V1_0_3.copy(
     fieldItems = FIELD_ITEMS_EPSILON_EMERALD_V1_0_4,
 )
 
+// ---- gamedata/gen3/hacks/frlg_plus.toml ----
+
+// Pokémon FireRed & LeafGreen+ v1.5.1 (Deokishisu; BPRE rev 0, 16 MB, sha1 c34a4401…): a pokefirered fork built with agbcc,
+// its source public, so nothing sits at retail's address but the code is rev 0's own, moved. Every address here paired with
+// rev 0's through the masked code around each literal-pool word (scripts like rommap / rampair: hundreds of matching sites
+// each), then read in its own captures: retail FireRed's save loads but its bag doesn't fit FRLG+'s, so `frlg_plus` is a new
+// game played headless (three Pokémon given by its own givemon, a Potion, two Poké Balls... in each pocket, saved in game).
+// - RAM: party / count, the battle globals and gMapHeader / gObjectEvents moved by fixed amounts; gMain, the save-block
+// pointers' neighbours and the controller funcs stayed. Money (+0x290), flags (+0xEE0), vars (+0x1000) and the
+// encryption key (SaveBlock2 +0xF20) are rev 0's.
+// - The bag: seven gBagPockets {ptr, capacity} in its own order (Items 47, Medicine 40, Key Items 36, Held Items 52, Poké
+// Balls 13, TM Case 58, Berry Pouch 43), every quantity XORed with the key. Its key items and TMs are kept in the save as
+// one-byte indices / bits and opened into RAM arrays (gKeyItemSlots, gTmHmItemSlots) that gBagPockets points at.
+// gItems is vanilla's 44-byte struct, FireRed's ids (its pocket byte: 1-7 as above).
+// - Battle (a scripted wild PIDGEY, `frlg_plus_battle`): the five input handlers matched rev 0's masked code (action read
+// live at the action menu); gActionSelectionCursor / gMoveSelectionCursor are rev 0's +0x80 shift like the battle block.
+// - ROM tables (each paired by its code sites, then read): gMonIconTable 0x0845CA68 (Bulbasaur's icon = rev 0's bytes),
+// sItemIconTable 0x0845D60C (Master Ball's tiles), gMonPaletteTable 0x0825B0D0, gItems 0x08464448.
+val NATIVE_FRLG_PLUS = NATIVE_FIRERED_REV0.copy(
+    monPalettes = 0x0825B0D0L,
+    itemDescs = vanillaItems(0x08464448L),
+    playerParty = 0x02024204L,
+    playerPartyCount = 0x02023FA9L,
+    battleMons = 0x02023B64L,
+    battlerPositions = 0x02023B56L,
+    battlersCount = 0x02023B4CL,
+    battleTypeFlags = 0x02022ACCL,
+    saveBlock1Ptr = 0x0300500CL,
+    saveBlock2Ptr = 0x03005010L,
+    objectEvents = 0x02036F58L,
+    mapHeader = 0x02036F18L,
+    bagPockets = 0x020394ECL,
+    bagPocketCount = 7,
+    bagPocketOrder = FRLG_PLUS_BAG_POCKET_ORDER,
+    handleInputChooseAction = 0x0802F4A9L,
+    handleInputChooseMove = 0x0802FAE1L,
+    completeWhenChoseItem = 0x08031811L,
+    waitForMonSelection = 0x08031759L,
+    handleInputChooseTarget = 0x0802F745L,
+    monIconTable = 0x0845CA68L,
+    monIconPaletteIndices = 0x0845D148L,
+    monIconPaletteTable = 0x0845D300L,
+    itemIconTable = 0x0845D60CL,
+    enemyParty = 0x02023FACL,
+    battlerPartyIndexes = 0x02023B4EL,
+    battleStructPtr = 0x02023F68L,
+    monToSwitchIntoOff = 0x5C,
+    actionCursor = 0x02023F78L,
+    moveCursor = 0x02023F7CL,
+    partyMenu = 0x0203AE90L,
+    pokedex = POKEDEX_FRLG_PLUS,
+    guideTables = GUIDE_TABLES_FRLG_PLUS,
+)
+
 // ---- gamedata/gen3/hacks/gaia.toml ----
 
 // Pokémon Gaia v3.2 - another large (32 MB) BPRE hack, verified 2026-09-20 the
@@ -6586,6 +6640,7 @@ internal fun kitBaseConfig(key: String): NativeConfig? = when (key) {
     "epsilon_emerald" -> NATIVE_EPSILON_EMERALD
     "epsilon_emerald_v1_0_3" -> NATIVE_EPSILON_EMERALD_V1_0_3
     "epsilon_emerald_v1_0_4" -> NATIVE_EPSILON_EMERALD_V1_0_4
+    "frlg_plus" -> NATIVE_FRLG_PLUS
     "gaia_v3_2" -> NATIVE_GAIA_V3_2
     "gen3_evolved" -> NATIVE_GEN3_EVOLVED
     "gen3_evolved_v1_0_17" -> NATIVE_GEN3_EVOLVED_V1_0_17
@@ -6727,6 +6782,7 @@ internal val KIT_BASE_KEYS: List<String> = listOf(
     "epsilon_emerald",
     "epsilon_emerald_v1_0_3",
     "epsilon_emerald_v1_0_4",
+    "frlg_plus",
     "gaia_v3_2",
     "gen3_evolved",
     "gen3_evolved_v1_0_17",

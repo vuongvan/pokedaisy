@@ -886,6 +886,17 @@ metatileMask = 0x3FF
 hiddenFlagBase = 500
 hiddenIdWide = true
 
+[rom.964763c0]
+name = "Pokemon FireRed & LeafGreen+ (v1.5.1).gba"
+mapGroups = 0x083A716C
+mapGroupSizes = [5, 126, 72, 69, 4, 6, 8, 10, 6, 8, 20, 10, 8, 2, 10, 4, 2, 2, 2, 1, 1, 2, 2, 3, 2, 3, 2, 1, 1, 1, 1, 7, 6, 5, 8, 10, 5, 5, 1, 1, 1, 2, 1, 22]
+primaryTiles = 640
+primaryMetatiles = 640
+primaryPalettes = 7
+floorNumOff = 26
+metatileSize = 16
+metatileMask = 0x3FF
+
 [rom.9ff1c3ed]
 name = "Pokemon FireRed QoL (2026-09-03 build).gba"
 mapGroups = 0x08352A08

@@ -250,6 +250,8 @@ internal fun kitBuildGuideTables(t: KitNode, base: GuideTables?): GuideTables {
         trainerMon = t.record("trainerMon", b.trainerMon, true, null) { node, base, current -> kitBuildTrainerMonLayout(node, base?.let { kitBaseTrainerMonLayout(it) } ?: current) },
         trainerMonStrides = t.ref("trainerMonStrides", b.trainerMonStrides, true, ::kitRefGuideTablesTrainerMonStrides),
         trainerMonHeader = t.int("trainerMonHeader", b.trainerMonHeader, null),
+        trainerItemMovesOff = t.int("trainerItemMovesOff", b.trainerItemMovesOff, null),
+        trainerUnreadFlags = t.int("trainerUnreadFlags", b.trainerUnreadFlags, null),
         wildSets = t.int("wildSets", b.wildSets, null),
         wildSet = t.int("wildSet", b.wildSet, null),
         landSlots = t.int("landSlots", b.landSlots, null),
@@ -493,6 +495,7 @@ private fun kitRefNativeConfigBagPocketOrder(name: String): List<Int> = when (na
     "DREAMSTONE_BAG_POCKET_ORDER" -> DREAMSTONE_BAG_POCKET_ORDER
     "EMERALD_BAG_POCKET_ORDER" -> EMERALD_BAG_POCKET_ORDER
     "FIRERED_BAG_POCKET_ORDER" -> FIRERED_BAG_POCKET_ORDER
+    "FRLG_PLUS_BAG_POCKET_ORDER" -> FRLG_PLUS_BAG_POCKET_ORDER
     "GEN3_EVOLVED_BAG_POCKET_ORDER" -> GEN3_EVOLVED_BAG_POCKET_ORDER
     "HNS_BAG_POCKET_ORDER" -> HNS_BAG_POCKET_ORDER
     "IMPERIUM_BAG_POCKET_ORDER" -> IMPERIUM_BAG_POCKET_ORDER
@@ -569,6 +572,7 @@ private fun kitRefNativeConfigPokedex(name: String): PokedexTables? = when (name
     "POKEDEX_EPSILON_EMERALD_V1_0_4" -> POKEDEX_EPSILON_EMERALD_V1_0_4
     "POKEDEX_FIRERED_REV0" -> POKEDEX_FIRERED_REV0
     "POKEDEX_FIRERED_REV1" -> POKEDEX_FIRERED_REV1
+    "POKEDEX_FRLG_PLUS" -> POKEDEX_FRLG_PLUS
     "POKEDEX_GAIA" -> POKEDEX_GAIA
     "POKEDEX_GS_CHRONICLES" -> POKEDEX_GS_CHRONICLES
     "POKEDEX_HEART_AND_SOUL" -> POKEDEX_HEART_AND_SOUL
@@ -643,6 +647,7 @@ private fun kitRefNativeConfigGuideTables(name: String): GuideTables? = when (na
     "GUIDE_TABLES_EPSILON_EMERALD_V1_0_4" -> GUIDE_TABLES_EPSILON_EMERALD_V1_0_4
     "GUIDE_TABLES_FIRERED_REV0" -> GUIDE_TABLES_FIRERED_REV0
     "GUIDE_TABLES_FIRERED_REV1" -> GUIDE_TABLES_FIRERED_REV1
+    "GUIDE_TABLES_FRLG_PLUS" -> GUIDE_TABLES_FRLG_PLUS
     "GUIDE_TABLES_GAIA" -> GUIDE_TABLES_GAIA
     "GUIDE_TABLES_GLAZED" -> GUIDE_TABLES_GLAZED
     "GUIDE_TABLES_GS_CHRONICLES" -> GUIDE_TABLES_GS_CHRONICLES

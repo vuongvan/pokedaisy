@@ -111,7 +111,7 @@ change to any of the places listed under "Where it's decided" updates its rows h
 | GS Chronicles | 2.7.6 | ✅ | ✅ | ✅ | ✅ | ✅ | ◐ ⁹ ³⁴ | — | ◐ ⁹ | ◐ ⁹ | ◐ ⁹ | ◐ ⁹ | — | — | ✅ ¹⁹ | ✅ | ✅ ³³ | — ³⁶ | — |
 | Rhythm | 1.4.0, 1.6.0 | — | ✅ | ✅ ⁴⁴ | — | — | — | — | — | — | — | — | — | — | — | — | — | — ³⁶ | — |
 | Oops All Eevees! | 1.3.2 | — | ✅ | ✅ ⁴⁵ | — | — | — | — | — | — | — | — | — | — | — | — | — | — ³⁶ | — |
-| FireRed & LeafGreen+ | 1.5.1 ⁷⁸ | — | ✅ | ✅ ⁷⁸ | ✅ ⁷⁸ | — | — | — | — | — | — | — | — ⁷⁸ | — | — | — | — | ✅ | — |
+| FireRed & LeafGreen+ | 1.5.1 ⁷⁸ | ✅ ⁸⁸ | ✅ | ✅ ⁷⁸ | ✅ ⁷⁸ | — | — | — | ✅ ⁸⁸ | — | — | — | — ⁷⁸ | — | — | — | — | ✅ | — |
 | Platinum Emerald | 0.52.1 ⁸² | — | ✅ | ✅ ⁸² | ✅ ⁸² | — | — | — | — | — | — | — | — | — | — | — | — | — | — |
 | Pisces | 1.5.4 ⁷⁹ | ✅ ⁸⁷ | ✅ | ✅ ⁷⁹ | ✅ ⁷⁹ | — | — | — | ✅ ⁸⁷ | — | — | — | — | — | — | — | — | ✅ | — |
 | Azoth | Beta 33 (English) ⁸¹ | ✅ ⁸⁶ | ✅ | ✅ ⁸¹ | ✅ ⁸¹ | — | — | — | ✅ ⁸⁶ | — | — | — | — | — | — | — | — | ✅ | — |
@@ -1570,3 +1570,7 @@ Hacks that are not in the table have no DEX, CARD or GUIDE yet. The MAP tab draw
     metatiles (24 bytes, as Lazarus: its tilesets' metatiles run 0x3000 bytes to their attributes). Exact headless on its own new
     game: 440 of 440 map and 1097 of 1097 battle frames; the field reads (lock, text, the player's state) read right. Far-off
     people aren't drawn (its SaveBlock1 grew: the templates at 0x16FC, its flags and vars not proven).
+88. FireRed & LeafGreen+ EXPAND (1.5.1, 2026-12-02): FireRed's family mapped through rev 0's literal pools (an agbcc pokefirered
+    fork: rev 0's code, moved), sSpriteOrder (no pool word) by `find_wide_addrs.py`. Exact headless on its own new game (440 of
+    440 map and 891 of 891 battle frames) and warps into Pallet Town and Viridian City (440 of 440 each, the people past the
+    edges drawn right); the field reads (lock, text, the player's state) read right.

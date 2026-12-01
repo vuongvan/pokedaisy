@@ -163,6 +163,11 @@ HACKS = [
     dict(name="Super Dark Worship v2.0.3", sha1="dcbeb6ca23a566b8ebff7979acfbe49fc2182355", family="FR", mapped=True,
          save="super_dark_worship", boot_file="super_dark_worship.txt",
          a=dict(MAP_GROUPS=0x083526A8, OBJ_GFX_INFO=0, OBJ_PALETTES=0, OBJ_FACING=0, ELEVATION_PRIO=0, **CFRU_FLAGS)),
+    # FireRed & LeafGreen+ v1.5.1: an agbcc pokefirered fork (rev 0's code, moved), its own new game's save: mapped through
+    # rev 0's literal pools like a retail port; sSpriteOrder (no pool word) by find_wide_addrs.py.
+    dict(name="FireRed & LeafGreen+ v1.5.1", sha1="c34a4401f2fe86c515fc6d9a6d231224a98f55d5", family="FR", mapped=True,
+         save="frlg_plus", boot_file="frlg_plus.txt", script=0x0806D0C4, script_ram=0x0203F400,
+         a=dict(SPRITE_ORDER=0x02021780)),
     dict(name="Ultra Violet v1.22", sha1="3b6c51d8fb6b513bdd01b7bda3ed8965bc985d58", family="FR", mapped=True,
          save="ultra_violet", a=dict(MAP_GROUPS=0x0872AF04, OBJ_GFX_INFO=0x08741100)),
     # FireRed Rocket Edition and Ash Gray: FireRed rev 0 edited in place, booted with retail FireRed's save (their own

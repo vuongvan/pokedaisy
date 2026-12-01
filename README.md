@@ -290,6 +290,7 @@ ROM hacks, **in the exact version listed** (another version shows a "not support
 | Oops All Eevees!               | 1.3.2                      |  ✅   | ✅  |   ◐    | ✅  |   —    |   —   |
 | Super Dark Worship             | 2.0.3 (English)            |  ✅   | ✅  |   ◐    | ✅  |   —    |   —   |
 | FireRed & LeafGreen+           | 1.5.1                      |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   ◐   |
+| Pisces                         | 1.5.4                      |  ✅   | ✅  |   ◐    | ◐  |   —    |   —   |
 | Ceruleum                       | 1.1.1 (2 builds)           |  ✅   | ✅  |   ◐    | ◐  |   —    |   —   |
 | RecordKeepers                  | 1.2.1                      |  ✅   | ✅  |   ◐    | ◐  |   —    |   —   |
 | Generation 3 Evolved           | 1.0.17, 1.0.22, 1.0.26     |  ✅   | ✅  |   ◐    | ◐  |   —    |   —   |

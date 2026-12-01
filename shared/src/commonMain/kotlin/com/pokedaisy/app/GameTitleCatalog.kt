@@ -192,6 +192,7 @@ object GameTitleCatalog {
         "4234507f92101a322aa5c0518a6aa1f1fe807832" to "Pokémon Oops All Eevees!",
         TelemetrySampler.SUPER_DARK_WORSHIP_V2_0_3_EN_SHA1 to "Pokémon Super Dark Worship",
         TelemetrySampler.FRLG_PLUS_V1_5_1_SHA1 to "Pokémon FireRed & LeafGreen+",
+        TelemetrySampler.PISCES_V1_5_4_SHA1 to "Pokémon Pisces",
         "8bac897de515f88e6ce92d0712ce2c018a394b37" to "Pokémon Orange Islands",
         "d2e3800e69e44c9649c3d9a15dc1cd12c1d90501" to "Pokémon Orange Islands",
         "3b6c51d8fb6b513bdd01b7bda3ed8965bc985d58" to "Pokémon Ultra Violet",

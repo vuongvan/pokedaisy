@@ -372,6 +372,12 @@ fun isFireRedUnderEmeraldHeader(head: ByteArray): Boolean = head.size >= 0x11B &
 private const val GF_HEADER_SB1_SIZE = 0x18C // struct GFRomHeader.saveBlock1Size
 private const val RECHARGED_YELLOW_SB1_SIZE = 0x3D94L
 
+/** Pokémon Pisces' gBagPockets: seven, by its items' own pocket byte (gItems +0x19: 1 Items, 2 Poké Balls, 3 TMs,
+ * 4 Medicine, 5 Held Items, 6 Berries, 7 Key Items); Medicine and Held Items fold into the app's ITEMS. */
+val PISCES_BAG_POCKET_ORDER = listOf(
+    POCKET_ITEMS, POCKET_POKE_BALLS, POCKET_TM_HM, POCKET_ITEMS, POCKET_ITEMS, POCKET_BERRIES, POCKET_KEY_ITEMS,
+)
+
 // The game's notes: [config.mariomon_v1_5_1] in gamedata/gen3/hacks/mariomon.toml.
 val MARIOMON_BAG_POCKET_ORDER = listOf(
     POCKET_ITEMS, POCKET_ITEMS, POCKET_POKE_BALLS, POCKET_TM_HM, POCKET_BERRIES, POCKET_KEY_ITEMS,
@@ -1124,6 +1130,7 @@ private fun Mon.withNativeGender(raw: ByteArray, off: Int, layout: PartyMonLayou
         GameKind.RHYTHM -> if (rhythmV160) genderRatiosRhythmV160 else genderRatiosRhythm
         GameKind.OOPS_ALL_EEVEES -> genderRatiosOopsAllEevees
         GameKind.SUPER_DARK_WORSHIP -> genderRatiosSuperDarkWorship
+        GameKind.PISCES -> genderRatiosPisces
         GameKind.MARIOMON -> if (mariomonV13) genderRatiosMariomonV13 else genderRatiosMariomon
         GameKind.ELITE_REDUX -> genderRatiosEliteRedux
         GameKind.TEAM_ROCKET -> if (teamRocketV3) genderRatiosTeamRocketV3 else genderRatiosTeamRocket

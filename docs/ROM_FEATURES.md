@@ -110,6 +110,7 @@ change to any of the places listed under "Where it's decided" updates its rows h
 | Rhythm | 1.4.0, 1.6.0 | — | ✅ | ✅ ⁴⁴ | — | — | — | — | — | — | — | — | — | — | — | — | — | — ³⁶ | — |
 | Oops All Eevees! | 1.3.2 | — | ✅ | ✅ ⁴⁵ | — | — | — | — | — | — | — | — | — | — | — | — | — | — ³⁶ | — |
 | FireRed & LeafGreen+ | 1.5.1 ⁷⁸ | — | ✅ | ✅ ⁷⁸ | ✅ ⁷⁸ | — | — | — | — | — | — | — | — ⁷⁸ | — | — | — | — | ✅ | — |
+| Pisces | 1.5.4 ⁷⁹ | — | ✅ | ✅ ⁷⁹ | ✅ ⁷⁹ | — | — | — | — | — | — | — | — | — | — | — | — | ✅ | — |
 | Super Dark Worship | 2.0.3 (English) ⁷⁷ | — | ✅ | ✅ ⁷⁷ | — | — | — | — | — | — | — | — | — | — | — | — | — | ✅ | — |
 | Ceruleum | 1.1.1 (2 builds) | — | ✅ ⁴⁶ | ✅ ⁴⁶ | ✅ ⁴⁶ | — | — | — | — | — | — ⁴⁶ | — | — | — | — | — | — | — ³⁶ | — |
 | RecordKeepers | 1.2.1 | — | — ⁴⁷ | — ⁴⁷ | — ⁴⁷ | — | — | — | — | — | — | — | — | — | — | — | — | — ³⁶ | — |
@@ -1501,3 +1502,11 @@ Hacks that are not in the table have no DEX, CARD or GUIDE yet. The MAP tab draw
     trainers, their teams from its own gTrainers: its held-item, custom-moves records have an ability byte before the moves; the
     EV parties of its Challenge rematches aren't read) and HERE; no area data, so no WHERE IS. It has infinite TMs of its own
     (REUSABLE TMS isn't offered). EXPAND, field items, FLY, field reads and WILD ENCOUNTERS aren't mapped (its code moved).
+79. Pisces (1.5.4, Pebbler Platoon's Hoenn hack, an older pokeemerald-expansion built with agbcc; 2026-12-02): no save existed,
+    so its fixtures are a new game played headless (givemon / additem through its ScriptContext_SetupScript, retail Emerald's code
+    moved; saved through its START menu on the S.S. Tidal). Its RAM paired with Super Mariomon v1.5.1's code site by site, then
+    read in captures. One-press picks: a written move cell + A spent that move's PP (40 -> 39) in `pisces_battle`; a written
+    POKéMON cell + A opened the party menu, DOWN, A, SHIFT sent party slot 1 in (Emerald's list, its own gPartyMenu). Its
+    setwildbattle is the newer expansion's (a second Pokémon's fields after the first). Its own RELIC type (19) and a Dragon on
+    Fairy of 0.5x are in its type chart. The MAP tab names the place (its region map picture isn't read); no DEX or GUIDE yet.
+    EXPAND, field items, FLY, field reads and WILD ENCOUNTERS aren't mapped.

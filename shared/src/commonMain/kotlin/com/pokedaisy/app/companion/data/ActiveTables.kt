@@ -29,7 +29,7 @@ import kotlin.concurrent.Volatile
 // ROM-extracted tables (*Hns.kt / *Lazarus.kt, scripts/gen_expansion_tables.py).
 enum class GameKind { FIRERED, EMERALD, UNBOUND, GAIA, RADICAL_RED, ODYSSEY, HEART_AND_SOUL, LAZARUS, ROWE, EMERALD_ROGUE, AMETHYST, EMERALD_SEAGLASS, CELIA, TMT2, SOULGOLD, YELLOW, GLAZED, IMPERIUM, QUETZAL, ORANGE_ISLANDS, RECHARGED_YELLOW, MARIOMON, SWORD_SHIELD, GS_CHRONICLES, CRYSTAL, CRYSTAL_CLEAR, PRISM,
     GOLD, SILVER, RED, BLUE, ELITE_REDUX, POLISHED_CRYSTAL, PLATINUM, HEARTGOLD, SOULSILVER, TEAM_ROCKET, BLACK, WHITE, BLACK2, WHITE2,
-    WISHES, PURE_RED, PURE_BLUE, DREAMSTONE, MONOMYTH, YELLOW_LEGACY, CRYSTAL_LEGACY, BROWN, GREEN_JP, RHYTHM, OOPS_ALL_EEVEES, SUPER_DARK_WORSHIP, CERULEUM, RECORDKEEPERS, GEN3_EVOLVED, HNS_LEGENDS,
+    WISHES, PURE_RED, PURE_BLUE, DREAMSTONE, MONOMYTH, YELLOW_LEGACY, CRYSTAL_LEGACY, BROWN, GREEN_JP, RHYTHM, OOPS_ALL_EEVEES, SUPER_DARK_WORSHIP, CERULEUM, RECORDKEEPERS, GEN3_EVOLVED, HNS_LEGENDS, PISCES,
     /** A 3DS game (docs/3DS_GAMES_PLAN.md): its companion reads Azahar's memory, PARTY and BAG so far. Y is X's code
      * with its own version's Pokemon ([isXy]: everything else the same). Omega Ruby / Alpha Sapphire run X's engine
      * at their own addresses ([isOras]); Sun / Moon are Gen 7's ([isSm]). */
@@ -394,6 +394,7 @@ var rhythmV160 = false
 // Pokémon Oops All Eevees!: Kanto on CFRU, every species an Eevee form (gen_cfru_tables.py oops_all_eevees).
 private inline val oopsAllEevees get() = activeGame == GameKind.OOPS_ALL_EEVEES
 private inline val superDarkWorship get() = activeGame == GameKind.SUPER_DARK_WORSHIP
+private inline val pisces get() = activeGame == GameKind.PISCES
 // CFRU-family hacks with CFRU's own type ids (Fairy = 23, as in Unbound) -
 // checked in each ROM's base stats (CLEFAIRY is 23/23).
 private inline val cfruTypes get() = radicalRed || amethyst || gaia || swordShield || gsChronicles || rhythm || oopsAllEevees || superDarkWorship
@@ -477,6 +478,7 @@ val activeSpeciesNames: Map<Int, String> get() = localText?.species ?: when {
     rhythm -> speciesNamesRhythm
     oopsAllEevees -> speciesNamesOopsAllEevees
     superDarkWorship -> speciesNamesSuperDarkWorship
+    pisces -> speciesNamesPisces
     rechargedYellow -> speciesNamesRechargedYellow
     mariomon -> if (mariomonV13) speciesNamesMariomonV13 else speciesNamesMariomon
     eliteRedux -> if (eliteRedux265_3) speciesNamesEliteRedux265_3 else speciesNamesEliteRedux
@@ -530,6 +532,7 @@ val activeMoveData: Map<Int, MoveInfo> get() = localText?.moveData ?: when {
     rhythm -> moveDataRhythm
     oopsAllEevees -> moveDataOopsAllEevees
     superDarkWorship -> moveDataSuperDarkWorship
+    pisces -> moveDataPisces
     rechargedYellow -> moveDataRechargedYellow
     mariomon -> if (mariomonV13) moveDataMariomonV13 else moveDataMariomon
     amethyst -> moveDataAmethyst   // both versions' (GitHub #96: past Gen 3's 354 they read "Move#N")
@@ -583,6 +586,7 @@ val activeItemNames: Map<Int, String> get() = localText?.items ?: when {
     rhythm -> itemNamesRhythm
     oopsAllEevees -> itemNamesOopsAllEevees
     superDarkWorship -> itemNamesSuperDarkWorship
+    pisces -> itemNamesPisces
     rechargedYellow -> itemNamesRechargedYellow
     mariomon -> itemNamesMariomon
     eliteRedux -> if (eliteRedux265_3) itemNamesEliteRedux265_3 else itemNamesEliteRedux
@@ -634,6 +638,7 @@ val activeSpeciesTypeData: Map<Int, SpeciesTypes> get() = when {
     rhythm -> speciesTypeDataRhythm
     oopsAllEevees -> speciesTypeDataOopsAllEevees
     superDarkWorship -> speciesTypeDataSuperDarkWorship
+    pisces -> speciesTypeDataPisces
     mariomon -> if (mariomonV13) speciesTypeDataMariomonV13 else speciesTypeDataMariomon
     emeraldLegacy -> speciesTypeDataEmeraldLegacy
     eliteRedux -> if (eliteRedux265_3) speciesTypeDataEliteRedux265_3 else speciesTypeDataEliteRedux
@@ -689,6 +694,7 @@ val activeTypeEffectiveness: Map<Int, Int> get() = when {
     rowe -> typeEffectivenessRowe
     orangeIslands -> typeEffectivenessOrangeIslands
     mariomon -> typeEffectivenessMariomon
+    pisces -> typeEffectivenessPisces
     eliteRedux -> typeEffectivenessEliteRedux
     teamRocket -> if (teamRocketV3) typeEffectivenessTeamRocketV3 else typeEffectivenessTeamRocket
     wishes -> typeEffectivenessWishes
@@ -729,6 +735,7 @@ val activeTypeNames: Map<Int, String> get() = when {
     rowe -> typeNamesRowe
     orangeIslands -> typeNamesOrangeIslands
     mariomon -> typeNamesMariomon
+    pisces -> typeNamesPisces
     eliteRedux -> typeNamesEliteRedux
     teamRocket -> if (teamRocketV3) typeNamesTeamRocketV3 else typeNamesTeamRocket
     wishes -> typeNamesWishes
@@ -774,6 +781,7 @@ val activeMapSecData: Map<Int, MapSecInfo> get() = localText?.mapSecData ?: when
     rhythm -> mapSecDataRhythm
     oopsAllEevees -> mapSecDataOopsAllEevees
     superDarkWorship -> mapSecDataSuperDarkWorship
+    pisces -> mapSecDataPisces
     rechargedYellow -> mapSecDataRechargedYellow
     mariomon -> if (mariomonV13) mapSecDataMariomonV13 else mapSecDataMariomon
     // Emerald's Hoenn sections and rects (and its own few past them), on Emerald's map.
@@ -921,6 +929,7 @@ val activeRegionMapImages: Array<String> get() = when {
     ceruleum -> emptyArray()
     recordKeepers -> emptyArray()
     gen3Evolved -> emptyArray()
+    pisces -> emptyArray()
     // Heart and Soul Legends keeps HnS's Johto + Kanto map, rebuilt from its ROM (RomArt's HNS_REGION_*).
     hnsLegends -> regionMapImagesHnsLegends
     // Dreamstone Mysteries' Cormoria map, rebuilt from its ROM (RomArt's DSM_REGION_*).
@@ -1014,6 +1023,7 @@ fun GameKind.displayName(): String = when (this) {
     GameKind.RHYTHM -> "Pokémon Rhythm"
     GameKind.OOPS_ALL_EEVEES -> "Pokémon Oops All Eevees!"
     GameKind.SUPER_DARK_WORSHIP -> "Pokémon Super Dark Worship"
+    GameKind.PISCES -> "Pokémon Pisces"
     GameKind.ELITE_REDUX -> "Pokémon Elite Redux"
     GameKind.TEAM_ROCKET -> "Pokémon Team Rocket Edition: Dragonsden Version"
     GameKind.CRESTFALL -> "Pokémon Crestfall"

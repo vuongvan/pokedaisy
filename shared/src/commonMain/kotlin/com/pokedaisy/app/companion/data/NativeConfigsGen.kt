@@ -4856,6 +4856,62 @@ val NATIVE_PETALBURG_DYNASTY = NativeConfig(
     itemDescs = ItemDescTable(0x086F919CL, 0x30, -8, count = 1018),
 )
 
+// ---- gamedata/gen3/hacks/pisces.toml ----
+
+// Pokémon Pisces v1.5.4 (Pebbler Platoon; BPEE rev 0, 32 MB, sha1 31ba55be…; the author's BPS over Emerald): an older
+// pokeemerald-expansion built with agbcc, no source, Super Mariomon's shape. Every RAM address paired with Super Mariomon
+// v1.5.1's (and retail Emerald's) by the masked code around each literal-pool word (hundreds of matching sites for the
+// party, save blocks, gMain, the battle block), then read in its own captures: no save existed, so `pisces` is a new game
+// played headless (givemon / additem through its ScriptContext_SetupScript, 0x080E6379: retail Emerald's code moved;
+// saved through its START menu on the S.S. Tidal).
+// - gSaveBlock1Ptr / 2Ptr 0x030048AC / B0 (the blocks 8 bytes past their static places); money SB1 +0x490 XOR the key at
+//   SB2 +0xAC, as in Emerald; its flags at SB1 +0x1CFC, vars +0x1E28 (its GF ROM header).
+// - The party: vanilla's encrypted 100-byte struct Pokemon at 0x02025174, the count 3 bytes before.
+// - The bag: seven gBagPockets {ptr, capacity} by each item's pocket byte (Items 150, Poké Balls 100, TMs 100, Medicine
+//   150, Held Items 200, Berries 100, Key Items 100), quantities XOR the key.
+// - Battle (a scripted wild PIDGEY, `pisces_battle`): expansion's 0x60-byte BattlePokemon at 0x02024AF0; the action, move,
+//   bag and party handlers read live from gBattlerControllerFuncs[0] in each menu, the target one matched Mariomon's code.
+//   gActionSelectionCursor / gMoveSelectionCursor +0x10 / +0x14 past the gBattleStruct pointer: a written move cell + A
+//   spent that move's PP, a written POKéMON cell + A opened the party menu, DOWN, A, SHIFT sent slot 1 in.
+// - ROM: the GF ROM header (0x08000100) gives the icon tables, gSpeciesNames, gBaseStats, gMoveNames, gBattleMoves and
+//   gItems (0x28-byte records, description +0x14); sItemIconTable 0x089D6B60 by POKé BALL's icon (item 1, retail's tiles).
+//   Tables: scripts/gen_pisces_tables.py.
+val NATIVE_PISCES = NATIVE_EMERALD.copy(
+    itemDescs = ItemDescTable(0x08906DA4L, 0x28, 0x14, count = 877),
+    playerParty = 0x02025174L,
+    playerPartyCount = 0x02025171L,
+    gMain = 0x03002920L,
+    saveBlock1Ptr = 0x030048ACL,
+    saveBlock2Ptr = 0x030048B0L,
+    objectEvents = 0x020387D0L,
+    mapHeader = 0x02038798L,
+    bagPockets = 0x0203B260L,
+    bagPocketCount = 7,
+    bagPocketOrder = PISCES_BAG_POCKET_ORDER,
+    battleTypeFlags = 0x02024A5CL,
+    battlersCount = 0x02024AD8L,
+    battlerPartyIndexes = 0x02024ADAL,
+    battlerPositions = 0x02024AE2L,
+    battleMons = 0x02024AF0L,
+    battleMonLayout = EXPANSION_BATTLE_MON,
+    battleStructPtr = 0x020250A4L,
+    actionCursor = 0x020250B4L,
+    moveCursor = 0x020250B8L,
+    monToSwitchIntoOff = 0x5C,
+    enemyParty = 0x020253CCL,
+    battlerControllerFuncs = 0x03004870L,
+    handleInputChooseAction = 0x080A4B51L,
+    handleInputChooseMove = 0x080A5641L,
+    completeWhenChoseItem = 0x080A7355L,
+    waitForMonSelection = 0x080A7299L,
+    handleInputChooseTarget = 0x080A4ECDL,
+    partyMenu = 0x0203E368L,
+    monIconTable = 0x088F169CL,
+    monIconPaletteIndices = 0x088F4F74L,
+    monIconPaletteTable = 0x088F590CL,
+    itemIconTable = 0x089D6B60L,
+)
+
 // ---- gamedata/gen3/hacks/quetzal.toml ----
 
 // Pokémon Quetzal English Alpha 9 v0 - BPEE, 32 MB ("PKM QUETZAL"), TenmaRH's own
@@ -6669,6 +6725,7 @@ internal fun kitBaseConfig(key: String): NativeConfig? = when (key) {
     "oops_all_eevees" -> NATIVE_OOPS_ALL_EEVEES
     "orange_islands" -> NATIVE_ORANGE_ISLANDS
     "petalburg_dynasty" -> NATIVE_PETALBURG_DYNASTY
+    "pisces" -> NATIVE_PISCES
     "quetzal" -> NATIVE_QUETZAL
     "quetzal_es" -> NATIVE_QUETZAL_ES
     "quetzal_v1" -> NATIVE_QUETZAL_V1
@@ -6811,6 +6868,7 @@ internal val KIT_BASE_KEYS: List<String> = listOf(
     "oops_all_eevees",
     "orange_islands",
     "petalburg_dynasty",
+    "pisces",
     "quetzal",
     "quetzal_es",
     "quetzal_v1",

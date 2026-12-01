@@ -374,6 +374,18 @@ HACKS = [
              CAMERA_OFFSET=0x030012DC, OBJECT_EVENTS=0x020015D4, SPRITES=0x02035880, COORD_OFFSET=0x020353FA,
              COORD_OFFSET_Y=0x020353FC, SPRITE_ORDER=0x020353B8, GMAIN=0x03006728, CONTROLS_LOCKED=0x03001710,
              PAN_OFF=12)),
+    # Team Rocket Edition: Dragonsden Version 1.5: an older pokeemerald-expansion built with agbcc (Emerald's RAM where it
+    # kept it; expansion's object events), find_wide_addrs.py on the Discord save. gMapGroups is its one code reference's
+    # (0x080BA0A8): its group lists sit at addresses 2 past a word, which the shape search skips. The controls lock is
+    # sScriptContext2Enabled, ScriptContext2_Enable's literal (the lock pair's registers differ from expansion's). Its
+    # metatiles are triple-layer over FireRed's 640-metatile primaries. Far-off people not drawn (no sprite palette tag
+    # list found).
+    dict(name="Team Rocket Edition: Dragonsden Version 1.5", sha1="40780347d0b4df6bf491eaf12603e5422caee677", family="EX",
+         save="team_rocket", boot_file="team_rocket.txt", script=0x080CEDC5, script_ram=0x0203F800, a=dict(
+             VMAP=0x03005280, MAP_HEADER=0x020382D8, MAP_GROUPS=0x08A335D8, SAVE_BLOCK1_PTR=0x0300524C,
+             CAMERA_OFFSET=0x03000E20, OBJECT_EVENTS=0x02038314, SPRITES=0x02020630, COORD_OFFSET=0x02021BBC,
+             COORD_OFFSET_Y=0x02021BBE, SPRITE_ORDER=0x020217F4, GMAIN=0x030032E0, CONTROLS_LOCKED=0x03000F2C,
+             METATILE_SIZE=24, PRIMARY_OVERRIDE=640)),
     dict(name="Too Many Types 2 v1.5.2", sha1="3fa8e61ec1727cc51540c54677623f736a446e1b", family="EX", save="tmt2",
          boot=["press B", "wait 30"] * 3, script=0x081DC368, a=dict(
              VMAP=0x030046A8, MAP_HEADER=0x02001BBC, MAP_GROUPS=0x09047730, SAVE_BLOCK1_PTR=0x030057D8,

@@ -1267,6 +1267,10 @@ fun battleSwitchAddrsFor(
         telemetry.knownPartyMenu()?.let { (menu, party) -> BattleInputController.SwitchAddrs(partyMenu = menu, party = party) }
     // Super Mariomon: two RAM layouts across its releases (NATIVE_MARIOMON_*); a 2-column grid
     // (DOWN walks 0 -> 2 -> 4 -> 5 -> CANCEL, headless).
+    // Pokemon Platinum Emerald: Emerald's list at its own gPartyMenu (NATIVE_PLATINUM_EMERALD). Headless: a written POKéMON
+    // cell + A opened it, DOWN walked slotId 0 -> 1 -> 2, A, SHIFT sent slot 1 in.
+    game == com.pokedaisy.app.companion.data.GameKind.PLATINUM_EMERALD ->
+        BattleInputController.SwitchAddrs(partyMenu = 0x02035998L, party = 0x02039418L)
     // Pokemon Pisces: Emerald's list at its own gPartyMenu (NATIVE_PISCES). Headless: a written POKéMON cell + A opened it,
     // DOWN walked slotId 0 -> 1, A, SHIFT sent slot 1 in (gBattlerPartyIndexes[0] = 1).
     game == com.pokedaisy.app.companion.data.GameKind.PISCES ->

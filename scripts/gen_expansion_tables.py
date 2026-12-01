@@ -480,6 +480,32 @@ GAMES = {
                     items={1: "Poké Ball", 28: "Potion", 114: "Repel", 520: "Oran Berry", 582: "TM01"},
                     moves={1: (1, 40), 33: (1, 40), 52: (11, 40), 57: (12, 90), 89: (5, 100)}),
     ),
+    # Pokemon Platinum Emerald v0.52.1 (BPEE, 32 MB; built by its own patcher from Emerald, FireRed, Platinum and SoulSilver):
+    # pokeemerald-expansion 1.17.1 (its RHHEXP block: 1573 species, 848 moves, 968 items), gcc, no source. Its GF ROM header gives
+    # gSpeciesInfo 0x08963A94, gItemsInfo 0x0890EA58 and gMovesInfo 0x08942264; its names are in capitals:
+    #  - species: 0xDC-byte entries, the name at +0x2C (BULBASAUR at 0x08963B9C), types / gender / growth where Gen 3 Evolved's are
+    #    from the name (Bulbasaur GRASS / POISON 31, MEDIUM_SLOW).
+    #  - items: 0x30-byte entries, the name pointer +0x14 (POKé BALL's only pointer is item 1's), the description -8.
+    #  - moves: 0x40-byte entries, the name pointer first (POUND's only pointer is move 1's); +0xA type / power bits as before
+    #    (its powers are the older generations': TACKLE 35, SURF 95).
+    #  - chart: the unique [21][21] u32 run whose Normal row is 1x except Rock / Steel 0.5x, Ghost 0x (0x085021A0).
+    #  - mapsecs: {name ptr, x, y, w, h} from 0x08BA8790, 0xD1 of them (Hoenn's ids, then Kanto's from 0x58: the save's PALLET TOWN).
+    "platinum_emerald": dict(
+        suffix="PlatinumEmerald",
+        label="Pokemon Platinum Emerald v0.52.1",
+        sha1="d3361269f980993e7765e1e52b6f7be7009b3e9c",
+        species_name1=0x08963A94 + 0xDC + 0x2C, species_stride=0xDC, species_max=1573,
+        species_types_off=-0x26, species_gender_off=-0x1A, species_growth_off=-0x17,
+        items_base=0x0890EA58 + 0x14, items_stride=0x30, items_desc_off=-8, items_max=968,
+        moves_base=0x08942264, moves_stride=0x40, move_bits_off=0x0A, moves_max=848,
+        chart=0x085021A0, chart_n=21,
+        mapsec_base=0x08BA8790, mapsec_name_off=0, mapsec_count=0xD1,
+        checks=dict(species={1: "BULBASAUR", 4: "CHARMANDER", 25: "PIKACHU", 35: "CLEFAIRY", 387: "TURTWIG"},
+                    types={1: (13, 4), 4: (11, 11), 25: (14, 14)},
+                    gender={1: 31, 25: 127}, growth={1: 3, 25: 0},
+                    items={1: "POKé BALL", 28: "POTION"},
+                    moves={1: (1, 40), 33: (1, 35), 52: (11, 40), 57: (12, 95), 89: (5, 100)}),
+    ),
     # v1.0.17: the same game an earlier build, its ROM tables 0x490-0x4E8 lower (the GF header's own pointers: gSpeciesInfo
     # 0x087CA450, gItemsInfo 0x08778A34, gMovesInfo 0x087A7368; the chart and gRegionMapEntries by their contents). Every
     # table comes out equal to v1.0.22's, so it runs on those (`same_as`: checked, not written).

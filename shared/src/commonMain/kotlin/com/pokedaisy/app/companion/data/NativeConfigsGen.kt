@@ -4932,6 +4932,64 @@ val NATIVE_PISCES = NATIVE_EMERALD.copy(
     itemIconTable = 0x089D6B60L,
 )
 
+// ---- gamedata/gen3/hacks/platinum_emerald.toml ----
+
+// Pokémon Platinum Emerald v0.52.1 (BPEE, 32 MB, sha1 d3361269…; built by its own patcher from Emerald, FireRed 1.0, Platinum
+// and SoulSilver): pokeemerald-expansion 1.17.1, gcc, no source. No save existed: `platinum_emerald` is a new game played
+// headless (Kanto picked as the start; the party given through expansion's `callnative ScrCmd_createmon`, 0x0A1DF871 - the
+// function its own scripts call 83 times - run by its script runner 0x081DD4D1; saved from its START menu). Every address read
+// in its captures:
+// - gSaveBlock2Ptr / 1Ptr 0x0300529C / A0 (the save-location table at 0x03006C60 names the blocks; they move on each load),
+//   money SB1 +0x490 XOR the key at SB2 +0xAC; gMain 0x03006798 (569 code references).
+// - gPlayerParty 0x02039418, gPlayerPartyCount 0x02039D78 (0 -> 3 when the party was given; 57 references), gEnemyParty right
+//   after the party. gObjectEvents 0x02001F1C (the player at the save's pos + 7), gMapHeader 0x0200244C (PALLET TOWN, 0x58).
+// - gBagPockets 0x02007B48: Emerald's five pockets {ptr, capacity:10, id:6}, quantities XOR the key.
+// - Battle (a scripted wild PIDGEY, `platinum_emerald_battle`): gBattleTypeFlags 0x020006EC (4), gBattlersCount 0x020006D6,
+//   gBattlerPositions 0x020006CA, gBattleMons 0x02000488 (Gen 3 Evolved's 0x8C-byte BattlePokemon); gBattlerControllerFuncs
+//   0x030024A4 read in each menu (action, moves, party, bag); gMoveSelectionCursor 0x02000136 and gActionSelectionCursor
+//   0x0200013A (each found by moving it and diffing dumps): a written move cell + A used GROWL (PP 40 -> 39).
+//   gPartyMenu 0x02035998: the POKéMON switch, Emerald's list.
+// - ROM: gSpeciesInfo 0x08963A94 (0xDC-byte records: the icon at +0x68, its palette index at +0x8A), gItemsInfo 0x0890EA58
+//   (0x30 bytes), gMonIconPaletteTable from its GF ROM header. Tables: gen_expansion_tables.py platinum_emerald.
+val NATIVE_PLATINUM_EMERALD = NATIVE_EMERALD.copy(
+    itemDescs = ItemDescTable(0x0890EA6CL, 0x30, -8),
+    playerParty = 0x02039418L,
+    playerPartyCount = 0x02039D78L,
+    enemyParty = 0x02039670L,
+    gMain = 0x03006798L,
+    saveBlock1Ptr = 0x030052A0L,
+    saveBlock2Ptr = 0x0300529CL,
+    objectEvents = 0x02001F1CL,
+    mapHeader = 0x0200244CL,
+    bagPockets = 0x02007B48L,
+    speciesMask = 0x07FF,
+    moveMask = 0x07FF,
+    ppMask = 0x7F,
+    battleTypeFlags = 0x020006ECL,
+    battlersCount = 0x020006D6L,
+    battlerPositions = 0x020006CAL,
+    battleMons = 0x02000488L,
+    battleMonLayout = GEN3_EVOLVED_BATTLE_MON,
+    actionCursor = 0x0200013AL,
+    moveCursor = 0x02000136L,
+    battlerControllerFuncs = 0x030024A4L,
+    handleInputChooseAction = 0x08052405L,
+    handleInputChooseMove = 0x080519FDL,
+    completeWhenChoseItem = 0x08050BEDL,
+    waitForMonSelection = 0x08050C29L,
+    // gPartyMenu: its slotId (+9) walked 0 -> 1 -> 2 with DOWN in the battle's party menu (a list); A, SHIFT sent slot 1 in.
+    partyMenu = 0x02035998L,
+    monIconTable = 0x08963AFCL, // gSpeciesInfo[0].iconSprite
+    monIconStride = 0xDC,
+    monIconPaletteIndices = 0x08963B1EL, // gSpeciesInfo[0].iconPalIndex
+    monPalIdxStride = 0xDC,
+    monPalIdxMask = 0x07,
+    monIconPaletteTable = 0x08B935FCL,
+    itemIconTable = 0x0890EA7CL, // gItemsInfo[0].iconPic
+    itemIconStride = 0x30,
+    itemPalCompressed = false,
+)
+
 // ---- gamedata/gen3/hacks/quetzal.toml ----
 
 // Pokémon Quetzal English Alpha 9 v0 - BPEE, 32 MB ("PKM QUETZAL"), TenmaRH's own
@@ -6747,6 +6805,7 @@ internal fun kitBaseConfig(key: String): NativeConfig? = when (key) {
     "orange_islands" -> NATIVE_ORANGE_ISLANDS
     "petalburg_dynasty" -> NATIVE_PETALBURG_DYNASTY
     "pisces" -> NATIVE_PISCES
+    "platinum_emerald" -> NATIVE_PLATINUM_EMERALD
     "quetzal" -> NATIVE_QUETZAL
     "quetzal_es" -> NATIVE_QUETZAL_ES
     "quetzal_v1" -> NATIVE_QUETZAL_V1
@@ -6891,6 +6950,7 @@ internal val KIT_BASE_KEYS: List<String> = listOf(
     "orange_islands",
     "petalburg_dynasty",
     "pisces",
+    "platinum_emerald",
     "quetzal",
     "quetzal_es",
     "quetzal_v1",

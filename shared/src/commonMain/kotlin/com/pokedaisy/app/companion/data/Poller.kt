@@ -739,6 +739,7 @@ class TelemetrySampler {
                 MOEMON_QUETZAL_V0_8_4_ALPHA_ES_Hotfix_SHA1 -> { kind = GameKind.QUETZAL; nativeCfg = NATIVE_QUETZAL_MOEMON_V084_ES }
                 MARIOMON_V1_5_2_Anniversary_SHA1 -> { kind = GameKind.MARIOMON; nativeCfg = NATIVE_MARIOMON_V1_5_2 }
                 PISCES_V1_5_4_SHA1 -> { kind = GameKind.PISCES; nativeCfg = NATIVE_PISCES; ramVerified = true }
+                PLATINUM_EMERALD_V0_52_1_SHA1 -> { kind = GameKind.PLATINUM_EMERALD; nativeCfg = NATIVE_PLATINUM_EMERALD; ramVerified = true }
                 MARIOMON_V1_5_1_Anniversary_SHA1 -> { kind = GameKind.MARIOMON; nativeCfg = NATIVE_MARIOMON_V1_5_1 }
                 MARIOMON_V1_3_SHA1 -> { kind = GameKind.MARIOMON; nativeCfg = NATIVE_MARIOMON_V1_3 }
                 MARIOMON_V1_2_2_SHA1 -> { kind = GameKind.MARIOMON; nativeCfg = NATIVE_MARIOMON_V1_2_2 }
@@ -1504,6 +1505,9 @@ class TelemetrySampler {
         // Pokémon Pisces v1.5.4 (Pebbler Platoon; BPEE, 32 MB, an older pokeemerald-expansion on agbcc, Mariomon's shape):
         // NATIVE_PISCES. Its GPIO bytes are zero, so the masked hash is the file's.
         const val PISCES_V1_5_4_SHA1 = "31ba55bedc00addf7104debf0e47ca29a6483fd7"
+        // Pokémon Platinum Emerald v0.52.1 (BPEE, 32 MB, pokeemerald-expansion 1.17.1, built by its own patcher from four carts):
+        // NATIVE_PLATINUM_EMERALD. A plain shasum (its GPIO bytes are zero).
+        const val PLATINUM_EMERALD_V0_52_1_SHA1 = "d3361269f980993e7765e1e52b6f7be7009b3e9c"
 
         // Pokémon Yellow (USA, Europe) - the Game Boy cart (pret/pokeyellow builds it byte for byte).
         const val YELLOW_SHA1 = "cc7d03262ebfaf2f06772c1a480c7d9d5f4a38e1"
@@ -1721,7 +1725,7 @@ class TelemetrySampler {
             ModernEmerald.V3_6_SHA1,
             EpsilonEmerald.V1_0_0_SHA1, EpsilonEmerald.V1_0_3_SHA1, EpsilonEmerald.V1_0_4_SHA1,
             MARIOMON_V1_2_1_SHA1, MARIOMON_V1_2_2_SHA1, MARIOMON_V1_3_SHA1, MARIOMON_V1_5_1_Anniversary_SHA1,
-            MARIOMON_V1_5_2_Anniversary_SHA1, PISCES_V1_5_4_SHA1,
+            MARIOMON_V1_5_2_Anniversary_SHA1, PISCES_V1_5_4_SHA1, PLATINUM_EMERALD_V0_52_1_SHA1,
             GS_CHRONICLES_V2_7_6_SHA1,
         )
     }

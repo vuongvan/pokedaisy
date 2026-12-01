@@ -97,6 +97,7 @@ They play from a decrypted `.3ds` or `.cci` dump of your own cart. The companion
 | Pokémon Azoth | Beta 33 (English) |
 | Pokémon FireRed & LeafGreen+ | 1.5.1 |
 | Pokémon Pisces | 1.5.4 |
+| Pokémon Platinum Emerald | 0.52.1 |
 | Pokémon Ceruleum | 1.1.1 (both of its builds) |
 | Pokémon RecordKeepers | 1.2.1 |
 | Pokémon Generation 3 Evolved | 1.0.17, 1.0.22 and 1.0.26 |

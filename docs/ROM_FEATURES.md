@@ -112,6 +112,7 @@ change to any of the places listed under "Where it's decided" updates its rows h
 | Rhythm | 1.4.0, 1.6.0 | — | ✅ | ✅ ⁴⁴ | — | — | — | — | — | — | — | — | — | — | — | — | — | — ³⁶ | — |
 | Oops All Eevees! | 1.3.2 | — | ✅ | ✅ ⁴⁵ | — | — | — | — | — | — | — | — | — | — | — | — | — | — ³⁶ | — |
 | FireRed & LeafGreen+ | 1.5.1 ⁷⁸ | — | ✅ | ✅ ⁷⁸ | ✅ ⁷⁸ | — | — | — | — | — | — | — | — ⁷⁸ | — | — | — | — | ✅ | — |
+| Platinum Emerald | 0.52.1 ⁸² | — | ✅ | ✅ ⁸² | ✅ ⁸² | — | — | — | — | — | — | — | — | — | — | — | — | — | — |
 | Pisces | 1.5.4 ⁷⁹ | — | ✅ | ✅ ⁷⁹ | ✅ ⁷⁹ | — | — | — | — | — | — | — | — | — | — | — | — | ✅ | — |
 | Azoth | Beta 33 (English) ⁸¹ | — | ✅ | ✅ ⁸¹ | — | — | — | — | — | — | — | — | — | — | — | — | — | ✅ | — |
 | Super Dark Worship | 2.0.3 (English) ⁷⁷ | — | ✅ | ✅ ⁷⁷ | — | — | — | — | — | — | — | — | — | — | — | — | — | ✅ | — |
@@ -1528,3 +1529,11 @@ Hacks that are not in the table have no DEX, CARD or GUIDE yet. The MAP tab draw
     pools (`gen_cfru_tables.py azoth`; gItems is CFRU's copy, found by its records), Fairy as CFRU's 23. One-press picks: a
     written move cell + A used THUNDER WAVE (its PP 20 -> 19) in `azoth_battle`. Its Johto and Kanto map and the AREA map from the
     ROM. The POKéMON switch, field items, FLY, EXPAND and the field reads weren't tried.
+82. Platinum Emerald (0.52.1, built by its own patcher from Emerald, FireRed 1.0, Platinum and SoulSilver; pokeemerald-expansion
+    1.17.1; 2026-12-02): no save existed, so its fixtures are a new game played headless (Kanto picked as the start; the party
+    through expansion's `callnative ScrCmd_createmon`; saved in game). Every RAM address read in its captures (the save blocks
+    through its save-location table, the battle handlers read live in each menu, both battle cursors found by moving them).
+    One-press picks: a written move cell + A used GROWL (its PP 40 -> 39) in `platinum_emerald_battle`; the POKéMON switch: its
+    gPartyMenu's slot walked 0 -> 1 -> 2 with DOWN (a list), A, SHIFT sent party slot 1 in. Not mapped: gBattlerPartyIndexes and
+    gBattleStruct (no NEXT pill on the FOE TEAM), the MAP picture, the AREA map (its tilesets are laid out
+    its own way), field items, FLY, EXPAND and the field reads weren't done.

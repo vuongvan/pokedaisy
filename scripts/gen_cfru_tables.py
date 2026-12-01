@@ -159,6 +159,26 @@ GAMES = {
     # Eevee form. FireRed 1.0's literal pools: gSpeciesNames 0x096184C0 (to 1267), gBaseStats 0x099778E0, gMoveNames 0x094B3FD4
     # (13 bytes, to RAPID FLOW 895), gBattleMoves 0x094C1790, gItems 0x093C0000 (to 749; slots, since GAY SCARF's .itemId is 256,
     # TRANS SCARF's slot), sMapNames retail's (Kanto's names kept).
+    # Pokemon Super Dark Worship v2.0.3 English (GRILOX's hack, Raizen's translation; the BPS over FireRed 1.0): CFRU with DPE in
+    # place on FireRed 1.0. FireRed 1.0's literal pools: gSpeciesNames 0x0951FC98 (40 / 40, to URSALUNA 1439), gBaseStats
+    # 0x09902BA8 (56 / 56), gMoveNames 0x09201B88 (32 / 32; 13 bytes, to MALIGN CHAIN 982), gBattleMoves 0x0925D8DE (137 / 137),
+    # gItems 0x0928FA94 (15 / 15, to 767; slots, as 375's .itemId is 0), sMapNames retail's, renamed in place (CASPER TOWN ...).
+    "super_dark_worship": dict(
+        suffix="SuperDarkWorship",
+        label="Pokemon Super Dark Worship v2.0.3 English",
+        sha1="dcbeb6ca23a566b8ebff7979acfbe49fc2182355",
+        species_names=0x0951FC98, species_max=1440,
+        base_stats=0x09902BA8,
+        move_names=0x09201B88, move_name_len=13, battle_moves=0x0925D8DE, moves_max=982,
+        items=0x0928FA94, items_max=768, item_key="slot",
+        gender=True,
+        map_names=0x083F1CAC,
+        checks=dict(species={1: "Bulbasaur", 25: "Pikachu", 35: "Clefairy", 440: "Turtwig", 1439: "Ursaluna"},
+                    types={1: (12, 3), 35: (23, 23)},
+                    moves={1: ("Pound", 0, 40), 33: ("Tackle", 0, 40)},
+                    items={1: "Master Ball", 13: "Potion", 4: "Poké Ball"},
+                    mapsecs={0x58: "Casper Town", 0x59: "Marlin Town"}),
+    ),
     "oops_all_eevees": dict(
         suffix="OopsAllEevees",
         label="Pokemon Oops All Eevees! v1.3.2",

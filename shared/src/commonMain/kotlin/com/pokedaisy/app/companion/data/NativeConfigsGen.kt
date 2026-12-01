@@ -5864,6 +5864,27 @@ val NATIVE_SOULGOLD_V1_2_1 = NATIVE_SOULGOLD_V1_2.copy(
     pokedex = POKEDEX_SOULGOLD_V1_2_1,
 )
 
+// ---- gamedata/gen3/hacks/super_dark_worship.toml ----
+
+// Pokémon Super Dark Worship v2.0.3, English (GRILOX's hack, Raizen's translation; 32 MB, the BPS over FireRed 1.0 rev 0, sha1
+// dcbeb6ca…): its own region on CFRU with DPE, in place on FireRed 1.0 (61% of its blocks retail's). FireRed rev 0's RAM, checked
+// on a new game played headless (it deletes retail FireRed's save; `super_dark_worship`: the intro, Normal difficulty, no
+// randomizer or level cap, then the game's own givemon / additem through rev 0's ScriptContext_SetupScript, saved in game).
+// Every RAM pool word of its code is rev 0's. Its tables through FireRed 1.0's literal pools (gen_cfru_tables.py
+// super_dark_worship); the icon tables likewise (scripts/kit_draft.py against retail FireRed rev 0): gMonIconTable 0x0994A954,
+// gMonIconPaletteIndices 0x0994A3B2, sItemIconTable 0x09297E94. Its region map, drawn from the ROM (RomRegionMap).
+val NATIVE_SUPER_DARK_WORSHIP = NATIVE_FIRERED_REV0.copy(
+    itemDescs = vanillaItems(0x0928FA94L),
+    monIconTable = 0x0994A954L,
+    monIconPaletteIndices = 0x0994A3B2L,
+    itemIconTable = 0x09297E94L,
+    // FOE TEAM and the battle menus' cursors: FireRed's (gEnemyParty and the cursors paired with rev 0's code by the hundreds;
+    // headless in `super_dark_worship_battle`: a written move cell + A used QUICK ATTACK, its PP 30 -> 29).
+    enemyParty = 0x0202402CL,
+    actionCursor = 0x02023FF8L,
+    moveCursor = 0x02023FFCL,
+)
+
 // ---- gamedata/gen3/hacks/sword_shield.toml ----
 
 // Pokémon Sword and Shield Ultimate Plus v1.2.1.2 (32 MB, sha1 afe4c8e0…): Galar on CFRU, so
@@ -6614,6 +6635,7 @@ internal fun kitBaseConfig(key: String): NativeConfig? = when (key) {
     "soulgold_v1_2_de_alpha1" -> NATIVE_SOULGOLD_V1_2_DE_ALPHA1
     "soulgold_v1_2c" -> NATIVE_SOULGOLD_V1_2C
     "soulgold_v1_2_1" -> NATIVE_SOULGOLD_V1_2_1
+    "super_dark_worship" -> NATIVE_SUPER_DARK_WORSHIP
     "sword_shield" -> NATIVE_SWORD_SHIELD
     "team_rocket" -> NATIVE_TEAM_ROCKET
     "team_rocket_v3" -> NATIVE_TEAM_ROCKET_V3
@@ -6754,6 +6776,7 @@ internal val KIT_BASE_KEYS: List<String> = listOf(
     "soulgold_v1_2_de_alpha1",
     "soulgold_v1_2c",
     "soulgold_v1_2_1",
+    "super_dark_worship",
     "sword_shield",
     "team_rocket",
     "team_rocket_v3",

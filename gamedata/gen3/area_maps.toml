@@ -1537,6 +1537,50 @@ itemBallScript = 0x0830E210
 hiddenFlagBase = 500
 hiddenIdWide = true
 
+[rom.b173a23e]
+name = "Pokemon Super Dark Worship (v2.0.3) (English).gba"
+mapGroups = 0x083526A8
+mapGroupSizes = [5, 123, 60, 66, 5, 10, 19, 21, 16, 15, 23, 24, 12, 2, 17, 4, 5, 4, 8, 9, 10, 5, 2, 11, 10, 3, 14, 18, 8, 20, 20, 7, 5, 5, 8, 8, 5, 5, 1, 1, 1, 2, 4]
+primaryTiles = 640
+primaryMetatiles = 640
+primaryPalettes = 7
+floorNumOff = 26
+metatileSize = 16
+metatileMask = 0x3FF
+
+[rom.3c691b99]
+name = "Pokemon Hyper Emerald Lost Artifacts (v5.7) (Bugfix 2).gba"
+mapGroups = 0x08A54698
+mapGroupSizes = [57, 5, 5, 6, 7, 8, 9, 7, 7, 14, 8, 17, 10, 23, 13, 15, 15, 2, 2, 2, 3, 1, 1, 1, 108, 61, 89, 2, 1, 13, 1, 1, 3, 1, 96, 89, 97, 122]
+primaryTiles = 512
+primaryMetatiles = 512
+primaryPalettes = 6
+floorNumOff = -1
+metatileSize = 16
+metatileMask = 0x3FF
+
+[rom.745964b0]
+name = "Pokemon Hyper Emerald Lost Artifacts (v5.7) (EN+QoL v2.0).gba"
+mapGroups = 0x08A54698
+mapGroupSizes = [57, 5, 5, 6, 7, 8, 9, 7, 7, 14, 8, 17, 10, 23, 13, 15, 15, 2, 2, 2, 3, 1, 1, 1, 108, 61, 89, 2, 1, 13, 1, 1, 3, 1, 96, 112, 97, 122]
+primaryTiles = 512
+primaryMetatiles = 512
+primaryPalettes = 6
+floorNumOff = -1
+metatileSize = 16
+metatileMask = 0x3FF
+
+[rom.e86b3224]
+name = "Pokemon Hyper Emerald Lost Artifacts (v5.7) (EN+QoL).gba"
+mapGroups = 0x08A54698
+mapGroupSizes = [57, 5, 5, 6, 7, 8, 9, 7, 7, 14, 8, 17, 10, 23, 13, 15, 15, 2, 2, 2, 3, 1, 1, 1, 108, 61, 89, 2, 1, 13, 1, 1, 3, 1, 96, 89, 97, 122]
+primaryTiles = 512
+primaryMetatiles = 512
+primaryPalettes = 6
+floorNumOff = -1
+metatileSize = 16
+metatileMask = 0x3FF
+
 # Not yet (scripts/gen_area_maps.py --scan says why):
 #   Pokemon Epsilon Emerald (v1.0.0).gba: its tilesets are compressed some other way (not LZ77 or smol)
 #   Pokemon Epsilon Emerald (v1.0.3).gba: its tilesets are compressed some other way (not LZ77 or smol)

@@ -109,6 +109,7 @@ change to any of the places listed under "Where it's decided" updates its rows h
 | GS Chronicles | 2.7.6 | ✅ | ✅ | ✅ | ✅ | ✅ | ◐ ⁹ ³⁴ | — | ◐ ⁹ | ◐ ⁹ | ◐ ⁹ | ◐ ⁹ | — | — | ✅ ¹⁹ | ✅ | ✅ ³³ | — ³⁶ | — |
 | Rhythm | 1.4.0, 1.6.0 | — | ✅ | ✅ ⁴⁴ | — | — | — | — | — | — | — | — | — | — | — | — | — | — ³⁶ | — |
 | Oops All Eevees! | 1.3.2 | — | ✅ | ✅ ⁴⁵ | — | — | — | — | — | — | — | — | — | — | — | — | — | — ³⁶ | — |
+| Super Dark Worship | 2.0.3 (English) ⁷⁷ | — | ✅ | ✅ ⁷⁷ | — | — | — | — | — | — | — | — | — | — | — | — | — | ✅ | — |
 | Ceruleum | 1.1.1 (2 builds) | — | ✅ ⁴⁶ | ✅ ⁴⁶ | ✅ ⁴⁶ | — | — | — | — | — | — ⁴⁶ | — | — | — | — | — | — | — ³⁶ | — |
 | RecordKeepers | 1.2.1 | — | — ⁴⁷ | — ⁴⁷ | — ⁴⁷ | — | — | — | — | — | — | — | — | — | — | — | — | — ³⁶ | — |
 | Generation 3 Evolved | 1.0.17, 1.0.22, 1.0.26 | — | ✅ ⁶⁶ | ✅ ⁶⁶ | ✅ ⁶⁶ | — | — | — | — | — | — ⁶⁶ | — | — | — | — | — | — | — | — |
@@ -1481,3 +1482,10 @@ Hacks that are not in the table have no DEX, CARD or GUIDE yet. The MAP tab draw
     Platinum's on the same save and flight. Battle buttons weren't tried (their battle overlay changed); bike / surf and
     WILD ENCOUNTERS are retail's code, untried. The Fairy Type build of Following Platinum (v1.1.2) changes species' types
     and isn't read apart from Platinum yet.
+77. Super Dark Worship (2.0.3, GRILOX's hack in Raizen's English translation, a CFRU hack with DPE; 2026-12-02): FireRed rev 0's RAM
+    (every RAM pool word of its code is rev 0's) on a new game played headless (it deletes retail FireRed's save; Normal
+    difficulty, no randomizer or level cap; the party and items through rev 0's ScriptContext_SetupScript, saved in game). Its
+    tables through FireRed 1.0's literal pools (`gen_cfru_tables.py super_dark_worship`), Fairy as CFRU's 23. One-press picks:
+    a written move cell + A used QUICK ATTACK (its PP 30 -> 29) in `super_dark_worship_battle`. Its region map and the AREA map
+    from the ROM. The POKéMON switch, field items, FLY, EXPAND and the field reads weren't tried. On boot it calls its newest
+    save copy corrupted and loads the previous one (the same game), on a save made headless.

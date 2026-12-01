@@ -65,6 +65,7 @@ class BattleCursorTest {
             // PP (headless, 2026-11-15).
             "epsilon_emerald_battle" to NATIVE_EPSILON_EMERALD,
             "epsilon_emerald_v1_0_3_battle" to NATIVE_EPSILON_EMERALD_V1_0_3,
+            "epsilon_emerald_v1_0_4_battle" to NATIVE_EPSILON_EMERALD_V1_0_4,
         ).forEach { (fixture, cfg) ->
             val ram = FixtureMemoryReader.load(fixture)
             assertEquals(fixture, 0, ram.readCoreMemory(cfg.actionCursor, 1)[0].toInt())

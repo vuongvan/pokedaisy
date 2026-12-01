@@ -107,14 +107,14 @@ They play from a decrypted `.3ds` or `.cci` dump of your own cart. The companion
 | Moemon Quetzal | English and Spanish Alpha 0.8.4 Hotfix |
 | Super Mariomon | 1.2.1 to 1.3, 1.5.1 and 1.5.2 |
 | Pokémon Modern Emerald | 3.6 (types follow the settings you picked when you started your game) |
-| Pokémon Epsilon Emerald | 1.0.0 and 1.0.3 (a save from Emerald keeps working in both) |
+| Pokémon Epsilon Emerald | 1.0.0, 1.0.3 and 1.0.4 (a save from Emerald keeps working in all of them) |
 | Pokémon Elite Redux | 2.65.3b and 2.65.4.1b |
 | Pokémon Team Rocket Edition: Dragonsden Version | 1.5, and the 2026 edition's 3.0.9 and 3.1 in Spanish (its START menu shows the version) |
 | Pokémon Wishes of Tomorrow | 1.2.6 |
 | Pokémon Crestfall | 2.0.0 (party, bag, battle information and place names) |
 | Pokémon Petalburg Dynasty | 1.11.1 (party, bag, battle information and place names) |
 | Pokémon Mercury | DE Beta 28 (party, bag, battle information and place names) |
-| Pokémon Heart and Soul Legends | M9.16 (party, bag and map; battles not yet) |
+| Pokémon Heart and Soul Legends | M9.16, M9.17f (party, bag and map; battles not yet) |
 | Pokémon Heart and Soul Legends | M8.1b (party, bag and place names) |
 | Pokémon Dreamstone Mysteries | its one release (the game shows no version) |
 | Pokémon Monomyth | 1.0, 1.1 and 1.2 |

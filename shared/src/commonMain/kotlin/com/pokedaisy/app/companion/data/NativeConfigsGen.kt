@@ -3533,6 +3533,31 @@ val NATIVE_EPSILON_EMERALD_V1_0_3 = NATIVE_EPSILON_EMERALD.copy(
     fieldItems = FIELD_ITEMS_EPSILON_EMERALD_V1_0_3,
 )
 
+// Pokémon Epsilon Emerald v1.0.4 (sha1 87913392…; the author's BPS over retail Emerald, pokeepsilon.net's patcher): v1.0.3's RAM
+// but gBagPockets and gPartyMenu, each +4 (every RAM pool word paired with v1.0.3's by the code before it: hundreds of votes
+// each), retail Emerald's save loads (`epsilon_emerald_v1_0_4`: the same six, money and ROUTE 114). Its ROM moved again, each
+// v1.0.3 address found by its bytes (pointers and BLs masked), a pointer table by what its pointers point at (565 icons: 2
+// redrawn), gMapGroups through the live gMapHeader's record: code +0x440..+0x914, data +0x1DA8 / +0x1DB8 / +0x1DE0 / +0x5288.
+// Its tables are v1.0.0's but four moves (EpsilonEmeraldV104Gen.kt).
+val NATIVE_EPSILON_EMERALD_V1_0_4 = NATIVE_EPSILON_EMERALD_V1_0_3.copy(
+    bagPockets = 0x0203AD48L,
+    partyMenu = 0x0203DE40L,
+    itemDescs = ItemDescTable(0x08FF3F2CL, 36, 0x14, count = 629),
+    monIconTable = 0x08FE5F58L,
+    monIconPaletteIndices = 0x08FE682CL,
+    monIconPaletteTable = 0x08FE6A74L,
+    monIconPalettes = 0x08BE7AE8L,
+    itemIconTable = 0x090A8B40L,
+    handleInputChooseAction = 0x08875CA9L,
+    handleInputChooseMove = 0x08876739L,
+    completeWhenChoseItem = 0x08878821L,
+    waitForMonSelection = 0x08878765L,
+    handleInputChooseTarget = 0x08875FD5L,
+    pokedex = POKEDEX_EPSILON_EMERALD_V1_0_4,
+    guideTables = GUIDE_TABLES_EPSILON_EMERALD_V1_0_4,
+    fieldItems = FIELD_ITEMS_EPSILON_EMERALD_V1_0_4,
+)
+
 // ---- gamedata/gen3/hacks/gaia.toml ----
 
 // Pokémon Gaia v3.2 - another large (32 MB) BPRE hack, verified 2026-09-20 the
@@ -4044,6 +4069,26 @@ val NATIVE_HNS_LEGENDS_M8_1B = NATIVE_HNS_LEGENDS.copy(
     monIconPaletteTable = 0x0876A0E8L,
     itemIconTable = 0x08794200L,
     itemDescs = ItemDescTable(0x087941F0L, 0x2C, -8, count = 901),
+)
+
+// Legends M9.17f (sha1 60eeefa2…, CRC32 F9BDB7F0): the same 1.15.2 build grown. Heart and Soul's save loads in it as in M9.16
+// (`heart_and_soul_legends_m9_17f`: SHIINOTIC Lv5 21/21, 3000 money, Cherrygrove City). RAM paired with M9.16's by the code
+// before each literal-pool word (votes in brackets): gPlayerParty, gObjectEvents and gMapHeader unmoved [288 / 240 / 152],
+// gPlayerPartyCount 0x020210C0 [27], gBagPockets 0x02020F94 [16], gMain 0x03003698 [587], gSaveBlock1Ptr / 2Ptr 0x03003610 /
+// 0x0300360C [780 / 338], each read in the capture. Its ROM data moved +0xAC0F8 (gSpeciesInfo 0x0894F92C, gItemsInfo
+// 0x08945A10), the GF header's tables +0xABDEC (gMonIconPaletteTable 0x0891B6E0). Items, moves, chart, places and the map grid
+// are M9.16's byte for byte; its species are M9.16's plus 176 it switched on (the generator reads them from this build).
+val NATIVE_HNS_LEGENDS_M9_17F = NATIVE_HNS_LEGENDS.copy(
+    playerPartyCount = 0x020210C0L,
+    gMain = 0x03003698L,
+    saveBlock1Ptr = 0x03003610L,
+    saveBlock2Ptr = 0x0300360CL,
+    bagPockets = 0x02020F94L,
+    monIconTable = 0x0894F998L,
+    monIconPaletteIndices = 0x0894F9BAL,
+    monIconPaletteTable = 0x0891B6E0L,
+    itemIconTable = 0x08945A34L,
+    itemDescs = ItemDescTable(0x08945A24L, 0x2C, -8),
 )
 
 // ---- gamedata/gen3/hacks/imperium.toml ----
@@ -6519,6 +6564,7 @@ internal fun kitBaseConfig(key: String): NativeConfig? = when (key) {
     "emerald_rogue" -> NATIVE_EMERALD_ROGUE
     "epsilon_emerald" -> NATIVE_EPSILON_EMERALD
     "epsilon_emerald_v1_0_3" -> NATIVE_EPSILON_EMERALD_V1_0_3
+    "epsilon_emerald_v1_0_4" -> NATIVE_EPSILON_EMERALD_V1_0_4
     "gaia_v3_2" -> NATIVE_GAIA_V3_2
     "gen3_evolved" -> NATIVE_GEN3_EVOLVED
     "gen3_evolved_v1_0_17" -> NATIVE_GEN3_EVOLVED_V1_0_17
@@ -6530,6 +6576,7 @@ internal fun kitBaseConfig(key: String): NativeConfig? = when (key) {
     "hns_legends" -> NATIVE_HNS_LEGENDS
     "heart_and_soul_de" -> NATIVE_HEART_AND_SOUL_DE
     "hns_legends_m8_1b" -> NATIVE_HNS_LEGENDS_M8_1B
+    "hns_legends_m9_17f" -> NATIVE_HNS_LEGENDS_M9_17F
     "imperium" -> NATIVE_IMPERIUM
     "lazarus" -> NATIVE_LAZARUS
     "mariomon_v1_5_1" -> NATIVE_MARIOMON_V1_5_1
@@ -6657,6 +6704,7 @@ internal val KIT_BASE_KEYS: List<String> = listOf(
     "emerald_rogue",
     "epsilon_emerald",
     "epsilon_emerald_v1_0_3",
+    "epsilon_emerald_v1_0_4",
     "gaia_v3_2",
     "gen3_evolved",
     "gen3_evolved_v1_0_17",
@@ -6668,6 +6716,7 @@ internal val KIT_BASE_KEYS: List<String> = listOf(
     "hns_legends",
     "heart_and_soul_de",
     "hns_legends_m8_1b",
+    "hns_legends_m9_17f",
     "imperium",
     "lazarus",
     "mariomon_v1_5_1",

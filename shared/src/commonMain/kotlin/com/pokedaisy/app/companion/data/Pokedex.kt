@@ -1381,6 +1381,17 @@ val POKEDEX_EPSILON_EMERALD_V1_0_3 = POKEDEX_EPSILON_EMERALD.copy(
 )
 
 /**
+ * Epsilon Emerald v1.0.4: v1.0.3's tables moved again (+0x1DA8 around the base stats, +0x1DB8 the evolutions / learnsets,
+ * +0x5288 the entries and footprints), each found by its bytes or a pointer table by what its pointers point at.
+ */
+val POKEDEX_EPSILON_EMERALD_V1_0_4 = POKEDEX_EPSILON_EMERALD.copy(
+    entries = 0x08FD5798L, frontPics = 0x08BEFB7CL, palettes = 0x08BE7AE8L, speciesInfo = 0x08C1B084L,
+    speciesToNational = 0x08C16E64L, abilityNames = 0x08C0CEC4L, footprints = 0x08FD8C58L, regionalOrder = 0x08C172CCL,
+    evoLayout = EvoLayout(EvoScheme.EPSILON_EMERALD, table = 0x08C2B426L, perMon = 7, record = 6),
+    levelUpLearnsets = 0x08C310D8L,
+)
+
+/**
  * Super Mariomon v1.5.1-Anniversary: vanilla-shaped tables (an old pokeemerald-expansion's), the
  * Mario species from 906 numbered 1..155 (sSpeciesToNationalPokedexNum: PIRANHA P. 906 = No.1,
  * BOB-OMB 912 = No.7). Its TATTLEDEX lists the WORLD dex (sHoennToNationalOrder, the national

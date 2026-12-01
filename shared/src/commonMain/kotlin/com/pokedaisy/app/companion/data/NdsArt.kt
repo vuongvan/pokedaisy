@@ -786,7 +786,7 @@ object NdsArt {
             categories[id] = u8(m, 2)
         }
         val chart = HashMap<Int, Int>()
-        val c = f.read(RenegadePlatinum.TYPE_CHART_OFFSET, 0x400)
+        val c = f.read(RenegadePlatinum.typeChartOffset { off, len -> f.read(off, len) } ?: RenegadePlatinum.TYPE_CHART_OFFSET, 0x400)
         var i = 0
         while (i + 3 <= c.size && u8(c, i) != 0xFF) {
             val atk = u8(c, i)

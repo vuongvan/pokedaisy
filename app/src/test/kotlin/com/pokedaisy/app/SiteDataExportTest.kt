@@ -164,6 +164,10 @@ class SiteDataExportTest {
                     "    {\"code\": ${q(RenegadePlatinum.CODE)}, \"rev\": ${RenegadePlatinum.REV}, \"offset\": ${RenegadePlatinum.SIG_OFFSET}, " +
                     "\"word\": ${RenegadePlatinum.SIG}, \"title\": ${q(GameTitles.BY_SHA1.getValue(RenegadePlatinum.V1_3_0_SHA1))}, " +
                     "\"version\": \"v1.3.0\"},\n" +
+                    // Following Renegade Platinum (RenegadePlatinum's FOLLOWING_*): the header says rev 0, its chart at its own place.
+                    "    {\"code\": ${q(RenegadePlatinum.CODE)}, \"rev\": ${RenegadePlatinum.FOLLOWING_REV}, \"offset\": ${RenegadePlatinum.FOLLOWING_SIG_OFFSET}, " +
+                    "\"word\": ${RenegadePlatinum.FOLLOWING_SIG}, \"title\": ${q(GameTitles.BY_SHA1.getValue(RenegadePlatinum.FOLLOWING_V1_2_0_SHA1))}, " +
+                    "\"version\": \"v1.2.0\"},\n" +
                     // Heartfelt Gold (HeartfeltGold): the US HeartGold's header, its ARM9 size.
                     "    {\"code\": ${q(HeartfeltGold.CODE)}, \"rev\": ${HeartfeltGold.REV}, \"offset\": ${HeartfeltGold.SIG_OFFSET}, " +
                     "\"word\": ${HeartfeltGold.SIG}, \"title\": ${q(GameTitles.BY_SHA1.getValue(HeartfeltGold.V1_0_15_SHA1))}, " +

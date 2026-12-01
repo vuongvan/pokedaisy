@@ -78,6 +78,8 @@ change to any of the places listed under "Where it's decided" updates its rows h
 | Heartfelt Gold (DS) | 1.0.15 (+ Zoomed In) | ✅ ³⁷ | ✅ ³⁷ | — | — | — | ✅ ³⁷ | — | ✅ ³⁷ | — | ✅ ³⁷ | ✅ ³⁷ | — | n/a | — | — | — | — ³⁶ | — |
 | Sacred Gold (DS), Storm Silver (DS) | 1.05 (Sacred Gold's Classic too) | ✅ ⁴³ | ◐ ⁴³ | — | — | — | ◐ ⁴³ | — | ✅ ⁴³ | ◐ ⁴³ | ◐ ⁴³ | ◐ ⁴³ | — | n/a | — | — | — | — ³⁶ | — |
 | Renegade Platinum (DS) | 1.3.0 (+ Classic, shiny rate, Speed Up), 1.2.0 | ✅ ³² | ✅ ³² | — | — | — | ✅ ³² | — | ✅ ³² | ◐ ³² | ◐ ³² | ✅ ³² | — | n/a | — | — | — | — ³⁶ | — |
+| Following Renegade Platinum (DS) | 1.2.0 ⁷⁶ | ✅ ⁷⁶ | — ⁷⁶ | — | — | — | ✅ ⁷⁶ | — | ✅ ⁷⁶ | ◐ ⁷⁶ | ◐ ⁷⁶ | ✅ ⁷⁶ | — | n/a | — | — | — | — ³⁶ | — |
+| Following Platinum (DS) | 1.1.3 ⁷⁶ | ✅ ⁷⁶ | — ⁷⁶ | — | — | — | ✅ ⁷⁶ | — | ✅ ⁷⁶ | ◐ ⁷⁶ | ◐ ⁷⁶ | ✅ ⁷⁶ | — | n/a | — | — | — | — ³⁶ | — |
 | Blaze Black 2 Redux (DS) | 1.4.1, + Classic / EVless / Classic EVless | ✅ ³⁵ | ✅ ³⁵ | — | ✅ ⁷⁵ | — | ✅ ³⁵ | — | ✅ ³⁵ | ◐ ¹⁴ | ✅ ³⁵ | ✅ ³⁵ | ✅ ¹⁶ | n/a | — | — | — | — ³⁶ | — |
 | Volt White 2 Redux (DS) | 1.4.1, + Classic / EVless / Classic EVless | ✅ ³⁵ | ✅ ³⁵ | — | ✅ ⁷⁵ | — | ✅ ³⁵ | — | ✅ ³⁵ | ◐ ¹⁴ | ✅ ³⁵ | ✅ ³⁵ | ✅ ¹⁶ | n/a | — | — | — | — ³⁶ | — |
 | Boundless Black 2 (DS) | 1.0, 1.0.8 | ✅ ⁷¹ | ✅ ⁷¹ | — | ✅ ⁷⁵ | — | ✅ ⁷¹ | — | ✅ ⁷¹ | — | ✅ ⁷¹ | ✅ ⁷¹ | — | n/a | — | — | — | — | — |
@@ -1467,3 +1469,15 @@ Hacks that are not in the table have no DEX, CARD or GUIDE yet. The MAP tab draw
     or opened another Pokémon's page; from 72 on each took, so Gen 5 waits 75 frames (`Layout.partySettle`). Singles only
     (a double's screen has two sides). White 2, the ports, the Redux builds and Boundless weren't switched headless: their
     battle and party code is Black 2's (Boundless's new game has one Pokémon). Black / White: not yet.
+76. Following Platinum v1.1.3 and Following Renegade Platinum (2026-12-02; Mikelan98 and AdAstra's following Pokémon, and
+    chensquared's merge of it with Renegade Platinum, whose patch says v1.2.0 and which players call "v2.0"): US Platinum
+    rev 1 edited in place, the header saying rev 0, whose addresses are rev 1's, so the native side runs them as Platinum.
+    Following Platinum keeps retail's species and moves; Following Renegade reads Renegade Platinum v1.3.0's tables (its
+    species, moves, chart, TMs and icon palettes equal v1.3.0's, `RenegadePlatinumTest`), told apart by v1.3.0's chart,
+    which it keeps in a file of its own at cart 0xC1D23C (`RenegadePlatinum.typeChartOffset`). Checked headless on
+    Platinum's save, which loads in both, with two Pokémon given by the game's own GivePokemon: the party read
+    (`FollowingPlatinumDecodeTest`), FLY's job flew to Twinleaf Town, PC anywhere opened the storage system, EXPAND drew the
+    town widened with the following Pokémon beside the player, `widecheck`'s overlap differences the same as retail
+    Platinum's on the same save and flight. Battle buttons weren't tried (their battle overlay changed); bike / surf and
+    WILD ENCOUNTERS are retail's code, untried. The Fairy Type build of Following Platinum (v1.1.2) changes species' types
+    and isn't read apart from Platinum yet.

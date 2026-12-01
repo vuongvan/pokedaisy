@@ -8,6 +8,9 @@ import com.pokedaisy.app.companion.i18n.tr
 
 /** Game names from known ROM identities and the labels shown when the host has only a filename. */
 object GameTitleCatalog {
+    /** Following Platinum v1.1.3: US Platinum rev 1 edited in place, its header saying rev 0 (docs/ROM_FEATURES.md note 76). */
+    const val FOLLOWING_PLATINUM_V1_1_3_SHA1 = "dd58ec690676f3eb9b4ac8cf3bc40d1285f0f3c0"
+
     val BY_SHA1: Map<String, String> by lazy { RETAIL + HACKS + RETAIL_PORT_TITLES + NDS_PORT_TITLES }
 
     /** The DS language ports' own titles ([com.pokedaisy.app.companion.data.NDS_PORTS]). */
@@ -29,6 +32,8 @@ object GameTitleCatalog {
         com.pokedaisy.app.companion.data.OriginHeartGold.V4_0_3_EN_RC8_SHA1,
         com.pokedaisy.app.companion.data.RenegadePlatinum.V1_3_0_SHA1,
         com.pokedaisy.app.companion.data.RenegadePlatinum.V1_2_0_SHA1,
+        com.pokedaisy.app.companion.data.RenegadePlatinum.FOLLOWING_V1_2_0_SHA1,
+        FOLLOWING_PLATINUM_V1_1_3_SHA1,
         com.pokedaisy.app.companion.data.PmdSky.SHA1,
         com.pokedaisy.app.companion.data.PmdTd.TIME_SHA1,
         com.pokedaisy.app.companion.data.PmdTd.DARKNESS_SHA1,
@@ -70,6 +75,9 @@ object GameTitleCatalog {
         // Renegade Platinum v1.3.0, retail Platinum (USA rev 1) edited in place (RenegadePlatinum).
         com.pokedaisy.app.companion.data.RenegadePlatinum.V1_3_0_SHA1 to "Pokémon Renegade Platinum",
         com.pokedaisy.app.companion.data.RenegadePlatinum.V1_2_0_SHA1 to "Pokémon Renegade Platinum",
+        com.pokedaisy.app.companion.data.RenegadePlatinum.FOLLOWING_V1_2_0_SHA1 to "Pokémon Following Renegade Platinum",
+        // Following Platinum v1.1.3 (Mikelan98 and AdAstra's), US Platinum rev 1 edited in place: it reads as Platinum.
+        FOLLOWING_PLATINUM_V1_1_3_SHA1 to "Pokémon Following Platinum",
     ) + com.pokedaisy.app.companion.data.RETAIL_LOOK_TITLES + com.pokedaisy.app.companion.data.RenegadePlatinum.V1_3_0_PATCH_SHA1S.associateWith { "Pokémon Renegade Platinum" } +
         // Heartfelt Gold v1.0.15 (and its Zoomed In patch): hg-engine over the US HeartGold (HeartfeltGold).
         com.pokedaisy.app.companion.data.HeartfeltGold.SHA1S.associateWith { "Pokémon Heartfelt Gold" } +

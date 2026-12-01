@@ -4041,6 +4041,18 @@ places: v1.2.0's ARM9, overlays 16 / 21 and the four ARM9 tables are v1.3.0's by
 apart), and its own 12 changed files (personal, moves, trainers, encounters...) come through the file system. Both builds
 keep the original typings of a few species v1.3.0 retyped (`RenegadePlatinumTest`'s "other builds" case).
 
+**Following Platinum / Following Renegade Platinum** (2026-12-02; the official xdeltas from pokehacking.com over US Platinum
+rev 1: Following Platinum v1.1.3 `dd58ec69…`, Following Renegade Platinum v1.2.0 `9fe37a85…`, the build players call "v2.0"):
+US Platinum rev 1 edited in place, the header saying rev 0 (whose addresses are rev 1's), the overlay table's RAM addresses and
+sizes retail's but overlay 21's in Following Renegade. Following Platinum changed only code overlays (5, 6, 8, 9, 16, 94) and
+a few graphics files, so it reads as Platinum. Following Renegade's data files are Renegade Platinum v1.3.0's, but its files
+moved, its battle overlay keeps retail's chart pointer and v1.3.0's chart (byte for byte) sits in a file of its own at cart
+0xC1D23C: that place is its code word (`RenegadePlatinum.typeChartOffset`, the website's `dsHacks` row), and the reader takes the
+chart from there. Platinum's save loads in both; the checks gave two Pokémon through the game's own GivePokemon (scrcmd 0x96,
+nds_dump's `script`) and ran the app's own FLY (to Twinleaf Town, map 411 at (116, 886)) and PC jobs (`action 3` / `action 1`).
+The field structs after the FieldSystem's player manager sit 0x24 later than retail's (the follower), which nothing read
+depends on. The Fairy Type build of Following Platinum (v1.1.2) retypes species and isn't told apart from Platinum yet.
+
 **Blaze Black 2 Redux / Volt White 2 Redux** (Drayano and AphexCubed's v1.4.1; `Black2Redux`, eight SHA-1s): xdelta patches
 on the US / Europe Black 2 and White 2, each with three more on top (Classic, EVless, Classic EVless). The headers stay
 the retail carts' (`IREO` / `IRDO` rev 0) and so do the RAM, the save and the code the native side calls (the PC's and

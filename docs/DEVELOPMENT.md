@@ -2646,7 +2646,8 @@ Since 2026-10-18 English Yellow (CRC32 `7d527d62`) has EXPAND, ZOOM and the look
 to `pk_wide_gb.c` while a Game Boy game is configured (`pk_wide_gb_knows` / `_configure`, same CRC lookup); the frame is
 160x144 (`pk_wide_frame_w` / `_h`, the JNI's frame check, `WideCamera.frameW` / `frameH` from `EmulatorView.bindCore`, so
 ZOOM's steps are whole Game Boy pixels: 7.5 -> 6 / 5 / 4 / 3 on 1080 rows). Addresses are pret/pokeyellow's `.sym`
-(`GB_ROMS`). Brown and Shin Pokémon Red / Blue run on Red's row (Red's RAM; Shin's MapHeaderPointers a byte lower).
+(`GB_ROMS`). Brown and Shin Pokémon Red / Blue run on Red's row (Red's RAM; Shin's MapHeaderPointers a byte lower), the
+Gen II Graphics patches on Red's / Yellow's.
 
 - **What it draws from**: `wOverworldMap` (the map's blocks inside a 3-block border holding the connection strips and
   `wMapBackgroundTile`), the blockset at `wTilesetBank:wTilesetBlocksPtr` (4x4 tile ids a block), VRAM's tiles and the

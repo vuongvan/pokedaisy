@@ -64,6 +64,10 @@ static const struct GbGame { uint32_t crc; int gen; uint32_t a[GB_CONFIG]; } GB_
     // Pokémon Yellow (USA, Europe): pret/pokeyellow's symbols (its build is the cart byte for byte).
     { 0x7D527D62u, 1, { 0xC100, 0xC200, 0xC6E8, 0xD35E, 0xD360, 0xD362, 0xD366, 0xD367, 0xD36F, 0xD52A, 0xD3AC, 0xD056,
                         0xCFC3, 0xD5A5, 0xD5CD, GB_LINEAR(0x3F, 0x41F2), GB_LINEAR(0x3F, 0x43E4), 0xCC2D, 0xD746 } },
+    // Yellow with the Gen II Graphics patch (V1.1): retail's RAM and map header tables (8 of its map header pointers moved,
+    // read from the cart like the rest). Checked headless (widecheck) from retail Yellow's save.
+    { 0x2C98B82Du, 1, { 0xC100, 0xC200, 0xC6E8, 0xD35E, 0xD360, 0xD362, 0xD366, 0xD367, 0xD36F, 0xD52A, 0xD3AC, 0xD056,
+                        0xCFC3, 0xD5A5, 0xD5CD, GB_LINEAR(0x3F, 0x41F2), GB_LINEAR(0x3F, 0x43E4), 0xCC2D, 0xD746 } },
     // Pokémon Yellow in German, French, Italian and Spanish (2026-11-18): English's code, its RAM 5 bytes on from wFontLoaded up
     // (scripts/port_gen1.py on pokeyellow.sym, the same in all four), the map header tables where English's are.
 #define GB_YELLOW_EU { 0xC100, 0xC200, 0xC6E8, 0xD363, 0xD365, 0xD367, 0xD36B, 0xD36C, 0xD374, 0xD52F, 0xD3B1, 0xD05B, \
@@ -87,6 +91,8 @@ static const struct GbGame { uint32_t crc; int gen; uint32_t a[GB_CONFIG]; } GB_
     // byte for byte). Checked headless (widecheck) on its own saves.
     { 0x350B9EEAu, 1, GB_RED_BLUE },
     { 0x31085CC3u, 1, GB_RED_BLUE },
+    // Red with the Gen II Graphics patch (V2.0): retail Red's RAM and map header tables byte for byte.
+    { 0xF2ECF7BAu, 1, GB_RED_BLUE },
 #undef GB_RED_BLUE
     // Shin Pokémon Red / Blue 1.25.0: Red's RAM to the byte, MapHeaderBanks at Red's place and MapHeaderPointers a byte
     // lower (0x01AD: the code that loads them, matched to Red's). Checked headless (widecheck) on its own save.

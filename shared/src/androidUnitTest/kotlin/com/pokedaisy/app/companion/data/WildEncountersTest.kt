@@ -62,12 +62,27 @@ class WildEncountersTest {
         // Elite Redux (its own gcc pokeemerald): 2.65.4.1b reads the player's coordinates before the header lookup's call.
         "Pokemon Elite Redux (2.65.3b).gba" to 0x0203D214L,
         "Pokemon Elite Redux (2.65.4.1b).gba" to 0x0203D21CL,
-        // Wishes of Tomorrow (expansion 1.15.3): +0xAC from an expansion 1.15.3 build's, like the globals around it. Not
-        // walked: without field reads (no WIDE rows) the app doesn't roll it yet (ROM_FEATURES' note 21).
+        // Wishes of Tomorrow (expansion 1.15.3): +0xAC from an expansion 1.15.3 build's, like the globals around it. Paced
+        // headless in its snowy route's grass since EXPAND's field read rolls it: OFF none in 60, NORMAL within two.
         "Pokemon Wishes of Tomorrow (v1.2.6).gba" to 0x0203788CL,
         // Dreamstone Mysteries (expansion 1.11.2): checked headless - set, 160 steps in ROUTE 1's grass met nothing; left
-        // alone, a PIDOVE came. Not offered yet: the switch is rolled by the field read, which doesn't know this game.
+        // alone, a PIDOVE came. Rolled by the field read since EXPAND's row (ROM_FEATURES' note 22).
         "Pokemon Dreamstone Mysteries.gba" to 0x02037F88L,
+        // The 2026-12-03 EXPAND batch: each paced headless in its own grass once its field read rolled the switch (OFF none
+        // in 60 paces, NORMAL a battle within a few; ROM_FEATURES' note 97). The CFRU hacks read FireRed's.
+        "Pokemon Ceruleum (v1.1.1).gba" to 0x0203D388L,
+        "Pokemon Ceruleum (v1.1.1) (Alt 1).gba" to 0x0203D388L,
+        "Pokemon Modern Emerald (v3.6).gba" to 0x02021867L,
+        "Pokemon RecordKeepers (v1.2.1).gba" to 0x0202FBE4L,
+        "Pokemon Team Rocket Dragonsden Version.gba" to 0x02039BE0L,
+        "Pokemon Team Rocket Edition 2026 (v3.1) (Spanish).gba" to 0x0203E9F4L,
+        "Pokemon Generation 3 Evolved (v1.0.17).gba" to 0x0203954CL,
+        "Pokemon Generation 3 Evolved (v1.0.22).gba" to 0x020395B4L,
+        "Pokemon Generation 3 Evolved (v1.0.26).gba" to 0x020395A0L,
+        "Pokemon Pisces (v1.5.4).gba" to 0x0203A080L,
+        "Pokemon Rhythm (v1.4.0).gba" to 0x020386DCL,
+        "Pokemon Oops All Eevees (v1.3.2).gba" to 0x020386DCL,
+        "Pokemon Super Dark Worship (v2.0.3) (English).gba" to 0x020386DCL,
         // Not found: no WILD ENCOUNTERS there. Monomyth's StandardWildEncounter (0x080B3F58) has no switch; a function of
         // the gcc shape at 0x081B3D64 loads 0xFFFF as an argument, not to compare (its byte 0x02020A44 sits at 1).
         "Pokemon Monomyth (v1.0).gba" to 0L,

@@ -109,23 +109,23 @@ change to any of the places listed under "Where it's decided" updates its rows h
 | Crystal Advance Redux | 22-11-25 build | ✅ ⁶⁸ | ✅ | ✅ ⁶⁸ | — | — | — | — | ✅ ⁶⁸ | — | — | — | — | — | — | — | — | — | — |
 | Glazed | 9.2.0 | ✅ | ✅ | ✅ | ✅ | ✅ | ◐ ⁷ ³⁴ | ✅ | ✅ | ✅ | ✅ | ✅ | — | — | ✅ ¹⁹ | ✅ | ✅ ³³ | ✅ | — |
 | GS Chronicles | 2.7.6 | ✅ | ✅ | ✅ | ✅ | ✅ | ◐ ⁹ ³⁴ | — | ◐ ⁹ | ◐ ⁹ | ◐ ⁹ | ◐ ⁹ | — | — | ✅ ¹⁹ | ✅ | ✅ ³³ | — ³⁶ | — |
-| Rhythm | 1.4.0, 1.6.0 | ✅ ⁹³ | ✅ | ✅ ⁴⁴ | — | — | — | — | ✅ ⁹³ | — | — | — | — | — | — | — | — | — ³⁶ | — |
-| Oops All Eevees! | 1.3.2 | ✅ ⁹³ | ✅ | ✅ ⁴⁵ | — | — | — | — | ✅ ⁹³ | — | — | — | — | — | — | — | — | — ³⁶ | — |
+| Rhythm | 1.4.0, 1.6.0 | ✅ ⁹³ | ✅ | ✅ ⁴⁴ | — | — | — | — | ✅ ⁹³ | — | ✅ ⁹⁷ | — | — | — | — | — | — | — ³⁶ | — |
+| Oops All Eevees! | 1.3.2 | ✅ ⁹³ | ✅ | ✅ ⁴⁵ | — | — | — | — | ✅ ⁹³ | — | ✅ ⁹⁷ | — | — | — | — | — | — | — ³⁶ | — |
 | FireRed & LeafGreen+ | 1.5.1 ⁷⁸ | ✅ ⁸⁸ | ✅ | ✅ ⁷⁸ | ✅ ⁷⁸ | — | — | — | ✅ ⁸⁸ | — | — | — | — ⁷⁸ | — | — | — | — | ✅ | — |
 | Platinum Emerald | 0.52.1 ⁸² | ✅ ⁸⁹ | ✅ | ✅ ⁸² | ✅ ⁸² | — | — | — | ◐ ⁶ | — | — | — | — | — | — | — | — | — | — |
-| Pisces | 1.5.4 ⁷⁹ | ✅ ⁸⁷ | ✅ | ✅ ⁷⁹ | ✅ ⁷⁹ | — | — | — | ✅ ⁸⁷ | — | — | — | — | — | — | — | — | ✅ | — |
-| Azoth | Beta 33 (English) ⁸¹ | ✅ ⁸⁶ | ✅ | ✅ ⁸¹ | ✅ ⁸¹ | — | — | — | ✅ ⁸⁶ | — | — | — | — | — | — | — | — | ✅ | — |
-| Super Dark Worship | 2.0.3 (English) ⁷⁷ | ✅ ⁸⁶ | ✅ | ✅ ⁷⁷ | — | — | — | — | ✅ ⁸⁶ | — | — | — | — | — | — | — | — | ✅ | — |
-| Ceruleum | 1.1.1 (2 builds) | ✅ ⁹² | ✅ ⁴⁶ | ✅ ⁴⁶ | ✅ ⁴⁶ | — | — | — | ◐ ⁶ | — | — ⁴⁶ | — | — | — | — | — | — | — ³⁶ | — |
-| RecordKeepers | 1.2.1 | ✅ ⁹⁴ | — ⁴⁷ | — ⁴⁷ | — ⁴⁷ | — | — | — | ◐ ⁶ | — | — | — | — | — | — | — | — | — ³⁶ | — |
-| Generation 3 Evolved | 1.0.17, 1.0.22, 1.0.26 | ✅ ⁸⁴ | ✅ ⁶⁶ | ✅ ⁶⁶ | ✅ ⁶⁶ | — | — | — | ◐ ⁶ | — | — ⁶⁶ | — | — | — | — | — | — | — | — |
+| Pisces | 1.5.4 ⁷⁹ | ✅ ⁸⁷ | ✅ | ✅ ⁷⁹ | ✅ ⁷⁹ | — | — | — | ✅ ⁸⁷ | — | ✅ ⁹⁷ | — | — | — | — | — | — | ✅ | — |
+| Azoth | Beta 33 (English) ⁸¹ | ✅ ⁸⁶ | ✅ | ✅ ⁸¹ | ✅ ⁸¹ | — | — | — | ✅ ⁸⁶ | — | ◐ ⁹⁷ | — | — | — | — | — | — | ✅ | — |
+| Super Dark Worship | 2.0.3 (English) ⁷⁷ | ✅ ⁸⁶ | ✅ | ✅ ⁷⁷ | — | — | — | — | ✅ ⁸⁶ | — | ✅ ⁹⁷ | — | — | — | — | — | — | ✅ | — |
+| Ceruleum | 1.1.1 (2 builds) | ✅ ⁹² | ✅ ⁴⁶ | ✅ ⁴⁶ | ✅ ⁴⁶ | — | — | — | ◐ ⁶ | — | ✅ ⁹⁷ | — | — | — | — | — | — | — ³⁶ | — |
+| RecordKeepers | 1.2.1 | ✅ ⁹⁴ | — ⁴⁷ | — ⁴⁷ | — ⁴⁷ | — | — | — | ◐ ⁶ | — | ✅ ⁹⁷ | — | — | — | — | — | — | — ³⁶ | — |
+| Generation 3 Evolved | 1.0.17, 1.0.22, 1.0.26 | ✅ ⁸⁴ | ✅ ⁶⁶ | ✅ ⁶⁶ | ✅ ⁶⁶ | — | — | — | ◐ ⁶ | — | ✅ ⁹⁷ | — | — | — | — | — | — | — | — |
 | Generation 3 Evolved | 1.0.0 ⁷⁴ | — | — | — | — | — | — | — | — | — | — | ✅ ⁷¹ | — | — | — | — | — | — |
 | Heart and Soul | 2.0.6 | ✅ | ✅ | ✅ | ✅ | — | ✅ ³⁴ | — | ◐ ⁶ | — | ✅ | ✅ | — | — | — | — | ✅ ³³ | ✅ | — |
 | Heart and Soul | German patch (CRC32 DCC4406E) ⁷⁴ | — | — | — | — | — | — | — | — | — | — | ✅ ⁷¹ | — | — | — | — | — | — |
 | Heart and Soul Legends | M9.16, M9.17f ⁶⁹ | ✅ ⁸³ | — | — | — | — | — | — | ◐ ⁶ | — | — | — | — | — | — | — | — | — | — |
 | Heart and Soul Legends | M8.1b ⁷⁴ | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — |
 | Lazarus | 2.0 | ✅ | ✅ | ✅ | ✅ | — | ✅ ³⁴ | ✅ | ✅ | ✅ | ✅ | ✅ | — | — | ✅ ¹⁹ | — | ✅ ³³ | ✅ | — |
-| Modern Emerald | 3.6 | ✅ ⁸⁵ | ✅ | ✅ | ✅ | — | — | — | ✅ ⁸⁵ | — | — | — | — | — | — | — | — | ✅ | — |
+| Modern Emerald | 3.6 | ✅ ⁸⁵ | ✅ | ✅ | ✅ | — | — | — | ✅ ⁸⁵ | — | ✅ ⁹⁷ | — | — | — | — | — | — | ✅ | — |
 | Epsilon Emerald | 1.0.0, 1.0.3, 1.0.4 | ✅ ³⁹ | ✅ | ✅ | ✅ | — | ✅ ³⁹ | — | ✅ ³⁹ | — | ✅ ³⁹ | ✅ ³⁹ | — | — | — | — | — | — | — |
 | Monomyth | 1.0, 1.1 | ✅ ²³ | ✅ | ✅ | ✅ | — | — | — | ✅ ²³ | — | — ²³ | ✅ ²³ | — | — | — | — | — | ✅ | ✅ ⁶³ |
 | Monomyth | 1.2 | ✅ ²³ | ✅ | ✅ | ✅ | — | — | — | ✅ ²³ | — | — ²³ | ✅ ²³ | — | — | — | — | — | ✅ | — ⁶³ |
@@ -143,8 +143,8 @@ change to any of the places listed under "Where it's decided" updates its rows h
 | SoulGold | v1.2 German Alpha 1 ⁷⁴ | — | — | — | — | — | — | — | — | — | — | ✅ ⁷¹ | — | — | — | — | — | — |
 | Super Mariomon | 1.2.1-1.3, 1.5.1, 1.5.2 | ✅ | ✅ | ✅ | ✅ | — | ◐ ³⁴ | — | ✅ | ✅ | ✅ | ◐ | — | — | ✅ ¹⁹ | — | — | ✅ | — |
 | Sword and Shield Ultimate Plus | 1.2.1.2 + its 3 patches | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ ³⁴ | — | ✅ | ✅ | ✅ | ✅ | — | — | ✅ ¹⁹ | ✅ | ✅ ³³ | ◐ ³⁶ | — |
-| Team Rocket Dragonsden | 1.5 | ✅ ⁹¹ | ✅ | ✅ | ✅ | — | — | — | ◐ ⁶ | — | — | — | — | — | ✅ ¹⁹ | — | — | — ³⁶ | — |
-| Team Rocket Dragonsden | 2026 3.0.9, 3.1 (Spanish) | ◐ ⁹¹ | ✅ | ✅ | ✅ | — | — | — | ◐ ⁶ ⁹¹ | — | — | — | — | — | — | — | — | — ³⁶ | — |
+| Team Rocket Dragonsden | 1.5 | ✅ ⁹¹ | ✅ | ✅ | ✅ | — | — | — | ◐ ⁶ | — | ✅ ⁹⁷ | — | — | — | ✅ ¹⁹ | — | — | — ³⁶ | — |
+| Team Rocket Dragonsden | 2026 3.0.9, 3.1 (Spanish) | ◐ ⁹¹ | ✅ | ✅ | ✅ | — | — | — | ◐ ⁶ ⁹¹ | — | ◐ ⁹⁷ | — | — | — | — | — | — | — ³⁶ | — |
 | Too Many Types 2 | 1.5.2 | ✅ | ✅ | ✅ | ✅ | — | ✅ ³⁴ | — | ◐ ⁶ | — | ✅ | — | — | — | ✅ ¹⁹ | — | — | ✅ | — |
 | Ultra Violet | 1.22 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ ³⁴ | — | ✅ | ✅ | ✅ | ✅ | ✅ ¹⁵ | ✅ ¹⁸ | ✅ ¹⁹ | ✅ | ✅ | ✅ | — |
 | Unbound | 2.1.1.1, 2.1.1.1 French, 2.1.1.1 Italian (patch v7), 2.1.1.1 Spanish (v1.25, No ZA) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ ³⁴ ⁴⁰ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ ¹⁶ | — | ✅ ¹⁹ | ✅ | ✅ ³³ | ✅ | — |
@@ -819,8 +819,8 @@ change to any of the places listed under "Where it's decided" updates its rows h
     EXPAND and the rest weren't mapped yet.
 46. Ceruleum (1.1.1, pokeemerald-expansion 1.13.2, `NATIVE_CERULEUM`; 2026-11-18), checked headless on its new-game save:
     the five battle handlers read live (the target one in a double battle), a written move cell + A used that move, and
-    the POKéMON switch (a two-column grid) sent party slot 2 in. Its wild-encounter switch, field reads, EXPAND, FLY and
-    the rest weren't mapped yet.
+    the POKéMON switch (a two-column grid) sent party slot 2 in. EXPAND, the field reads and WILD ENCOUNTERS came later
+    (notes 92, 97); FLY and the rest aren't mapped yet.
 47. RecordKeepers (1.2.1, a roguelike on pokeemerald-expansion, `NATIVE_RECORDKEEPERS`; 2026-11-18): its battle screen is
     its own (the moves shown at once, L / R switch the active battler), so the companion reads battles (INFO) but doesn't
     press anything there. Field reads, EXPAND, FLY and the rest weren't mapped yet.
@@ -1380,8 +1380,8 @@ Hacks that are not in the table have no DEX, CARD or GUIDE yet. The MAP tab draw
 66. Generation 3 Evolved (1.0.17, 1.0.22 and 1.0.26, pokeemerald-expansion 1.16.3's FireRed build, `NATIVE_GEN3_EVOLVED` /
     `NATIVE_GEN3_EVOLVED_V1_0_17` / `_V1_0_26`; 2026-11-24), checked headless on its new-game save in all three builds: the action, move, bag and
     party handlers read live, a written action cell + A opened the bag and the party, a written move cell + A used that move,
-    and the POKéMON switch (FireRed's list) sent party slot 1 in. Its target handler (a double battle), wild-encounter switch,
-    field reads, EXPAND, FLY and the rest weren't mapped yet.
+    and the POKéMON switch (FireRed's list) sent party slot 1 in. EXPAND, the field reads and WILD ENCOUNTERS came later
+    (notes 84, 97); its target handler (a double battle), FLY and the rest aren't mapped yet.
 67. Diamond / Pearl (USA rev 5, `GEN4_DIAMOND_US` / `GEN4_PEARL_US`; 2026-11-24): the companion only so far, run as PLATINUM on
     its reader with their own config (`diamondPearl`): party, bag, money and place, icons from the cart. The native side (field
     reads, EXPAND, the DS touch rules, battle buttons, FLY, PC, key items, the code patches) keys on the game code and knows
@@ -1624,3 +1624,12 @@ Hacks that are not in the table have no DEX, CARD or GUIDE yet. The MAP tab draw
     takes a step of two tiles (turned right first: a short press only turns the player). Exact headless: 440 of 440 map and
     1093 of 1093 battle frames, and warps into five maps across its groups (440 of 440 each). Field reads too (note 22's
     lock). Far-off people aren't drawn yet.
+97. WILD ENCOUNTERS on this batch's EXPAND games (2026-12-03): the app rolls the switch `WildEncounters.find` finds through
+    the field read, which these games have since their EXPAND rows, so each was paced headless in its own grass (a warp
+    onto it, 60 paces up and down or left and right): NORMAL met a battle within a few paces, OFF none in 60, on Ceruleum
+    (0x0203D388, both builds), Modern Emerald (0x02021867), RecordKeepers (0x0202FBE4), Team Rocket Dragonsden 1.5
+    (0x02039BE0) and 2026 3.1 (0x0203E9F4; 3.0.9 not here to check), Generation 3 Evolved 1.0.17 / 1.0.22 / 1.0.26
+    (0x0203954C / 0x020395B4 / 0x020395A0), Pisces (0x0203A080), and FireRed's 0x020386DC on the CFRU hacks Rhythm (1.4.0;
+    1.6.0 keeps the code and RAM), Oops All Eevees! and Super Dark Worship. Azoth finds FireRed's too, but no encounter came
+    headless where its wild tables have land (a cave, two of its fields), on or off, so it's unproven. Heart and Soul Legends,
+    Platinum Emerald and FireRed & LeafGreen+ have no switch found.

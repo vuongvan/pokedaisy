@@ -116,9 +116,10 @@ object Gen5Text {
         }
     }
 
+    // Only the Latin-1 codes the translation borrows: plain Latin stays Latin. The cart writes А / С / О (а / с / о) as
+    // the Latin letters that look the same, and they're left so, since the app compares some words in English (types,
+    // a few moves by name) and the cart's own Latin (HP, PP, TM) must read as it is.
     private val RUSSIAN_COMMON = mapOf(
-        0x0041 to 'А', 0x0043 to 'С', 0x004F to 'О',
-        0x0061 to 'а', 0x0063 to 'с', 0x006F to 'о',
         0x00C0 to 'Ё', 0x00C1 to 'Б', 0x00C2 to 'В', 0x00C3 to 'Г',
         0x00C4 to 'Д', 0x00C5 to 'Е', 0x00C7 to 'Ж', 0x00C8 to 'З',
         0x00C9 to 'И', 0x00CA to 'Й', 0x00CB to 'К', 0x00CC to 'Л',

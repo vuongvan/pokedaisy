@@ -32,7 +32,7 @@ class Gen5TextTest {
     @Test
     fun linesMapsRussianBanksButLeavesEnglishTextAlone() {
         assertEquals(
-            listOf("Покемон Семечко"),
+            listOf(cart("Покемон Семечко")),
             Gen5Text.lines(messageFile("Ðoëå«oº Cå«åøëo"), russian = true),
         )
         assertEquals(listOf("Ðoëå«oº Cå«åøëo"), Gen5Text.lines(messageFile("Ðoëå«oº Cå«åøëo")))
@@ -66,7 +66,7 @@ class Gen5TextTest {
     @Test
     fun decodesRussianPokemonCategory() {
         assertEquals(
-            "Покемон Семечко",
+            cart("Покемон Семечко"),
             Gen5Text.mapRussian("Ðoëå«oº Cå«åøëo"),
         )
     }
@@ -74,30 +74,30 @@ class Gen5TextTest {
     @Test
     fun decodesRussianDexDescriptionAndSpecialLetters() {
         val encoded = "Îåëoóoñoå âñå«ş ðocªå ñoçäåºéş, oº\nñacóàó, ðoªôøaş ðéóaóåªýºüå âåúåcóâa\néè cå«åøëa ºa åão cðéºå."
-        val expected = "Некоторое время после рождения, он\nрастёт, получая питательные вещества\nиз семечка на его спине."
+        val expected = cart("Некоторое время после рождения, он\nрастёт, получая питательные вещества\nиз семечка на его спине.")
         assertEquals(expected, Gen5Text.mapRussian(encoded))
     }
 
     @Test
     fun decodesRussianAbilityAndSpeciesName() {
         assertEquals(
-            "Пахучесть",
+            cart("Пахучесть"),
             Gen5Text.mapRussian("Ðaöôøåcóý"),
         )
-        assertEquals("Боевая броня", Gen5Text.mapRussian("Áoåâaş áñoîş"))
-        assertEquals("Подзарядка", Gen5Text.mapRussian("Ðoäèañşäëa"))
-        assertEquals("Покебол", Gen5Text.mapRussian("Ðoëåáoì"))
-        assertEquals("Затрещина", Gen5Text.mapRussian("Èaóñåúéîa"))
-        assertEquals("Таинственная Зона", Gen5Text.mapRussian("Óaéºcóâåººaş Èoºa"))
+        assertEquals(cart("Боевая броня"), Gen5Text.mapRussian("Áoåâaş áñoîş"))
+        assertEquals(cart("Подзарядка"), Gen5Text.mapRussian("Ðoäèañşäëa"))
+        assertEquals(cart("Покебол"), Gen5Text.mapRussian("Ðoëåáoì"))
+        assertEquals(cart("Затрещина"), Gen5Text.mapRussian("Èaóñåúéîa"))
+        assertEquals(cart("Таинственная Зона"), Gen5Text.mapRussian("Óaéºcóâåººaş Èoºa"))
         assertEquals(
-            "Бульбазавр",
+            cart("Бульбазавр"),
             Gen5Text.mapRussian("Áôìýáaèaâñ"),
         )
     }
 
     @Test
     fun mapsPartyNicknamesOnlyOnTheRussianCart() {
-        assertEquals("Бульбазавр", Gen5Text.nickname("Áôìýáaèaâñ", russian = true))
+        assertEquals(cart("Бульбазавр"), Gen5Text.nickname("Áôìýáaèaâñ", russian = true))
         // Another cart's nicknames stay as typed, however many accented letters they have.
         assertEquals("Ñandú", Gen5Text.nickname("Ñandú", russian = false))
         assertEquals("Éléfànt", Gen5Text.nickname("Éléfànt", russian = false))
@@ -124,4 +124,15 @@ class Gen5TextTest {
         assertFalse(Gen5Text.isRussianBlack("IRBO", listOf("----------", "Árbol", "Éléfànt")))
         assertFalse(Gen5Text.isRussianBlack("IRBO", listOf("----------", "Bulbasaur", "Ðoëå«oº")))
     }
+
+    /** Plain Latin is never rewritten: the cart's look-alike А / С / О stay Latin, and so do English words. */
+    @Test
+    fun plainLatinStaysLatin() {
+        assertEquals("FIGHTING", Gen5Text.mapRussian("FIGHTING"))
+        assertEquals("HP PP TM01 Cool", Gen5Text.mapRussian("HP PP TM01 Cool"))
+        assertFalse(Gen5Text.mapRussian("Ðoëå«oº Cå«åøëo").any { it in "АСОасо" })
+    }
+
+    /** [russian] as the cart spells it: its А / С / О (а / с / о) are the Latin letters that look the same. */
+    private fun cart(russian: String) = russian.map { c -> "АСОасо".indexOf(c).let { if (it < 0) c else "ACOaco"[it] } }.joinToString("")
 }

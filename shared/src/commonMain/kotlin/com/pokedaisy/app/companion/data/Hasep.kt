@@ -26,6 +26,9 @@ class HasepSymbols(private val values: Map<String, Long>, val layoutVersion: Int
         const val LAYOUT_VERSION = 1
         /** The header sits right after the RHH header; anything past this isn't the table. */
         const val SEARCH_BYTES = 0x1000
+        /** Its name in the library and on the site (GameTitles, compat.json's tableHacks), and the releases read. */
+        const val TITLE = "Hasep"
+        const val VERSIONS = "2.0.6.PLUS.11 and later"
         private const val ROM = 0x08000000L
 
         /** The table of the ROM read through [read], or null when there's none (any other ROM) or it isn't one this

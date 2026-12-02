@@ -9,6 +9,7 @@ import com.pokedaisy.app.companion.data.SacredGold
 import com.pokedaisy.app.companion.data.RenegadePlatinum
 import com.pokedaisy.app.companion.data.Black2Redux
 import com.pokedaisy.app.companion.data.BoundlessBlack2
+import com.pokedaisy.app.companion.data.HasepSymbols
 import com.pokedaisy.app.companion.data.TelemetrySampler
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -195,6 +196,15 @@ class SiteDataExportTest {
                             "\"size\": ${BoundlessBlack2.SIG_ARM9_SIZE}, \"value\": ${b.arm9Crc}}, " +
                             "\"title\": ${q(GameTitles.BY_SHA1.getValue(b.sha1))}, \"version\": ${q(b.version)}}"
                     },
+            )
+            append("\n  ],\n")
+            // Hacks known by the table of addresses their ROM carries, every build whatever its hash (Hasep:
+            // HasepSymbols.parse, RomSupportClassifier.isSupported): the site's ROM check looks for the same table.
+            append("  \"tableHacks\": [\n")
+            append(
+                "    {\"code\": \"BPEE\", \"minSize\": 16777216, \"magic\": ${q(HasepSymbols.MAGIC)}, " +
+                    "\"format\": ${HasepSymbols.FORMAT_VERSION}, \"layout\": ${HasepSymbols.LAYOUT_VERSION}, " +
+                    "\"search\": ${HasepSymbols.SEARCH_BYTES}, \"title\": ${q(HasepSymbols.TITLE)}, \"version\": ${q(HasepSymbols.VERSIONS)}}",
             )
             append("\n  ],\n")
             append("  \"titles\": {\n")

@@ -9,8 +9,9 @@ import { withBeta } from '../lib/beta.js';
 
 // The release's builds, then what only the newest beta reads (tagged BETA; a tap opens how to get it).
 const data = withBeta(release, (await getBeta())?.add);
-// DS hacks under a retail header (Origin HeartGold, Sacred Gold...) are ROM hacks too.
-const hacks = [...data.hacks, ...(data.dsHacks ?? [])];
+// DS hacks under a retail header (Origin HeartGold, Sacred Gold...) and the hacks known by a table their ROM carries
+// (Hasep) are ROM hacks too.
+const hacks = [...data.hacks, ...(data.dsHacks ?? []), ...(data.tableHacks ?? [])];
 const retail = [...Object.entries(data.baseCodes).map(([code, title]) => ({ code, title, revs: null as number[] | null })), ...data.retail];
 import { trFor } from '../i18n/index.js';
 

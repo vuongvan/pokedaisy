@@ -83,7 +83,8 @@ class WildEncountersTest {
         "Pokemon Rhythm (v1.4.0).gba" to 0x020386DCL,
         "Pokemon Oops All Eevees (v1.3.2).gba" to 0x020386DCL,
         "Pokemon Super Dark Worship (v2.0.3) (English).gba" to 0x020386DCL,
-        // Not found: no WILD ENCOUNTERS there. Monomyth's StandardWildEncounter (0x080B3F58) has no switch; a function of
+        // Not found. Monomyth's StandardWildEncounter (0x080B3F58) has no switch (its WILD ENCOUNTERS patches the function
+        // itself: eachWildGateIsStandardWildEncounter); a function of
         // the gcc shape at 0x081B3D64 loads 0xFFFF as an argument, not to compare (its byte 0x02020A44 sits at 1).
         "Pokemon Monomyth (v1.0).gba" to 0L,
         "Pokemon Monomyth (v1.1).gba" to 0L,
@@ -102,6 +103,27 @@ class WildEncountersTest {
             val rom = File(RETAIL_ROM_DIR + name)
             if (!rom.isFile) continue
             assertEquals(name, "%08X".format(want), "%08X".format(WildEncounters.find(rom.toOkioPath())))
+        }
+    }
+
+    /**
+     * The games with no switch: their config's StandardWildEncounter ([NativeConfig.wildGate]) holds the code the patch
+     * expects ([WildEncounters.Gate.EXPECT]) in each build's ROM. Monomyth's three were also walked headless in ROUTE 1's
+     * grass with the patch in (mgba_dump `rompatch`): 363 steps and no battle; without it, a battle within 72.
+     */
+    @Test
+    fun eachWildGateIsStandardWildEncounter() {
+        for ((name, cfg) in listOf(
+            "Pokemon Monomyth (v1.0).gba" to NATIVE_MONOMYTH,
+            "Pokemon Monomyth (v1.1).gba" to NATIVE_MONOMYTH_V1_1,
+            "Pokemon Monomyth (v1.2).gba" to NATIVE_MONOMYTH_V1_2,
+        )) {
+            val rom = File(RETAIL_ROM_DIR + name)
+            if (!rom.isFile) continue
+            val at = cfg.wildGate - 0x08000000L
+            val bytes = ByteArray(WildEncounters.Gate.EXPECT.size)
+            java.io.RandomAccessFile(rom, "r").use { it.seek(at); it.readFully(bytes) }
+            assertEquals(name, WildEncounters.Gate.EXPECT.toList(), bytes.toList())
         }
     }
 }

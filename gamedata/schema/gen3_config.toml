@@ -340,6 +340,14 @@ kotlin = 'Long'
 type = 'long'
 default = 0
 
+# WILD ENCOUNTERS where the game has no switch byte: its StandardWildEncounter, whose first
+# instructions the app patches to `movs r0, #0; bx lr` (no encounter) while encounters are OFF,
+# only where the ROM holds WildEncounters.Gate.EXPECT; 0 = none known.
+[field.wildGate]
+kotlin = 'Long'
+type = 'long'
+default = 0
+
 # sMonSummaryScreen (pokemon_summary_screen.c): the pointer to the summary screen's state; its mode / newMove tell the
 # game's SELECT_MOVE (learn a move, forget one) screen apart. 0 = not mapped for this game.
 [field.summaryScreen]

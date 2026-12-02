@@ -201,6 +201,21 @@ class DreamstoneDecodeTest {
     }
 
     @Test
+    fun `QUICK MENU - BIKE and ROD go through Emerald's register`() {
+        // UseRegisteredKeyItemOnField (0x08157E5C) reads SaveBlock1 + 0x496 = moneyOff + 6; none registered in the save.
+        val ram = FixtureMemoryReader.load("dreamstone")
+        val read = { a: Long, n: Int -> ram.readCoreMemory(a, n) }
+        val sb1 = ram.readCoreMemory(cfg.saveBlock1Ptr, 4).let { b ->
+            (0..3).fold(0L) { acc, i -> acc or ((b[i].toLong() and 0xFF) shl (8 * i)) }
+        }
+        assertEquals(sb1 + 0x496, KeyItems.registerAddr(cfg, read))
+        assertEquals(0, ram.readCoreMemory(sb1 + 0x496, 2).sumOf { it.toInt() and 0xFF })
+        // Its own key items: RANGER / ACRO BIKE / BICYCLE, TROLLING / CASTING / OLD ROD.
+        assertEquals(listOf("Ranger Bike", "Acro Bike", "Bicycle"), KeyItems.BIKES.map { itemNamesDreamstone[it] })
+        assertEquals(listOf("Trolling Rod", "Casting Rod", "Old Rod"), KeyItems.RODS.map { itemNamesDreamstone[it] })
+    }
+
+    @Test
     fun `EXPAND - its WIDE row's RAM holds what pk_wide reads there`() {
         fun u8(b: ByteArray, i: Int) = b[i].toInt() and 0xFF
         fun s16(b: ByteArray, i: Int) = (u8(b, i) or (u8(b, i + 1) shl 8)).toShort().toInt()

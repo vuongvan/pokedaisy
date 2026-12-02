@@ -115,9 +115,11 @@ Target the **New 3DS / New 3DS XL / New 2DS XL** first; the original 3DS / 3DS X
     whether the tab opens on the buttons or INFO; after RUN the buttons stay up until the battle ends. English FireRed and
     Emerald draw their own type tags, read from the ROM (`pd_type_tags`). **INFO**: you and the foe side by side (side, icon, type tags, level, HP), your moves with
     the app's verdict pills (SUPER 2x / NEUTRAL 1x / RESISTED 1/2x / IMMUNE 0x / STATUS) on the left and what the
-    foe is WEAK TO / RESISTS / IMMUNE TO on the right. Its corner button opens **FOE DETAILS**: your side shrinks to a
-    strip (icon, HP standing up) and the foe gets the page - its ability (named from the ROM), held item, live stats with
-    stage pills, and its moves with what each does to you. **SUGGESTIONS**: your party's three best picks against
+    foe is WEAK TO / RESISTS / IMMUNE TO on the right (the lists run on under the card, at 320x240 too). Its corner button
+    opens **FOE DETAILS**: your side shrinks to a strip (icon, HP standing up) and the foe gets the page - its ability (named
+    from the ROM), held item, live stats with stage pills, its IVs when FOE IVS is on (the DS companion's battle read has no
+    ability, item or stats, so there its page is the card, the IVs, the moves and the lists), and its moves with what each
+    does to you, then the lists under them. **SUGGESTIONS**: your party's three best picks against
     the foe, each with its best move and verdict (OUT on the one already in
     battle) - the app's ranking. In a trainer battle the bar under both carries
     the **FOE TEAM**: the trainer's party in order, Poké Balls until sent out

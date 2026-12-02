@@ -5,6 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
+#include <time.h>
 
 #include "pd_games.h"
 #include "pd_library_internal.h"
@@ -366,8 +367,9 @@ bool lib_core_pickable(const struct pd_library_game* g) {
 
 static int themes(int* ids) {
     int n = 0;
+    time_t now = time(NULL);
     for (int i = 0; i < pd_theme_count; i++)
-        if (!pd_themes[i].seasonal && (!ids || (ids[n] = pd_themes[i].id, 1))) n++;
+        if (pd_theme_available(&pd_themes[i], now) && (!ids || (ids[n] = pd_themes[i].id, 1))) n++;
     return n;
 }
 
@@ -408,13 +410,10 @@ const char* lib_settings_label(const struct pd_library* l, int row, const char**
     case R_VIEW: *value = s->libraryGrid ? "GRID" : "LIST"; return "LAYOUT";
     case R_SORT: *value = s->libraryRecent ? "LAST PLAYED" : "NAME"; return "SORT";
     case R_SCREEN: *group = true; return "SCREEN";
-    case R_THEME: {
-        *value = "";
-        for (int i = 0; i < pd_theme_count; i++)
-            if (pd_themes[i].id == s->theme) *value = pd_themes[i].label;
+    case R_THEME:
+        *value = pd_theme_current(s)->label;
         *choices = themes(NULL);
         return "THEME";
-    }
     case R_DARK: *value = on_off(s->darkMode); return "DARK MODE";
     // VIEW: SCREEN and ASPECT as one pick-list (the companion's too); all seven here, a game without EXPAND reads its size.
     case R_PICTURE: *value = pd_view_name(pd_view_of(s, true)); *choices = PD_VIEWS; return "VIEW";

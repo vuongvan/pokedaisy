@@ -191,7 +191,16 @@ void ui_nuzlocke_tab(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game
                 int vw = r->value[0] ? pd_text_width(r->value) : 0;
                 pd_text_fit(c, tx, pd_text_y(ry, line), ix + iw - 10 - vw - 6 - tx, r->label, ink, shadow);
                 if (r->value[0]) pd_text_right(c, ix + iw - 10, pd_text_y(ry, line), r->value, PD_VALUE, PD_VALUE_SHADOW);
-                if (r->sub[0]) pd_text_mini(c, tx, ry + line - 3, r->sub, PD_MUTED, PD_MUTED_SHADOW, 3, 4);
+                if (r->sub[0]) {
+                    // The small pixel font at its own size: a row's subtitle used to be the normal font at 3/4,
+                    // which smeared its edges on the desktop's larger companion. A custom (translated) font has no
+                    // small size, so it keeps the 3/4 rendering.
+                    const int oldFont = pd_font_size_small();
+                    pd_font_size_set(1);
+                    if (pd_font_text_small()) pd_text_fit(c, tx, ry + line - 2, ix + iw - 10 - tx, r->sub, PD_MUTED, PD_MUTED_SHADOW);
+                    else pd_text_mini(c, tx, ry + line - 3, r->sub, PD_MUTED, PD_MUTED_SHADOW, 3, 4);
+                    pd_font_size_set(oldFont);
+                }
                 if (r->kind != ROW_NONE) {
                     int top = ry < iy ? iy : ry, bottom = ry + h > iy + ih ? iy + ih : ry + h;
                     ui_add_scroll_hit(ui, ix, top, iw, bottom - top, HIT_NUZ_ROW + i);

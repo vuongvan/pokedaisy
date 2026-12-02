@@ -71,6 +71,13 @@ PokeDaisy has three DS emulators. melonDS has every DS feature. DSperate needs f
 A few things worth knowing:
 
 - **Some features are melonDS only for now.** On DSperate, `EXPAND`, `DS RESOLUTION` and `DS CPU BOOST` are greyed out, the companion's `PC` and `FLY` don't show for DS games, and fast-forward plays the music sped up (`FF MUSIC`'s `STEADY` needs melonDS, so in a DS game there it shows `SPED-UP` and offers only `SPED-UP` and `OFF`; your pick comes back on melonDS). On BananaDS, `EXPAND` and `DS CPU BOOST` work, but `DS RESOLUTION` is greyed out, the companion's `PC` and `FLY` don't show for DS games and fast-forward plays the music sped up, as on DSperate. The companion's tabs, the touch screen, `DS LAYOUT`, `BATTLE BUTTONS`, cheats, achievements and your saves all work the same on all three.
+
+> [!NOTE]
+> The Linux handhelds open DS games on DSperate to start with, the fast core. There `EXPAND` fills the screen with the
+> game, a glow of its own edge colours either side instead of more map, and there is no `ZOOM`: since DSperate can't draw
+> past the DS's screens, a step out could only make the game smaller. A package that carries melonDS too offers `DS CORE`
+> in its own menu (START and SELECT together) for the wide picture, at a much lower speed. See
+> [Linux handhelds](linux.md#aspect-and-zoom).
 - **It applies when a DS game starts.** Change it in the companion while a game is running and it takes effect at `RESTART GAME` or the next time you open the game.
 - **Save in the game before you switch.** Each emulator only reads its own save states. When you switch, the game starts from your save file, and the place you left it on the other emulator is kept: switch back and the game picks up there again, as long as you haven't saved in the game since. Save states you made in `STATES` load only on the emulator that made them.
 

@@ -23,6 +23,7 @@ enum {
     DS_HIT_MAP = 66600,
     DS_HIT_MAP_PLACES,
     DS_HIT_MAP_ME,
+    DS_HIT_HOME_MAP,
 };
 inline void ds_touch_add(std::vector<ds_touch_hit>* out, int x, int y, int w, int h, int id) {
     if (out) out->push_back(ds_touch_hit{x, y, w, h, id});

@@ -3,7 +3,10 @@ package com.pokedaisy.app.companion.data
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Test
+import java.io.File
+import okio.Path.Companion.toOkioPath
 
 class Gen5TextTest {
     @Test
@@ -131,6 +134,25 @@ class Gen5TextTest {
         assertEquals("FIGHTING", Gen5Text.mapRussian("FIGHTING"))
         assertEquals("HP PP TM01 Cool", Gen5Text.mapRussian("HP PP TM01 Cool"))
         assertFalse(Gen5Text.mapRussian("Ðoëå«oº Cå«åøëo").any { it in "АСОасо" })
+    }
+
+    /**
+     * No real DS cart reads as the Russian Black: every `.nds` beside the GBA ROMs (`-DromDir=`'s ../nds/: Black and White
+     * in English, French, German, Spanish, Italian, Japanese and Korean, the sequels, the Gen 4 carts and the hacks) keeps
+     * its text as the cart has it. Skips without the folder.
+     */
+    @Test
+    fun noOtherCartReadsAsTheRussianBlack() {
+        val dir = File(File(RETAIL_ROM_DIR).parentFile, "nds")
+        val carts = dir.listFiles { f -> f.name.endsWith(".nds") }.orEmpty().sortedBy { it.name }
+        assumeTrue("no DS ROMs in $dir", carts.isNotEmpty())
+        var gen5 = 0
+        for (cart in carts) {
+            val names = runCatching { NdsArt.readNames(cart.toOkioPath()) }.getOrNull() ?: continue
+            assertFalse("${cart.name} read as the Russian Black", names.russian)
+            if (names.gen5) gen5++
+        }
+        assertTrue("no Black / White cart was read", gen5 > 0)
     }
 
     /** [russian] as the cart spells it: its А / С / О (а / с / о) are the Latin letters that look the same. */

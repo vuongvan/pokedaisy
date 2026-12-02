@@ -142,7 +142,7 @@ Each entry shows the move's type, power, accuracy (`ACC`) and PP, and a verdict:
 | `SKIP` | Not better than what it already knows. |
 | `LEARNED` | It already knows this one. |
 
-When the game itself asks which move to forget, Emerald shows the same advice in a small card at the top right of the game screen: `MOVE REPLACEMENT`, then `FORGET` and the move you would lose beside `LEARN` and the new move, each move in its type's colour. It needs no tab switch, and it goes away with the game's screen. Turn it off with `MOVE ADVICE` in SETTINGS > HUD.
+When the game itself asks which move to forget, Emerald, FireRed and LeafGreen show the same advice in a small card at the top right of the game screen: `MOVE REPLACEMENT`, then `FORGET` and the move you would lose beside `LEARN` and the new move, each move in its type's colour. It needs no tab switch, and it goes away with the game's screen. Turn it off with `MOVE ADVICE` in SETTINGS > HUD.
 
 Tap an entry to see why. The reasons are short and specific, such as `NEW 2x ON` and the types it would start hitting hard, `YOUR TYPE: x1.5`, `ACCURACY 70%`, or that the move runs on its weaker attacking stat. The move it would replace gets a red `FORGET` tag on the left, so you can see exactly what you'd give up. Tap the entry again to close it.
 

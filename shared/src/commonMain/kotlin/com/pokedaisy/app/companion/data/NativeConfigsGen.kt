@@ -94,6 +94,11 @@ val NATIVE_FIRERED_REV1 = NATIVE_FIRERED_REV0.copy(
     battleStructPtr = 0x02023FE8L,
     monToSwitchIntoOff = 0x5C, // include/battle.h struct BattleStruct (field_78 lands at 0x78)
     trainerCard = TRAINER_CARD_FIRERED,
+    // MOVE ADVICE on the game's select-move summary: sMonSummaryScreen's pointer (EWRAM, the same in rev 0 and rev 1), read
+    // in FireRed's own struct layout (mode 2 on page 3, the move being learned in moveIds[4] at +0x3260, sLastViewedMonIndex
+    // at this pointer + 0x2C = 0x0203B16C). From ZTMYO's device captures.
+    summaryScreen = 0x0203B140L,
+    summaryFireRed = true,
 )
 
 // Retail FireRed 1.0 itself (the Poller's, on a retail hash only): rev 0's config is the CFRU hacks' base, so the card
@@ -109,6 +114,9 @@ val NATIVE_FIRERED_REV0_RETAIL = NATIVE_FIRERED_REV0.copy(
     guideTables = GUIDE_TABLES_FIRERED_REV0,
     actionCursor = 0x02023FF8L,
     moveCursor = 0x02023FFCL,
+    // As firered_rev1's: the same EWRAM layout in both revisions.
+    summaryScreen = 0x0203B140L,
+    summaryFireRed = true,
 )
 
 // ---- gamedata/gen3/retail/leafgreen.toml ----
@@ -139,6 +147,7 @@ val NATIVE_LEAFGREEN_REV1 = NATIVE_FIRERED_REV1.copy(
     // Not here: the language ports are built on these configs and their RAM moved. Retail's own: leafgreen_rev1_retail.
     actionCursor = 0,
     moveCursor = 0,
+    summaryScreen = 0,
     monIconTable = 0x083D364CL,
     monIconPaletteIndices = 0x083D3D2CL,
     monIconPaletteTable = 0x083D3EE4L,
@@ -156,11 +165,15 @@ val NATIVE_LEAFGREEN_REV1 = NATIVE_FIRERED_REV1.copy(
 val NATIVE_LEAFGREEN_REV0_RETAIL = NATIVE_LEAFGREEN_REV0.copy(
     actionCursor = 0x02023FF8L,
     moveCursor = 0x02023FFCL,
+    // MOVE ADVICE on the select-move summary: FireRed's EWRAM layout (LeafGreen's RAM globals are FireRed's).
+    summaryScreen = 0x0203B140L,
+    summaryFireRed = true,
 )
 
 val NATIVE_LEAFGREEN_REV1_RETAIL = NATIVE_LEAFGREEN_REV1.copy(
     actionCursor = 0x02023FF8L,
     moveCursor = 0x02023FFCL,
+    summaryScreen = 0x0203B140L,
 )
 
 // ---- gamedata/gen3/retail/emerald.toml ----
@@ -778,6 +791,7 @@ private val NATIVE_PORT_BPRS0 by lazy {
         language = 'S',
         gameCode = "BPRS",
         trainerCard = TRAINER_CARD_FIRERED_ES,
+        summaryScreen = 0,
         actionCursor = 0x02023FF8L,
         bagPockets = 0x0203988CL,
         battleMons = 0x02023BE4L,

@@ -394,8 +394,11 @@ object NdsArt {
                 else -> if (soulSilver) DEX_SOULSILVER else DEX_HEARTGOLD
             })
         }
-        if (!renegade && !diamondPearl) moveStats(f, header, dir, if (platinum) "/poketool/waza/pl_waza_tbl.narc" else "/a/0/1/1", gen5 = false,
-            if (platinum) DsMoveStats.PLATINUM else DsMoveStats.HEARTGOLD)
+        // The move advice's numbers: retail only (Renegade Platinum and Sacred Gold / Storm Silver changed their moves).
+        if (!renegade && !diamondPearl && !(heartGold && SacredGold.matches { off, len -> f.read(off, len) })) {
+            moveStats(f, header, dir, if (platinum) "/poketool/waza/pl_waza_tbl.narc" else "/a/0/1/1", gen5 = false,
+                if (platinum) DsMoveStats.PLATINUM else DsMoveStats.HEARTGOLD)
+        }
         marker.writeText(stamp)
         true
     }

@@ -1,6 +1,7 @@
 package com.pokedaisy.app.companion.data
 
 import kotlin.concurrent.Volatile
+import okio.Path.Companion.toPath
 
 /**
  * The DS games' move stats for the move advice ([MoveAdvisor]): each move's accuracy, PP and priority from the player's
@@ -8,7 +9,8 @@ import kotlin.concurrent.Volatile
  * table where the move is one of theirs (moves 1-354 kept their ids and what they do). A Gen 4 / 5 move has no effect name
  * here: a hit is scored on its power alone, and a status move gets no verdict ([MoveAdvisor.unsure]).
  *
- * Retail carts only: Renegade Platinum, the Redux hacks and Origin HeartGold changed their moves.
+ * Retail carts only: Renegade Platinum, the Redux hacks, Boundless Black 2, Origin HeartGold, Heartfelt Gold and Sacred Gold /
+ * Storm Silver changed their moves.
  */
 object DsMoveStats {
     const val PLATINUM = "nds/platinum/moves.bin"
@@ -26,7 +28,7 @@ object DsMoveStats {
 
     /** The running game's file, or null where there's no advice (not a DS game, a hack). */
     private fun path(): String? = when {
-        renegadePlatinum || black2Redux || originHeartGold -> null
+        renegadePlatinum || black2Redux || boundlessBlack2 || originHeartGold || heartfeltGold || sacredGold -> null
         activeGame == GameKind.PLATINUM -> PLATINUM
         activeGame.isHgss -> HEARTGOLD
         activeGame.isBw2 -> BLACK2
@@ -34,19 +36,24 @@ object DsMoveStats {
         else -> null
     }
 
+    /** The running game's file under rom-art (NdsArt's folder), the key [loaded] keeps. */
+    private fun file(): String? {
+        val p = path() ?: return null
+        return (NdsArt.dir ?: return null).div(p).toString()
+    }
+
     /** The running game's stats as loaded ([load]); never reads the disk (composition reads these). */
     private fun bytes(): ByteArray? {
-        val p = path() ?: return null
-        return loaded?.takeIf { it.first == p }?.second
+        val f = file() ?: return null
+        return loaded?.takeIf { it.first == f }?.second
     }
 
     /** Reads the running game's file if it isn't loaded yet: IO only (MoveLearning's work calls it first). */
     fun load(): Boolean {
-        val p = path() ?: return false
-        if (loaded?.first == p) return true
-        val dir = NdsArt.dir ?: return false
-        val b = runCatching { (dir / p).readBytes() }.getOrNull() ?: return false
-        loaded = p to b
+        val f = file() ?: return false
+        if (loaded?.first == f) return true
+        val b = runCatching { f.toPath().readBytes() }.getOrNull() ?: return false
+        loaded = f to b
         return true
     }
 

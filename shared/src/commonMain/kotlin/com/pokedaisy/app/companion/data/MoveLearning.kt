@@ -133,8 +133,10 @@ object MoveLearning {
         optionsCache[optionsKey(t, g, mon, bag)]
 
     /** The verdict on learning [move] for [mon], with this game's HMs unforgettable (the game's own pending move). */
-    fun advise(t: PokedexTables, mon: MonView, move: Int): MoveAdvice =
-        MoveAdvisor.advise(adviceMon(mon), move, hmMoves(t))
+    fun advise(t: PokedexTables, mon: MonView, move: Int): MoveAdvice {
+        DsMoveStats.load()
+        return MoveAdvisor.advise(adviceMon(mon), move, hmMoves(t))
+    }
 
     /**
      * [mon]'s next few level-up moves it doesn't know (its own level's too: that's the move the game is asking about while
@@ -150,7 +152,8 @@ object MoveLearning {
             val known = mon.moves.map { it.id }.filter { it > 0 }
             val levelUps = upcoming(DexDetails.levelUp(t, g, mon.species).orEmpty(), mon.level, known)
                 .map { LearnOption(it.move, it.level, "", noAdvice(it.move)) }
-            return (levelUps + dsMachines(t, g, mon, bag, known)).also { if (optionsCache.size > 64) optionsCache.clear(); optionsCache[key] = it }
+            // Not kept while a DS cart's stats are still to come (its art being extracted): the next look has the verdicts.
+            return (levelUps + dsMachines(t, g, mon, bag, known)).also { if (!advises) { if (optionsCache.size > 64) optionsCache.clear(); optionsCache[key] = it } }
         }
         val am = adviceMon(mon)
         val hms = hmMoves(t)

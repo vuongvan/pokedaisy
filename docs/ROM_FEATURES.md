@@ -333,6 +333,9 @@ change to any of the places listed under "Where it's decided" updates its rows h
     each address found again through the code that uses it in both carts, then checked headless on Black's save, which
     White loads (`fieldinfo` on the field, a text box and a wild battle with its command 3; the PC's boxes; FLY refused
     on the platform, then to Accumula Town and to White Forest, White's own town; WILD ENCOUNTERS' hold on Route 1).
+    Black's Russian fan translation keeps a retail Black's header, so it runs as Black and its row is Black's; only its
+    text differs: Latin-1 codes standing for Cyrillic letters, mapped back once the cart is known as it
+    (`Gen5Text.isRussianBlack`, by its species list; no Russian cart was at hand to hash).
     Black 2 (IREO rev 0) is a new build of the same engine: every static moved (the field map is overlay 36, the battle
     167), each found again through the code that uses it in Black and Black 2 (the PC's script event, FLY's skill calls
     and the event check matched by their code with the BLs masked; the PC's script is still 10090); White 2 (IRDO) is

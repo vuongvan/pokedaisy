@@ -12,20 +12,14 @@ package com.pokedaisy.app.companion.data
  * below was reconstructed by aligning the translation project's converted strings with its Russian source strings.
  * The same glyph table is used by the Russian species names, DEX descriptions, categories and ability names. In
  * particular, ª, «, º and » represent Cyrillic letters in the actual ROM, not punctuation.
+ *
+ * Whether a cart is that translation is decided once per cart ([isRussianBlack], kept on [NdsArt.Names.russian]), never
+ * line by line or bank by bank: the same codes are the accented letters of the French, German, Spanish and Italian carts.
  */
 object Gen5Text {
-    enum class RussianBank {
-        SPECIES_NAMES,
-        MOVE_NAMES,
-        ITEM_NAMES,
-        PLACE_NAMES,
-        DEX_DESCRIPTIONS,
-        DEX_CATEGORIES,
-        ABILITIES,
-    }
-
-    /** Every line of the message file [file]'s first section (index 0 is the game's line 0). */
-    fun lines(file: ByteArray, russianBank: RussianBank? = null): List<String> {
+    /** Every line of the message file [file]'s first section (index 0 is the game's line 0); [russian]: the cart is the
+     * Russian Black ([isRussianBlack]), so its glyphs are mapped to Cyrillic. */
+    fun lines(file: ByteArray, russian: Boolean = false): List<String> {
         if (file.size < 0x10) return emptyList()
         val count = u16(file, 2)
         val section = u32(file, 0x0C).toInt()
@@ -43,10 +37,7 @@ object Gen5Text {
             }
             decode(codes)
         }
-        // The marker is distinctive to this Russian ROM's custom character table; English and other retail
-        // localizations retain their normal Unicode text and must not have ASCII letters rewritten.
-        if (russianBank == null || !isRussianBlackText(decoded)) return decoded
-        return decoded.map(::mapRussian)
+        return if (russian) decoded.map(::mapRussian) else decoded
     }
 
     /**
@@ -101,20 +92,23 @@ object Gen5Text {
         else -> code.toChar()
     }
 
-    internal fun isRussianBlackText(lines: List<String>): Boolean =
-        lines.any { '\u00D0' in it }
-
     /**
-     * Party nicknames are read outside the message banks, so detect the custom alphabet from
-     * multiple mapped non-ASCII glyphs. A single accented character (for example in "Árbol")
-     * is not enough to classify ordinary localized text as Russian.
+     * The cart is Black's Russian fan translation: a Black / White cart read with Black's banks ([code] its header's game
+     * code, not a sequel's or the Japanese one's) whose species list ([species], the bank as [lines] reads it, unmapped)
+     * is that translation's: BULBASAUR (line 1) starts with its Б (0xC1) and the list holds its П (0xD0, the Icelandic
+     * Ð, which no DS cart's language prints). A French "Bulbizarre", a German "Bisasam" or a Spanish "Ñ" never match.
+     * No Russian cart was at hand to take a hash from, so this goes by the cart's own species list.
      */
-    internal fun mapRussianIfDetected(text: String): String {
-        val customGlyphs = text.asSequence()
-            .filter { it.code > 0x7F && RUSSIAN_COMMON.containsKey(it.code) }
-            .toSet()
-        return if (customGlyphs.size >= 2 || isRussianBlackText(listOf(text))) mapRussian(text) else text
-    }
+    fun isRussianBlack(code: String, species: List<String>): Boolean = russianBlackCode(code) &&
+        species.getOrNull(1)?.startsWith('\u00C1') == true && species.any { '\u00D0' in it }
+
+    /** [code] could be the Russian Black's: Black's or White's (IRBx / IRAx), not the Japanese ones. */
+    fun russianBlackCode(code: String): Boolean =
+        code.length == 4 && code.startsWith("IR") && code[2] in "BA" && code[3] != 'J'
+
+    /** A party nickname as the running cart's text: mapped to Cyrillic on the Russian Black only ([NdsArt.Names.russian]). */
+    fun nickname(text: String): String = nickname(text, NdsArt.names?.russian == true)
+    internal fun nickname(text: String, russian: Boolean): String = if (russian) mapRussian(text) else text
 
     internal fun mapRussian(text: String): String {
         return buildString(text.length) {

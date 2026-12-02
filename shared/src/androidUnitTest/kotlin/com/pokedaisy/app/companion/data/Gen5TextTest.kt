@@ -33,12 +33,10 @@ class Gen5TextTest {
     fun linesMapsRussianBanksButLeavesEnglishTextAlone() {
         assertEquals(
             listOf("Покемон Семечко"),
-            Gen5Text.lines(messageFile("Ðoëå«oº Cå«åøëo"), Gen5Text.RussianBank.DEX_CATEGORIES),
+            Gen5Text.lines(messageFile("Ðoëå«oº Cå«åøëo"), russian = true),
         )
-        assertEquals(
-            listOf("Seed Pokémon"),
-            Gen5Text.lines(messageFile("Seed Pokémon"), Gen5Text.RussianBank.DEX_CATEGORIES),
-        )
+        assertEquals(listOf("Ðoëå«oº Cå«åøëo"), Gen5Text.lines(messageFile("Ðoëå«oº Cå«åøëo")))
+        assertEquals(listOf("Seed Pokémon"), Gen5Text.lines(messageFile("Seed Pokémon")))
     }
 
     private fun messageFile(text: String): ByteArray {
@@ -98,15 +96,32 @@ class Gen5TextTest {
     }
 
     @Test
-    fun mapsRussianPartyNicknameButLeavesEnglishNicknameAlone() {
-        assertEquals("Бульбазавр", Gen5Text.mapRussianIfDetected("Áôìýáaèaâñ"))
-        assertEquals("Bulbasaur", Gen5Text.mapRussianIfDetected("Bulbasaur"))
-        assertEquals("Árbol", Gen5Text.mapRussianIfDetected("Árbol"))
+    fun mapsPartyNicknamesOnlyOnTheRussianCart() {
+        assertEquals("Бульбазавр", Gen5Text.nickname("Áôìýáaèaâñ", russian = true))
+        // Another cart's nicknames stay as typed, however many accented letters they have.
+        assertEquals("Ñandú", Gen5Text.nickname("Ñandú", russian = false))
+        assertEquals("Éléfànt", Gen5Text.nickname("Éléfànt", russian = false))
+        assertEquals("Bulbasaur", Gen5Text.nickname("Bulbasaur", russian = false))
     }
 
+    /** The cart's identity: Black's / White's code and its species list, read once (BULBASAUR is line 1). */
     @Test
-    fun russianDetectionDoesNotTreatEnglishAsRussian() {
-        assertFalse(Gen5Text.isRussianBlackText(listOf("Stench", "Seed Pokémon", "Árbol")))
-        assertTrue(Gen5Text.isRussianBlackText(listOf("Ðoëå«oº Cå«åøëo")))
+    fun russianBlackIsToldByCodeAndSpeciesList() {
+        val russian = listOf("----------", "Áôìýáaèaâñ", "Éâéñaçañ", "Ðéëaøô")
+        assertTrue(Gen5Text.isRussianBlack("IRBO", russian))
+        assertTrue(Gen5Text.isRussianBlack("IRAO", russian))
+        // Not on a sequel's, the Japanese one's or another game's code.
+        assertFalse(Gen5Text.isRussianBlack("IREO", russian))
+        assertFalse(Gen5Text.isRussianBlack("IRBJ", russian))
+        assertFalse(Gen5Text.isRussianBlack("IPKE", russian))
+        // The European carts' species lists, accents and all, never match.
+        assertFalse(Gen5Text.isRussianBlack("IRBO", listOf("----------", "Bulbasaur", "Ivysaur", "Flabébé")))
+        assertFalse(Gen5Text.isRussianBlack("IRBF", listOf("----------", "Bulbizarre", "Herbizarre", "Pikachu", "Flabébé")))
+        assertFalse(Gen5Text.isRussianBlack("IRBD", listOf("----------", "Bisasam", "Bisaknosp", "Glurak", "Lämmchen")))
+        assertFalse(Gen5Text.isRussianBlack("IRBS", listOf("----------", "Bulbasaur", "Ñandú", "Árbol", "Mimiqui")))
+        assertFalse(Gen5Text.isRussianBlack("IRBI", listOf("----------", "Bulbasaur", "Città", "Perché")))
+        // Both marks are needed: Б first, П somewhere.
+        assertFalse(Gen5Text.isRussianBlack("IRBO", listOf("----------", "Árbol", "Éléfànt")))
+        assertFalse(Gen5Text.isRussianBlack("IRBO", listOf("----------", "Bulbasaur", "Ðoëå«oº")))
     }
 }

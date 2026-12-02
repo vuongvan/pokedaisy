@@ -129,6 +129,9 @@ object NdsArt {
          * one the names' say ([NameBanks.itemText]). */
         val itemTexts: List<String> = emptyList(),
         val moveTexts: List<String> = emptyList(),
+        /** The cart is Black's Russian fan translation ([Gen5Text.isRussianBlack]): its text is mapped to Cyrillic, party
+         * nicknames too ([Gen5Text.nickname]). */
+        val russian: Boolean = false,
     ) {
         fun species(id: Int) = species.getOrNull(id)?.takeIf { it.isNotBlank() }
         fun move(id: Int) = moves.getOrNull(id)?.takeIf { it.isNotBlank() }
@@ -1262,15 +1265,10 @@ object NdsArt {
      */
     private fun dexBlack(f: FileHandle, header: ByteArray, dir: Path, files: Gen5Files) {
         val msg = Narc(file(f, header, "/a/0/0/2") ?: return)
-        val text = msg.member(files.description)?.let {
-            Gen5Text.lines(it, Gen5Text.RussianBank.DEX_DESCRIPTIONS)
-        } ?: return
-        val category = msg.member(files.category)?.let {
-            Gen5Text.lines(it, Gen5Text.RussianBank.DEX_CATEGORIES)
-        } ?: return
-        val abilities = msg.member(files.abilities)?.let {
-            Gen5Text.lines(it, Gen5Text.RussianBank.ABILITIES)
-        } ?: emptyList()
+        val russian = russianBlack(header, msg)
+        val text = msg.member(files.description)?.let { Gen5Text.lines(it, russian) } ?: return
+        val category = msg.member(files.category)?.let { Gen5Text.lines(it, russian) } ?: return
+        val abilities = msg.member(files.abilities)?.let { Gen5Text.lines(it, russian) } ?: emptyList()
         val personal = Narc(file(f, header, "/a/0/1/6") ?: return)
         val unova = personal.member(files.regional)?.takeIf { it.size >= 650 * 2 } ?: return
         val learnsets = Narc(file(f, header, "/a/0/1/8") ?: return)
@@ -1543,6 +1541,14 @@ object NdsArt {
         "FIGHTING" to 'E', "COMBAT" to 'F', "KAMPF" to 'D', "LOTTA" to 'I', "LUCHA" to 'S', "かくとう" to 'J', "격투" to 'K',
     )
 
+    /** Black's Russian fan translation ([Gen5Text.isRussianBlack]), by [header]'s game code and Black's species bank in [msg]
+     * (a/0/0/2). */
+    private fun russianBlack(header: ByteArray, msg: Narc): Boolean {
+        val code = asciiString(header, 0x0C, 4)
+        if (!Gen5Text.russianBlackCode(code)) return false
+        return Gen5Text.isRussianBlack(code, msg.member(NAMES_BLACK.species)?.let { Gen5Text.lines(it) }.orEmpty())
+    }
+
     /** [rom]'s own names ([Names]), or null for a cart this doesn't read. */
     fun readNames(rom: Path): Names? = withRomFile(rom) { f ->
         val header = f.read(0, 0x200)
@@ -1553,15 +1559,15 @@ object NdsArt {
         if (code in setOf("IRBO", "IRAO", "IRBF", "IRAF") && rev == 0 || portIs(code, rev, GameKind.BLACK, GameKind.WHITE) || sequel) {
             val banks = if (sequel) NAMES_BLACK2 else if (code[3] == 'J') NAMES_BLACK_JA else NAMES_BLACK
             val msg = Narc(file(f, header, banks.msg) ?: return null)
-            fun lines(bank: Int, russianBank: Gen5Text.RussianBank? = null) =
-                msg.member(bank)?.let { Gen5Text.lines(it, russianBank) }.orEmpty()
+            // Black's Russian fan translation: told once by its species list, then every bank of it mapped to Cyrillic.
+            val russian = !sequel && russianBlack(header, msg)
+            fun lines(bank: Int) = msg.member(bank)?.let { Gen5Text.lines(it, russian) }.orEmpty()
             val types = lines(banks.types)
-            val items = lines(banks.items, Gen5Text.RussianBank.ITEM_NAMES)
-            val moves = lines(banks.moves, Gen5Text.RussianBank.MOVE_NAMES)
-            return Names(lines(banks.species, Gen5Text.RussianBank.SPECIES_NAMES), moves, items,
-                lines(banks.places, Gen5Text.RussianBank.PLACE_NAMES), FIGHTING[types.getOrNull(1)?.trim()?.uppercase()] ?: 'E', gen5 = true, bw2 = sequel,
+            val items = lines(banks.items); val moves = lines(banks.moves)
+            return Names(lines(banks.species), moves, items,
+                lines(banks.places), FIGHTING[types.getOrNull(1)?.trim()?.uppercase()] ?: 'E', gen5 = true, bw2 = sequel,
                 itemTexts = lines(banks.itemText).takeIf { it.size == items.size }.orEmpty(),
-                moveTexts = lines(banks.moveText).takeIf { it.size == moves.size }.orEmpty())
+                moveTexts = lines(banks.moveText).takeIf { it.size == moves.size }.orEmpty(), russian = russian)
         }
         val banks = when {
             code == OriginHeartGold.CODE && OriginHeartGold.matches { off, len -> f.read(off, len) } -> NAMES_ORIGIN
@@ -1596,7 +1602,7 @@ object NdsArt {
             val header = f.read(0, 0x200)
             val code = asciiString(header, 0x0C, 4)
             val msg = Narc(file(f, header, "/a/0/0/2") ?: return null)
-            val abilities = msg.member(if (names.bw2) 374 else 182)?.let { Gen5Text.lines(it) }.orEmpty()
+            val abilities = msg.member(if (names.bw2) 374 else 182)?.let { Gen5Text.lines(it, names.russian) }.orEmpty()
             val personal = Narc(file(f, header, "/a/0/1/6") ?: return null)
             val layout = if (names.bw2) com.pokedaisy.app.companion.data.save.Gen5Layout.B2W2 else com.pokedaisy.app.companion.data.save.Gen5Layout.BW
             val last = com.pokedaisy.app.companion.data.save.Gen5GameData.LAST_SPECIES

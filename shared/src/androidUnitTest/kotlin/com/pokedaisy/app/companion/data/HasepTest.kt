@@ -15,10 +15,12 @@ class HasepTest {
     private val head: ByteArray by lazy { FixtureMemoryReader.bytes("hasep/rom_head.bin") }
 
     /** The fixture's ROM head; the rest of the ROM (code for the CRCs) reads as zeros. */
-    private val rom = { addr: Long, len: Int ->
+    // The capture is loaded before HasepSymbols.parse sees the reader: parse's runCatching would swallow the test's
+    // skip when the capture isn't there, and the test would fail on a null table instead of skipping.
+    private val rom get() = head.let { _ -> { addr: Long, len: Int ->
         val off = (addr - 0x08000000L).toInt()
         ByteArray(len) { i -> head.getOrElse(off + i) { 0 } }
-    }
+    } }
 
     @Test
     fun `the table parses and names what the configs need`() {
@@ -82,10 +84,11 @@ class HasepTest {
 
 class HasepBattleTest {
     private val head: ByteArray by lazy { FixtureMemoryReader.bytes("hasep/rom_head.bin") }
-    private val rom = { addr: Long, len: Int ->
+    // Loaded before parse sees the reader (see HasepTest).
+    private val rom get() = head.let { _ -> { addr: Long, len: Int ->
         val off = (addr - 0x08000000L).toInt()
         ByteArray(len) { i -> head.getOrElse(off + i) { 0 } }
-    }
+    } }
 
     @Test
     fun `a trainer battle decodes through the table`() {
@@ -118,10 +121,11 @@ class HasepBattleTest {
 /** SHINY ODDS and the FOE TEAM on a Hasep build whose table has gEnemyParty (2.0.6.PLUS.11 on). */
 class HasepShinyTest {
     private val head: ByteArray by lazy { FixtureMemoryReader.bytes("hasep_wild/rom_head.bin") }
-    private val rom = { addr: Long, len: Int ->
+    // Loaded before parse sees the reader (see HasepTest).
+    private val rom get() = head.let { _ -> { addr: Long, len: Int ->
         val off = (addr - 0x08000000L).toInt()
         ByteArray(len) { i -> head.getOrElse(off + i) { 0 } }
-    }
+    } }
 
     private class Ram(src: MemoryReader) {
         val ewram: ByteArray = src.readCoreMemory(0x02000000L, 0x40000)
@@ -159,10 +163,11 @@ class HasepShinyTest {
 
 class HasepFoeTeamTest {
     private val head: ByteArray by lazy { FixtureMemoryReader.bytes("hasep_wild/rom_head.bin") }
-    private val rom = { addr: Long, len: Int ->
+    // Loaded before parse sees the reader (see HasepTest).
+    private val rom get() = head.let { _ -> { addr: Long, len: Int ->
         val off = (addr - 0x08000000L).toInt()
         ByteArray(len) { i -> head.getOrElse(off + i) { 0 } }
-    }
+    } }
 
     @Before fun setGame() { activeGame = GameKind.HEART_AND_SOUL }
     @After fun resetGame() { activeGame = GameKind.FIRERED }
@@ -181,10 +186,11 @@ class HasepFoeTeamTest {
 
 class HasepRepelTest {
     private val head: ByteArray by lazy { FixtureMemoryReader.bytes("hasep_wild/rom_head.bin") }
-    private val rom = { addr: Long, len: Int ->
+    // Loaded before parse sees the reader (see HasepTest).
+    private val rom get() = head.let { _ -> { addr: Long, len: Int ->
         val off = (addr - 0x08000000L).toInt()
         ByteArray(len) { i -> head.getOrElse(off + i) { 0 } }
-    }
+    } }
 
     @Test
     fun `the bag offers the Repels, and nothing else`() {
@@ -211,10 +217,11 @@ class HasepRepelTest {
  * headless on a PLUS.12 build: docs/ROM_FEATURES.md's note H. */
 class HasepFlightTest {
     private val head: ByteArray by lazy { FixtureMemoryReader.bytes("hasep_wild/rom_head.bin") }
-    private val rom = { addr: Long, len: Int ->
+    // Loaded before parse sees the reader (see HasepTest).
+    private val rom get() = head.let { _ -> { addr: Long, len: Int ->
         val off = (addr - 0x08000000L).toInt()
         ByteArray(len) { i -> head.getOrElse(off + i) { 0 } }
-    }
+    } }
 
     @Test
     fun `a table without the flight names has no flight`() {

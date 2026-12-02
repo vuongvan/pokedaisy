@@ -106,6 +106,13 @@ fun hasepConfig(s: HasepSymbols, read: (Long, Int) -> ByteArray): NativeConfig {
         actionCursor = s["gActionSelectionCursor"],
         moveCursor = s["gMoveSelectionCursor"],
         partyMenu = s["gPartyMenu"],
+        // Heart and Soul's own addresses for what the table doesn't name (yet): off rather than read at 2.0.6's places.
+        // The FOE TEAM's two come from the table where it has them (gEnemyParty, from 2.0.6.PLUS.11).
+        enemyParty = 0,
+        battlerPartyIndexes = 0,
+        summaryScreen = 0,
+        moveToLearn = 0,
+        summaryMainCb = 0,
         pokedex = POKEDEX_HEART_AND_SOUL.copy(
             speciesInfo = species,
             abilityNames = s["gAbilitiesInfo"],
@@ -126,9 +133,12 @@ fun hasepFieldItems(s: HasepSymbols, read: (Long, Int) -> ByteArray): FieldItemF
     val scratch = s["gHasepAppScratch"]
     val fns = listOf("VarGet", "VarSet", "CheckBagHasItem", "RemoveBagItem", "ArePlayerFieldControlsLocked").map(s::code)
     val partyFns = listOf("GetMonData3", "SetMonData", "AddBagItem").map(s::code)
+    // Heart and Soul's medicine / GIVE / TAKE run ExecuteTableBasedItemEffect and the use routines at 2.0.6's
+    // addresses, which the table doesn't name: Hasep keeps the bag to the Repels (bagActions off, as HnS had it).
     val party = base.party?.copy(
         getMonData = partyFns[0], setMonData = partyFns[1], addBagItem = partyFns[2],
         party = s["gPlayerParty"], partyCount = s["gPlayerPartyCount"], scratch = scratch,
+        itemEffect = 0, itemCount = 0, unholdablePockets = emptySet(), useFuncs = emptySet(),
         codeCrcs = partyFns.map { crc(read, it) },
     )
     val pc = base.pc?.copy(
@@ -160,6 +170,7 @@ fun hasepFieldItems(s: HasepSymbols, read: (Long, Int) -> ByteArray): FieldItemF
         flyFns.copy(codeCrcs = flyFns.functions.map { crc(read, it) })
     }
     return base.copy(
+        bagActions = false,
         varGet = fns[0], varSet = fns[1], checkBagHasItem = fns[2], removeBagItem = fns[3], fieldControlsLocked = fns[4],
         repelVar = s["VAR_REPEL_STEP_COUNT"].toInt(),
         items = s["gItemsInfo"],

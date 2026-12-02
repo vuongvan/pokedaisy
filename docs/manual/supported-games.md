@@ -3,7 +3,7 @@ title: Supported games
 summary: Which games the companion can read, how to check your ROM, and what happens with a hack or version PokeDaisy doesn't know.
 section: help
 order: 1
-keywords: [randomizer, randomized, randomiser, universal randomizer, upr, upr zx, nds, nintendo ds, platinum, heartgold, soulsilver, black, unova, gen 5, purered, pureblue, purergb, compatibility, compatible, rom hack, hacks, version, sha1, sha-1, checksum, unsupported, best effort, partially supported, request]
+keywords: [hasep, randomizer, randomized, randomiser, universal randomizer, upr, upr zx, nds, nintendo ds, platinum, heartgold, soulsilver, black, unova, gen 5, purered, pureblue, purergb, compatibility, compatible, rom hack, hacks, version, sha1, sha-1, checksum, unsupported, best effort, partially supported, request]
 ---
 
 Any GBA, Game Boy or DS game plays in PokeDaisy. "Supported" is about the companion on the bottom screen: to show your party, bag, map and battles, it has to know exactly which game you're running and where that game keeps its data. A game it doesn't know still plays fine on the top screen; the companion shows a notice instead of your party.
@@ -78,6 +78,7 @@ They play from a decrypted `.3ds` or `.cci` dump of your own cart. The companion
 | Pokémon Odyssey | 4.1.1 |
 | Pokémon Heart and Soul | 2.0.6 |
 | Pokémon Heart and Soul | German patch (CRC32 DCC4406E) (party, bag, battle information, place names and in-game PC) |
+| Hasep (a Heart and Soul fork) | 2.0.6.PLUS.11 and later: every release, read through the table its ROM carries |
 | Pokémon Amethyst | 1.3.0, 1.4.1 and 1.4.3 |
 | Celia's Stupid Romhack | 1.1.4 |
 | Pokémon Orange Islands | Beta 5.7, and an older beta |

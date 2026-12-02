@@ -278,6 +278,9 @@
     {"code": "IMWE", "rev": 0, "offset": 32, "word": 487432192, "crc": {"offset": 487432192, "size": 589988, "value": 2741506543}, "title": "Pokémon Boundless Black 2", "version": "v1.0"},
     {"code": "IMWE", "rev": 0, "offset": 32, "word": 487432192, "crc": {"offset": 487432192, "size": 589988, "value": 1469104169}, "title": "Pokémon Boundless Black 2", "version": "v1.0.8"}
   ],
+  "tableHacks": [
+    {"code": "BPEE", "minSize": 16777216, "magic": "HASEPSYM", "format": 1, "layout": 1, "search": 4096, "title": "Hasep", "version": "2.0.6.PLUS.11 and later"}
+  ],
   "titles": {
     "015a5d380afe316a2a6fcc561798ebff9dfb3009": "Pokémon Versione Rubino",
     "01f509671445965236ac4c6b5a354fe2f1e69f13": "ポケットモンスター サファイア",
@@ -406,6 +409,7 @@
       {"game": "Odyssey", "version": "4.1.1", "cells": ["yes", "yes", "part", "yes", "yes", "yes"]},
       {"game": "Heart and Soul", "version": "2.0.6", "cells": ["yes", "yes", "yes", "yes", "yes", "yes"]},
       {"game": "Heart and Soul", "version": "German patch (CRC32 DCC4406E)", "cells": ["yes", "yes", "part", "part", "no", "no"]},
+      {"game": "Hasep (Heart and Soul fork)", "version": "2.0.6.PLUS.11 and later", "cells": ["yes", "yes", "yes", "yes", "yes", "yes"]},
       {"game": "Heart and Soul Legends", "version": "M9.16, M9.17f", "cells": ["yes", "yes", "no", "yes", "no", "no"]},
       {"game": "Heart and Soul Legends", "version": "M8.1b", "cells": ["yes", "yes", "no", "part", "no", "no"]},
       {"game": "Amethyst", "version": "1.3.0, 1.4.1, 1.4.3", "cells": ["yes", "yes", "part", "yes", "yes", "yes"]},

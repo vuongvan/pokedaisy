@@ -521,6 +521,7 @@ class TelemetrySampler {
     }
 
     private fun detect(reader: MemoryReader) {
+        runningHasep = null
         when (runCatching { EmulatorCore.current.platform() }.getOrDefault(0)) {
             EmulatorCore.PLATFORM_GB -> return detectGameBoy()
             EmulatorCore.PLATFORM_NDS -> return detectDs()
@@ -713,6 +714,15 @@ class TelemetrySampler {
         // Emerald's addresses would show silently wrong data for a real hack.
         if (code == "BPEE" && size > 0x1000000L) {
             val hash = runCatching { romHash(reader, size) }.getOrNull()
+            // Hasep: no hash to match (every build is new), its own table of addresses instead (Hasep.kt).
+            val hasep = HasepSymbols.parse { a, n -> reader.readCoreMemory(a, n) }
+            if (hasep != null) {
+                runningHasep = hasep
+                kind = GameKind.HEART_AND_SOUL
+                nativeCfg = hasepConfig(hasep) { a, n -> reader.readCoreMemory(a, n) }
+                ramVerified = true   // the build's own linker wrote the addresses (checked headless on a new game)
+                return
+            }
             when (hash) {
                 HEART_AND_SOUL_V2_0_6_SHA1 -> { kind = GameKind.HEART_AND_SOUL; nativeCfg = NATIVE_HEART_AND_SOUL }
                 HEART_AND_SOUL_DE_SHA1 -> { kind = GameKind.HEART_AND_SOUL; nativeCfg = NATIVE_HEART_AND_SOUL_DE }
@@ -1094,7 +1104,7 @@ class TelemetrySampler {
             else if (kind.isGen2) gbShinyTarget
             else (nativeCfg ?: unboundCfg.takeIf { kind == GameKind.UNBOUND })?.takeIf { it.shinyBelow > 0 && beMatch == null }
                 ?.let { ShinyOdds.targetFor(it, fireRedFamily = fireRedEngine, plaintext = romSha1 in ShinyOdds.PLAINTEXT_SHA1S,
-                    national = romSha1 in ShinyOdds.NATIONAL_SHA1S, daycare = retailDaycare(it), gifts = retailRom) }
+                    national = romSha1 in ShinyOdds.NATIONAL_SHA1S || runningHasep != null, daycare = retailDaycare(it), gifts = retailRom) }
 
     /** Where a retail cart's SaveBlock1 keeps the daycare's Pokémon (SHINY ODDS' starters and gifts tell them from new
      * ones by it): the Western carts only, not a hack (several grew SaveBlock1) nor a Japanese cart (its own layout). */

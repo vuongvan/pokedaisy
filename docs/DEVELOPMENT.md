@@ -1480,6 +1480,32 @@ the entry + (1, 2) tiles, where the game draws the player's head; moving its cur
 Emerald's own Brendan / May (the ROM keeps both; a female save shows May's), so the app's `player_brendan` /
 `player_may` are the game's.
 
+### Hasep: a Heart and Soul fork that carries its own addresses
+
+Hasep (Marcogn's fork of Heart and Soul) moves the RAM and the code with every build (party +0x58, bag +0xC, the code
+and the ROM tables by 0x20000 and more against Heart and Soul 2.0.6), so no SHA-1 and fixed address list can follow its
+releases. Instead its ROM carries a table its linker fills in (Hasep's `include/hasep_symbols.h`): a `HASEPSYM` header
+right after the GF / RHH headers (format, layout version, entry size, end pointer), then `{char name[44]; u32 value}`
+entries. `HasepSymbols.parse` (`Hasep.kt`) reads it; a ROM with a newer format or layout than the app knows is not read
+at all rather than read wrong.
+
+The struct layouts are Heart and Soul 2.0.6's, pinned in the ROM by `STATIC_ASSERT`s behind that layout version, so Hasep
+runs as `GameKind.HEART_AND_SOUL` (guide, maps, art, bag and party look) with Heart and Soul's records and the table's
+addresses: `hasepConfig`, `hasepFieldItems` (PC anywhere, FLY, the Repels), `hasepFlash`, `hasepFlight` (FREE FLIGHT from
+2.0.6.PLUS.12) and `hasepWideRow` (EXPAND and the field reads, handed to pk_wide.c through `pk_wide_add_derived` under the
+ROM's own CRC by `WideTables`). The code CRCs the field tools check are computed from the running ROM itself: the table,
+not a known build, vouches for those functions. What Heart and Soul has at 2.0.6's fixed addresses and the table doesn't
+name stays off (the bag's medicine / GIVE / TAKE, the move-learning card). The Poller (`detect`), the support check
+(`RomSupportClassifier`), the library's name (`GameTitles.hasepTitle`) and the site's ROM check (`tableHacks` in
+`compat.json`, `tableHackOf`) all find the table the same way, for a BPEE ROM over 16 MB.
+
+From 2.0.6.PLUS.11 the table also names gEnemyParty (FOE TEAM, SHINY ODDS at SHINY_ODDS with the forced-shiny bit),
+gPlayerAvatar (bike / surf) and the Repels' ids; from 2.0.6.PLUS.12 FREE FLIGHT's names and Hasep's ARCEUS FORMULAS
+option (gSaveBlock3Ptr, SAVEBLOCK3_EXTRA_OPTIONS_OFFSET, ARCEUS_FORMULAS_MASK: `hasepArceusStats`, a port of Hasep's
+GetArceusMaxHP / GetArceusStat, for box Pokémon whose stats the app works out itself; it waits on the table naming
+gPokemonStoragePtr, as Hasep has no BOXES tab yet). A table without those names reads as before. Fixtures `hasep`, `hasep_battle`, `hasep_trainer`, `hasep_wild` (each with its build's `rom_head.bin`: the ROM's
+first 0x2000 bytes with everything but the table zeroed), docs/ROM_FEATURES.md's note 98.
+
 ## Pokémon Mystery Dungeon (behind a flag)
 
 **Red Rescue Team (US, `B24E`)** is detected and read, behind `FeatureFlags.mysteryDungeon` (on since 2026-11-29; `-Ppokedaisy.mysteryDungeon=false` builds without it,

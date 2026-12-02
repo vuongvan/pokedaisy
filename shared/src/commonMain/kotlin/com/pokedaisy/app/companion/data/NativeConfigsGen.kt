@@ -4662,6 +4662,10 @@ val NATIVE_MODERN_EMERALD = NativeConfig(
 // 0xDAC0..), gItemIconTable 0x08AAFA00 (448 pairs); gItems 0x089F15D0 (32-byte entries, the description pointer +0x18).
 // Names / types / moves / chart / map sections: scripts/gen_monomyth_tables.py. DEX: POKEDEX_MONOMYTH (Pokedex.kt).
 val NATIVE_MONOMYTH = NATIVE_EMERALD.copy(
+    // WILD ENCOUNTERS: no switch byte. StandardWildEncounter (here) first calls a gate of its own (0x080B3EF0: no encounter
+    // while bit 3 of SaveBlock1 + 0x19E7 is clear), which Sweet Scent calls too, so the app patches StandardWildEncounter
+    // itself to return FALSE while OFF (WildEncounters.Gate). Its first 20 bytes are the same in 1.0 / 1.1 / 1.2.
+    wildGate = 0x080B3F58L,
     // gItems: 32-byte entries {price, name[14], ...}, the description pointer at +0x18; 447 items.
     itemDescs = ItemDescTable(0x089F15D0L, 0x20, 0x18, count = 447),
     playerParty = 0x02025908L,
@@ -4714,9 +4718,7 @@ val NATIVE_MONOMYTH = NATIVE_EMERALD.copy(
 // v1.0 save carry over unchanged (the party, money, map and battles read the same headless). Only the ROM moved: code by
 // -0x28 around the battle controllers, tables by 0x418 (gItems, icons) and on to 0x40C (gItemIconTable).
 val NATIVE_MONOMYTH_V1_1 = NATIVE_MONOMYTH.copy(
-    // WILD ENCOUNTERS: no switch byte; StandardWildEncounter (0x080B41EC) first calls this gate, which returns 1 = no
-    // encounter when bit 3 of SaveBlock1 + 0x19E7 is clear (also map 0x111 and var 0x40B1). Patched to return 1 while OFF.
-    wildGate = 0x080B4184L,
+    wildGate = 0x080B41ECL,
     itemDescs = ItemDescTable(0x089F19E8L, 0x20, 0x18, count = 447),
     handleInputChooseAction = 0x08048521L,
     handleInputChooseMove = 0x08048E41L,
@@ -4741,6 +4743,7 @@ val NATIVE_MONOMYTH_V1_1 = NATIVE_MONOMYTH.copy(
 // scripts; tables by -0x43C / -0x444 (gItems, the icons) and on to -0x3A8 (gItemIconTable). The user's v1.0 save loads as
 // it is (the monomyth_v1_2 fixtures: the same party, money and CATSEAR CITY building).
 val NATIVE_MONOMYTH_V1_2 = NATIVE_MONOMYTH.copy(
+    wildGate = 0x080B4414L,
     itemDescs = ItemDescTable(0x089F15ACL, 0x20, 0x18, count = 447),
     handleInputChooseAction = 0x08048329L,
     handleInputChooseMove = 0x08048C55L,

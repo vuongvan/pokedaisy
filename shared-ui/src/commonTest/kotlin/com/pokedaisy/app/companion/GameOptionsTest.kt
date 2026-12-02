@@ -289,4 +289,44 @@ class GameOptionsTest {
         assertFalse(HmFree.active)
     }
 
+    @Test fun aGameWithoutASwitchHasItsWildGatePatchedOnlyWhileOff() {
+        val core = Core()
+        val options = GameOptions(core, { true })
+        val old = activeNativeConfig
+        try {
+            assertFalse(options.wildGateFound)
+            // The gate comes from the running game's config, with a sample read through it.
+            activeNativeConfig = NATIVE_MONOMYTH_V1_1
+            options.observe(SnapshotView(connected = true))
+            assertTrue(options.wildGateFound)
+            assertFalse(options.tick()!!.wild); assertTrue(core.active.isEmpty())   // ON: the game's own code
+            assertFalse(options.dirty)
+            options.wildEncounters = 0
+            assertTrue(options.dirty)
+            assertTrue(options.tick()!!.wild); assertEquals(setOf(NATIVE_MONOMYTH_V1_1.wildGate), core.active)
+            assertNull(options.tick())
+            options.wildEncounters = 100
+            assertFalse(options.tick()!!.wild); assertTrue(core.active.isEmpty())
+            // Another game's sample with no gate: nothing left to patch.
+            activeNativeConfig = NATIVE_EMERALD
+            options.observe(SnapshotView(connected = true)); options.wildEncounters = 0
+            assertFalse(options.wildGateFound); assertFalse(options.dirty)
+        } finally { activeNativeConfig = old; options.close() }
+    }
+
+    @Test fun aWildGateTheRomRefusesGoesNotAvailableAndIsNotRetried() {
+        var tries = 0
+        val refusing = object : RomOptionPatcher {
+            override fun unpatch() {}
+            override fun patch(expectAt: Long, expect: ByteArray, at: Long, value: ByteArray): Boolean { tries++; return false }
+        }
+        val options = GameOptions(refusing, { true })
+        try {
+            options.useWildGate(0x080B41ECL); options.wildEncounters = 0
+            assertFalse(options.tick()!!.wild)
+            assertFalse(options.wildGateFound); assertFalse(options.dirty); assertNull(options.tick())
+            assertEquals(1, tries)
+        } finally { options.close() }
+    }
+
 }

@@ -25,19 +25,27 @@ import okio.Path
  */
 object WildEncounters {
     /**
-     * A game with no switch byte but a gate function (`NativeConfig.wildGate`: StandardWildEncounter's first call,
-     * 1 = no encounter): while OFF its first two instructions become `movs r0, #1; bx lr`, a game-option patch
-     * ([GameOptionPatches], through the native ROM patch: the file's bytes kept for the hashes), only where the ROM holds
-     * the gcc prologue [PROLOGUE] (`push {r4, lr}; ldr r4, [pc, #0x10]`). ON takes the patch out. The save is never touched
-     * (Monomyth's gate reads a save bit, which a RAM hold would have risked).
+     * A game with no switch byte (`NativeConfig.wildGate`: its StandardWildEncounter): while OFF the function's first
+     * instructions become `movs r0, #0; bx lr`, so a step in grass, a cave or water starts nothing, as retail's switch
+     * makes it return at once. A game-option patch ([GameOptionPatches], through the native ROM patch: the file's bytes
+     * kept for the hashes), only where the ROM holds [EXPECT]; ON takes it out. Monomyth's StandardWildEncounter first
+     * calls a gate of its own (a save bit: no encounter while it's clear), which Sweet Scent calls too: patching the gate
+     * would have stopped Sweet Scent as well, so the patch goes on StandardWildEncounter. Fishing and scripted battles
+     * never pass through either.
      */
     object Gate {
-        val PROLOGUE = byteArrayOf(0x10, 0xB5.toByte(), 0x04, 0x4C)
-        val RETURN_1 = byteArrayOf(0x01, 0x20, 0x70, 0x47)
+        /** Monomyth 1.0 / 1.1 / 1.2's StandardWildEncounter up to its gate's call (`push {r4-r7, lr}` ... `mov r8, r7`),
+         * the same bytes in all three. */
+        val EXPECT = byteArrayOf(
+            0xF0.toByte(), 0xB5.toByte(), 0x4F, 0x46, 0x46, 0x46, 0xC0.toByte(), 0xB4.toByte(), 0x00, 0x04,
+            0x06, 0x0C, 0xB1.toByte(), 0x46, 0x09, 0x04, 0x0F, 0x0C, 0xB8.toByte(), 0x46,
+        )
+        /** `movs r0, #0; bx lr`: FALSE, no encounter. */
+        val RETURN_FALSE = byteArrayOf(0x00, 0x20, 0x70, 0x47)
 
-        /** The patch for a gate at bus address [addr]; null for 0 (none known). */
+        /** The patch for a StandardWildEncounter at bus address [addr]; null for 0 (none known). */
         fun patch(addr: Long): InstantText.Patch? =
-            if (addr == 0L) null else InstantText.Patch(listOf(InstantText.Write(addr, PROLOGUE, RETURN_1)))
+            if (addr == 0L) null else InstantText.Patch(listOf(InstantText.Write(addr, EXPECT, RETURN_FALSE)))
     }
 
     /** Percent of wild encounters left: NORMAL (the game's), 75 / 50 / 25 %, OFF. */

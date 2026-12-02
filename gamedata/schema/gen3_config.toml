@@ -340,10 +340,9 @@ kotlin = 'Long'
 type = 'long'
 default = 0
 
-# WILD ENCOUNTERS where the game has no switch byte: the ROM function StandardWildEncounter
-# calls first, which answers 1 = no encounter (Monomyth: it reads a save bit). The app patches
-# its first instructions to `movs r0, #1; bx lr` while encounters are OFF (WildEncounters.Gate);
-# 0 = none known.
+# WILD ENCOUNTERS where the game has no switch byte: its StandardWildEncounter, whose first
+# instructions the app patches to `movs r0, #0; bx lr` (no encounter) while encounters are OFF,
+# only where the ROM holds WildEncounters.Gate.EXPECT; 0 = none known.
 [field.wildGate]
 kotlin = 'Long'
 type = 'long'

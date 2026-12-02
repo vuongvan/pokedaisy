@@ -1037,7 +1037,8 @@ private fun homeRows(
                 else -> s.levelCapLevel?.let { tr("LV {0}", it) } ?: tk("ON")
             }, setting = SharedSetting.LEVEL_CAP,
             enabled = s.levelCapSupported, labelBadge = s.gameplayModifiersBadge ?: NewFeatures.badge(NewFeatures.LEVEL_CAP),
-            subtitle = "Stops at the next boss's top level",
+            subtitle = melonDsOnly(s, SharedSetting.LEVEL_CAP, "Stops at the next boss's top level"),
+            alwaysSubtitle = SharedSetting.LEVEL_CAP in s.dsMelonDsOnly,
         ) {
             if (s.levelCapSupported) { s.setLevelCap(!s.levelCap); changed() }
         },

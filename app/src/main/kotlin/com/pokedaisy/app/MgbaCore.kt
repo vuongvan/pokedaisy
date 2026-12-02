@@ -279,6 +279,8 @@ object MgbaCore {
     /** EXP SHARE on the DS (Gen 4, melonDS: pk_nds.cpp's expShareTick): [mode] 0 off / 1 SPLIT / 2 FULL EXP, [mask] the
      * party slots that aren't eggs. Emu thread. */
     external fun pkNdsExpShare(mode: Int, mask: Int)
+    /** LEVEL CAP on the DS (pk_nds_field.cpp's pk_nds_level_cap_tick): 1..99, 0 = none. Emu thread. */
+    external fun pkNdsLevelCap(level: Int)
 
     /** Code of ours into a DS game ([com.pokedaisy.app.companion.data.DsInstantText]): main RAM or the spare ITCM, the JIT
      * told. False on DSperate. Emu thread. */

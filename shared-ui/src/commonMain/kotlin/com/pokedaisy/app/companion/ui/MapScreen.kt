@@ -390,6 +390,7 @@ internal enum class MapLabelStyle(val width: Int, val height: Int) {
             else if ((game == GameKind.RED || game == GameKind.YELLOW) && com.pokedaisy.app.companion.data.gen1Gen2Graphics)
                 if (game == GameKind.RED) com.pokedaisy.app.companion.data.Gen1Art.RED_GEN2_GRAPHICS_PLAYER_NAME
                 else com.pokedaisy.app.companion.data.Gen1Art.YELLOW_GEN2_GRAPHICS_PLAYER_NAME
+            else if ((game == GameKind.RED || game == GameKind.BLUE) && com.pokedaisy.app.companion.data.gen1Shin) com.pokedaisy.app.companion.data.Gen1Art.SHIN_RED_PLAYER_NAME
             else if (game == GameKind.RED || game == GameKind.BLUE) "player_red_blue"
             else if (game == GameKind.BROWN) "player_brown"
             else if (game == GameKind.GREEN_JP) com.pokedaisy.app.companion.data.Gen1Art.GREEN_PLAYER_NAME

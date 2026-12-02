@@ -345,6 +345,12 @@ val MONOMYTH_BAG_POCKET_ORDER = listOf(
     POCKET_ITEMS, POCKET_ITEMS, POCKET_POKE_BALLS, POCKET_ITEMS, POCKET_TM_HM, POCKET_BERRIES, POCKET_KEY_ITEMS, POCKET_ITEMS,
 )
 
+/** Pokémon FireRed & LeafGreen+'s gBagPockets: seven, by its items' own pocket numbers (gItems +0x1A: 1 Items, 2 Medicine,
+ * 3 Key Items, 4 Held Items, 5 Poké Balls, 6 TM Case, 7 Berry Pouch); Medicine and Held Items fold into the app's ITEMS. */
+val FRLG_PLUS_BAG_POCKET_ORDER = listOf(
+    POCKET_ITEMS, POCKET_ITEMS, POCKET_KEY_ITEMS, POCKET_ITEMS, POCKET_POKE_BALLS, POCKET_TM_HM, POCKET_BERRIES,
+)
+
 // The game's notes: [config.recharged_yellow_v1_8_0] in gamedata/gen3/hacks/recharged_yellow.toml.
 val RECHARGED_YELLOW_BAG_POCKET_ORDER =
     listOf(POCKET_ITEMS, POCKET_ITEMS, POCKET_POKE_BALLS, POCKET_TM_HM, POCKET_BERRIES, POCKET_KEY_ITEMS)
@@ -365,6 +371,12 @@ fun isFireRedUnderEmeraldHeader(head: ByteArray): Boolean = head.size >= 0x11B &
 
 private const val GF_HEADER_SB1_SIZE = 0x18C // struct GFRomHeader.saveBlock1Size
 private const val RECHARGED_YELLOW_SB1_SIZE = 0x3D94L
+
+/** Pokémon Pisces' gBagPockets: seven, by its items' own pocket byte (gItems +0x19: 1 Items, 2 Poké Balls, 3 TMs,
+ * 4 Medicine, 5 Held Items, 6 Berries, 7 Key Items); Medicine and Held Items fold into the app's ITEMS. */
+val PISCES_BAG_POCKET_ORDER = listOf(
+    POCKET_ITEMS, POCKET_POKE_BALLS, POCKET_TM_HM, POCKET_ITEMS, POCKET_ITEMS, POCKET_BERRIES, POCKET_KEY_ITEMS,
+)
 
 // The game's notes: [config.mariomon_v1_5_1] in gamedata/gen3/hacks/mariomon.toml.
 val MARIOMON_BAG_POCKET_ORDER = listOf(
@@ -1117,12 +1129,16 @@ private fun Mon.withNativeGender(raw: ByteArray, off: Int, layout: PartyMonLayou
         GameKind.GS_CHRONICLES -> genderRatiosGsChronicles
         GameKind.RHYTHM -> if (rhythmV160) genderRatiosRhythmV160 else genderRatiosRhythm
         GameKind.OOPS_ALL_EEVEES -> genderRatiosOopsAllEevees
+        GameKind.SUPER_DARK_WORSHIP -> genderRatiosSuperDarkWorship
+        GameKind.PISCES -> genderRatiosPisces
+        GameKind.AZOTH -> genderRatiosAzoth
         GameKind.MARIOMON -> if (mariomonV13) genderRatiosMariomonV13 else genderRatiosMariomon
         GameKind.ELITE_REDUX -> genderRatiosEliteRedux
         GameKind.TEAM_ROCKET -> if (teamRocketV3) genderRatiosTeamRocketV3 else genderRatiosTeamRocket
         GameKind.WISHES -> genderRatiosWishes
         GameKind.CERULEUM -> genderRatiosCeruleum
         GameKind.GEN3_EVOLVED -> genderRatiosGen3Evolved
+        GameKind.PLATINUM_EMERALD -> genderRatiosPlatinumEmerald
         GameKind.HNS_LEGENDS -> genderRatiosHnsLegends
         GameKind.RECORDKEEPERS -> genderRatiosRecordKeepers
         GameKind.MONOMYTH -> genderRatiosMonomyth

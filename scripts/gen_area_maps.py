@@ -52,6 +52,7 @@ FAMILIES = {
     'PK_WIDE_FAMILY_EX': (512, 6, -1),
     'PK_WIDE_FAMILY_MM': (512, 6, -1),
     'PK_WIDE_FAMILY_EX32': (512, 6, -1),
+    'PK_WIDE_FAMILY_EX80': (512, 6, -1),
 }
 # pk_wide.h's PK_WIDE_* indexes the generator reads.
 A_MAP_GROUPS, A_XOR, A_METATILE_SIZE, A_METATILE_MASK, A_PRIMARY_OVERRIDE, A_LAYOUT_VERSIONED = 2, 17, 19, 20, 21, 29
@@ -87,10 +88,11 @@ HIDDEN_ENGINE = {
 # ROMs whose numbers pass the checks but whose maps came out wrong when drawn (--report), or that are left out on
 # purpose: name substring -> why. They stay off until someone works it out.
 LATER = {
-    'Team Rocket Edition 2026': 'its maps come out scrambled (expansion 1.14 with tilesets of its own), not worked out yet',
     'Ghost Grey': 'blocked at its developer\'s request (BlockedGames.kt)',
     'Recharged Emerald': 'blocked at its developer\'s request (BlockedGames.kt)',
     'Recharged Yellow': 'blocked at its developer\'s request (BlockedGames.kt)',
+    'Homestead': 'its maps come out scrambled (not a game the app supports yet)',
+    'Crestfall (v2.1.0)': 'no area with floors draws (the app supports 2.0.0, which isn\'t here)',
     'Unbound (v2.1.1.1) (Spanish v1.25).gba': 'the Z-A build: its maps don\'t draw (its data tables moved), and the app doesn\'t support it yet',
     'Mario Kart': 'not a Pokemon game',
     '(Pirate)': 'a pirate build, not supported',
@@ -168,9 +170,10 @@ def group_lists(r, groups, xor):
         if lst == xor or lst == 0:
             # An empty group only inside the table: a real list must follow within a few.
             ahead = [r.u32(groups + 4 * (g + k)) ^ xor for k in range(1, 5) if r.ok(groups + 4 * (g + k))]
-            if not any(r.ok(a) and a % 4 == 0 and header_ok(r, r.u32(a)) for a in ahead): break
+            if not any(r.ok(a) and a % 2 == 0 and header_ok(r, r.u32(a)) for a in ahead): break
             lists.append(0)
-        elif r.ok(lst) and lst % 4 == 0 and r.ok(r.u32(lst)) and r.u32(lst) % 4 == 0:
+        # A list may start 2 bytes past a word (Team Rocket Dragonsden's, repointed by a tool); its headers are words.
+        elif r.ok(lst) and lst % 2 == 0 and r.ok(r.u32(lst)) and r.u32(lst) % 4 == 0:
             lists.append(lst)
         else:
             break

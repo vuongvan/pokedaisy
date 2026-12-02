@@ -1644,12 +1644,15 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
 
     /** EXP SHARE would work on this DS game on melonDS, but its DS CORE is another one ([syncDsExpShare]). */
     @Volatile private var dsExpOnMelonDs = false
+    /** The same for LEVEL CAP ([syncDsExpShare]). */
+    @Volatile private var dsCapOnMelonDs = false
 
     /** The QoL rows this DS game has on melonDS only, while it runs on DSperate / BananaDS (their grey line says so). */
     private fun dsMelonDsOnly(): Set<com.pokedaisy.app.companion.SharedSetting> {
         if (!romIsNds || romBlocked != null || !dsperate) return emptySet()
         val ids = mutableSetOf<com.pokedaisy.app.companion.SharedSetting>()
         if (dsExpOnMelonDs) ids += com.pokedaisy.app.companion.SharedSetting.EXP_SHARE
+        if (dsCapOnMelonDs) ids += com.pokedaisy.app.companion.SharedSetting.LEVEL_CAP
         if (dsCart.hmFree) ids += com.pokedaisy.app.companion.SharedSetting.NO_HMS_NEEDED
         if (dsCart.tradeEvo) ids += com.pokedaisy.app.companion.SharedSetting.TRADE_EVOS
         if (::engine.isInitialized && engine.ndsGameCode.take(3) in DS_TEXT_CODES) {
@@ -6244,6 +6247,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         options.setExpFound(found)
         Log.i("pokedaisy", "exp share: ${if (found != null) "found (DS)" else "not found"}")
         val cap = com.pokedaisy.app.companion.data.LevelCap.dsFind(romCode, romRev, dsperate, hack)
+        dsCapOnMelonDs = cap == null && com.pokedaisy.app.companion.data.LevelCap.dsFind(romCode, romRev, false, hack) != null
         options.setLevelCapFound(cap)
         Log.i("pokedaisy", "level cap: ${if (cap != null) "found (DS)" else "not found"}")
         applyGameOptions(options)

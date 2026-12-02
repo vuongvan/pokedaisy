@@ -1330,8 +1330,10 @@ bool pk_nds_exp_share_tick(const PkNdsFieldGame* g, int mode, uint32_t mask, boo
 // Gen 4 (pret's pokeplatinum BattleScript_GetExpTask / pokeheartgold Task_GetExp): a Pokémon gets EXP only while its level
 // != MAX_POKEMON_LEVEL (`cmp r0, #100; bne`) -> `cmp r0, #cap; bcc`, so none at or past the cap; Pokemon_ShouldLevelUp /
 // Pokemon_TryLevelUp (ARM9) stops at 100 (`cmp r1, #100; bls`, the next level) -> the cap, so a win that crosses it stops
-// there. That ARM9 function is also the day care's: it's capped only while the battle's overlay holds our bytes, and put
-// back as soon as it doesn't (the day care runs on the field).
+// there - with the whole win's EXP, which the task adds before that check: the level catches up when the cap moves, or when
+// the game works it out from the EXP (Pokemon_FromBoxPokemon, the day care's CalcLevelAndStats). That ARM9 function is
+// also the day care's (Platinum's overlay 5, HG / SS's get_egg.c): it's capped only while the battle's overlay holds our
+// bytes, and put back the first frame it doesn't; the day care runs from the field's scripts, never in a battle.
 // Gen 5 (no decomp; Black's overlay 93 read by hand): the EXP loop skips a Pokémon whose level >= 100 (`cmp r0, #100;
 // bge`) and the level-up step (one level a call) stops at 100 (`cmp r2, #100; blo`), returning without adding the rest of
 // the EXP - so the cap there is GBA's rule exactly: nothing at the cap, a crossing win's rest lost. White is Black's code

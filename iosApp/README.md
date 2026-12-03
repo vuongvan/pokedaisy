@@ -283,7 +283,9 @@ Install **PokeDaisy** from **PokeDaisy Builds**. AltStore Classic and SideStore 
 and refresh. Back up saves in Files before switching from an Xcode-installed copy.
 
 The AltStore source is published beside `PokeDaisy.ipa` on each release and served through
-`pokedaisy.com` (backed by Cloudflare R2). `/downloads/latest/source.json` follows each stable
-release and never a beta (a beta builds only its `PokeDaisy.ipa`). Every release's `source.json` names that one
-address as its `sourceURL`: AltStore and SideStore treat another address as another source.
+`pokedaisy.com` (backed by Cloudflare R2). `/downloads/latest/source.json` is one source for
+every version, with two apps: **PokeDaisy** (`com.pokedaisy.app`, the releases) and **PokeDaisy Beta**
+(`com.pokedaisy.app.beta`, the betas, built under that id so the two install side by side). Each publish replaces
+`altstore/source.json` in R2, where that address redirects, keeping the other app's entry from the live source. Every
+`source.json` names that one address as its `sourceURL`: AltStore and SideStore treat another address as another source.
 The app is an unsigned build that AltStore Classic or SideStore signs during installation.

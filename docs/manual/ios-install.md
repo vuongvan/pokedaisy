@@ -31,9 +31,10 @@ and SideStore do that for you, renew it, and deliver new releases from PokeDaisy
    needs AltServer running on your computer; SideStore needs a computer only for its first setup.
 2. In AltStore Classic or SideStore, open **Browse > Sources > +** and add
    `https://pokedaisy.com/downloads/latest/source.json` (or tap **ADD TO ALTSTORE** on the
-   [releases page](https://pokedaisy.com/releases/)). It's the same source for every release, so each new version shows
+   [releases page](https://pokedaisy.com/releases/)). It's the same source for every version, so each new one shows
    up there as an update. If you added a beta's source before 1.7.0, remove it and add this one.
-3. Open **PokeDaisy Builds**, install **PokeDaisy**, and sign in with your Apple ID when it asks. PokeDaisy appears on
+3. Open **PokeDaisy Builds**, install **PokeDaisy** (or **PokeDaisy Beta** for the betas: its own app, with its own
+   games and saves, beside PokeDaisy), and sign in with your Apple ID when it asks. PokeDaisy appears on
    your Home Screen when it's done.
 4. On iOS 16 or newer, the first time you open an app installed this way, iOS asks for **Developer Mode**: turn it on
    in **Settings > Privacy & Security > Developer Mode**, and restart when it asks.

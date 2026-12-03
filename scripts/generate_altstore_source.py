@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """Generate the AltStore Classic / SideStore source (source.json) for a release's PokeDaisy.ipa.
 
-    python3 scripts/generate_altstore_source.py <PokeDaisy.ipa> <tag> > source.json
+    python3 scripts/generate_altstore_source.py <PokeDaisy.ipa> <tag> [--previous <url or file>] > source.json
 
-The source is staged beside PokeDaisy.ipa and uploaded to R2 by publish.sh. Its sourceURL is always
-https://pokedaisy.com/downloads/latest/source.json (which redirects to the newest stable release): AltStore
-and SideStore tell sources apart by that address, so a per-release one made every release a new source.
-Betas build no source (ios_release.sh), so the one source never offers a beta.
+One source for every release, beta or not: its sourceURL is always https://pokedaisy.com/downloads/latest/source.json
+(AltStore and SideStore tell sources apart by that address, so a per-release one made every release a new source).
+It holds two apps: PokeDaisy (com.pokedaisy.app, the releases) and PokeDaisy Beta (com.pokedaisy.app.beta, the betas,
+built under that id by ios_release.sh). A build replaces its own app and keeps the other from --previous, the live
+source. The source is staged beside PokeDaisy.ipa; publish.sh (release-files.mjs) puts it in R2 under its tag and at
+altstore/source.json, where /downloads/latest/source.json redirects.
 """
 
 import argparse
@@ -18,6 +20,8 @@ from pathlib import Path
 import plistlib
 import subprocess
 import sys
+import urllib.error
+import urllib.request
 from zipfile import ZipFile
 
 DEFAULT_SITE_ORIGIN = "https://pokedaisy.com"
@@ -46,6 +50,7 @@ def build_source(
     source_url: str | None = None,
     commit: str | None = None,
     now: datetime | None = None,
+    previous: dict | None = None,
 ) -> dict:
     origin = site_origin.rstrip("/")
     resolved_commit = resolve_commit(commit)
@@ -83,7 +88,7 @@ def build_source(
         "sha256": checksum.hexdigest(),
     }
 
-    return {
+    source = {
         "name": "PokeDaisy Builds",
         "identifier": "com.pokedaisy.altstore",
         "subtitle": "PokeDaisy for iPhone and iPad.",
@@ -97,7 +102,9 @@ def build_source(
             "developerName": "PokeDaisy contributors",
             "subtitle": "Game Boy, GBA and DS emulator with a live companion.",
             "localizedDescription": (
-                "PokeDaisy for iPhone and iPad, from the latest release."
+                "PokeDaisy's beta builds: the next version before everyone gets it. Its own app, beside PokeDaisy."
+                if info["CFBundleIdentifier"].endswith(".beta")
+                else "PokeDaisy for iPhone and iPad, from the latest release."
             ),
             "iconURL": icon_url,
             "tintColor": "#3d6fe0",
@@ -115,6 +122,26 @@ def build_source(
         # Required top-level key in AltStore Classic and SideStore's Source decoder.
         "news": [],
     }
+    # The other app (the releases' or the betas') as the live source has it; the releases' first.
+    own = info["CFBundleIdentifier"]
+    others = [app for app in (previous or {}).get("apps", []) if app.get("bundleIdentifier") != own]
+    source["apps"] = sorted(others + source["apps"], key=lambda app: app["bundleIdentifier"].endswith(".beta"))
+    return source
+
+
+def load_previous(where: str) -> dict | None:
+    """The live source (a URL) or a file; None only when there is none yet (404)."""
+    if not where.startswith("https://"):
+        return json.loads(Path(where).read_text())
+    try:
+        # Cloudflare turns away Python's own User-Agent (403).
+        request = urllib.request.Request(where, headers={"User-Agent": "PokeDaisy-release"})
+        with urllib.request.urlopen(request, timeout=30) as response:
+            return json.load(response)
+    except urllib.error.HTTPError as error:
+        if error.code == 404:
+            return None
+        raise
 
 
 def main(argv: list[str] | None = None):
@@ -128,6 +155,7 @@ def main(argv: list[str] | None = None):
     )
     parser.add_argument("--source-url", default=None, help="Override sourceURL in output JSON")
     parser.add_argument("--commit", default=None, help="Override commit SHA in version description")
+    parser.add_argument("--previous", default=None, help="The live source (URL or file): keeps its other app")
     args = parser.parse_args(argv)
 
     source = build_source(
@@ -136,6 +164,7 @@ def main(argv: list[str] | None = None):
         site_origin=args.site_origin,
         source_url=args.source_url,
         commit=args.commit,
+        previous=load_previous(args.previous) if args.previous else None,
     )
     json.dump(source, sys.stdout, indent=2)
     print()

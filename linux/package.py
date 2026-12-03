@@ -2,14 +2,14 @@
 game data.
 
 --portmaster lays it out as a PortMaster port instead: PokeDaisy.sh beside a pokedaisy/ folder, as PortMaster installs
-it. --portmaster-source writes the same port unzipped the way PortMaster-New's repository keeps it (port.json, README.md,
+it. --portmaster-source writes the same port unzipped the way PortMaster's repositories (PortMaster-New, Multiverse) keep it (port.json, README.md,
 gameinfo.xml and the pictures beside PokeDaisy.sh: its build moves them into pokedaisy/), for a pull request there."""
 from pathlib import Path
 import argparse, shutil, subprocess, zipfile
 p=argparse.ArgumentParser(description=__doc__)
 p.add_argument('binary',type=Path);p.add_argument('output',type=Path)
 p.add_argument('--portmaster',action='store_true',help='a PortMaster port: PokeDaisy.sh + pokedaisy/')
-p.add_argument('--portmaster-source',action='store_true',help='the port as ports/pokedaisy/ in PortMaster-New, no zip')
+p.add_argument('--portmaster-source',action='store_true',help='the port as ports/pokedaisy/ in a PortMaster repository, no zip')
 p.add_argument('--dsperate',action='store_true',help='label the opt-in DS experiment and include its notices')
 p.add_argument('--ds-engine',choices=('dsperate','melon'),default='dsperate',help='the DS core being packaged: the aarch64 DSperate core or the app-engine melonDS core')
 p.add_argument('--core',type=Path,action='append',default=[],help='a core to ship beside the binary (pokedaisy_gba / _gbc / _ds)')
@@ -77,7 +77,8 @@ else:
     (dest/'port.json').write_text(json.dumps({
         'version':4,'name':'pokedaisy.zip','items':['PokeDaisy.sh','pokedaisy'],'items_opt':[],
         'attr':{'title':'PokeDaisy','porter':['Lidor'],'desc':desc,'desc_md':None,
-                'inst':'Ready to run. Your GBA, Game Boy and DS games go in ports/pokedaisy/roms or the firmware\'s ROM folders.',
+                'inst':'Ready to run. Dump your own GBA, Game Boy or DS cartridge with a cartridge reader and put the file in '
+                'ports/pokedaisy/roms or the firmware\'s ROM folders.',
                 'inst_md':None,'genres':['other'],'image':None,'rtr':True,'exp':False,'runtime':[],'store':[],
                 'availability':'full','reqs':[],'arch':['aarch64' if arch==183 else 'x86_64'],'min_glibc':''}},indent=2)+'\n')
 for path,license_name in [('LICENSE','mGBA-MPL-2.0.txt'),('src/third-party/blip_buf/license.txt','blip_buf-LGPL-2.1.txt'),('src/third-party/inih/LICENSE.txt','inih-BSD.txt')]:

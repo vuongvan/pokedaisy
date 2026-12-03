@@ -127,8 +127,6 @@
   "ON THE GAME SCREEN": "ゲーム画面の上に",
   "ONE-TAP BATTLES": "ワンタップ バトル",
   "ORIGINAL": "オリジナル",
-  "ORIGINAL GAMES": "オリジナルのゲーム",
-  "ORIGINALS": "オリジナル",
   "Official page": "公式ページ",
   "On English rev 1 a move is picked in one press; elsewhere the companion steers the game's own cursor to it.": "英語版のrev 1ではわざを1回で選べます。ほかの版では、コンパニオンがゲームのカーソルをそこまで動かします。",
   "On FireRed and Emerald the buttons play the battle for you: fight, switch or run without reaching for the controls.": "FireRedとEmeraldでは、ボタンがバトルを操作してくれます。コントローラーに手をのばさずに、たたかう、入れかえる、にげる。",
@@ -188,7 +186,6 @@
   "Remap every button and hotkey. Touch controls when no pad is connected.": "すべてのボタンとホットキーを割り当てなおせます。コントローラーがないときはタッチそうさで。",
   "Report a bug": "バグを報告",
   "Request a game": "ゲームをリクエスト",
-  "Retail dumps.": "市販版から吸い出したROM。",
   "RetroAchievements while you play, with the game's own level-up fanfare.": "遊びながらRetroAchievements。ゲーム自身のレベルアップのファンファーレつき。",
   "Run without holding B, and inside buildings too.": "Bを押さなくても走れて、建物の中でも走れます。",
   "Run without holding B, and run inside buildings too.": "Bを押さずに走れて、建物の中でも走れます。",
@@ -395,7 +392,6 @@
   "SOURCE CODE": "ソースコード",
   "Bug reports and game requests help just as much:": "バグの報告とゲームのリクエストも同じくらい助けになります：",
   "CONTACT": "お問い合わせ",
-  "LEGAL": "権利について",
   "Scan it in FBI (Remote Install > Scan QR Code) to install the .cia on the HOME Menu.": "FBIでスキャンすると（Remote Install > Scan QR Code）、.ciaをHOMEメニューに入れられます。",
   "ADD TO OBTAINIUM": "OBTAINIUMに追加",
   "Installs PokeDaisy through Obtainium, which keeps it up to date.": "Obtainiumを通してPokeDaisyを入れ、最新に保ちます。",
@@ -406,5 +402,9 @@
   "The app (IPA)": "アプリ（IPA）",
   "PRE-RELEASE": "プレリリース",
   "ADD TO ALTSTORE": "ALTSTOREに追加",
-  "Installs PokeDaisy through AltStore Classic, which keeps it up to date.": "AltStore Classicを通してPokeDaisyを入れ、最新に保ちます。"
+  "Installs PokeDaisy through AltStore Classic, which keeps it up to date.": "AltStore Classicを通してPokeDaisyを入れ、最新に保ちます。",
+  "ANDROID ONLY": "ANDROIDのみ",
+  "OFFICIAL": "公式",
+  "OFFICIAL GAMES": "公式ゲーム",
+  "OFFICIAL PAGE": "公式ページ"
 }

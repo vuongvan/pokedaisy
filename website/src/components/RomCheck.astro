@@ -87,19 +87,19 @@ const strings = {
     78% { transform: rotate(-8deg); }
     86% { transform: rotate(0); }
   }
-  .drop-title { font-family: var(--font-pixel); font-size: var(--t-l); margin-top: 8px; text-shadow: var(--bold); letter-spacing: 0.0625em; }
+  .drop-title { font-family: var(--font-pixel); font-size: var(--t-l); margin-top: 8px; font-weight: 700; letter-spacing: 0.0625em; }
   .drop-lock { display: inline-flex; align-items: center; gap: 8px; margin-top: 12px; color: var(--green); }
 
   /* The answer in the game's own window, in its pixel font. */
   .result { font-family: var(--font-pixel); font-size: var(--t-m); padding: calc(var(--px) * 2) calc(var(--px) * 3); color: #575656; text-shadow: var(--px) var(--px) 0 #c8c7bf; }
   .result.in { animation: open 0.42s var(--step) forwards; }
   .verdict { display: flex; align-items: center; gap: 16px; font-size: var(--t-l); margin-bottom: 8px; }
-  .verdict .stamp { padding: 0 12px; text-shadow: none; }
+  .verdict .stamp { padding: 0 12px; font-weight: 400; text-shadow: none; }
   .rows { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 2px 24px; margin: 8px 0 16px; font-size: var(--t-m); }
   .rows dt { color: #575656; }
   .rows dd { margin: 0; color: #cb0707; text-shadow: var(--px) var(--px) 0 #e0a564; overflow-wrap: anywhere; }
-  .rows dd.plain { color: #8c8c94; text-shadow: none; }
-  .message { color: #3c3b45; text-shadow: none; margin-bottom: 8px; }
+  .rows dd.plain { color: #8c8c94; font-weight: 400; text-shadow: none; }
+  .message { color: #3c3b45; font-weight: 400; text-shadow: none; margin-bottom: 8px; }
   [data-actions] { display: flex; flex-wrap: wrap; gap: 16px; }
   @media (max-width: 760px) { .rows { grid-template-columns: 1fr; gap: 0; } .rows dd { margin-bottom: 6px; } }
 </style>

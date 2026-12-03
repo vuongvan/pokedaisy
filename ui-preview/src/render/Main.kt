@@ -2115,6 +2115,11 @@ fun main(args: Array<String>) {
         // With a battle fixture (-PndsFixture=black_battle, platinum_battle): the companion opens on the battle, as in game.
         Shot("$g-real-battle", bw, bh, bd, companion("PARTY", snap = ::ndsSnapshot)),
         Shot("$g-real-battle-info", bw, bh, bd, companion("PARTY", snap = ::ndsSnapshot)) { onNodeWithText("INFO").performClick() },
+        // BATTLE FOCUS on the same battle (-PndsFixture=heartgold_double: a double follows the turn), then turned to the foe.
+        Shot("$g-real-battle-focus", bw, bh, bd, companion("PARTY", battleFocus = true, snap = ::ndsSnapshot)),
+        Shot("$g-real-battle-focus-foe", bw, bh, bd, companion("PARTY", battleFocus = true, snap = ::ndsSnapshot)) {
+            onNodeWithContentDescription("Show the foe").performSemanticsAction(SemanticsActions.OnClick)
+        },
         Shot("$g-real-battle-suggestions", bw, bh, bd, companion("PARTY", snap = ::ndsSnapshot)) {
             onNodeWithText("SUGGESTIONS").performClick()
         },
@@ -2634,6 +2639,9 @@ fun main(args: Array<String>) {
         // BATTLE FOCUS in a double: the Pokemon the game asks about (the first, then the second), and a foe tapped as the target.
         Shot("$g-battle-focus-double", bw, bh, bd, companion("PARTY", battleFocus = true) { focusDouble(BATTLE_POS_PLAYER_LEFT) }),
         Shot("$g-battle-focus-double-second", bw, bh, bd, companion("PARTY", battleFocus = true) { focusDouble(BATTLE_POS_PLAYER_RIGHT) }),
+        Shot("$g-battle-focus-double-flip", bw, bh, bd, companion("PARTY", battleFocus = true) { focusDouble(BATTLE_POS_PLAYER_LEFT) }) {
+            onNodeWithContentDescription("Show the foe").performSemanticsAction(SemanticsActions.OnClick)
+        },
         Shot("$g-battle-focus-double-foe", bw, bh, bd, companion("PARTY", battleFocus = true) { focusDouble(BATTLE_POS_PLAYER_LEFT) }) {
             onAllNodesWithContentDescription(focusDoubleFoeLabel())[0].performClick()
         },

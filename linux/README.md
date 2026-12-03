@@ -130,15 +130,17 @@ exit hotkey) beside a `pokedaisy/` folder with the binary, the cores (`--core`),
 uses the firmware's own SDL2. CTest's `portmaster-launcher` runs the launcher
 against a stand-in PortMaster (native builds). The package has been played from the Ports menu of a ROCKNIX
 handheld (GKD 350H): the firmware's ROM folders in the game list, the host menu on MENU, A/B BUTTONS.
-The package carries the port's art for the firmware's game list (`cover.png`, `screenshot.png`, `marquee.png`, PortMaster's
+The package carries the port's art for the firmware's game list (`cover.png` at 640x480, `screenshot.png`, PortMaster's
 `gameinfo.xml` and `port.json`): PokeDaisy's own flower, page and font, never a game's art. `linux/portmaster/make_art.py`
-draws the cover and marquee; the screenshot is the game list (the library) over made-up games with no covers, taken
+draws the cover; the screenshot is the game list (the library) over made-up games with no covers, taken
 headless with `POCKET_WINDOW=640x480` and `--shot` (no real game's name or art).
 
 The package follows PortMaster's packaging rules (portmaster.games/contribute/porting/packaging/ and PortMaster-New's
-`AGENTS.md`): its wiki README is `linux/portmaster/README.md` (`pokedaisy/pokedaisy.md` once installed), every license
+`AGENTS.md`): its wiki README is `linux/portmaster/README.md` (`pokedaisy/README.md` in the package, `pokedaisy.md` once PortMaster's build installs it), every license
 sits flat in `pokedaisy/licenses/` as `LICENSE.<component>.txt`, and `PokeDaisy.sh` keeps to PortMaster's usual launcher
-(`pm_platform_helper`, `pm_finish`, the binary's run bit set again at start). Their hard rules want one legitimate way to
+(`pm_platform_helper`, `pm_finish`, the binary's run bit set again at start), and the binaries ship without debug info
+(`package.py` runs `llvm-strip --strip-debug`, or `$STRIP`). PortMaster's Discord bot checks a package with `/checkport`
+(pmcheck): its notes ask for a one-line comment on every launcher line PortMaster's template doesn't have. Their hard rules want one legitimate way to
 get the games named (the README and port.json say: dump your own cartridge), and send ports for actively marketed brands
 to Multiverse, so PokeDaisy goes to `PortsMaster-MV/PortMaster-MV-New` (beside their other Pokemon ports), which keeps
 ports the same way as PortMaster-New. `--portmaster-source` writes the port the way those repositories keep it, for a

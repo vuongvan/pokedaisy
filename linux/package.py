@@ -5,7 +5,7 @@ game data.
 it. --portmaster-source writes the same port unzipped the way PortMaster's repositories (PortMaster-New, Multiverse) keep it (port.json, README.md,
 gameinfo.xml and the pictures beside PokeDaisy.sh: its build moves them into pokedaisy/), for a pull request there."""
 from pathlib import Path
-import argparse, shutil, subprocess, zipfile
+import argparse, os, shutil, subprocess, zipfile
 p=argparse.ArgumentParser(description=__doc__)
 p.add_argument('binary',type=Path);p.add_argument('output',type=Path)
 p.add_argument('--portmaster',action='store_true',help='a PortMaster port: PokeDaisy.sh + pokedaisy/')
@@ -35,8 +35,8 @@ dest=top/'pokedaisy' if a.portmaster else top
 dest.mkdir(exist_ok=True)
 launcher=(repo/'linux/portmaster/PokeDaisy.sh',top/'PokeDaisy.sh') if a.portmaster else (repo/'linux/launch.sh',dest/'launch.sh')
 licenses=dest/'licenses';licenses.mkdir()
-# PortMaster wants its own README (its wiki page, pokedaisy.md once installed) and every license in licenses/.
-docs=[(repo/'linux/portmaster/README.md',dest/'pokedaisy.md'),(repo/'LICENSE',licenses/'LICENSE.PokeDaisy.txt'),
+# PortMaster wants its own README (its wiki page; its build installs it as pokedaisy.md) and every license in licenses/.
+docs=[(repo/'linux/portmaster/README.md',dest/'README.md'),(repo/'LICENSE',licenses/'LICENSE.PokeDaisy.txt'),
       (repo/'NOTICE',licenses/'NOTICE.PokeDaisy.txt')] if a.portmaster else \
      [(repo/'linux/README.md',dest/'README.md'),(repo/'LICENSE',dest/'LICENSE'),(repo/'NOTICE',dest/'NOTICE')]
 for source,target in [(a.binary,dest/'pokedaisy-linux'),launcher,*docs]:
@@ -52,6 +52,14 @@ for c in a.core:
         shutil.copytree(sys_dir,dest/'dolphin-emu'/'Sys')
         if (c.parent/'COPYING-GPL-2.0.txt').is_file():dolphin_license=c.parent/'COPYING-GPL-2.0.txt'
         elif (c.parent/'COPYING').is_file():dolphin_license=c.parent/'COPYING';dolphin_license_name='Dolphin-COPYING.txt'
+if a.portmaster:
+    # PortMaster's checker refuses debug info in a port's binaries (the DS core carried 13.6 MB of it).
+    elves=[dest/'pokedaisy-linux',*(dest/c.name for c in a.core if c.suffix=='.so')]
+    tool=next((t for t in (os.environ.get('STRIP'),'llvm-strip','aarch64-linux-gnu-strip','/opt/homebrew/opt/llvm/bin/llvm-strip')
+               if t and shutil.which(t)),None)
+    if tool:
+        for f in elves:subprocess.run([tool,'--strip-debug',str(f)],check=True)
+    elif any(b'.debug_info' in f.read_bytes() for f in elves):p.error('debug info in a binary: install llvm-strip or set STRIP')
 if not a.portmaster:
     # The TrimUI menu's app entry (Apps/<folder>/config.json): its name and its icon (linux/make_icon.py).
     shutil.copy2(repo/'linux/icon.png',dest/'icon.png')
@@ -60,7 +68,7 @@ if not a.portmaster:
 else:
     # The firmware's game list (EmulationStation) shows a port by its art: PortMaster puts gameinfo.xml's entry into the
     # ports folder's gamelist.xml, port.json is its catalogue entry. Our own art (linux/portmaster/make_art.py), no game's.
-    for art in ('cover.png','screenshot.png','marquee.png'):
+    for art in ('cover.png','screenshot.png'):
         shutil.copy2(repo/'linux/portmaster'/art,dest/art)
     desc=('The PokeDaisy companion beside your Pokemon games on one screen: party, bag, map, guide and Pokedex read live '
           'from the game, a HUD over the overworld, EXPAND to the screen\'s edges and a quick menu (the PC, flying to a town, '
@@ -70,8 +78,9 @@ else:
         '<?xml version="1.0" encoding="utf-8"?>\n<gameList>\n  <game>\n    <path>./PokeDaisy.sh</path>\n'
         '    <name>PokeDaisy</name>\n    <desc>'+desc.replace('&','&amp;').replace("'",'&apos;')+'</desc>\n'
         '    <developer>PokeDaisy</developer>\n    <publisher>PokeDaisy</publisher>\n    <genre>Utility</genre>\n'
-        '    <image>./pokedaisy/screenshot.png</image>\n    <thumbnail>./pokedaisy/cover.png</thumbnail>\n'
-        '    <marquee>./pokedaisy/marquee.png</marquee>\n  </game>\n</gameList>\n')
+        '    <image>./pokedaisy/screenshot.png</image>\n'
+        # PokeDaisy's first release (v1.0.4).
+        '    <releasedate>20261006T000000</releasedate>\n  </game>\n</gameList>\n')
     import json
     # PortMaster-New's current port.json (its tools/libs/util.py defaults; PortMaster's build fills in the images).
     (dest/'port.json').write_text(json.dumps({
@@ -148,7 +157,7 @@ if a.portmaster_source:
     # PortMaster-New's layout: the catalogue files beside the script (its build puts them back into pokedaisy/), the
     # script committed without its run bit (the port's own bit is set again by PokeDaisy.sh).
     for f in ('port.json','gameinfo.xml','screenshot.png','cover.png'):(dest/f).rename(top/f)
-    (dest/'pokedaisy.md').rename(top/'README.md')
+    (dest/'README.md').rename(top/'README.md')
     (top/'PokeDaisy.sh').chmod(0o644)
     print(top);raise SystemExit
 archive=a.output/(name+'.zip')

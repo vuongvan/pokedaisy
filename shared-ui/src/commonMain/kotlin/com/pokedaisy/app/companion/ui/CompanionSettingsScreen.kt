@@ -1333,7 +1333,7 @@ private fun homeRows(
         },
         // The app's text: the pixel font or a smooth one, both screens at once.
         com.pokedaisy.app.companion.ui.theme.AppFonts.currentLabel.let { now ->
-            SettingRow(tk("FONT TYPE"), now, subtitle = fontSubtitle(), labelBadge = NewFeatures.badge(NewFeatures.PIXEL_SMALL)) {
+            SettingRow(tk("FONT TYPE"), now, setting = SharedSetting.FONT_TYPE, subtitle = fontSubtitle(), labelBadge = NewFeatures.badge(NewFeatures.PIXEL_SMALL)) {
                 select(Selector(tk("FONT TYPE"), com.pokedaisy.app.companion.ui.theme.AppFonts.menu().map { it.label }, now, font = ::fontOption) { l ->
                     if (com.pokedaisy.app.companion.ui.theme.AppFonts.pick(l)) changed()
                 })
@@ -1342,7 +1342,7 @@ private fun homeRows(
         // The app's text a size down or up, both screens at once.
         com.pokedaisy.app.companion.ui.theme.AppFonts.size.let { now ->
             SettingRow(
-                tk("FONT SIZE"), com.pokedaisy.app.companion.ui.theme.AppFonts.sizeLabel, subtitle = "The app's text smaller or bigger",
+                tk("FONT SIZE"), com.pokedaisy.app.companion.ui.theme.AppFonts.sizeLabel, setting = SharedSetting.FONT_SIZE, subtitle = "The app's text smaller or bigger",
                 labelBadge = NewFeatures.badge(NewFeatures.FONT_SIZE) ?: NewFeatures.badge(NewFeatures.MORE_FONT_SIZES),
             ) {
                 select(Selector(tk("FONT SIZE"), com.pokedaisy.app.companion.ui.theme.AppFontSize.entries.map { it.label }, now.label,

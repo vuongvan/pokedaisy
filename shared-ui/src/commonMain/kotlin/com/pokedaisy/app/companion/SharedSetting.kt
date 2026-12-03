@@ -74,6 +74,11 @@ enum class SharedSetting {
     RIDE_ON,
     AUTO_REFILL,
     POKEMON_PICTURES,
+    // LOOK's rows (1.7.0's look batch, FlaggedFeatures.modernLook): pure shared state, so an iPad shows them too.
+    VIEW,
+    IN_GAME,
+    FONT_TYPE,
+    FONT_SIZE,
     // Rows given an id for per-game settings (GameSettings.kt); the Android companion's alone so far ([ANDROID_ONLY]).
     FF_MODE,
     FF_MUSIC,

@@ -49,8 +49,8 @@ The in-app updater offers the version on the next library open (it reads `pokeda
 deploy would show this one without them.
 
 - A version with a suffix (`1.2.0-beta.1`, `1.2.0-rc.1`) is a **pre-release**: the updater offers it only with
-  Settings > BETA UPDATES on, its page says BETA, and `/downloads/latest/source.json` keeps the newest
-  release as PokeDaisy and gets the beta as its second app, PokeDaisy Beta (`com.pokedaisy.app.beta`). See "Betas and release candidates".
+  Settings > BETA UPDATES on, its page says BETA, and `/downloads/latest/source.json` stays on the newest stable
+  release (the beta's IPA goes only to the beta AltStore source, `/downloads/beta/source.json`, which every publish replaces). See "Betas and release candidates".
 - If a job fails, nothing is published. Fix it on `main`, delete the tag (`git push --delete origin v1.2.0 && git tag -d
   v1.2.0`), and run `make release` again (a pipeline reads `.gitlab-ci.yml` from the tagged commit). A platform job can
   also just be retried from the pipeline page when the failure wasn't the code's.

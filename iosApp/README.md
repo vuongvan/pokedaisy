@@ -279,13 +279,14 @@ In AltStore Classic or SideStore, open **Browse → Sources → +** and add:
 https://pokedaisy.com/downloads/latest/source.json
 ```
 
-Install **PokeDaisy** from **PokeDaisy Builds**. AltStore Classic and SideStore handle signing
+(or `https://pokedaisy.com/downloads/beta/source.json` for the betas), then install **PokeDaisy** from
+**PokeDaisy Builds** (**PokeDaisy Betas**). AltStore Classic and SideStore handle signing
 and refresh. Back up saves in Files before switching from an Xcode-installed copy.
 
 The AltStore source is published beside `PokeDaisy.ipa` on each release and served through
-`pokedaisy.com` (backed by Cloudflare R2). `/downloads/latest/source.json` is one source for
-every version, with two apps: **PokeDaisy** (`com.pokedaisy.app`, the releases) and **PokeDaisy Beta**
-(`com.pokedaisy.app.beta`, the betas, built under that id so the two install side by side). Each publish replaces
-`altstore/source.json` in R2, where that address redirects, keeping the other app's entry from the live source. Every
-`source.json` names that one address as its `sourceURL`: AltStore and SideStore treat another address as another source.
+`pokedaisy.com` (backed by Cloudflare R2). There are two sources for the same app, because a source has
+no beta channel (a client offers everyone the first version that fits): `/downloads/latest/source.json` follows each
+release and never a beta, and `/downloads/beta/source.json` (R2's `altstore/beta-source.json`, replaced by every
+publish) carries the newest build, beta or release. Each names its own fixed address as its `sourceURL`: AltStore
+and SideStore treat another address as another source.
 The app is an unsigned build that AltStore Classic or SideStore signs during installation.

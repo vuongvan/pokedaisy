@@ -79,8 +79,8 @@
     ],
     "redirects": [
       {
-        "source": "/downloads/latest/source.json",
-        "destination": "https://dl.pokedaisy.com/altstore/source.json",
+        "source": "/downloads/beta/source.json",
+        "destination": "https://dl.pokedaisy.com/altstore/beta-source.json",
         "type": 302
       },
       {

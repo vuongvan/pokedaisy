@@ -22,6 +22,7 @@
 #include "polished_action_data.h"
 #include "hud.h"
 #include "pd_env.h"
+#include "pd_version.h"
 #include "pd_guide.h"
 #include "pd_tr.h"
 #include "pd_qol.h"
@@ -1373,6 +1374,15 @@ static bool polished_potion(int item) {
 
 static void snapshot(void) { pd_snapshot_read(&snap, &game, pd_lr_read_memory, core); }
 
+// A box Pokémon dragged onto another slot: the game's own record moves, nothing goes through the party.
+static const char* box_move_to(void* ctx, int fromBox, int fromSlot, int toBox, int toSlot) {
+  if (!boxMovesOk) return "Moving POKéMON isn't available for this game.";
+  if (!pd_boxes_move(&game, pd_lr_read_memory, pd_lr_write_memory, ctx, fromBox, fromSlot, toBox, toSlot))
+    return "The boxes have changed. Try again.";
+  pd_boxes_read(&boxes, &game, pd_lr_read_memory, ctx, ui.boxShown);
+  return NULL;
+}
+
 // EXP SHARE's SPLIT: every party Pokémon that isn't an egg or fainted counts as having fought, so getexp shares the win
 // across the party. The byte is gSentPokesToOpponent, found in the game's own code.
 static void exp_share_tick(void) {
@@ -1664,10 +1674,12 @@ static void draw_hud(void) {
     hudW = w;
     hudH = hh;
   }
-  // A host that draws the HUD itself (PD_ENV_SET_HUD: the Linux / Windows host) gets it at the window's corners whatever
-  // the step, half size for SMALL and NORMAL. Any other frontend (RetroArch) keeps the HUD in the game's picture, as
-  // before ZOOM.
-  if (scale == 1 && hudHost) {
+
+  // A host that draws the HUD itself (PD_ENV_SET_HUD: the Linux / Windows host) gets it at the window's corners when the
+  // wide view is the screen (EXPAND / ZOOM: the game fills the canvas), whatever the step, half size for SMALL and
+  // NORMAL. A game with margins round it (the Game Boy games' picture, EXPAND off) keeps the HUD over its own picture,
+  // as any other frontend's does.
+  if (scale == 1 && hudHost && wideReady) {
     hudOx = hudOy = 0;
     hudTW = CW;
     hudTH = CH;
@@ -2151,7 +2163,7 @@ RETRO_API void retro_set_input_state(retro_input_state_t i) {
 RETRO_API void retro_get_system_info(struct retro_system_info *info) {
   mgba_retro_get_system_info(info);
   info->library_name = "PokeDaisy";
-  info->library_version = "0.3";
+  info->library_version = PD_DESKTOP_VERSION;
 #ifdef PD_ARMGBA
   info->valid_extensions = "gba|bin"; // armGBA's Game Boy side (Gambatte) isn't in this core
 #endif
@@ -2359,6 +2371,8 @@ RETRO_API bool retro_load_game(const struct retro_game_info *g) {
   pd_ui_init(&ui, &settings);
   ui.boxes = boxesOk ? &boxes : NULL;
   ui.boxMoves = boxMovesOk;
+  ui.boxMoveTo = box_move_to;
+  ui.boxMoveToCtx = core;
   ui.boxSummary = ui.boxSlot = -1;
   ui.handheldDex = ui.handheldParty = ui.guideController = ui.shoulderTabs = true;
   if (polishedActions) {
@@ -2366,6 +2380,7 @@ RETRO_API bool retro_load_game(const struct retro_game_info *g) {
     ui.battleInput = &polishedInput;
   }
   memset(&host, 0, sizeof host);
+  host.batteryPct = -1; // a desktop machine's battery isn't the game's: no 0% tag in HOME or SETTINGS
   achievements_sync();
   ra_popups_sync();
   cheats_load(); // after the memset: hasCheats is the host's, for the CHEATS row
@@ -2426,6 +2441,7 @@ RETRO_API bool retro_load_game(const struct retro_game_info *g) {
   host.count = 1;
   host.labels[0] = "HOST";
   snprintf(host.values[0], 40, "PokeDaisy core");
+  host.version = PD_DESKTOP_VERSION;
   focusId = -1;
   focus_new_screen();
   companion = hudFocus = false;

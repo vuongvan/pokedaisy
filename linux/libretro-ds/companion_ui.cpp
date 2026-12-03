@@ -18,6 +18,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 #include "../pd_fs.h"
+#include "../pd_version.h"
 extern "C" {
 #include "pd_style.h"
 #include "pd_tables.h"
@@ -249,6 +250,9 @@ void DsCompanionUi::init(const std::string& directory,int legacyLayout,bool lega
   const bool flightValueHost=flightAnywhere;const int shinyCountHost=shinyCount,shinyGameHost=shinyGame;
   const auto playbackHost=playback;
   const auto playbackFnHost=playbackFn;
+  // The host's box moves: the running game's own RAM, kept across the reset below (the Windows / DS cores set them
+  // before init).
+  const auto boxMoveHost=boxMoveFn, boxMoveToHost=boxMoveToFn;
   *this=DsCompanionUi{};hasExpand=expandHost;expandZoom=zoomHost;hasCpuBoost=cpuHost;hasAutoRefill=refillHost;
   hasExpShare=expHost;hasBattleStrip=stripHost;hasAutoBattles=autoBattlesHost;
   hasStatusBar=statusHost;hasPerf=perfHost;hasFfAudio=ffAudioHost;hasPenSpeed=penHost;hasOneTap=oneTapHost;
@@ -259,6 +263,7 @@ void DsCompanionUi::init(const std::string& directory,int legacyLayout,bool lega
   gbaColors=colorsHost;unlitScreen=unlitHost;companionShaders=compShadersHost;lookAround=lookValueHost;
   flightAnywhere=flightValueHost;shinyCount=shinyCountHost;shinyGame=shinyGameHost;
   playback=playbackHost;playbackFn=playbackFnHost;
+  boxMoveFn=boxMoveHost;boxMoveToFn=boxMoveToHost;
   defaults();layout=std::clamp(legacyLayout,0,4);settings.hud=legacyHud;
   bool sawZoom=false;
   if(!directory.empty()){
@@ -667,7 +672,7 @@ std::string DsCompanionUi::value_text(int row)const{
     case BattleHints:return settings.hideHints?"OFF":"ON";
     case BattleView:return settings.battleView?"INFO":"BUTTONS";
     case BattleStyle:return settings.battleGen5?"GEN 5":"GEN 4";
-    case TmVersion:return "DESKTOP";
+    case TmVersion:return PD_DESKTOP_VERSION;
     case ResumeGames:return hasAppPrefs?(settings.autoResume?"ON":"OFF"):"N/A";
     case Tips:return hasAppPrefs?(settings.tips?"ON":"OFF"):"N/A";
     case Discord:case SendBugReport:case Help:return hasLinks?"OPEN":"N/A";
@@ -1060,7 +1065,7 @@ void DsCompanionUi::draw_body(pd_ui* u,pd_canvas* c){
     }else{
       const char* label=dexArt.regional.empty()?nullptr:!regional?"NATIONAL DEX":
         game==DsGame::Platinum?"SINNOH DEX":game==DsGame::Johto?"JOHTO DEX":"UNOVA DEX";
-      ds_dex_view(c,*snapshot,filter,dexRow,dexFilterFocus,icons,regional,label);
+      ds_dex_view(c,*snapshot,filter,dexRow,dexFilterFocus,icons,regional,label,&hits);
     }
   }
   if(u->tab==PD_TAB_GUIDE){
@@ -1120,6 +1125,17 @@ void DsCompanionUi::build_boxes(){
   }
   frame.boxes=&boxes;frame.boxMoves=true;
 }
+static const char* ds_ui_box_move_to(void* ctx,int fromBox,int fromSlot,int toBox,int toSlot){
+  auto* ui=static_cast<DsCompanionUi*>(ctx);
+  if(!ui->boxMoveToFn)return "Moving POKéMON isn't available for this game.";
+  std::string why;
+  if(!ui->boxMoveToFn(fromBox,fromSlot,toBox,toSlot,why)){
+    static char message[64];
+    std::snprintf(message,sizeof message,"%s",why.empty()?"That move didn't work.":why.c_str());
+    return message;
+  }
+  return nullptr;
+}
 bool DsCompanionUi::box_move(int action,int partySlot,int box,int slot){
   if(!boxMoveFn)return false;
   std::string why;
@@ -1134,6 +1150,8 @@ bool DsCompanionUi::box_move(int action,int partySlot,int box,int slot){
 void DsCompanionUi::draw(pd_canvas* c,const DsCompanion& s,bool match,const DsMapArt& map,const std::vector<std::vector<uint32_t>>& monIcons){
   snapshot=&s;art=&map;supported=match;hits.clear();
   build_boxes();
+  frame.boxMoveTo=ds_ui_box_move_to;
+  frame.boxMoveToCtx=this;
   settings.darkMode=darkMode;
   // FONT: the pixel font's two sizes, and POKéMON PICTURES: the game's icons, or none.
   const int oldFont=pd_font_size_small();
@@ -1493,6 +1511,9 @@ void DsCompanionUi::activate_setting(){
 // The tappable thing under the pointer, from the last draw's own targets: the choice windows over the tab, then its rows,
 // tabs and buttons.
 int DsCompanionUi::tap_at(int x,int y) const{
+  // The shared frame's own window (BOXES' box pick) takes every tap under it: its rows are frame hits, never the
+  // party slots drawn behind them.
+  if(frame.overlay==PD_OVERLAY_PICK_BOX && picker<0 && placeRow<0)return -1;
   // A choice window over the tab takes only its own rows: a tap beside it closes it, never the row underneath.
   const size_t begin=picker>=0 || placeRow>=0 ? overlayHits : 0;
   for(size_t i=hits.size();i-->begin;){
@@ -1529,10 +1550,21 @@ void DsCompanionUi::tap_act(int id){
       const int row=id-DS_HIT_DEX_ROW;
       if(row>=0 && row<int(entries.size())){
         dexRow=row;
-        const int species=entries[row].species;
-        if(species>=0 && species<int(snapshot->dexSeen.size()) && snapshot->dexSeen[species]){dexEntry=species;dexDetailRow=0;}
+        dexEntry=entries[row].species;dexDetailRow=0;
       }
     }
+  }else if(id==DS_HIT_DEX_PREV || id==DS_HIT_DEX_NEXT){
+    if(snapshot){
+      const auto entries=ds_dex_rows(*snapshot,filter,dex_order());
+      const int n=int(entries.size());
+      if(n>0){
+        const int step=id==DS_HIT_DEX_NEXT?1:-1;
+        dexRow=((dexRow+step)%n+n)%n;
+        dexEntry=entries[dexRow].species;dexDetailRow=0;
+      }
+    }
+  }else if(id==DS_HIT_DEX_BACK){
+    dexEntry=0;
   }else if(id>=DS_HIT_DEX_SECTION && id<DS_HIT_DEX_SECTION+4){
     dexSection=static_cast<DsDexSection>(id-DS_HIT_DEX_SECTION);dexDetailRow=0;
   }else if(id>=HIT_SETTINGS_GROUP && id<HIT_SETTINGS_GROUP+(int)GROUPS){
@@ -1565,7 +1597,7 @@ void DsCompanionUi::tap_act(int id){
 
 bool DsCompanionUi::touch(int x,int y,bool down){
   if(down){
-    tapHeld=true;tapX=x;tapY=y;tapId=-1;tapFrame=false;tapClose=false;tapTab=frame.tab;
+    tapHeld=true;tapX=x;tapY=y;tapId=-1;tapFrameId=-1;tapFrame=false;tapClose=false;tapTab=frame.tab;
     tapWindow=picker>=0 || placeRow>=0;
     if(tapWindow){
       // PLACES or a settings pick-list is over the tab: its rows or nothing (a tap beside it closes it).
@@ -1576,7 +1608,7 @@ bool DsCompanionUi::touch(int x,int y,bool down){
     tapId=tap_at(x,y);
     for(int i=frame.hitCount-1;i>=0;--i){
       const pd_hit& h=frame.hits[i];
-      if(x>=h.x && x<h.x+h.w && y>=h.y && y<h.y+h.h){tapFrame=true;break;}
+      if(x>=h.x && x<h.x+h.w && y>=h.y && y<h.y+h.h){tapFrame=true;tapFrameId=h.id;break;}
     }
     if(tapFrame)tapId=-1;
     // The shared frame's own parts drag as they do under the stylus (a list, a scroll bar).
@@ -1602,7 +1634,19 @@ bool DsCompanionUi::touch(int x,int y,bool down){
   if(tapTab==PD_TAB_SETTINGS)pd_ui_touch(&options,tapX,tapY,false);
   const int id=tapId;tapId=-1;
   const bool frameTap=tapFrame;tapFrame=false;
+  const int frameId=tapFrameId;tapFrameId=-1;
   if(!frameTap && !dragged && id>=0 && tap_at(x,y)==id)tap_act(id);
+  // The summary's shared footer is a pd_ui, but its pages are this companion's own (INFO / STATS / LEARN). Take the hit
+  // here too, or A STATS, SEL LEARN and B BACK draw without doing anything.
+  if(frameTap && frame.tab==PD_TAB_PARTY && summary){
+    if(frameId==HIT_SUMMARY_STATS)page=page==0?1:0;
+    else if(frameId==HIT_SUMMARY_LEARN){page=page==PD_SUMMARY_LEARN?PD_SUMMARY_MOVES:PD_SUMMARY_LEARN;learnRow=0;}
+    else if(frameId==HIT_SUMMARY_INFO)page=0;
+    else if(frameId==HIT_BACK)summary=false;
+    else if(frameId>=HIT_SUMMARY_MON && frameId<HIT_SUMMARY_MON+6){
+      selected=frameId-HIT_SUMMARY_MON;page=0;learnRow=0;
+    }
+  }
   auto action=pd_ui_take_action(&frame);
   if(tapTab==PD_TAB_SETTINGS){const auto oa=pd_ui_take_action(&options);if(oa!=PD_ACTION_NONE)action=oa;}
   if(action==PD_ACTION_SETTINGS_CHANGED)save();

@@ -34,6 +34,7 @@
 #include <unistd.h>
 #include "pd_fs.h"
 #include "pd_env.h"
+#include "pd_version.h"
 
 #include "library.h"
 #include "rom_zip.h"
@@ -2015,7 +2016,13 @@ static bool environment(unsigned cmd, void *data) {
     return true;
   }
   case PD_ENV_SET_HUD: {
-    const struct pd_hud *h = data;
+    struct pd_hud *h = data;
+    if (h && h->active == PD_ENV_PROBE) {
+      // This host draws the HUD itself, at the window's pixels: say so, or the core blends it into a centred picture
+      // (the HUD then sits mid-screen at every ZOOM step instead of the window's corners).
+      h->active = 1;
+      return true;
+    }
     hudPending = h && h->active && h->pixels && h->src_w > 0 && h->src_h > 0 && h->w > 0 && h->h > 0;
     hudHave = true;
     if (hudPending)
@@ -4695,10 +4702,7 @@ static void lib_step(int row, int dir) {
   }
   host_save();
 }
-#ifndef POCKET_VERSION
-#define POCKET_VERSION "dev"
-#endif
-static const struct lib_host libraryHost = {LIB_HOST_ROWS, lib_label, lib_group, lib_value, lib_step, pick_save_file, POCKET_VERSION};
+static const struct lib_host libraryHost = {LIB_HOST_ROWS, lib_label, lib_group, lib_value, lib_step, pick_save_file, PD_DESKTOP_VERSION};
 
 /* The game list's source: the ROM folder (or LocalState's roms), then POCKET_ROM_DIRS. */
 static int cmp(const void *a, const void *b);
@@ -5067,7 +5071,7 @@ int main(int argc, char **argv) {
   // never text. The RetroAchievements sign-in prompt turns it on while it takes a name and password.
   SDL_StopTextInput();
 #ifdef PD_RETROACHIEVEMENTS
-  pd_ra_init(root, POCKET_VERSION, ra_read_memory, NULL);
+  pd_ra_init(root, PD_DESKTOP_VERSION, ra_read_memory, NULL);
 #endif
   SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
   audio_open();

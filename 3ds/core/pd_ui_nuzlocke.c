@@ -153,12 +153,14 @@ void ui_nuzlocke_tab(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game
     int ix = x + lf, iy = y + lf + 1, iw = w - 2 * lf, ih = c->h - y - MARGIN - 2 * lf - 2;
     ui_add_scroll_hit(ui, ix, iy, iw, ih, HIT_NUZ_LIST);
     // A row: its line, and its subtitle under it in the small smoothed text where it has one.
-    const int line = pd_list_row(18), subH = 9, groupH = pd_list_row(18);
+    const int line = pd_list_row(18), subH = pd_font_text_small() ? pd_lh(9) + 1 : pd_lh(16) - 2, groupH = pd_list_row(18);
     int total = 0;
     for (int i = 0; i < rowCount; i++) total += rows[i].kind == ROW_GROUP ? groupH : line + (rows[i].sub[0] ? subH : 0);
     // The row a host's D-pad cursor moves onto comes wholly into view.
     static int seenFocus = -1;
-    if (ui->focusId != seenFocus && ui->focusId >= HIT_NUZ_ROW && ui->focusId < HIT_NUZ_ROW + rowCount) {
+    // The first draw sets startId, and that initial focus is not a move: starting on row 1 used to scroll HERE's
+    // heading off the top before the page had ever been seen.
+    if (seenFocus >= 0 && ui->focusId != seenFocus && ui->focusId >= HIT_NUZ_ROW && ui->focusId < HIT_NUZ_ROW + rowCount) {
         int at = 0, k = ui->focusId - HIT_NUZ_ROW;
         for (int i = 0; i < k; i++) at += rows[i].kind == ROW_GROUP ? groupH : line + (rows[i].sub[0] ? subH : 0);
         ui->nuzScroll = ui_scroll_to(ui->nuzScroll, at, line + (rows[k].sub[0] ? subH : 0), ih);

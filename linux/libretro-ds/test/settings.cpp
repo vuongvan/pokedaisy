@@ -1,5 +1,6 @@
 // Settings changes go through real controller navigation and shared rendering.
 #include "companion_ui.h"
+#include "pd_ui_internal.h"
 #include "libretro.h"
 extern "C" {
 #include "../../hud.h"
@@ -56,6 +57,12 @@ int main(int argc,char** argv){
     DsCompanion deposited=ds_read_companion(work.data(),work.size(),DsGame::Platinum);
     assert(ds_read_boxes(work.data(),work.size(),DsGame::Platinum,deposited));
     assert(int(deposited.party.size())==partyCount-1);assert(deposited.boxes[0].has[0]);
+    // Dragging the deposited Pokémon to another box moves its record, and dragging it back restores it.
+    assert(ds_box_move_to(work.data(),work.size(),DsGame::Platinum,0,0,1,0,why));
+    DsCompanion moved=ds_read_companion(work.data(),work.size(),DsGame::Platinum);
+    assert(ds_read_boxes(work.data(),work.size(),DsGame::Platinum,moved));
+    assert(!moved.boxes[0].has[0] && moved.boxes[1].has[0]);
+    assert(ds_box_move_to(work.data(),work.size(),DsGame::Platinum,1,0,0,0,why));
     assert(ds_box_move(work.data(),work.size(),DsGame::Platinum,1,-1,0,0,why));
     DsCompanion withdrawn=ds_read_companion(work.data(),work.size(),DsGame::Platinum);
     assert(ds_read_boxes(work.data(),work.size(),DsGame::Platinum,withdrawn));
@@ -543,7 +550,7 @@ int main(int argc,char** argv){
     for(const auto row:{DsCompanionUi::SpeedOptions,DsCompanionUi::DisplayOptions,DsCompanionUi::Tweaks,
                         DsCompanionUi::AudioEffects,DsCompanionUi::ClickSound,DsCompanionUi::PokemonPictures,
                         DsCompanionUi::BattleFocus,DsCompanionUi::ItemPopups,DsCompanionUi::LightCompanion,
-                        DsCompanionUi::Overlay,DsCompanionUi::Font,DsCompanionUi::SwapScreens,DsCompanionUi::SingleScreen,
+                        DsCompanionUi::Overlay,DsCompanionUi::FontType,DsCompanionUi::SwapScreens,DsCompanionUi::SingleScreen,
                         DsCompanionUi::DsTouchScreen,DsCompanionUi::LastBall,DsCompanionUi::FoeIvs,
                         DsCompanionUi::BossRetry,DsCompanionUi::LowHpBeep})assert(!melon.row_muted(row));
     assert(melon.row_value(DsCompanionUi::BossRetry)=="OFF");
@@ -570,7 +577,7 @@ int main(int argc,char** argv){
     press(melon,RETRO_DEVICE_ID_JOYPAD_B);
     melon.setting=DsCompanionUi::Overlay;press(melon,RETRO_DEVICE_ID_JOYPAD_A);
     press(melon,RETRO_DEVICE_ID_JOYPAD_DOWN);press(melon,RETRO_DEVICE_ID_JOYPAD_A);assert(melon.settings.overlay==1);
-    melon.setting=DsCompanionUi::Font;press(melon,RETRO_DEVICE_ID_JOYPAD_A);
+    melon.setting=DsCompanionUi::FontType;press(melon,RETRO_DEVICE_ID_JOYPAD_A);
     press(melon,RETRO_DEVICE_ID_JOYPAD_DOWN);press(melon,RETRO_DEVICE_ID_JOYPAD_A);assert(melon.settings.font==1);
     if(!std::getenv("PD_KEEP_SHOTS"))std::filesystem::remove_all(melonPath);
   }

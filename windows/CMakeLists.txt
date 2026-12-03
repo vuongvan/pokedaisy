@@ -43,6 +43,7 @@ list(FILTER RCHEEVOS_SOURCES EXCLUDE REGEX "rc_client_external\.c$|rc_client_rai
 add_library(pd_rcheevos STATIC ${RCHEEVOS_SOURCES})
 target_include_directories(pd_rcheevos PUBLIC
   ${RCHEEVOS_DIR}/include
+  ${RCHEEVOS_DIR}/src # rc_libretro.h, which main.c asks for with RetroAchievements on
   ../third_party/mgba/src/platform/libretro) # libretro.h for rc_libretro.c
 target_compile_definitions(pd_rcheevos PUBLIC
   RC_CLIENT_SUPPORTS_HASH RC_HASH_NO_DISC RC_HASH_NO_ENCRYPTED RC_HASH_NO_ZIP)
@@ -67,12 +68,12 @@ if(NOT EXISTS ${PD_ZCONF})
 endif()
 configure_file(${PD_ZCONF} ${PD_ZLIB_GEN}/zconf.h COPYONLY)
 target_include_directories(pd_inflate PUBLIC ${PD_ZLIB_GEN} ../third_party/zlib)
-# SETTINGS > VERSION: the app's versionName.
-file(STRINGS ${CMAKE_CURRENT_SOURCE_DIR}/../app/build.gradle.kts POCKET_VERSION_LINE REGEX "versionName = ")
-string(REGEX MATCH "\"[^\"]+\"" POCKET_VERSION "${POCKET_VERSION_LINE}")
-# The exe's version resource (pokedaisy.rc's VERSIONINFO): an unsigned exe with no name or version reads as suspicious
-# to Defender's machine-learning check (1.7.0 beta 1 was flagged Trojan:Win32/Sprisky.U!cl).
-string(REPLACE "\"" "" PD_VERSION_TEXT "${POCKET_VERSION}")
+# SETTINGS > VERSION and the exe's version resource (pokedaisy.rc's VERSIONINFO): the desktop build's own version
+# (linux/pd_version.h). An unsigned exe with no name or version reads as suspicious to Defender's machine-learning
+# check (1.7.0 beta 1 was flagged Trojan:Win32/Sprisky.U!cl).
+file(STRINGS ${CMAKE_CURRENT_SOURCE_DIR}/../linux/pd_version.h PD_DESKTOP_VERSION_LINE REGEX "#define PD_DESKTOP_VERSION ")
+string(REGEX MATCH "\"([^\"]+)\"" PD_DESKTOP_VERSION_MATCH "${PD_DESKTOP_VERSION_LINE}")
+set(PD_VERSION_TEXT "${CMAKE_MATCH_1}")
 # Bug reports' build number: the app's versionCode.
 file(STRINGS ${CMAKE_CURRENT_SOURCE_DIR}/../app/build.gradle.kts POCKET_BUILD_LINE REGEX "versionCode = [0-9]+")
 string(REGEX MATCH "[0-9]+" POCKET_BUILD "${POCKET_BUILD_LINE}")
@@ -98,10 +99,7 @@ target_include_directories(PokeDaisy PRIVATE
   ../third_party/mgba/src/platform/libretro # libretro.h
   ${SDL2_INCLUDE_DIR})
 # The host keeps its own main(): SDL's WinMain shim isn't needed, and none of SDL_main applies to it.
-target_compile_definitions(PokeDaisy PRIVATE _CRT_SECURE_NO_WARNINGS NOMINMAX SDL_MAIN_HANDLED PD_HW_RENDER=1)
-if(POCKET_VERSION)
-  target_compile_definitions(PokeDaisy PRIVATE POCKET_VERSION=${POCKET_VERSION})
-endif()
+target_compile_definitions(PokeDaisy PRIVATE _CRT_SECURE_NO_WARNINGS NOMINMAX SDL_MAIN_HANDLED PD_RETROACHIEVEMENTS=1 PD_HW_RENDER=1)
 if(POCKET_BUILD)
   target_compile_definitions(PokeDaisy PRIVATE POCKET_BUILD=${POCKET_BUILD})
 endif()
@@ -111,7 +109,9 @@ if(MINGW)
   target_include_directories(PokeDaisy PRIVATE ../windows/include)
   target_compile_options(PokeDaisy PRIVATE -include ${CMAKE_CURRENT_SOURCE_DIR}/../windows/include/pd_win_compat.h)
 endif()
-target_link_libraries(PokeDaisy PRIVATE pd_puff pd_inflate pd_rcheevos ${SDL2_LIBRARY} ws2_32)
+# WinHTTP is the Windows RetroAchievements transport (linux/ra.c, WIN32): MSVC's pragma comment links it, mingw needs it
+# named.
+target_link_libraries(PokeDaisy PRIVATE pd_puff pd_inflate pd_rcheevos ${SDL2_LIBRARY} ws2_32 winhttp)
 set_target_properties(PokeDaisy PROPERTIES WIN32_EXECUTABLE OFF)
 
 # SDL2.dll has to sit beside the game's exe.

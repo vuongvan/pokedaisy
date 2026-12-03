@@ -4,6 +4,7 @@
  * GPL-3.0 core. This core runs Game Boy games on mGBA (pokedaisy_gbc_libretro), so here every Game Boy call says "no":
  * a Game Boy ROM fails to load with a message, and the rest are never reached with a game loaded. GPL-3.0, see ../NOTICE. */
 #include "gb.h"
+#include "pk_wide.h"
 
 #include <stdio.h>
 
@@ -88,3 +89,11 @@ const int16_t* libretroGbMixSpeech(const int16_t* samples, size_t frames) { (voi
 void libretroGbSetLayersShown(unsigned mask) { (void)mask; }
 void libretroGbSetMutedChannels(unsigned mask) { (void)mask; }
 void libretroGbNetplayStates(bool netplay) { (void)netplay; }
+
+/* pk_wide.c's HIDE BATTLE MENU hands a Game Boy game to pk_wide_gb.c. This core never runs one: the calls answer as if
+ * nothing was hidden, so the GBA side's own menu hiding is untouched. */
+void pk_battle_menu_gb_hide(struct mCore* core, int mode, uint32_t battleMode) {
+  (void)core; (void)mode; (void)battleMode;
+}
+int pk_battle_menu_gb_hidden(void) { return 0; }
+int pk_battle_menu_gb_sign_why(void) { return 0; }

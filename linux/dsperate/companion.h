@@ -64,6 +64,8 @@ bool ds_read_boxes(const uint8_t* ram, size_t size, DsGame game, DsCompanion& ou
 // A companion BOXES move in the running game: action 0 = deposit [partySlot] into [box], 1 = withdraw
 // [box]'s [slot] into the party. Edits the live save in place; false and [error] when the game wouldn't.
 bool ds_box_move(const uint8_t* ram, size_t size, DsGame game, int action, int partySlot, int box, int slot, std::string& error);
+bool ds_box_move_to(const uint8_t* ram, size_t size, DsGame game, int fromBox, int fromSlot, int toBox, int toSlot,
+                    std::string& error);
 const char* ds_species(int id,DsGame game=DsGame::Platinum);
 const char* ds_move(int id,DsGame game=DsGame::Platinum);
 const char* ds_item(int id,DsGame game=DsGame::Platinum);

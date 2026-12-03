@@ -3,10 +3,12 @@
 // _settings); pd_ui_internal.h has what they share.
 #include "pd_font.h"
 #include "pd_tr.h"
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
 
+#include "pd_boxes.h"
 #include "pd_dex.h"
 #include "pd_guide.h"
 #include "pd_party_art.h"
@@ -192,6 +194,7 @@ void pd_ui_init(struct pd_ui* ui, struct pd_settings* settings) {
     ui->summarySlot = -1;
     ui->summaryMove = -1;
     ui->bagSelected = -1;
+    ui->boxDragFrom = ui->boxDragTo = -1;
     ui->pressedId = -1;
     ui->focusId = -1;
     ui->dexNational = -1;
@@ -930,12 +933,27 @@ bool pd_ui_touch(struct pd_ui* ui, int x, int y, bool down) {
             ui->touchY0 = y;
             ui->touchLastY = y;
             ui->pressedId = id;
+            // A box Pokémon can be dragged onto another slot of the same box (a swap when it is taken).
+            ui->boxDragFrom = ui->boxDragTo = -1;
+            if (ui->tab == PD_TAB_BOXES && !ui->boxSummary && ui->boxMoves && id >= HIT_BOX_SLOT &&
+                id < HIT_BOX_SLOT + PD_BOX_SLOTS && ui->boxes && ui->boxes->has[id - HIT_BOX_SLOT]) {
+                ui->boxDragFrom = ui->boxDragTo = id - HIT_BOX_SLOT;
+            }
             ui->barDragging = id == HIT_SCROLL_BAR;
             if (!ui->barDragging) {
                 // A row pressed in a list lights inside the list alone.
                 ui->touchScrollOnly = id != -1 && ui->touchScroll && scroll_area_at(ui, x, y);
                 return id != -1;
             }
+        }
+        // ... a box Pokémon with it: the slot under the stylus is where it would go.
+        if (ui->boxDragFrom >= 0) {
+            ui->touchLastY = y;
+            const struct pd_hit* target = hit_at(ui, x, y);
+            ui->boxDragTo = target && target->id >= HIT_BOX_SLOT && target->id < HIT_BOX_SLOT + PD_BOX_SLOTS
+                ? target->id - HIT_BOX_SLOT : -1;
+            if (abs(x - ui->touchX0) > DRAG_SLOP || abs(y - ui->touchY0) > DRAG_SLOP) ui->dragging = true;
+            return true;
         }
         // ... a list's bar follows the stylus: the thumb's middle under it ...
         if (ui->barDragging) {
@@ -983,6 +1001,23 @@ bool pd_ui_touch(struct pd_ui* ui, int x, int y, bool down) {
     }
     if (!ui->touching) return false;
     ui->touching = false;
+    if (ui->boxDragFrom >= 0) {
+        const int from = ui->boxDragFrom, to = ui->boxDragTo;
+        ui->boxDragFrom = ui->boxDragTo = -1;
+        ui->dragging = false;
+        ui->pressedId = -1;
+        if (to < 0) return true;
+        if (to == from) {
+            act(ui, HIT_BOX_SLOT + from);
+            return true;
+        }
+        const char* why = ui->boxMoveTo
+            ? ui->boxMoveTo(ui->boxMoveToCtx, ui->boxShown, from, ui->boxShown, to)
+            : "Moving between box slots isn't available here.";
+        snprintf(ui->boxMessage, sizeof ui->boxMessage, "%s", why ? why : "MOVED.");
+        if (!why) ui->boxSlot = to;
+        return true;
+    }
     if (ui->barDragging) {
         ui->barDragging = false;
         return true;

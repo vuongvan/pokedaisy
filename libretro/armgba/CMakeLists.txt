@@ -39,7 +39,22 @@ if(CMAKE_CROSSCOMPILING OR NOT ZLIB_FOUND)
 else()
   set(PD_ZLIB ZLIB::ZLIB)
 endif()
+if(WIN32)
+  # armGBA's x64 recompiler generates SysV calls (arguments in rdi/rsi), which Windows x64 does not use: a core built
+  # with it crashes on the first block. Never build it there, whatever generator names the processor.
+  set(ARMGBA_JIT OFF CACHE BOOL "Build the recompiler, where there is a backend for the CPU" FORCE)
+endif()
 add_subdirectory(${ARMGBA} armgba EXCLUDE_FROM_ALL)
+# CMake's MinGW Makefiles generator leaves CMAKE_SYSTEM_PROCESSOR empty, so armGBA's own CMake finds no CPU and builds
+# its exact CPU without the x86 renderer. The compiler still targets x86_64: put that renderer back in the target
+# ourselves. The recompiler stays out: armGBA's x64 backend generates SysV calls (arguments in rdi/rsi), which Windows
+# x64 does not use, and a core with it crashes on the first block. nojit.c is what armGBA picks without a backend.
+if(WIN32 AND "${CMAKE_SYSTEM_PROCESSOR}" STREQUAL "")
+  get_target_property(AG_SOURCES armgba SOURCES)
+  if(NOT AG_SOURCES MATCHES "render-x86\.c")
+    target_sources(armgba PRIVATE ${ARMGBA}/src/video/render-x86.c)
+  endif()
+endif()
 # armGBA's recompiler asks sys/mman.h for one anonymous, executable block (it maps a ROM through it too), and its cart
 # clock asks localtime_r: Windows answers both from windows/include, force-included so no vendored file is edited.
 if(WIN32)

@@ -517,7 +517,7 @@ const char* pd_ds_take_out(struct pd_ds_save* s, int box, int slot) {
     return NULL;
 }
 
-const char* pd_ds_live_attach(struct pd_ds_save* s, enum pd_ds_kind kind, uint8_t* general) {
+const char* pd_ds_live_attach(struct pd_ds_save* s, enum pd_ds_kind kind, uint8_t* general, int bodyOff) {
     if (!s || !general) return "no save";
     const struct pd_ds_layout* found = NULL;
     for (size_t i = 0; i < sizeof GEN4 / sizeof GEN4[0]; i++) if (GEN4[i].kind == kind) found = &GEN4[i];
@@ -526,9 +526,9 @@ const char* pd_ds_live_attach(struct pd_ds_save* s, enum pd_ds_kind kind, uint8_
     memset(s, 0, sizeof *s);
     s->l = *found;
     s->general = general;
-    // Sinnoh / Johto: the PC block sits after the general one in the save image. Gen 5 keeps it in the
-    // same image (pc == general), its box records at their own offsets.
-    s->pc = s->l.gen5 ? general : general + s->l.pc;
+    // Sinnoh / Johto: the layout's pc is from the save's start, and [general] is bodyOff into it. Gen 5 keeps the PC in
+    // the same image (pc == general), its box records at their own offsets.
+    s->pc = s->l.gen5 ? general : general - bodyOff + s->l.pc;
     return NULL;
 }
 
@@ -580,6 +580,22 @@ const char* pd_ds_live_swap(struct pd_ds_save* s, int partySlot, int box, int sl
     if (why) return why;
     memcpy(party, boxRecord, DS_RECORD);
     memcpy(party + DS_RECORD, tail, ext);
+    s->dirty = true;
+    return NULL;
+}
+
+const char* pd_ds_live_move(struct pd_ds_save* s, int fromBox, int fromSlot, int toBox, int toSlot) {
+    if (!s) return "no save";
+    if (fromBox < 0 || fromBox >= s->l.boxes || fromSlot < 0 || fromSlot >= 30) return "no such box slot";
+    if (toBox < 0 || toBox >= s->l.boxes || toSlot < 0 || toSlot >= 30) return "no such box slot";
+    if (fromBox == toBox && fromSlot == toSlot) return NULL;
+    uint8_t* from = pc_data(s) + box_off(s, fromBox, fromSlot);
+    uint8_t* to = pc_data(s) + box_off(s, toBox, toSlot);
+    uint8_t a[DS_RECORD], b[DS_RECORD];
+    memcpy(a, from, DS_RECORD);
+    memcpy(b, to, DS_RECORD);
+    memcpy(to, a, DS_RECORD);
+    memcpy(from, b, DS_RECORD);
     s->dirty = true;
     return NULL;
 }

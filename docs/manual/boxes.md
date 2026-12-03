@@ -3,7 +3,7 @@ title: PC boxes
 summary: The BOXES tab shows the Pokémon in your PC, box by box, and opens any of them in a full summary.
 section: companion
 order: 3
-keywords: [pc, box, boxes, storage, stored, deposited, wallpaper, pkmn data, swap, withdraw, deposit, sort, order, organise, pokedex number]
+keywords: [pc, box, boxes, storage, stored, deposited, wallpaper, pkmn data, swap, withdraw, deposit, sort, order, organise, pokedex number, drag, move]
 ---
 
 The `BOXES` tab shows what's in your PC without walking to a Pokémon Center. Every box is there, laid out like your game's own PC: the box's name between two arrows, your Pokémon in their slots over the box's wallpaper, and the `PKMN DATA` window beside them. The screen is drawn by the companion in the game's own colours: each wallpaper has its frame and header sky, so a FOREST box is green with a leafy strip and a SNOW box is white.
@@ -28,6 +28,8 @@ The window beside the box shows one Pokémon's picture, its name, its kind, its 
 ## A Pokémon's summary
 
 Tap a Pokémon to show it in the window beside the box, and tap it again to open its summary, the same one the [PARTY tab](party.md#the-summary) shows: its level, types, moves, matchups, and `STATS` with its IVs, EVs, nature and ability. The column down the right side holds the Pokémon in the same box, six at a time, so you can step through the whole box. BACK returns to the box.
+
+To move a Pokémon to another slot in the same box, keep your finger or the mouse button down on it and drag it there. The slot it would land in gets a red outline; let go over that slot. If the slot already holds a Pokémon, the two trade places. The move happens in your game right away, and a message says it went through. **Save in the game** to keep it.
 
 A Pokémon in a box keeps no stats of its own, so the companion works them out the way the game does when you take it out. In the Game Boy Advance games, and in a DS game's box when its Pokémon comes back to the party, it is at full HP. Red, Blue and Yellow's PC keeps its HP and status as they were.
 

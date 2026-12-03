@@ -120,6 +120,9 @@ struct DsCompanionUi {
   // A box move in the running game (action 0 = deposit, 1 = withdraw); the host has the RAM.
   using DsBoxMoveFn = bool (*)(int action, int partySlot, int box, int slot, std::string& error);
   DsBoxMoveFn boxMoveFn = nullptr;
+  // A box Pokémon dragged onto another slot of the same box; the host has the running save.
+  using DsBoxMoveToFn = bool (*)(int fromBox, int fromSlot, int toBox, int toSlot, std::string& error);
+  DsBoxMoveToFn boxMoveToFn = nullptr;
   // The host's RetroAchievements snapshot (PD_ENV_GET_ACHIEVEMENTS). NULL / unavailable leaves ACHIEVEMENTS off the
   // companion, as the GBA and GB companions do. The pointer belongs to the core and lives as long as the game.
   const struct pd_achievements* achievements=nullptr;
@@ -200,7 +203,7 @@ struct DsCompanionUi {
 private:
   std::vector<ds_touch_hit> hits; // what the last draw laid out, for the pointer
   size_t overlayHits=0;           // where the choice windows' own targets start in it
-  int tapX=0, tapY=0, tapId=-1, placeFirst=0;
+  int tapX=0, tapY=0, tapId=-1, tapFrameId=-1, placeFirst=0;
   pd_map_viewport mapView{};   // where the MAP tab drew the map last, for a click on it
   bool tapHeld=false, tapFrame=false, tapWindow=false, tapClose=false;
   pd_tab tapTab=PD_TAB_PARTY;

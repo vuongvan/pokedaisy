@@ -46,9 +46,6 @@ if(NOT EXISTS ${PD_ZCONF})
 endif()
 configure_file(${PD_ZCONF} ${PD_ZLIB_GEN}/zconf.h COPYONLY)
 target_include_directories(pd_inflate PUBLIC ${PD_ZLIB_GEN} ../third_party/zlib)
-# SETTINGS > VERSION: the app's versionName.
-file(STRINGS ${CMAKE_CURRENT_SOURCE_DIR}/../app/build.gradle.kts POCKET_VERSION_LINE REGEX "versionName = ")
-string(REGEX MATCH "\"[^\"]+\"" POCKET_VERSION "${POCKET_VERSION_LINE}")
 # RetroAchievements: rcheevos' rc_client, the same vendored copy the app and the Windows host use. Linux reaches
 # RetroAchievements through the firmware's curl (the cover downloads' optional dependency), so no new build dependency.
 get_filename_component(RCHEEVOS_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../third_party/rcheevos ABSOLUTE)
@@ -66,6 +63,7 @@ list(FILTER RCHEEVOS_SOURCES EXCLUDE REGEX "rc_client_external\.c$|rc_client_rai
 add_library(pd_rcheevos STATIC ${RCHEEVOS_SOURCES})
 target_include_directories(pd_rcheevos PUBLIC
   ${RCHEEVOS_DIR}/include
+  ${RCHEEVOS_DIR}/src # rc_libretro.h, which main.c asks for with RetroAchievements on
   ../third_party/mgba/src/platform/libretro) # libretro.h for rc_libretro.c
 target_compile_definitions(pd_rcheevos PUBLIC
   RC_CLIENT_SUPPORTS_HASH RC_HASH_NO_DISC RC_HASH_NO_ENCRYPTED RC_HASH_NO_ZIP)
@@ -74,9 +72,6 @@ target_compile_definitions(pd_rcheevos PUBLIC
 file(STRINGS ${CMAKE_CURRENT_SOURCE_DIR}/../app/build.gradle.kts POCKET_BUILD_LINE REGEX "versionCode = [0-9]+")
 string(REGEX MATCH "[0-9]+" POCKET_BUILD "${POCKET_BUILD_LINE}")
 add_executable(pokedaisy-linux main.c library.c cover_png.c status_bar.c web.c ra.c sprite_pack.c bug_report.c rom_zip.c shared_save.c)
-if(POCKET_VERSION)
-  target_compile_definitions(pokedaisy-linux PRIVATE POCKET_VERSION=${POCKET_VERSION})
-endif()
 if(POCKET_BUILD)
   target_compile_definitions(pokedaisy-linux PRIVATE POCKET_BUILD=${POCKET_BUILD})
 endif()
@@ -85,7 +80,7 @@ target_include_directories(pokedaisy-linux PRIVATE
   ${SDL2_INCLUDE_DIR})
 # PD_HW_RENDER: the GameCube / Wii core (dolphin_libretro.so) draws with OpenGL, so the host gives it a context of its
 # own and reads its framebuffer back. Every GL call is loaded through SDL_GL_GetProcAddress, so no GL library is linked.
-target_compile_definitions(pokedaisy-linux PRIVATE PD_HW_RENDER=1)
+target_compile_definitions(pokedaisy-linux PRIVATE PD_RETROACHIEVEMENTS=1 PD_HW_RENDER=1)
 target_compile_options(pokedaisy-linux PRIVATE -Wall -Wextra -Werror)
 target_link_libraries(pokedaisy-linux PRIVATE pd_host_ui pd_puff pd_inflate pd_rcheevos ${SDL2_LIBRARY} m Threads::Threads ${CMAKE_DL_LIBS})
 # PC fan games (Pokemon Essentials) on the mkxp-z libretro core, which draws with OpenGL: an offscreen EGL context

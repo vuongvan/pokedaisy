@@ -480,7 +480,7 @@ buffer, so they do the same as the menu's rows and keep their values in `host.in
 `BATTLE HINTS`, `BATTLE VIEW` (`BUTTONS`, `INFO` or `SUGGESTIONS`), `ONE-TAP MOVES`, `LAST BALL`, `BATTLE STYLE`,
 `FOE IVS`, `TAB BAR`, `ACHIEVEMENT POPUPS` and `PROGRESS POPUPS`; `CONTROLS` has the quick menu's style, the buttons that
 open the quick menu, the companion and the HUD's cursor; `APP` has `RESUME GAMES` and, in a core, `RESET SETTINGS` at the
-top, then `TIPS`, `LANGUAGE`, `DISCORD`, `SEND A BUG REPORT` and `HELP`. `RESET SETTINGS` puts every companion setting
+top, then `VERSION` (this build's own), `TIPS`, `LANGUAGE`, `DISCORD`, `SEND A BUG REPORT` and `HELP`. `RESET SETTINGS` puts every companion setting
 back after you confirm. `RESUME GAMES` saves a state when you leave a game and picks that game up there when you open it
 again.
 `TIPS` shows one short tip a few seconds after a game starts, a different one each time. `DISCORD`, `SEND A BUG REPORT`

@@ -79,14 +79,17 @@ static void home_party(struct pd_ui* ui, struct pd_canvas* c, const struct pd_ga
 static void home_map(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g, const struct pd_snapshot* s,
                      int x, int y, int w, int h) {
     home_window(c, x, y, w, h);
-    const int ix = x + HF, iy = y + HF, iw = w - 2 * HF;
-    const int nameH = 11;
-    const int mh = h - 2 * HF - nameH;
-    if (mh > 8) ui_map_thumb(c, g, s, ix, iy, iw, mh);
+    const int ix = x + HF, iy = y + HF, iw = w - 2 * HF, ih = h - 2 * HF;
+    if (iw > 8 && ih > 8) ui_map_thumb(c, g, s, ix, iy, iw, ih);
+    // The place in the map's top-left corner, as the app's MAP card: a tag over the picture, not a strip under it.
     const char* name = s && s->valid ? pd_mapsec_name(g, s->mapsec) : "";
-    int tw = pd_text_width(name);
-    if (tw > iw) tw = iw;
-    pd_text_fit(c, ix + (iw - tw) / 2, y + h - HF - nameH, tw, name, PD_LABEL, PD_LABEL_SHADOW);
+    if (name && *name && iw > 16) {
+        int tw = pd_text_width(name);
+        int tagW = tw + 8;
+        if (tagW > iw - 6) tagW = iw - 6;
+        pd_fill(c, ix + 3, iy + 3, tagW, 14, PD_HEADER_FILL);
+        pd_text_fit(c, ix + 7, iy + 5, tagW - 8, name, PD_HEADER_TEXT, PD_HEADER_SHADOW);
+    }
     ui_add_hit(ui, x, y, w, h, HIT_HOME_MAP);
 }
 
@@ -98,8 +101,11 @@ static void home_device(struct pd_canvas* c, const struct pd_host_info* host, in
     struct tm* tm = localtime(&now);
     snprintf(buf, sizeof buf, "%02d:%02d", tm ? tm->tm_hour : 0, tm ? tm->tm_min : 0);
     const int ty = y + (h - 10) / 2;
-    pd_text(c, x + HF, ty, buf, PD_VALUE, PD_VALUE_SHADOW);
-    if (host && host->batteryPct >= 0) {
+    const bool battery = host && host->batteryPct >= 0;
+    // The clock is centred when there is no battery beside it (the desktop cores have none, so its 0% never shows).
+    const int tx = battery ? x + HF : x + (w - pd_text_width(buf)) / 2;
+    pd_text(c, tx, ty, buf, PD_VALUE, PD_VALUE_SHADOW);
+    if (battery) {
         snprintf(buf, sizeof buf, "%d%%", host->batteryPct);
         pd_text_right(c, x + w - HF, ty, buf, PD_LABEL, PD_LABEL_SHADOW);
     }

@@ -392,6 +392,10 @@ static void compact_rows(struct pd_ui* ui, struct pd_canvas* c, int ix, int* yp,
     pendingGroup = "APP";
     front_rows(ui, c, ix, yp, iw, host, "APP");
     if (host && host->hasCoreRows) setting(ui, c, ix, yp, iw, SETTING_RESET, "RESET SETTINGS", "...");
+    if (host && host->version) {
+        ui_row(c, ix, *yp, iw, "VERSION", host->version, false);
+        *yp += ROW_H;
+    }
     setting(ui, c, ix, yp, iw, SETTING_LANGUAGE, "LANGUAGE", pd_lang_label(st->language, buf, sizeof buf));
     pendingGroup = NULL;
     if (!host || !host->frontendOwnsPlayback) {
@@ -774,6 +778,10 @@ void ui_settings_tab(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game
                 else
                     muted_row(c, ix, &y, iw, "RESUME GAMES", "N/A");
                 if (host->hasCoreRows) setting(ui, c, ix, &y, iw, SETTING_RESET, "RESET SETTINGS", "...");
+                if (host->version) { // the desktop build's version, as the DS companion's VERSION row shows it
+                    ui_row(c, ix, y, iw, "VERSION", host->version, false);
+                    y += ROW_H;
+                }
                 if (host->hasAppPrefs)
                     setting(ui, c, ix, &y, iw, SETTING_TIPS, "TIPS", st->tips ? "ON" : "OFF");
                 else

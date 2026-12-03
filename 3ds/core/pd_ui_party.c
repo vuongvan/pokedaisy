@@ -1389,13 +1389,14 @@ void pd_ui_summary_footer(struct pd_ui* ui, struct pd_canvas* c, const struct pd
     int first = 0, end = v->count < PD_PARTY_SIZE ? v->count : PD_PARTY_SIZE;
     int start = 5 + 2 * bw, step = 19, back = 62;
     int primary = bw, secondary = bw - 7, sx = 7 + bw;
+    const int extraW = v->extra ? pd_text_width(v->extra) + 10 : 0;
     if (v->handheldControls) {
         primary = v->primary ? pd_text_width(v->primary) + 10 : 0;
         secondary = v->secondary ? pd_text_width(v->secondary) + 10 : 0;
         back = pd_text_width(pd_tr("B BACK")) + 10;
         sx = 4 + primary + (primary ? 3 : 0);
         start = sx + secondary + 3;
-        const int room = c->w - back - 8 - start;
+        const int room = c->w - back - 8 - (extraW ? extraW + 3 : 0) - start;
         const bool arrows = end > 1 && room >= end * 18 + 12;
         const int strip = room - (arrows ? 12 : 0);
         const int shown = strip / 18 < end ? strip / 18 : end;
@@ -1413,6 +1414,7 @@ void pd_ui_summary_footer(struct pd_ui* ui, struct pd_canvas* c, const struct pd
             }
         } else end = 0;
     }
+    const int extraX = c->w - back - 4 - extraW - (extraW ? 3 : 0);
     if (v->primary) summary_control(ui, c, 4, y, primary, v->primary, HIT_SUMMARY_STATS);
     if (v->secondary) summary_control(ui, c, sx, y, secondary, v->secondary, v->secondaryLearn ? HIT_SUMMARY_LEARN : HIT_SUMMARY_INFO);
     for (int i = first; i < end; i++) {
@@ -1425,6 +1427,7 @@ void pd_ui_summary_footer(struct pd_ui* ui, struct pd_canvas* c, const struct pd
         if (i == v->selected) pd_fill(c, x + 2, y + 18, 14, 2, PD_VALUE);
         if (ui) ui_add_hit(ui, x, y + 2, 18, 19, HIT_SUMMARY_MON + i);
     }
+    if (v->extra) summary_control(ui, c, extraX, y, extraW, v->extra, v->extraHit);
     summary_control(ui, c, c->w - back - 4, y, back, "B BACK", HIT_BACK);
     if (ui) ui->startId = stats ? HIT_SUMMARY_STATS : HIT_SUMMARY_MON + v->selected;
 }

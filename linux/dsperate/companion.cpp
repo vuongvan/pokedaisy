@@ -316,7 +316,7 @@ bool ds_read_boxes(const uint8_t* ram,size_t size,DsGame game,DsCompanion& out){
   const auto* bytes=memory.at(general,saveSize);
   if(!bytes)return false;
   pd_ds_save save{};
-  if(pd_ds_live_attach(&save,kind,const_cast<uint8_t*>(bytes)))return false;
+  if(pd_ds_live_attach(&save,kind,const_cast<uint8_t*>(bytes),kind==PD_DS_HGSS?johto_bodyOff:kind==PD_DS_PLATINUM?bodyOff:0))return false;
   const int boxCount=save.l.boxes>0?save.l.boxes:0;
   if(!boxCount)return false;
   out.boxes.clear();out.boxes.resize(size_t(boxCount));
@@ -353,10 +353,29 @@ bool ds_box_move(const uint8_t* ram,size_t size,DsGame game,int action,int party
   const auto* bytes=memory.at(general,saveSize);
   if(!bytes)return false;
   pd_ds_save save{};
-  if(pd_ds_live_attach(&save,kind,const_cast<uint8_t*>(bytes)))return false;
+  if(pd_ds_live_attach(&save,kind,const_cast<uint8_t*>(bytes),kind==PD_DS_HGSS?johto_bodyOff:kind==PD_DS_PLATINUM?bodyOff:0))return false;
   const char* why=action==0?pd_ds_live_deposit(&save,partySlot,box):
                   action==1?pd_ds_live_withdraw(&save,box,slot,nullptr):
                   pd_ds_live_swap(&save,partySlot,box,slot,nullptr);
+  if(why){error=why;return false;}
+  return true;
+}
+bool ds_box_move_to(const uint8_t* ram,size_t size,DsGame game,int fromBox,int fromSlot,int toBox,int toSlot,
+                    std::string& error){
+  using namespace pd_ds_data;
+  if(!ram || !size)return false;
+  Ram memory{ram,size};
+  uint32_t general=0,saveSize=0;
+  pd_ds_kind kind=PD_DS_PLATINUM;
+  if(game==DsGame::Platinum){uint32_t save=memory.word(saveDataPtr);if(!save)return false;general=save+bodyOff;saveSize=0x80000;kind=PD_DS_PLATINUM;}
+  else if(game==DsGame::Johto){uint32_t save=memory.word(port?port->saveData:johto_saveDataPtr);if(!save)return false;general=save+johto_bodyOff;saveSize=0x80000;kind=PD_DS_HGSS;}
+  else if(ds_unova(game)){general=unova_save(memory,game);if(!general)return false;saveSize=ds_unova_sequel(game)?0x26000:0x24000;kind=ds_unova_sequel(game)?PD_DS_B2W2:PD_DS_BW;}
+  else return false;
+  const auto* bytes=memory.at(general,saveSize);
+  if(!bytes)return false;
+  pd_ds_save save{};
+  if(pd_ds_live_attach(&save,kind,const_cast<uint8_t*>(bytes),kind==PD_DS_HGSS?johto_bodyOff:kind==PD_DS_PLATINUM?bodyOff:0))return false;
+  const char* why=pd_ds_live_move(&save,fromBox,fromSlot,toBox,toSlot);
   if(why){error=why;return false;}
   return true;
 }

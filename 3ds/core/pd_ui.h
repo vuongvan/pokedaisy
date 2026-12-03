@@ -328,6 +328,7 @@ struct pd_host_info {
     int nuzArea;
     char nuzAreaName[32];
     int slotSelected;
+    const char* version; // Optional: SETTINGS > APP's VERSION row (the desktop build's own); NULL = no row
 };
 
 #define PD_UI_MAX_HITS 256
@@ -607,6 +608,10 @@ struct pd_ui {
     int boxShown, boxSlot, boxSummary, boxPartySlot, boxTarget;
     bool boxSwapPick, boxDepositing;
     char boxMessage[64];
+    // A box slot under the stylus that can be dragged to another slot (from / to, -1 = nowhere), and the host's move.
+    int boxDragFrom, boxDragTo;
+    const char* (*boxMoveTo)(void* ctx, int fromBox, int fromSlot, int toBox, int toSlot);
+    void* boxMoveToCtx;
     int bagPocket;   // the open pocket tab (native ID for bagSource, 0 is always ALL)
     int bagTabCount;
     bool bagTabs;    // the D-pad cursor is on the pocket tab bar rather than the list ...

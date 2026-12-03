@@ -1,16 +1,20 @@
 """Package the Linux executable, the libretro cores it loads (--core, beside it) and their license notices, never
 game data.
 
---portmaster lays it out as a PortMaster port instead: PokeDaisy.sh beside a pokedaisy/ folder."""
+--portmaster lays it out as a PortMaster port instead: PokeDaisy.sh beside a pokedaisy/ folder, as PortMaster installs
+it. --portmaster-source writes the same port unzipped the way PortMaster-New's repository keeps it (port.json, README.md,
+gameinfo.xml and the pictures beside PokeDaisy.sh: its build moves them into pokedaisy/), for a pull request there."""
 from pathlib import Path
 import argparse, shutil, subprocess, zipfile
 p=argparse.ArgumentParser(description=__doc__)
 p.add_argument('binary',type=Path);p.add_argument('output',type=Path)
 p.add_argument('--portmaster',action='store_true',help='a PortMaster port: PokeDaisy.sh + pokedaisy/')
+p.add_argument('--portmaster-source',action='store_true',help='the port as ports/pokedaisy/ in PortMaster-New, no zip')
 p.add_argument('--dsperate',action='store_true',help='label the opt-in DS experiment and include its notices')
 p.add_argument('--ds-engine',choices=('dsperate','melon'),default='dsperate',help='the engine of the plain pokedaisy_ds core; a *_melonds_* core is always melonDS')
 p.add_argument('--core',type=Path,action='append',default=[],help='a core to ship beside the binary (pokedaisy_gba / _gbc / _ds)')
 a=p.parse_args();repo=Path(__file__).resolve().parents[1]
+if a.portmaster_source:a.portmaster=True
 ds_cores=[c for c in a.core if '_ds_' in c.name]
 if a.ds_engine=='melon' and not ds_cores:p.error('--ds-engine melon needs a pokedaisy_ds_libretro.so core')
 # The plain pokedaisy_ds core is the package's default; a *_melonds_* core beside it is the handheld's optional
@@ -31,15 +35,19 @@ name=('pokedaisy-portmaster-' if a.portmaster else 'pokedaisy-linux-')+('aarch64
 if a.dsperate:
     if b'DSperate %s' not in a.binary.read_bytes():p.error('Expected a POCKET_DSPERATE build')
     name+='-ds-experiment'
+if a.portmaster_source:name='pokedaisy'
 a.output.mkdir(parents=True,exist_ok=True);top=a.output/name
 top.mkdir() # Refuse to overwrite an earlier package.
 # A PortMaster port is its launcher in the ports folder beside the port's own folder.
 dest=top/'pokedaisy' if a.portmaster else top
 dest.mkdir(exist_ok=True)
 launcher=(repo/'linux/portmaster/PokeDaisy.sh',top/'PokeDaisy.sh') if a.portmaster else (repo/'linux/launch.sh',dest/'launch.sh')
-for source,target in [(a.binary,dest/'pokedaisy-linux'),launcher,
-                      (repo/'linux/README.md',dest/'README.md'),
-                      (repo/'LICENSE',dest/'LICENSE'),(repo/'NOTICE',dest/'NOTICE')]:
+licenses=dest/'licenses';licenses.mkdir()
+# PortMaster wants its own README (its wiki page, pokedaisy.md once installed) and every license in licenses/.
+docs=[(repo/'linux/portmaster/README.md',dest/'pokedaisy.md'),(repo/'LICENSE',licenses/'LICENSE.PokeDaisy.txt'),
+      (repo/'NOTICE',licenses/'NOTICE.PokeDaisy.txt')] if a.portmaster else \
+     [(repo/'linux/README.md',dest/'README.md'),(repo/'LICENSE',dest/'LICENSE'),(repo/'NOTICE',dest/'NOTICE')]
+for source,target in [(a.binary,dest/'pokedaisy-linux'),launcher,*docs]:
     shutil.copy2(source,target)
 (dest/'pokedaisy-linux').chmod(0o755);launcher[1].chmod(0o755)
 dolphin_license=None;dolphin_license_name='Dolphin-GPL-2.0.txt'
@@ -73,13 +81,13 @@ else:
         '    <image>./pokedaisy/screenshot.png</image>\n    <thumbnail>./pokedaisy/cover.png</thumbnail>\n'
         '    <marquee>./pokedaisy/marquee.png</marquee>\n  </game>\n</gameList>\n')
     import json
+    # PortMaster-New's current port.json (its tools/libs/util.py defaults; PortMaster's build fills in the images).
     (dest/'port.json').write_text(json.dumps({
-        'version':4,'name':'pokedaisy.zip','items':['PokeDaisy.sh','pokedaisy/'],'items_opt':None,
-        'attr':{'title':'PokeDaisy','porter':['PokeDaisy'],'desc':desc,'inst':'Ready to run. Your GBA, Game Boy and DS games '
-                'go in the firmware\'s ROM folders or in ports/pokedaisy/roms.','genres':['other'],
-                'image':{'screenshot':'screenshot.png','covers':['cover.png'],'thumbnail':None,'video':None},
-                'rtr':True,'exp':False,'runtime':None,'reqs':[],'arch':['aarch64' if arch==183 else 'x86_64']}},indent=4)+'\n')
-licenses=dest/'licenses';licenses.mkdir()
+        'version':4,'name':'pokedaisy.zip','items':['PokeDaisy.sh','pokedaisy'],'items_opt':[],
+        'attr':{'title':'PokeDaisy','porter':['Lidor'],'desc':desc,'desc_md':None,
+                'inst':'Ready to run. Your GBA, Game Boy and DS games go in ports/pokedaisy/roms or the firmware\'s ROM folders.',
+                'inst_md':None,'genres':['other'],'image':None,'rtr':True,'exp':False,'runtime':[],'store':[],
+                'availability':'full','reqs':[],'arch':['aarch64' if arch==183 else 'x86_64'],'min_glibc':''}},indent=2)+'\n')
 for path,license_name in [('LICENSE','mGBA-MPL-2.0.txt'),('src/third-party/blip_buf/license.txt','blip_buf-LGPL-2.1.txt'),('src/third-party/inih/LICENSE.txt','inih-BSD.txt')]:
     shutil.copy2(repo/'third_party/mgba'/path,licenses/license_name)
 (licenses/'PixelOperator.txt').write_text('Pixel Operator by Jayvee Enaguas. CC0. See NOTICE.\n')
@@ -132,6 +140,23 @@ if a.dsperate:
     ds_commit=subprocess.check_output(['git','rev-parse','HEAD'],cwd=repo/'third_party/dsperate',text=True).strip()
     with (dest/'SOURCE.txt').open('a') as f:
         f.write(f'EXPERIMENTAL DS backend: https://github.com/beebono/DSperate\nDSperate: {ds_commit}\nBuild: linux/dsperate/README.md\n')
+if a.portmaster:
+    # PortMaster: one flat licenses/ folder, a LICENSE.<component>.txt for each.
+    for f in sorted(licenses.rglob('*')):
+        if not f.is_file() or f.parent==licenses and f.name.startswith(('LICENSE.','NOTICE.')):continue
+        parts=[q for q in f.relative_to(licenses).with_suffix('').parts if q not in ('src','core','LICENSE','COPYING')]
+        parts[-1:]=[parts[-1].removeprefix('LICENSE-').removeprefix('LICENSE.')] if parts else []
+        flat=licenses/('LICENSE.'+'_'.join(parts)+'.txt')
+        assert not flat.exists(),flat
+        f.rename(flat)
+    for d in sorted((d for d in licenses.rglob('*') if d.is_dir()),reverse=True):d.rmdir()
+if a.portmaster_source:
+    # PortMaster-New's layout: the catalogue files beside the script (its build puts them back into pokedaisy/), the
+    # script committed without its run bit (the port's own bit is set again by PokeDaisy.sh).
+    for f in ('port.json','gameinfo.xml','screenshot.png','cover.png'):(dest/f).rename(top/f)
+    (dest/'pokedaisy.md').rename(top/'README.md')
+    (top/'PokeDaisy.sh').chmod(0o644)
+    print(top);raise SystemExit
 archive=a.output/(name+'.zip')
 with zipfile.ZipFile(archive,'w',zipfile.ZIP_DEFLATED) as z:
     for f in sorted(top.rglob('*')):

@@ -307,7 +307,9 @@ object RomFolder {
         (listOf("pokemon") + TelemetrySampler.SUPPORTED_HACK_SHA1S.sorted() + TelemetrySampler.SUPPORTED_GB_SHA1S.sorted() +
             com.pokedaisy.app.companion.data.RETAIL_DUMPS.map { it.sha1 } +
             TelemetrySampler.NDS_GAMES.map { (code, rev) -> "$code:$rev" }.sorted() +
-            com.pokedaisy.app.companion.data.OriginHeartGold.V4_0_3_EN_RC8_SHA1).hashCode(),
+            com.pokedaisy.app.companion.data.OriginHeartGold.V4_0_3_EN_RC8_SHA1 +
+            // Hasep by its table (RomSupportClassifier), so a Hasep ROM turned away before is read again.
+            "hasep:${com.pokedaisy.app.companion.data.HasepSymbols.FORMAT_VERSION}.${com.pokedaisy.app.companion.data.HasepSymbols.LAYOUT_VERSION}").hashCode(),
     )
 
     /** Which games were blocked when the cache was written ([com.pokedaisy.app.companion.data.BlockedGames]): a newly
@@ -350,9 +352,12 @@ object RomFolder {
             // An archive listed as another Pokémon game ("N") before such a listing needed a ROM of ours inside it (a
             // zipped N64 game showed under GBA) is checked once more; one checked since is "Z".
             val oldArchive = p[3] == "N" && RomArchive.isArchive(File(p[0]))
+            // A 3DS cart left out ("U") is read again: a Pokemon cart is listed by its header now (an encrypted dump
+            // went missing); its header is two small reads.
+            val unlisted3ds = p[3] == "U" && p[0].substringAfterLast('.').lowercase() in com.pokedaisy.app.n3ds.N3dsCart.EXTENSIONS
             p[0] to Entry(
                 size, modified, p[3] == "1" || p[3] == "M" || p[3] == "B" || p[3] == "K" || p[3] == "O", partial = p[3] == "P", matched = p[3] == "M",
-                tryable = p[3] == "T", pokemon = p[3] == "N" || p[3] == "Z", legacy = p[3] == "0" || oldArchive,
+                tryable = p[3] == "T", pokemon = p[3] == "N" || p[3] == "Z", legacy = p[3] == "0" || oldArchive || unlisted3ds,
                 blocked = p[3] == "B" || p[3] == "X", kit = p[3] == "K" || p[3] == "O", officialKit = p[3] == "O",
             )
         }.toMap()

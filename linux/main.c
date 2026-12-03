@@ -3503,7 +3503,7 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
   rewindBudget = (size_t)(rewindMB > 0 ? rewindMB : 32) << 20; // a bad value (negative, 0) is the default
   rewindTick = 0;
   bool menuOpen = false, leave = false;
-  struct pd_menu menu, hkMenu;
+  struct pd_menu menu = {0}, hkMenu = {0};
   static char rows[M_COUNT][40], hkRows[HK_ACTIONS + 1][40];
   static const char *rowPtrs[M_COUNT], *hkPtrs[HK_ACTIONS + 1];
 #ifdef PD_RETROACHIEVEMENTS

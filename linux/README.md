@@ -138,14 +138,16 @@ headless with `POCKET_WINDOW=640x480` and `--shot` (no real game's name or art).
 The package follows PortMaster's packaging rules (portmaster.games/contribute/porting/packaging/ and PortMaster-New's
 `AGENTS.md`): its wiki README is `linux/portmaster/README.md` (`pokedaisy/pokedaisy.md` once installed), every license
 sits flat in `pokedaisy/licenses/` as `LICENSE.<component>.txt`, and `PokeDaisy.sh` keeps to PortMaster's usual launcher
-(`pm_platform_helper`, `pm_finish`, the binary's run bit set again at start). `--portmaster-source` writes the same port
-the way PortMaster-New's repository keeps it, for a pull request there: a `pokedaisy/` folder holding `port.json`,
-`README.md`, `gameinfo.xml`, the pictures and `PokeDaisy.sh` (not executable, their convention) beside the port's own
-`pokedaisy/` folder, no zip.
-Copy it to `ports/pokedaisy/` in a PortMaster-New checkout and run their `python3 tools/build_release.py --do-check`
-(it needs `releases/manifest.json`, `ports.json` and `ports_status.json` from their latest release). They review a pull
-request only once the port has been tested in a thread of its own in their Discord's #testing-n-dev on AmberELEC,
-dArkOS, muOS, ROCKNIX (Libmali and Panfrost) and Knulli, at 640x480.
+(`pm_platform_helper`, `pm_finish`, the binary's run bit set again at start). Their hard rules want one legitimate way to
+get the games named (the README and port.json say: dump your own cartridge), and send ports for actively marketed brands
+to Multiverse, so PokeDaisy goes to `PortsMaster-MV/PortMaster-MV-New` (beside their other Pokemon ports), which keeps
+ports the same way as PortMaster-New. `--portmaster-source` writes the port the way those repositories keep it, for a
+pull request there: a `pokedaisy/` folder holding `port.json`, `README.md`, `gameinfo.xml`, the pictures and
+`PokeDaisy.sh` (not executable, their convention) beside the port's own `pokedaisy/` folder, no zip. Copy it to
+`ports/pokedaisy/` in a checkout and run their `python3 tools/build_release.py --do-check` (it needs
+`releases/manifest.json`, `ports.json` and `ports_status.json` from that repository's latest release). They review a pull
+request only once the port has been tested in a post of its own in their Discord's #testing-threads (the wiki still says
+#testing-n-dev) on AmberELEC, dArkOS, muOS, ROCKNIX (Libmali and Panfrost) and Knulli, at 640x480.
 
 ### dArkOS / ArkOS without the device
 

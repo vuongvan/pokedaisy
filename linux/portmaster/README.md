@@ -4,8 +4,8 @@ PokeDaisy is a free, open source companion for Game Boy, Game Boy Color, Game Bo
 many ROM hacks: your party, bag, map, a guide and battle tips read live from the game, a HUD over the overworld, a
 quick menu (PC, fly to a town, bike) and EXPAND, which draws the map out to a widescreen's edges.
 
-Bring your own games: put them in `ports/pokedaisy/roms/`. The firmware's own GBA, GB, GBC and NDS folders are listed
-too. Saves and save states stay in `ports/pokedaisy/saves/` and `ports/pokedaisy/states/`.
+Bring your own games: dump your own GBA, Game Boy or DS cartridge with a cartridge reader and put the file in
+`ports/pokedaisy/roms/`. The firmware's own GBA, GB, GBC and NDS folders are listed too. Saves and save states stay in `ports/pokedaisy/saves/` and `ports/pokedaisy/states/`.
 
 Thanks to the [mGBA](https://mgba.io), [armGBA](https://github.com/ratherDashing/armgba) and
 [DSperate](https://github.com/beebono/DSperate) ([libretro core](https://github.com/thwonp/dsperate-lr)) teams

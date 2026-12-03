@@ -215,6 +215,8 @@ class OriginHeartGoldTest {
         assertEquals('E', names.language)
         assertEquals(listOf("Bulbasaur", "Sylveon", "Dragapult", "Pecharunt"), listOf(1, 700, 887, 1025).map { names.species[it] })
         assertEquals("Rash Mint", names.items[780])
+        // Battle INFO / BATTLE FOCUS name a battler's ability from these (its ids run past Gen 4's).
+        assertEquals(listOf("Stench", "Blaze", "Pixilate"), listOf(1, 66, 182).map { names.ability(it) })
         assertEquals("Pallet Town", names.places[GEN4_ORIGIN_HEARTGOLD.mapPlaceIds.getValue(49)])
         val data = NdsArt.readOrigin(rom.toOkioPath())!!
         assertEquals(SpeciesTypes(9, 9), data.speciesTypes[700])           // Sylveon: Fairy

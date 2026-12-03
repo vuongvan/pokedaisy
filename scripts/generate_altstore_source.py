@@ -3,9 +3,10 @@
 
     python3 scripts/generate_altstore_source.py <PokeDaisy.ipa> <tag> > source.json
 
-The source is staged beside PokeDaisy.ipa and uploaded to R2 by publish.sh. Stable releases point
-sourceURL at https://pokedaisy.com/downloads/latest/source.json (which redirects to the newest
-stable release, never a beta); pre-releases point sourceURL at their own /dl/<tag>/source.json.
+The source is staged beside PokeDaisy.ipa and uploaded to R2 by publish.sh. Its sourceURL is always
+https://pokedaisy.com/downloads/latest/source.json (which redirects to the newest stable release): AltStore
+and SideStore tell sources apart by that address, so a per-release one made every release a new source.
+Betas build no source (ios_release.sh), so the one source never offers a beta.
 """
 
 import argparse
@@ -48,12 +49,7 @@ def build_source(
 ) -> dict:
     origin = site_origin.rstrip("/")
     resolved_commit = resolve_commit(commit)
-    prerelease = "-" in tag
-    resolved_source_url = source_url or (
-        f"{origin}/dl/{tag}/source.json"
-        if prerelease
-        else f"{origin}/downloads/latest/source.json"
-    )
+    resolved_source_url = source_url or f"{origin}/downloads/latest/source.json"
     icon_url = f"{origin}/app-icon.png"
 
     with ZipFile(ipa) as archive:

@@ -127,8 +127,6 @@
   "ON THE GAME SCREEN": "게임 화면 위",
   "ONE-TAP BATTLES": "원탭 배틀",
   "ORIGINAL": "원본",
-  "ORIGINAL GAMES": "원작 게임",
-  "ORIGINALS": "원작",
   "Official page": "공식 페이지",
   "On English rev 1 a move is picked in one press; elsewhere the companion steers the game's own cursor to it.": "영어판 rev 1에서는 기술을 한 번 눌러 골라요. 다른 판에서는 컴패니언이 게임의 커서를 그 기술까지 움직여요.",
   "On FireRed and Emerald the buttons play the battle for you: fight, switch or run without reaching for the controls.": "FireRed와 Emerald에서는 버튼이 배틀을 대신 진행해요: 조작 버튼에 손을 뻗지 않고 싸우고, 교체하고, 도망가요.",
@@ -188,7 +186,6 @@
   "Remap every button and hotkey. Touch controls when no pad is connected.": "모든 버튼과 단축키를 바꿀 수 있어요. 컨트롤러가 연결되지 않았을 때는 터치 컨트롤로.",
   "Report a bug": "버그 신고",
   "Request a game": "게임 요청",
-  "Retail dumps.": "정품 카트리지에서 추출한 ROM이에요.",
   "RetroAchievements while you play, with the game's own level-up fanfare.": "플레이하면서 RetroAchievements를, 게임 자체의 레벨 업 팡파르와 함께.",
   "Run without holding B, and inside buildings too.": "B를 누르지 않고 달리고, 건물 안에서도 달려요.",
   "Run without holding B, and run inside buildings too.": "B를 누르지 않고 달리고, 건물 안에서도 달릴 수 있어요.",
@@ -395,7 +392,6 @@
   "SOURCE CODE": "소스 코드",
   "Bug reports and game requests help just as much:": "버그 신고와 게임 요청도 똑같이 큰 도움이 돼요:",
   "CONTACT": "문의",
-  "LEGAL": "법적 고지",
   "Scan it in FBI (Remote Install > Scan QR Code) to install the .cia on the HOME Menu.": "FBI의 Remote Install > Scan QR Code로 읽으면 .cia를 HOME 메뉴에 설치할 수 있어요.",
   "ADD TO OBTAINIUM": "OBTAINIUM에 추가",
   "Installs PokeDaisy through Obtainium, which keeps it up to date.": "Obtainium으로 PokeDaisy를 설치하고 최신 상태로 유지해요.",
@@ -406,5 +402,9 @@
   "The app (IPA)": "앱 (IPA)",
   "PRE-RELEASE": "사전 출시",
   "ADD TO ALTSTORE": "ALTSTORE에 추가",
-  "Installs PokeDaisy through AltStore Classic, which keeps it up to date.": "AltStore Classic으로 PokeDaisy를 설치하고 최신 상태로 유지해요."
+  "Installs PokeDaisy through AltStore Classic, which keeps it up to date.": "AltStore Classic으로 PokeDaisy를 설치하고 최신 상태로 유지해요.",
+  "ANDROID ONLY": "ANDROID 전용",
+  "OFFICIAL": "공식",
+  "OFFICIAL GAMES": "공식 게임",
+  "OFFICIAL PAGE": "공식 페이지"
 }

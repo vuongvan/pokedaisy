@@ -39,7 +39,7 @@ In `CARTRIDGES`, `CAROUSEL` and `SPOTLIGHT` one game is in front: tap another (o
 
 Press R3 (click the right stick) to change the size of what the view shows. In `LIST` it makes the rows bigger, then smaller, then back. In `GRID` and `SPOTLIGHT` it shows one more game across, then two more, then one fewer, then back to the start (5 across on the AYN Thor, more or fewer on other screens to suit their size). Each view keeps the size you left it at.
 
-While a game starts (or you switch to another one), its name and a spinner cover the screen until its first picture is up. 3DS and Wii games can take a few seconds there.
+While a game starts (or you switch to another one), its name and a spinner cover the screen in your THEME's colours until its first picture is up. 3DS and Wii games can take a few seconds there.
 
 ## Games, tools and settings
 
@@ -275,7 +275,7 @@ Turn on `SUPPORTED ONLY` in Settings, in the `LIBRARY` group, to leave games the
 
 ## Supporting PokeDaisy
 
-PokeDaisy is free, has no ads and is made by one person. After you've played for a good while, the library asks once whether you'd like to support it, with `BUY ME A COFFEE`, `PATREON` and `KO-FI`. Pick one and your browser opens that page. `REMIND ME LATER` (or BACK) asks again a few hours of play later, and `NO THANKS` means it never asks again. Picking a site counts as an answer too.
+PokeDaisy is free, has no ads and is made by one person. Now and then, after you've played for a good while, the library asks whether you'd like to support it, with `BUY ME A COFFEE`, `PATREON` and `KO-FI`. Pick one and your browser opens that page. The asks come further apart the longer you play: after 5, 20, 50 and 100 hours of play, then every few hundred hours up to 1,000. `REMIND ME LATER` (or BACK) and picking a site wait for the next one, and `NO THANKS` skips one. Already supporting? `I ALREADY SUPPORT` means it never asks again.
 
 To know when to ask, PokeDaisy counts how long your games have been running. That count stays on your device and is never sent anywhere.
 

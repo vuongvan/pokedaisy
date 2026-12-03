@@ -127,8 +127,6 @@
   "ON THE GAME SCREEN": "NO ECRÃ DO JOGO",
   "ONE-TAP BATTLES": "BATALHAS NUM TOQUE",
   "ORIGINAL": "ORIGINAL",
-  "ORIGINAL GAMES": "JOGOS ORIGINAIS",
-  "ORIGINALS": "ORIGINAIS",
   "Official page": "Página oficial",
   "On English rev 1 a move is picked in one press; elsewhere the companion steers the game's own cursor to it.": "Na rev 1 inglesa, um golpe é escolhido com um toque; nas outras, o companheiro leva o próprio cursor do jogo até ele.",
   "On FireRed and Emerald the buttons play the battle for you: fight, switch or run without reaching for the controls.": "No FireRed e no Emerald, os botões jogam a batalha por si: lute, troque ou fuja sem pegar nos comandos.",
@@ -188,7 +186,6 @@
   "Remap every button and hotkey. Touch controls when no pad is connected.": "Remapeie todos os botões e atalhos. Controlos táteis quando não há comando ligado.",
   "Report a bug": "Reportar um erro",
   "Request a game": "Pedir um jogo",
-  "Retail dumps.": "Dumps dos cartuchos originais.",
   "RetroAchievements while you play, with the game's own level-up fanfare.": "RetroAchievements enquanto joga, com a própria fanfarra de subida de nível do jogo.",
   "Run without holding B, and inside buildings too.": "Corra sem manter B premido, e dentro de edifícios também.",
   "Run without holding B, and run inside buildings too.": "Corra sem manter B premido, e corra dentro de edifícios também.",
@@ -376,7 +373,6 @@
   "SOURCE CODE": "CÓDIGO-FONTE",
   "Bug reports and game requests help just as much:": "Relatórios de erros e pedidos de jogos ajudam igualmente:",
   "CONTACT": "CONTACTO",
-  "LEGAL": "AVISO LEGAL",
   "Scan it in FBI (Remote Install > Scan QR Code) to install the .cia on the HOME Menu.": "Leia-o no FBI (Remote Install > Scan QR Code) para instalar o .cia no menu HOME.",
   "ADD TO OBTAINIUM": "ADICIONAR AO OBTAINIUM",
   "Installs PokeDaisy through Obtainium, which keeps it up to date.": "Instala o PokeDaisy através do Obtainium, que o mantém atualizado.",
@@ -387,5 +383,9 @@
   "The app (IPA)": "A app (IPA)",
   "PRE-RELEASE": "PRÉ-LANÇAMENTO",
   "ADD TO ALTSTORE": "ADICIONAR AO ALTSTORE",
-  "Installs PokeDaisy through AltStore Classic, which keeps it up to date.": "Instala o PokeDaisy através do AltStore Classic, que o mantém atualizado."
+  "Installs PokeDaisy through AltStore Classic, which keeps it up to date.": "Instala o PokeDaisy através do AltStore Classic, que o mantém atualizado.",
+  "ANDROID ONLY": "SÓ ANDROID",
+  "OFFICIAL": "OFICIAL",
+  "OFFICIAL GAMES": "JOGOS OFICIAIS",
+  "OFFICIAL PAGE": "PÁGINA OFICIAL"
 }

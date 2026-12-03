@@ -75,7 +75,7 @@ const char* pd_ds_take_out(struct pd_ds_save* s, int box, int slot);
 // The running game's save, not a save file: [general] points at the save image's first block in RAM
 // (the DS companion's reader knows where), [kind] picks the block layout. No copy is made and nothing
 // is freed by pd_ds_close. The PC block follows the general one at its layout's offset.
-const char* pd_ds_live_attach(struct pd_ds_save* s, enum pd_ds_kind kind, uint8_t* general, int bodyOff);
+const char* pd_ds_live_attach(struct pd_ds_save* s, enum pd_ds_kind kind, uint8_t* general);
 // A party slot into [box]'s first free slot, and a box slot into the party's end. [stats] is the box
 // Pokémon's six battle stats (HP first), worked out by the caller; NULL leaves it at its level's HP.
 // Both edit the live save in place, as the game's PC would, and return NULL on success.

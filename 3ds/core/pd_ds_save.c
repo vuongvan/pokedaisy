@@ -517,7 +517,7 @@ const char* pd_ds_take_out(struct pd_ds_save* s, int box, int slot) {
     return NULL;
 }
 
-const char* pd_ds_live_attach(struct pd_ds_save* s, enum pd_ds_kind kind, uint8_t* general, int bodyOff) {
+const char* pd_ds_live_attach(struct pd_ds_save* s, enum pd_ds_kind kind, uint8_t* general) {
     if (!s || !general) return "no save";
     const struct pd_ds_layout* found = NULL;
     for (size_t i = 0; i < sizeof GEN4 / sizeof GEN4[0]; i++) if (GEN4[i].kind == kind) found = &GEN4[i];
@@ -526,9 +526,10 @@ const char* pd_ds_live_attach(struct pd_ds_save* s, enum pd_ds_kind kind, uint8_
     memset(s, 0, sizeof *s);
     s->l = *found;
     s->general = general;
-    // Sinnoh / Johto: the layout's pc is from the save's start, and [general] is bodyOff into it. Gen 5 keeps the PC in
-    // the same image (pc == general), its box records at their own offsets.
-    s->pc = s->l.gen5 ? general : general - bodyOff + s->l.pc;
+    // Sinnoh / Johto: [general] is the save image's first block, which the layout's offsets are from, so the PC block
+    // follows it at the layout's own offset. Gen 5 keeps the PC in the same image (pc == general), its box records at
+    // their own offsets.
+    s->pc = s->l.gen5 ? general : general + s->l.pc;
     return NULL;
 }
 

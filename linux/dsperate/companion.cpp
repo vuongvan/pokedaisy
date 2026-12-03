@@ -316,14 +316,15 @@ bool ds_read_boxes(const uint8_t* ram,size_t size,DsGame game,DsCompanion& out){
   const auto* bytes=memory.at(general,saveSize);
   if(!bytes)return false;
   pd_ds_save save{};
-  if(pd_ds_live_attach(&save,kind,const_cast<uint8_t*>(bytes),kind==PD_DS_HGSS?johto_bodyOff:kind==PD_DS_PLATINUM?bodyOff:0))return false;
+  if(pd_ds_live_attach(&save,kind,const_cast<uint8_t*>(bytes)))return false;
   const int boxCount=save.l.boxes>0?save.l.boxes:0;
   if(!boxCount)return false;
   out.boxes.clear();out.boxes.resize(size_t(boxCount));
   const int shown=pd_ds_current_box(&save);
   for(int box=0;box<boxCount;box++){
     DsBox& b=out.boxes[size_t(box)];
-    if(save.l.boxNames>0)b.name=utf16_text(save.pc+save.l.boxNames,16);
+    // Gen 4's box names are in its own charmap; Gen 5's are UTF-16.
+    if(save.l.boxNames>0)b.name=save.l.gen5?utf16_text(save.pc+save.l.boxNames,16):text(save.pc+save.l.boxNames,16);
     if(b.name.empty()){char text[24];std::snprintf(text,sizeof text,"BOX %d",box+1);b.name=text;}
     for(int slot=0;slot<30;slot++){
       pd_ds_mon dm{};
@@ -353,7 +354,7 @@ bool ds_box_move(const uint8_t* ram,size_t size,DsGame game,int action,int party
   const auto* bytes=memory.at(general,saveSize);
   if(!bytes)return false;
   pd_ds_save save{};
-  if(pd_ds_live_attach(&save,kind,const_cast<uint8_t*>(bytes),kind==PD_DS_HGSS?johto_bodyOff:kind==PD_DS_PLATINUM?bodyOff:0))return false;
+  if(pd_ds_live_attach(&save,kind,const_cast<uint8_t*>(bytes)))return false;
   const char* why=action==0?pd_ds_live_deposit(&save,partySlot,box):
                   action==1?pd_ds_live_withdraw(&save,box,slot,nullptr):
                   pd_ds_live_swap(&save,partySlot,box,slot,nullptr);
@@ -374,7 +375,7 @@ bool ds_box_move_to(const uint8_t* ram,size_t size,DsGame game,int fromBox,int f
   const auto* bytes=memory.at(general,saveSize);
   if(!bytes)return false;
   pd_ds_save save{};
-  if(pd_ds_live_attach(&save,kind,const_cast<uint8_t*>(bytes),kind==PD_DS_HGSS?johto_bodyOff:kind==PD_DS_PLATINUM?bodyOff:0))return false;
+  if(pd_ds_live_attach(&save,kind,const_cast<uint8_t*>(bytes)))return false;
   const char* why=pd_ds_live_move(&save,fromBox,fromSlot,toBox,toSlot);
   if(why){error=why;return false;}
   return true;

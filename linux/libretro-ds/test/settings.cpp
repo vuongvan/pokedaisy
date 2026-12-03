@@ -51,7 +51,7 @@ int main(int argc,char** argv){
   {
     std::vector<uint8_t> work=ram;DsCompanion boxes=ds_read_companion(work.data(),work.size(),DsGame::Platinum);
     assert(ds_read_boxes(work.data(),work.size(),DsGame::Platinum,boxes));
-    assert(!boxes.boxes.empty());assert(!boxes.boxes[0].name.empty());
+    assert(!boxes.boxes.empty());assert(boxes.boxes[0].name=="BOX 1");   // the PC block's own offset: the box name sits past the records
     const int partyCount=int(boxes.party.size());assert(partyCount>0);
     std::string why;assert(ds_box_move(work.data(),work.size(),DsGame::Platinum,0,0,0,-1,why));
     DsCompanion deposited=ds_read_companion(work.data(),work.size(),DsGame::Platinum);

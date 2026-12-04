@@ -709,6 +709,7 @@ fun buildSnapshotView(t: Telemetry): SnapshotView {
         mapType = t.mapType,
         playerGender = t.playerGender,
         trainerCard = t.trainerCard,
+        trainer = t.trainerGlance,
         moveLearning = t.moveLearning,
         pmd = t.pmd,
     )

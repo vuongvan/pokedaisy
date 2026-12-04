@@ -1053,7 +1053,7 @@ fun readGen4Telemetry(r: MemoryReader, cfg: Gen4Config): Telemetry {
             ?: lastGoodParty[slot]?.takeIf { it.personality == personality }
     }
     val items = readGen4Bag(r, cfg, body)
-    val trainer = r.readCoreMemory(body + cfg.trainerOff, 0x26)
+    val trainer = r.readCoreMemory(body + cfg.trainerOff, 0x28)
     val location = r.readCoreMemory(body + cfg.locationOff, 0x14)
     val map = cfg.townMap?.let { readGen4TownMap(r, it, body, cfg.locationOff) }
     // The live map and position where the field has them (the save's Location only moves on a warp or a save).
@@ -1117,7 +1117,23 @@ fun readGen4Telemetry(r: MemoryReader, cfg: Gen4Config): Telemetry {
         pokedex = readGen4PokedexState(r, cfg, body),
         progress = readGen4Progress(r, cfg, body),
         pcBoxes = DsBoxes.gen4Boxes(r, body),
+        trainerGlance = gen4TrainerGlance(trainer, cfg.pokegear != null),
     )
+}
+
+/**
+ * HOME's TRAINER card from a Gen 4 PlayerProfile and the play time after it ([trainer]: 0x28 bytes from
+ * [Gen4Config.trainerOff]): the OT ID at +0x10, the badges' byte at +0x1A ([twoRegions]: HeartGold / SoulSilver's
+ * Kanto badges at +0x1F, as the second eight), the hours (u16) and minutes at +0x22 / +0x24. Read back from a player's
+ * HeartGold in memory (2026-12-04: 16 badges, 20:36). Null for a block that isn't a save's (hours past the games' 999).
+ */
+internal fun gen4TrainerGlance(trainer: ByteArray, twoRegions: Boolean): TrainerGlance? {
+    if (trainer.size < 0x26) return null
+    val hours = u16(trainer, 0x22)
+    val minutes = u8(trainer, 0x24)
+    if (hours > 999 || minutes > 59) return null
+    val badges = u8(trainer, 0x1A) or if (twoRegions) u8(trainer, 0x1F) shl 8 else 0
+    return TrainerGlance("", u16(trainer, 0x10), hours, minutes, badges)
 }
 
 /** REPEL's kinds on a Gen 4 game, weakest first: item id and steps (Platinum's REPEL / SUPER REPEL / MAX REPEL). */

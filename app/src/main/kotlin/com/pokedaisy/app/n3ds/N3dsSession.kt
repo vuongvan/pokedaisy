@@ -141,7 +141,7 @@ class N3dsSession(
         wanted = false
         running = false
         OwnItemNames.lookup = null
-        ui.post { com.pokedaisy.app.companion.ui.XyMapNow.spot = null; com.pokedaisy.app.companion.ui.XyMapNow.places = emptyList() }
+        ui.post { com.pokedaisy.app.companion.ui.XyMapNow.spot = null; com.pokedaisy.app.companion.ui.XyMapNow.places = emptyList(); com.pokedaisy.app.companion.ui.XyDexNow.rows = emptyList(); com.pokedaisy.app.companion.ui.XyDexNow.detail = null }
         val game = thread ?: run { after(); return }
         thread = null
         // Off the UI thread (2026-11-29: a switch to another 3DS game froze the UI up to 5 s while Azahar shut down,
@@ -786,6 +786,8 @@ class N3dsSession(
         var textLanguage = -1
         var placesLanguage = -2
         var boxTick = 0
+        var dexMarks = 0
+        var dexLanguage = -2
         var boxSum = -1L
         var boxLanguage = -2
         var boxesView: com.pokedaisy.app.companion.data.BoxesView? = null
@@ -845,6 +847,23 @@ class N3dsSession(
                             boxSum = sum
                             boxLanguage = textLanguage
                             boxesView = Gen6Reader.readBoxes(raw, personalInfo, config.save ?: Gen6Reader.XY_SAVE)?.let { N3dsCompanionData.boxes(it, text, moveData, personalData, layout, personalInfo) }
+                        }
+                    }
+                    // The DEX tab's list, again when a mark or the language changed; an entry's page is read as it opens.
+                    if (trainer != null) {
+                        val marks = java.util.Arrays.hashCode(trainer.seen) * 31 + java.util.Arrays.hashCode(trainer.caught)
+                        if (marks != dexMarks || dexLanguage != textLanguage) {
+                            dexMarks = marks
+                            dexLanguage = textLanguage
+                            val rows = N3dsCompanionData.dexRows(trainer, text, personalData, layout)
+                            val names = text
+                            val detail = { species: Int ->
+                                N3dsCompanionData.dexDetail(
+                                    species, names, personalInfo, moveData, Gen6Dex.levelUp(rom, layout), Gen6Dex.evolutions(rom, layout),
+                                    Gen6Wild.load(rom, layout), { zone -> Gen6Zones.placeName(zones, names, zone) }, layout.family == N3dsLayout.Family.SM,
+                                )
+                            }
+                            ui.post { com.pokedaisy.app.companion.ui.XyDexNow.rows = rows; com.pokedaisy.app.companion.ui.XyDexNow.detail = detail }
                         }
                     }
                     val view = SnapshotView(

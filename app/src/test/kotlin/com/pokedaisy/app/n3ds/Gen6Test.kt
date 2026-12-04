@@ -207,6 +207,40 @@ class Gen6Test {
         assertTrue(all.all { it.isEgg || it.level in 1..100 && it.maxHp > 0 && it.types.isNotEmpty() })
     }
 
+    /** A DEX entry's page from the X cart: the family in the DEX pages' own phrases, where it's met wild, its moves. */
+    @Test fun dexEntryFromTheCart() {
+        val cart = File(File(RETAIL_ROM_DIR).parentFile, "3ds/Pokemon X (USA) (En,Ja,Fr,De,Es,It,Ko).3ds")
+        assumeTrue(cart.isFile)
+        val text = Gen6Text.load(cart, 2)!!
+        val zones = Gen6Zones.load(cart)
+        fun detail(species: Int) = N3dsCompanionData.dexDetail(
+            species, text, Gen6Personal.info(cart), Gen6Moves.load(cart), Gen6Dex.levelUp(cart), Gen6Dex.evolutions(cart),
+            Gen6Wild.load(cart), { Gen6Zones.placeName(zones, text, it) }, sunMoon = false,
+        )!!
+        val pikachu = detail(25)
+        println("DEX pikachu ${pikachu.evolutions} ${pikachu.areas} ${pikachu.abilities} ${pikachu.hiddenAbility} ${pikachu.stats}")
+        assertEquals(listOf(35, 55, 40, 50, 50, 90), pikachu.stats)
+        assertEquals(listOf("Static"), pikachu.abilities)
+        assertEquals("Lightning Rod", pikachu.hiddenAbility)
+        assertEquals(listOf("Pichu" to "Pikachu", "Pikachu" to "Raichu"), pikachu.evolutions.map { it.from to it.to })
+        assertEquals("Level up, high friendship", pikachu.evolutions[0].how)
+        assertEquals("Use Thunder Stone", pikachu.evolutions[1].how)
+        assertTrue(pikachu.areas.any { it.startsWith("Santalune Forest") })
+        assertEquals("Thunder Shock", pikachu.moves.first { it.type == "ELECTRIC" }.name)
+        val eevee = detail(133)
+        println("DEX eevee ${eevee.evolutions}")
+        assertEquals(8, eevee.evolutions.size)
+        assertTrue(eevee.evolutions.any { it.to == "Sylveon" && "FAIRY" in it.how })
+        assertEquals("LV 16", detail(1).evolutions[0].how)
+        // The list: every species with the save's marks.
+        val trainer = Gen6Reader.Trainer("A", 1, false, 0, 0, 0, 0, 1, 2, BooleanArray(722).also { it[25] = true }, BooleanArray(722).also { it[25] = true; it[1] = true })
+        val rows = N3dsCompanionData.dexRows(trainer, text, Gen6Personal.load(cart), N3dsLayout.XY)
+        assertEquals(721, rows.size)
+        assertEquals("Pikachu", rows[24].name)
+        assertTrue(rows[24].caught && rows[0].seen && !rows[0].caught && !rows[1].seen)
+        assertEquals(listOf("GRASS", "POISON"), rows[0].types)
+    }
+
     /** Level-up moves and evolutions from each family's cart, a form's by its own record. */
     @Test fun readsTheCartsLearnsetsAndEvolutions() {
         val dir = File(File(RETAIL_ROM_DIR).parentFile, "3ds")

@@ -583,6 +583,8 @@ object Gen6Reader {
     class Trainer(
         val name: String, val trainerId: Int, val female: Boolean, val money: Long, val hours: Int, val minutes: Int,
         val badges: Int, val dexCaught: Int, val dexSeen: Int,
+        /** By species (index 0 unused): caught, and seen in any way. */
+        val caught: BooleanArray = BooleanArray(0), val seen: BooleanArray = BooleanArray(0),
     )
 
     /** The memory [readTrainer] needs: MyStatus, the play time, Misc's first words and the Pokédex's flags. */
@@ -610,15 +612,17 @@ object Gen6Reader {
         val dex = misc + 0x10
         val seenAt = dex + s.seenAt - s.ownedAt
         // Seen = any of the sets (male, female, and each shiny) has the species' bit; caught = the owned bit.
-        var caught = 0
-        var seen = 0
+        val caughtFlags = BooleanArray(s.species + 1)
+        val seenFlags = BooleanArray(s.species + 1)
         for (n in 0 until s.species) {
             val byte = n ushr 3
             val bit = 1 shl (n and 7)
             val own = bytes[dex + byte].toInt() and bit != 0
-            if (own) caught++
-            if (own || (0 until s.seenSets).any { bytes[seenAt + it * s.seenBytes + byte].toInt() and bit != 0 }) seen++
+            caughtFlags[n + 1] = own
+            seenFlags[n + 1] = own || (0 until s.seenSets).any { bytes[seenAt + it * s.seenBytes + byte].toInt() and bit != 0 }
         }
+        val caught = caughtFlags.count { it }
+        val seen = seenFlags.count { it }
         return Trainer(
             name = name,
             trainerId = b.getShort(0).toInt() and 0xFFFF,
@@ -629,6 +633,8 @@ object Gen6Reader {
             badges = if (s.badgesAt < 0) -1 else bytes[misc + s.badgesAt].toInt() and 0xFF,
             dexCaught = caught,
             dexSeen = seen,
+            caught = caughtFlags,
+            seen = seenFlags,
         )
     }
 

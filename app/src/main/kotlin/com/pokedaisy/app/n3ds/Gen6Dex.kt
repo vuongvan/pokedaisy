@@ -1,5 +1,6 @@
 package com.pokedaisy.app.n3ds
 
+import com.pokedaisy.app.companion.i18n.tr
 import java.io.File
 
 /**
@@ -63,5 +64,59 @@ object Gen6Dex {
             o += record
         }
         return out
+    }
+
+    /** Gen 6's evolution methods whose argument is the level (Sun / Moon keep the level in its own byte). */
+    private val LEVEL_ARGUMENT = setOf(4, 9, 10, 11, 12, 13, 14, 15, 23, 24, 28, 30, 31, 32, 33, 34)
+
+    /**
+     * An evolution's requirements in plain words, in the DEX pages' own phrases ("LV 16", "Use ...", "Level up, high
+     * friendship, by day"), the names from the cart's [text]. The methods are the games' own numbers (the same in
+     * Gen 6 and 7 up to 34; Sun / Moon add the version and place ones).
+     */
+    fun how(e: Evolution, sunMoon: Boolean, text: Gen6Text?): String {
+        fun item() = text?.items?.getOrNull(e.argument) ?: "#${e.argument}"
+        fun move() = text?.moves?.getOrNull(e.argument) ?: "#${e.argument}"
+        fun species() = text?.species?.getOrNull(e.argument) ?: "#${e.argument}"
+        fun type() = Gen6Moves.TYPES.getOrNull(e.argument) ?: ""
+        val level = if (sunMoon) e.level else if (e.method in LEVEL_ARGUMENT) e.argument else 0
+        val lv = if (level > 0) tr("LV {0}", level) else tr("Level up")
+        val parts = when (e.method) {
+            1 -> listOf(tr("Level up"), tr("high friendship"))
+            2 -> listOf(tr("Level up"), tr("high friendship"), tr("by day"))
+            3 -> listOf(tr("Level up"), tr("high friendship"), tr("at night"))
+            4 -> listOf(lv)
+            5 -> listOf(tr("Trade"))
+            6 -> listOf(tr("Trade"), tr("holding {0}", item()))
+            7 -> listOf(tr("Trade for {0}", species()))
+            8, 42 -> listOf(tr("Use {0}", item()))
+            9 -> listOf(lv, tr("ATTACK > DEFENSE"))
+            10 -> listOf(lv, tr("ATTACK = DEFENSE"))
+            11 -> listOf(lv, tr("ATTACK < DEFENSE"))
+            12, 13 -> listOf(lv, tr("by chance (personality)"))
+            14 -> listOf(lv)
+            15 -> listOf(lv, tr("a free slot and a POKé BALL"))
+            16 -> listOf(tr("Level up"), tr("BEAUTY {0}+", e.argument))
+            17 -> listOf(tr("Use {0}", item()), "♂")
+            18 -> listOf(tr("Use {0}", item()), "♀")
+            19 -> listOf(tr("Level up"), tr("holding {0}", item()), tr("by day"))
+            20 -> listOf(tr("Level up"), tr("holding {0}", item()), tr("at night"))
+            21 -> listOf(tr("Level up"), tr("knows {0}", move()))
+            22 -> listOf(tr("Level up"), tr("{0} in the party", species()))
+            23 -> listOf(lv, "♂")
+            24, 34 -> listOf(lv, "♀")
+            25, 26, 27, 39 -> listOf(tr("Level up"), tr("at a special place"))
+            28 -> listOf(lv, tr("Special condition"))
+            // Affection (Pokémon-Amie), which isn't friendship: left unsaid rather than said wrong.
+            29 -> listOf(tr("Level up"), tr("knows a {0} move", type()))
+            30 -> listOf(lv, tr("a {0} type in the party", "DARK"))
+            31 -> listOf(lv, tr("in the rain"))
+            32, 37 -> listOf(lv, tr("by day"))
+            33, 38 -> listOf(lv, tr("at night"))
+            36 -> listOf(lv)
+            40 -> listOf(lv, tr("at dusk"))
+            else -> listOf(tr("Special condition"))
+        }
+        return parts.joinToString(", ").replaceFirstChar { it.uppercase() }
     }
 }

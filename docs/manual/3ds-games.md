@@ -99,13 +99,16 @@ On the field you can move the game's own camera:
 
 ## The companion
 
-The companion has `HOME`, `PARTY`, `MAP`, `BAG`, `BOXES` and `STATES` for 3DS games, drawn in each game's own colours.
+The companion has `HOME`, `PARTY`, `DEX`, `MAP`, `BAG`, `BOXES` and `STATES` for 3DS games, drawn in each game's own colours.
 
 - `HOME`: your party, where you are, and a trainer card with your play time, your badges (not in Sun and Moon, which
   have none) and how many Pokémon your Pokédex has caught and seen. Your money is on the status bar.
 
 - `PARTY`: your team with each Pokémon's summary, its types, moves and what it's weak to, with names, icons and text
   read from your cart. The summary's `STATS` page shows its nature, stats, IVs and EVs.
+- `DEX`: every Pokémon by its National number, with a mark on the ones you caught. As in the games, one you never saw
+  is only a number. Tap one you have seen for its abilities, base stats, how its family evolves, where it lives in the
+  wild and the moves it learns by level, all read from your cart.
 - `MAP`: the game's own map with a pin where you are. In X, Y, Omega Ruby and Alpha Sapphire, tap a town or a route
   to see its name. Tap the sea to go back to your own place. Sun and Moon show the island you're on.
 - `BAG`: every pocket with your items, named as the game names them.
@@ -121,7 +124,7 @@ game's own touch screen for you: FIGHT and a move, BAG, POKEMON and RUN. With `B
 well it works on the foe. The bag and the party float in as the game's own screens. With two screens, the battle's
 touch screen is right there on your bottom screen.
 
-3DS games have no guide, Pokédex or battle tab in the companion yet.
+3DS games have no guide or battle tab in the companion yet. Their `DEX` has no pictures or Pokédex text yet, and no TM list.
 
 ## X Legacy and Y Legacy
 

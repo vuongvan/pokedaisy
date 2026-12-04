@@ -1,0 +1,178 @@
+package com.pokedaisy.app.companion.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import com.pokedaisy.app.companion.i18n.tr
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+/**
+ * The DEX tab on a 3DS game. Its data comes whole from the 3DS session (the player's cart and the save in the game's
+ * memory), not from the shared Pokédex tables the other games fill: the list as [XyDexRow]s, an entry's page as an
+ * [XyDexDetail] asked for when it opens (it reads the cart: off the UI thread).
+ */
+data class XyDexRow(
+    val number: Int, val species: Int, val name: String, val iconAsset: String?, val types: List<String>,
+    val seen: Boolean, val caught: Boolean,
+)
+
+/** A level-up move: [level] 0 or 1 = from the start. */
+data class XyDexMove(val level: Int, val name: String, val type: String)
+
+/** One step of the family: [from] becomes [to], [how] in plain words. */
+data class XyDexEvo(val from: String, val to: String, val how: String)
+
+/** [stats]: HP, ATTACK, DEFENSE, SP. ATK, SP. DEF, SPEED. [areas]: a line per place it's met wild, with the way. */
+data class XyDexDetail(
+    val stats: List<Int>, val abilities: List<String>, val hiddenAbility: String?,
+    val evolutions: List<XyDexEvo>, val moves: List<XyDexMove>, val areas: List<String>,
+)
+
+/** The running 3DS game's Pokédex now (the 3DS session sets it; empty = not read, no DEX tab). */
+object XyDexNow {
+    var rows by mutableStateOf<List<XyDexRow>>(emptyList())
+    /** An entry's page by species; reads the cart, so call it off the UI thread ([load] does, and keeps it). */
+    var detail: ((Int) -> XyDexDetail?)? = null
+        set(value) { field = value; synchronized(loaded) { loaded.clear() } }
+
+    private val loaded = HashMap<Int, XyDexDetail>()
+
+    /** A page read before, to start from (no blank page going back to an entry). */
+    fun cached(species: Int): XyDexDetail? = synchronized(loaded) { loaded[species] }
+
+    /** [species]' page, read once per [detail] source. Off the UI thread. */
+    fun load(species: Int): XyDexDetail? = cached(species)
+        ?: runCatching { detail?.invoke(species) }.getOrNull()?.also { synchronized(loaded) { loaded[species] = it } }
+}
+
+/** What the DEX tab keeps while other tabs are open: the entry on show and the list's place. */
+class XyDexUiState {
+    var open by mutableStateOf<Int?>(null)
+    var firstRow by mutableStateOf(0)
+}
+
+@Composable
+fun XyDexTab(ui: XyDexUiState, modifier: Modifier = Modifier) {
+    val rows = XyDexNow.rows
+    val open = ui.open?.let { s -> rows.firstOrNull { it.species == s } }
+    if (open != null) {
+        CompanionBackHandler { ui.open = null }
+        XyDexEntry(open, onBack = { ui.open = null }, modifier)
+        return
+    }
+    val m = rememberGbaTextMetrics()
+    val small = rememberGbaTextMetrics(1f)
+    val u = m.u
+    val list = rememberLazyListState(ui.firstRow)
+    androidx.compose.runtime.LaunchedEffect(list.firstVisibleItemIndex) { ui.firstRow = list.firstVisibleItemIndex }
+    Column(modifier.testTag("xy-dex"), verticalArrangement = Arrangement.spacedBy(u * 2)) {
+        OptionTitleWindow(tr("POKéDEX"), m, trailing = "${rows.count { it.caught }} / ${rows.count { it.seen }}")
+        OptionListWindow(m, Modifier.fillMaxWidth().weight(1f)) {
+            LazyColumn(Modifier.fillMaxSize(), state = list) {
+                itemsIndexed(rows, key = { _, r -> r.species }) { i, r ->
+                    val line = Modifier.fillMaxWidth().height(m.rowHeight)
+                        .background(if (i % 2 == 1) OptionColors.rowSelected.copy(alpha = 0.35f) else androidx.compose.ui.graphics.Color.Transparent)
+                    // As in the games: a Pokémon never seen is a number alone.
+                    Row(
+                        if (r.seen) line.soundClickable { ui.open = r.species } else line,
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(u * 3),
+                    ) {
+                        Spacer(Modifier.width(u))
+                        GbaText(r.number.toString().padStart(3, '0'), OptionColors.label, OptionColors.labelShadow, small)
+                        Box(Modifier.width(m.rowHeight), contentAlignment = Alignment.Center) {
+                            if (r.seen) SpeciesIcon(r.iconAsset, m.rowHeight)
+                        }
+                        GbaText(if (r.seen) r.name else "-----", OptionColors.label, OptionColors.labelShadow, m, Modifier.weight(1f))
+                        if (r.seen) r.types.forEach { TypeBadge(it) }
+                        if (r.caught) PixelIcon(PixelIcons.itemAction, OptionColors.value, Modifier.width(u * 7).height(u * 7))
+                        Spacer(Modifier.width(u))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun XyDexEntry(row: XyDexRow, onBack: () -> Unit, modifier: Modifier) {
+    val m = rememberGbaTextMetrics()
+    val small = rememberGbaTextMetrics(1f)
+    val u = m.u
+    val detail by produceState(XyDexNow.cached(row.species), row.species) {
+        if (value == null) value = withContext(Dispatchers.Default) { XyDexNow.load(row.species) }
+    }
+    Column(modifier.testTag("xy-dex-entry"), verticalArrangement = Arrangement.spacedBy(u * 2)) {
+        OptionTitleWindow("${row.number.toString().padStart(3, '0')}  ${row.name}", m, onBack = onBack)
+        OptionListWindow(m, Modifier.fillMaxWidth().weight(1f)) {
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = u * 3), verticalArrangement = Arrangement.spacedBy(u * 2)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(u * 3)) {
+                    SpeciesIcon(row.iconAsset, m.rowHeight * 2)
+                    row.types.forEach { TypeBadge(it) }
+                }
+                val d = detail ?: return@Column
+                Heading(tr("ABILITY"), small)
+                d.abilities.forEach { Fact(it, null, m) }
+                d.hiddenAbility?.let { Fact(it, tr("HIDDEN|ability"), m) }
+                Heading(tr("STATS"), small)
+                val names = listOf(tr("HP"), tr("ATTACK"), tr("DEFENSE"), tr("SP. ATK"), tr("SP. DEF"), tr("SPEED"))
+                d.stats.forEachIndexed { i, v -> Fact(names[i], v.toString(), m) }
+                Fact(tr("TOTAL"), d.stats.sum().toString(), m)
+                if (d.evolutions.isNotEmpty()) {
+                    Heading(tr("EVOLVE"), small)
+                    d.evolutions.forEach { Fact("${it.from} > ${it.to}", it.how, m) }
+                }
+                if (d.areas.isNotEmpty()) {
+                    Heading(tr("AREA"), small)
+                    d.areas.forEach { Fact(it, null, m) }
+                }
+                if (d.moves.isNotEmpty()) {
+                    Heading(tr("MOVES"), small)
+                    d.moves.forEach { mv ->
+                        Row(Modifier.fillMaxWidth().height(m.rowHeight), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(u * 3)) {
+                            GbaText(if (mv.level <= 1) "-" else tr("LV {0}", mv.level), OptionColors.value, OptionColors.valueShadow, small, Modifier.width(u * 26))
+                            GbaText(mv.name, OptionColors.label, OptionColors.labelShadow, m, Modifier.weight(1f))
+                            TypeBadge(mv.type)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Heading(text: String, small: GbaTextMetrics) {
+    Spacer(Modifier.height(small.u * 2))
+    GbaText(text, OptionColors.value, OptionColors.valueShadow, small)
+}
+
+@Composable
+private fun Fact(label: String, value: String?, m: GbaTextMetrics) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(m.u * 4)) {
+        GbaText(label, OptionColors.label, OptionColors.labelShadow, m, Modifier.weight(1f), maxLines = 2)
+        if (value != null) GbaText(value, OptionColors.value, OptionColors.valueShadow, m, maxLines = 2)
+    }
+}

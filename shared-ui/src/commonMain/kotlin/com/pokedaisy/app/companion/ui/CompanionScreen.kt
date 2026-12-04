@@ -353,7 +353,8 @@ fun CompanionScreen(
             // A 3DS game: what its reader has so far (docs/3DS_GAMES_PLAN.md).
             // Its MAP once the cart's Town Map and the player's place on it are read (XyMapNow).
             // Its BOXES once the PC is read from the game's memory.
-            if (game.isN3ds) return@filter id in N3DS_TABS || id == "MAP" && XyMapNow.spot != null || id == "BOXES" && snapshot.pcBoxes != null
+            if (game.isN3ds) return@filter id in N3DS_TABS || id == "MAP" && XyMapNow.spot != null || id == "BOXES" && snapshot.pcBoxes != null ||
+                id == "DEX" && XyDexNow.rows.isNotEmpty()
             // Battle Revolution: battles only (its teams; BATTLE comes with a battle), docs/plans/battle-revolution.md.
             if (com.pokedaisy.app.companion.data.battleRevolution) return@filter id in PBR_TABS
             // A PC fan game: what its own data sends (linux/pc_games/pokedaisy_companion.rb).
@@ -484,6 +485,8 @@ fun CompanionScreen(
         val hintsOn = settings?.showHints ?: true
         val showHints = hintsOn && battleInfo
         val showFoeIvs = settings?.showFoeIvs ?: false
+        // A 3DS game's DEX: the entry on show and the list's place, kept across tabs.
+        val xyDexUi = remember { XyDexUiState() }
         // The move advice (PARTY > LEARN, a TM's party row on ITEMS): the original games for now.
         val learnContext = snapshot.pokedex?.tables
             ?.takeIf { com.pokedaisy.app.companion.data.MoveLearning.available(it, snapshot.guideTables) }
@@ -965,6 +968,8 @@ fun CompanionScreen(
                             PmdDungeonScreen(snapshot)
                         } else if (tab == "PARTY" && game.isPmd) {
                             PmdTeamScreen(snapshot)
+                        } else if (tab == "DEX" && game.isN3ds) {
+                            XyDexTab(xyDexUi, Modifier.fillMaxSize())
                         } else if (tab == "MAP" && game.isN3ds) {
                             XyMapNow.spot?.let { XyMapTab(it, snapshot.location.mapSecName, game, Modifier.fillMaxSize()) }
                         } else if (tab == "MAP") {

@@ -177,6 +177,71 @@ object N3dsCompanionData {
             if (name.isBlank()) null else com.pokedaisy.app.companion.ui.XyMapPlace(name, s.x, s.y, s.w, s.h)
         }.distinctBy { Triple(it.name, it.x, it.y) }
 
+    /** The DEX tab's list: every species by its National number, with the save's seen / caught marks. */
+    fun dexRows(
+        trainer: Gen6Reader.Trainer, text: Gen6Text?, personal: List<IntArray>?, layout: N3dsLayout,
+    ): List<com.pokedaisy.app.companion.ui.XyDexRow> = (1 until trainer.seen.size).map { n ->
+        com.pokedaisy.app.companion.ui.XyDexRow(
+            number = n, species = n, name = text?.species?.getOrNull(n) ?: "#$n",
+            iconAsset = layout.iconIndex(n, 0, false)?.let(layout::iconAsset),
+            types = personal?.getOrNull(n)?.distinct()?.mapNotNull { Gen6Moves.TYPES.getOrNull(it) }.orEmpty(),
+            seen = trainer.seen[n], caught = trainer.caught[n],
+        )
+    }
+
+    /**
+     * A DEX entry's page from the cart: base stats and abilities ([Gen6Personal.info]), the family's evolutions and the
+     * level-up moves ([Gen6Dex]), and the places it's met wild ([wild]: every zone's tables, [placeOf] a zone's name).
+     */
+    fun dexDetail(
+        species: Int, text: Gen6Text?, info: List<Gen6Personal.Info>?, moves: List<Gen6Moves.Move>?,
+        levelUp: List<List<Gen6Dex.LevelMove>>?, evolutions: List<List<Gen6Dex.Evolution>>?,
+        wild: List<List<Gen6Wild.Table>>?, placeOf: (Int) -> String, sunMoon: Boolean,
+    ): com.pokedaisy.app.companion.ui.XyDexDetail? {
+        val record = info?.getOrNull(species) ?: return null
+        fun name(s: Int) = text?.species?.getOrNull(s) ?: "#$s"
+        fun ability(id: Int) = text?.abilities?.getOrNull(id)?.takeIf { id != 0 && it.isNotBlank() }
+        val st = record.stats
+        // The family: up to its first stage, then every step down from there.
+        val parents = HashMap<Int, Int>()
+        evolutions?.take(info.size)?.forEachIndexed { from, list -> if (from in 1..(text?.species?.size ?: Int.MAX_VALUE)) list.forEach { parents.putIfAbsent(it.species, from) } }
+        var root = species
+        var guard = 0
+        while (parents[root] != null && guard++ < 4) root = parents.getValue(root)
+        val steps = ArrayList<com.pokedaisy.app.companion.ui.XyDexEvo>()
+        val queue = ArrayDeque(listOf(root))
+        val done = HashSet<Int>()
+        while (queue.isNotEmpty() && steps.size < 16) {
+            val s = queue.removeFirst()
+            if (!done.add(s)) continue
+            evolutions?.getOrNull(s).orEmpty().distinctBy { it.species to it.method }.forEach { e ->
+                steps += com.pokedaisy.app.companion.ui.XyDexEvo(name(s), name(e.species), Gen6Dex.how(e, sunMoon, text))
+                queue.add(e.species)
+            }
+        }
+        val areas = LinkedHashMap<String, LinkedHashSet<String>>()
+        wild?.forEachIndexed { zone, tables ->
+            for (t in tables) if (t.slots.any { it.species == species }) {
+                val place = placeOf(zone).ifBlank { continue }
+                areas.getOrPut(place) { LinkedHashSet() } += t.method
+            }
+        }
+        return com.pokedaisy.app.companion.ui.XyDexDetail(
+            // HP, ATTACK, DEFENSE, SP. ATK, SP. DEF, SPEED (the record keeps SPEED fourth).
+            stats = listOf(st[0], st[1], st[2], st[4], st[5], st[3]),
+            abilities = listOfNotNull(ability(record.abilities[0]), ability(record.abilities[1]).takeIf { record.abilities[1] != record.abilities[0] }),
+            hiddenAbility = ability(record.abilities[2]).takeIf { record.abilities[2] != record.abilities[0] },
+            evolutions = steps,
+            moves = levelUp?.getOrNull(species).orEmpty().map { lm ->
+                com.pokedaisy.app.companion.ui.XyDexMove(
+                    lm.level, text?.moves?.getOrNull(lm.move) ?: "#${lm.move}",
+                    moves?.getOrNull(lm.move)?.let { Gen6Moves.TYPES.getOrNull(it.type) } ?: "NORMAL",
+                )
+            },
+            areas = areas.map { (place, ways) -> "$place: " + ways.joinToString(", ") },
+        )
+    }
+
     /** Where the player is: the zone's place name ([Gen6Zones]), for the status bars (the Town Map's spot goes apart, XyMapNow). */
     fun location(sample: Gen6Reader.Sample, text: Gen6Text?, zones: IntArray?): com.pokedaisy.app.companion.data.LocationView =
         com.pokedaisy.app.companion.data.LocationView(Gen6Zones.placeName(zones, text, sample.zone), null, 0, 0, 0, 0)

@@ -6,6 +6,8 @@ import com.android.resources.ScreenOrientation
 import com.pokedaisy.app.companion.data.GameKind
 import com.pokedaisy.app.companion.data.activeGame
 import okio.Path.Companion.toOkioPath
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.remember
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
@@ -36,6 +38,8 @@ class N3dsGamesCompanionScreenshotTest {
         OptionColors.inGame = false
         XyMapNow.spot = null
         XyMapNow.places = emptyList()
+        XyDexNow.rows = emptyList()
+        XyDexNow.detail = null
         com.pokedaisy.app.companion.data.RomArt.dirOverride = null
     }
 
@@ -104,6 +108,43 @@ class N3dsGamesCompanionScreenshotTest {
 
     @Test fun xHome() = home(GameKind.POKEMON_X, 0x3F)
     @Test fun sunHome() = home(GameKind.POKEMON_SUN, null)
+
+    /** The DEX tab from the X cart (names, types, icons, an entry's page), a few species marked seen / caught. */
+    private fun dex(open: Int?) {
+        val cart = java.io.File(java.io.File(com.pokedaisy.app.companion.data.RETAIL_ROM_DIR).parentFile, "3ds/Pokemon X (USA) (En,Ja,Fr,De,Es,It,Ko).3ds")
+        org.junit.Assume.assumeTrue(cart.isFile)
+        val layout = com.pokedaisy.app.n3ds.N3dsLayout.XY
+        val art = java.io.File("build/rom-art-paparazzi-n3ds").also { com.pokedaisy.app.companion.data.RomArt.dirOverride = it.toOkioPath() }
+        com.pokedaisy.app.n3ds.Gen6Icons.extractTo(cart, art, layout)
+        val text = com.pokedaisy.app.n3ds.Gen6Text.load(cart, 2, layout)
+        val zones = com.pokedaisy.app.n3ds.Gen6Zones.load(cart, layout)
+        val seen = BooleanArray(722) { it in 1..9 || it == 25 || it == 133 || it in 650..658 }
+        val caught = BooleanArray(722) { it in setOf(1, 4, 5, 7, 25, 133, 650, 651, 656) }
+        val trainer = com.pokedaisy.app.n3ds.Gen6Reader.Trainer("A", 1, false, 0, 0, 0, 0, caught.count { it }, seen.count { it }, caught, seen)
+        XyDexNow.rows = com.pokedaisy.app.n3ds.N3dsCompanionData.dexRows(trainer, text, com.pokedaisy.app.n3ds.Gen6Personal.load(cart, layout), layout)
+        val detail = { species: Int ->
+            com.pokedaisy.app.n3ds.N3dsCompanionData.dexDetail(
+                species, text, com.pokedaisy.app.n3ds.Gen6Personal.info(cart, layout), com.pokedaisy.app.n3ds.Gen6Moves.load(cart, layout),
+                com.pokedaisy.app.n3ds.Gen6Dex.levelUp(cart, layout), com.pokedaisy.app.n3ds.Gen6Dex.evolutions(cart, layout),
+                com.pokedaisy.app.n3ds.Gen6Wild.load(cart, layout), { com.pokedaisy.app.n3ds.Gen6Zones.placeName(zones, text, it) }, false,
+            )
+        }
+        XyDexNow.detail = detail
+        open?.let { XyDexNow.load(it) }
+        paparazzi.snapshot {
+            activeGame = GameKind.POKEMON_X
+            if (open == null) CompanionScreen(SampleCompanion.snapshot.copy(game = GameKind.POKEMON_X, pokedex = null), SampleCompanion.Slots, SampleCompanion.Settings(), initialTab = "DEX")
+            else XyBackdropped { XyDexTab(remember { XyDexUiState().also { it.open = open } }) }
+        }
+    }
+
+    @androidx.compose.runtime.Composable
+    private fun XyBackdropped(content: @androidx.compose.runtime.Composable () -> Unit) {
+        androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) { XyBackdrop(); content() }
+    }
+
+    @Test fun xDex() = dex(null)
+    @Test fun xDexEntry() = dex(25)
 
     @Test fun xMap() = map(GameKind.POKEMON_X, "Pokemon X (USA) (En,Ja,Fr,De,Es,It,Ko).3ds", com.pokedaisy.app.n3ds.N3dsLayout.XY, 259)
     @Test fun omegaRubyMap() = map(GameKind.POKEMON_OMEGA_RUBY, "Pokemon Omega Ruby (USA) (En,Ja,Fr,De,Es,It,Ko) (Rev 2).3ds", com.pokedaisy.app.n3ds.N3dsLayout.ORAS, 265)

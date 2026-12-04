@@ -53,6 +53,7 @@ object IosHosts {
         filesDir.mkdirs()
         SharedStartup.enableReleaseDefaults()
         val freshInstall = isFreshInstall(iosPreferences)
+        iosPreferences.appOpenCount = (iosPreferences.appOpenCount + 1).coerceAtMost(1000)
         BestEffortStore.dir = filesDir
         IosBestEffortShare.flush(filesDir)
         SharedStartup.installLookAndPrefs(filesDir, iosPreferences, freshInstall)

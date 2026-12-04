@@ -132,6 +132,10 @@ internal class IosCompanionSettings(
 
     private val defaultBugReports by lazy { IosBugReportHost.create(game, nds, presentFrom) }
     override val bugReports: com.pokedaisy.app.diag.BugReportHost get() = bugReportHost ?: defaultBugReports
+    override fun openUrl(url: String) {
+        platform.Foundation.NSURL.URLWithString(url)?.let { platform.UIKit.UIApplication.sharedApplication.openURL(it) }
+    }
+    override fun openDiscord() = openUrl(com.pokedaisy.app.companion.Discord.URL)
     override val customize: (() -> Unit)? get() = onCustomize
     override val playerLookSupported get() = looks?.supported == true
     override val playerLookBadge get() = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.IOS_POKEMON_COSTUMES) ?:
@@ -540,7 +544,7 @@ internal class IosCompanionSettings(
         com.pokedaisy.app.companion.QuickAction.SAVE_STATE, com.pokedaisy.app.companion.QuickAction.LOAD_STATE,
         com.pokedaisy.app.companion.QuickAction.FF, com.pokedaisy.app.companion.QuickAction.TURBO,
         com.pokedaisy.app.companion.QuickAction.COMPANION,
-        com.pokedaisy.app.companion.QuickAction.TOUCH_SCREEN)
+        com.pokedaisy.app.companion.QuickAction.TOUCH_SCREEN, com.pokedaisy.app.companion.QuickAction.SOFT_RESET)
     override val quickMenuBadge get() = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.REGISTERED_ITEMS)
         ?: com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.IOS_GB_FIELD_ACTIONS)
         ?: com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.IOS_GB_ENCOUNTERS)

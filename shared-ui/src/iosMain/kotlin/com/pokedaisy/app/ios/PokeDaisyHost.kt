@@ -122,6 +122,8 @@ object PokeDaisyHost {
     private val touch = IosTouchControls({ game }, { settings })
     @Volatile private var screen: IosGameScreen? = null
     @Volatile private var playback: com.pokedaisy.app.companion.GameRuntime? = null
+    /** Play time for the Library's support window, ticked with each sample (main thread). */
+    private val playClock = com.pokedaisy.app.companion.PlayClock(iosPreferences)
     private var items by mutableStateOf<com.pokedaisy.app.companion.ItemUse?>(null)
     @Volatile private var evolution: com.pokedaisy.app.companion.FieldTradeEvolution? = null
     @Volatile private var quickHatch: com.pokedaisy.app.companion.FieldQuickHatch? = null
@@ -598,6 +600,7 @@ object PokeDaisyHost {
         }
         g.beforeSuspend = {
             FeatureTips.scheduler?.save()
+            playClock.flush()
             val saved = currentCoop.saveForSuspend { g.withState { resume.save() } }
             if (!saved) resumeFailed()
             if (nds && g.isPauseParked) DsGpuBootGuard.clear()
@@ -1133,6 +1136,7 @@ object PokeDaisyHost {
             game = emuDispatcher,
             deliver = kotlinx.coroutines.Dispatchers.Main,
             current = { game === g && g.isRunning }, after = {
+                playClock.tick(g.playingForward)
                 currentOptions.settingsChanged(currentSettings)
                 syncDsOptions()
                 p.flight?.sync()

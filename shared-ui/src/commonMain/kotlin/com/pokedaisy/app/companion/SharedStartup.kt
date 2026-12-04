@@ -61,5 +61,6 @@ object SharedStartup {
         CompanionSkins.onChange = { prefs.gameLook = it }
         LightCompanion.mode = LightCompanionMode.of(prefs.lightCompanion)
         LightCompanion.deviceWeak = prefs.lightCompanionMeasured || deviceWeak
+        com.pokedaisy.app.companion.ui.CompanionTweaks.load { prefs.tweak(it) }
     }
 }

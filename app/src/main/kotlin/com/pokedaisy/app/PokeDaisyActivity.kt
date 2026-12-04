@@ -1993,7 +1993,6 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         }
         override val companionClosed get() = companionOverGame.value
         override fun openCompanion() = runOnUiThread { reopenCompanion() }
-        override fun setTweak(key: String, on: Boolean) = Prefs(this@PokeDaisyActivity).setTweak(key, on)
         override val gameVolume get() = GameVolume.percent
         override fun setGameVolume(percent: Int) = this@PokeDaisyActivity.setGameVolume(percent, GameVolume.muted)
         override val gameMuted get() = GameVolume.muted
@@ -2035,11 +2034,6 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             stored.setShowPerformance(on)
             runOnUiThread { syncGameScreen() }
         }
-        // RetroAchievements reads Prefs at each event, so these apply to the running game at once.
-        override val raPopups get() = Prefs(this@PokeDaisyActivity).raPopups
-        override fun setRaPopups(on: Boolean) { Prefs(this@PokeDaisyActivity).raPopups = on }
-        override val raProgressPopups get() = Prefs(this@PokeDaisyActivity).raProgressPopups
-        override fun setRaProgressPopups(on: Boolean) { Prefs(this@PokeDaisyActivity).raProgressPopups = on }
         override val raProxy get() = com.pokedaisy.app.achievements.RaOfflineProxy.choice.value
         override fun setRaProxy(on: Boolean) = com.pokedaisy.app.achievements.RaOfflineProxy.set(this@PokeDaisyActivity, on)
         override fun setStatusBarOnCompanion(on: Boolean) {

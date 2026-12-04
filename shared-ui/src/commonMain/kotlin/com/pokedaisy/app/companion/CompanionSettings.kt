@@ -389,8 +389,6 @@ interface CompanionSettings : StoredCompanionSettings {
     val resumeGamesEditable: Boolean get() = false
     val resumeBadge: String? get() = null
 
-    /** Stores a SETTINGS > TWEAKS switch ([com.pokedaisy.app.companion.ui.CompanionTweaks]) by its key. */
-    fun setTweak(key: String, on: Boolean) {}
 
 
 
@@ -411,13 +409,6 @@ interface CompanionSettings : StoredCompanionSettings {
 
     val performanceBadge: String? get() = null
 
-    /** RetroAchievements popups - see [Prefs.raPopups]. The top screen's Settings > RetroAchievements has the same
-     * switches; off also mutes the unlock fanfare. */
-    val raPopups: Boolean get() = true
-    fun setRaPopups(on: Boolean) {}
-    /** RetroAchievements PROGRESS popups only - see [Prefs.raProgressPopups]; [raPopups] off hides these too. */
-    val raProgressPopups: Boolean get() = true
-    fun setRaProgressPopups(on: Boolean) {}
     /** The RAOfflineProxy row ([com.pokedaisy.app.companion.RaProxy.Choice]): null = no row (its app isn't installed, the
      * flag is off, or no host has it). Read from Compose state the host refreshes off the UI thread: never a provider call. */
     val raProxy: com.pokedaisy.app.companion.RaProxy.Choice? get() = null

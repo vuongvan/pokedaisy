@@ -70,6 +70,9 @@ bool pd_ds_box_mon(const struct pd_ds_save* s, int box, int slot, struct pd_ds_m
 bool pd_ds_slot_empty(const struct pd_ds_save* s, int box, int slot);
 int pd_ds_box_count(const struct pd_ds_save* s, int box);
 const char* pd_ds_put_record(struct pd_ds_save* s, int box, int slot, const uint8_t record[136]);
+// The Pokédex marks a received Pokémon makes, the games' own way (Gen4Save / Gen5SaveEditor.registerCaught): seen and
+// caught, its gender, its form, its language (Pal Park into HG / SS / Platinum / D / P, Poké Transfer into Gen 5).
+void pd_ds_register_caught(struct pd_ds_save* s, const uint8_t record[136]);
 const char* pd_ds_take_out(struct pd_ds_save* s, int box, int slot);
 
 // The running game's save, not a save file: [general] points at the save image's first block in RAM

@@ -243,9 +243,93 @@ static void live_moves(void) {
     CHECK(u32(flags) == (1u << 5 | 1u << 7), "both boxes flagged");
 }
 
+static bool bit_at(const uint8_t* g, int off, int n) { return (g[off + (n >> 3)] >> (n & 7)) & 1; }
+
+// What a received Pokémon marks in the Pokédex (Gen4Save / Gen5SaveEditor.registerCaught), and the National Pokédex byte.
+static void pokedex(void) {
+    static uint8_t image[0x80000];
+    struct pd_ds_save s;
+    uint8_t rec[136];
+    struct pd_ds_mon m;
+
+    // HeartGold: the National Pokédex is the Pokédex's own byte, not the general block's.
+    hgss(&s, image, PD_DS_HGSS);
+    const int dex = s.l.dex;
+    image[0x337] = 1;
+    CHECK(!pd_ds_national_dex(&s), "the general block's 0x337 isn't the National Pokédex");
+    image[dex + 0x337] = 1;
+    CHECK(pd_ds_national_dex(&s), "the Pokédex's National byte");
+
+    struct pd_box_mon pika = gba_mon(25, 0x12345678, 0, "PIKACHU");
+    CHECK(!pd_ds_palpark_record_for(&s, &pika, 3, rec), "a Pal Park record");
+    decode(rec, &m);
+    pd_ds_register_caught(&s, rec);
+    CHECK(bit_at(image, dex + 0x04, 24) && bit_at(image, dex + 0x44, 24), "caught and seen");
+    CHECK(bit_at(image, dex + 0x84, 24) == (m.gender == 1) && bit_at(image, dex + 0xC4, 24) == (m.gender == 1), "its gender, both slots");
+    CHECK(image[dex + 0x144 + 25] == 1 << 1, "English: the language byte's second bit");
+    CHECK(image[dex + 0x335] == 0, "the game's own language: not international");
+    CHECK(s.dirty, "the save changed");
+
+    // Unown's letter in the seen and caught lists (0xFF = empty), Deoxys' form in the nibbles (15 = none yet).
+    hgss(&s, image, PD_DS_HGSS);
+    memset(image + dex + 0x10C, 0xFF, 28);
+    memset(image + dex + 0x128, 0xFF, 28);
+    image[dex + 0x04 + 60 + 3] = 0xFF;
+    image[dex + 0x44 + 60 + 3] = 0xFF;
+    struct pd_box_mon unown = gba_mon(201, 0x03020100, 0, "UNOWN");
+    CHECK(!pd_ds_palpark_record_for(&s, &unown, 3, rec), "an Unown record");
+    decode(rec, &m);
+    pd_ds_register_caught(&s, rec);
+    CHECK(image[dex + 0x10C] == m.form && image[dex + 0x10D] == 0xFF, "Unown seen: its letter first");
+    CHECK(image[dex + 0x128] == m.form, "Unown caught: its letter first");
+    pd_ds_register_caught(&s, rec);
+    CHECK(image[dex + 0x10D] == 0xFF, "a letter is listed once");
+    struct pd_box_mon deoxys = gba_mon(410, 0x10, 0, "DEOXYS");
+    CHECK(!pd_ds_palpark_record_for(&s, &deoxys, pd_ds_palpark_version("BPRE"), rec), "a Deoxys record");
+    pd_ds_register_caught(&s, rec);
+    CHECK(image[dex + 0x04 + 60 + 3] == 0xF1 && image[dex + 0x44 + 60 + 3] == 0xFF, "Deoxys' Attack Forme in the first nibble");
+
+    // Platinum has no international byte; Diamond / Pearl keep languages for 14 species (PIKACHU second).
+    hgss(&s, image, PD_DS_PLATINUM);
+    CHECK(!pd_ds_palpark_record_for(&s, &pika, 3, rec), "a Platinum record");
+    pd_ds_register_caught(&s, rec);
+    CHECK(bit_at(image, s.l.dex + 0x04, 24) && image[s.l.dex + 0x128 + 25] == 1 << 1, "Platinum: caught, its language");
+    hgss(&s, image, PD_DS_DP);
+    CHECK(!pd_ds_palpark_record_for(&s, &pika, 3, rec), "a Diamond record");
+    pd_ds_register_caught(&s, rec);
+    CHECK(bit_at(image, s.l.dex + 0x44, 24) && image[s.l.dex + 0x129 + 1] == 1 << 1, "Diamond: seen, PIKACHU's language byte");
+    CHECK(image[s.l.dex + 0x129 + 25] == 0, "not a byte per species");
+
+    // Black: caught, seen and displayed in its gender's area, its language bit (7 a species), the National Pokédex bit.
+    static uint8_t five[0x26000];
+    struct pd_ds_save b;
+    memset(five, 0, sizeof five);
+    CHECK(!pd_ds_live_attach(&b, PD_DS_BW, five), "attach Black");
+    CHECK(!pd_ds_national_dex(&b), "no National Pokédex yet");
+    five[b.l.dex + 4] = 1;
+    CHECK(pd_ds_national_dex(&b), "Gen 5's National bit");
+    hgss(&s, image, PD_DS_HGSS);
+    CHECK(!pd_ds_palpark_record_for(&s, &pika, 3, rec), "a record to transfer");
+    uint8_t moved[136];
+    CHECK(!pd_ds_transfer_record(rec, moved), "a transfer record");
+    decode(moved, &m);
+    pd_ds_register_caught(&b, moved);
+    const int bd = b.l.dex, region = (pd_ds_shiny(&m) ? 2 : 0) | (m.gender == 1 ? 1 : 0);
+    CHECK(bit_at(five, bd + 0x08, 24), "Black: caught");
+    CHECK(bit_at(five, bd + 0x5C + region * 0x54, 24) && bit_at(five, bd + 0x1AC + region * 0x54, 24), "seen and displayed");
+    CHECK(bit_at(five, bd + 0x320, 24 * 7 + 1), "English's language bit");
+    // A second one in the other gender area isn't displayed over the first.
+    struct pd_ds_save b2;
+    memset(five, 0, sizeof five);
+    CHECK(!pd_ds_live_attach(&b2, PD_DS_B2W2, five), "attach Black 2");
+    pd_ds_register_caught(&b2, moved);
+    CHECK(bit_at(five, b2.l.dex + 0x08, 24) && bit_at(five, b2.l.dex + 0x328, 24 * 7 + 1), "Black 2: caught, its language");
+}
+
 int main(void) {
     pal_park();
     live_moves();
+    pokedex();
     if (failures) {
         printf("%d failure(s)\n", failures);
         return 1;

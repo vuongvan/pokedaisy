@@ -338,7 +338,8 @@ numpad (`8`, `5`, `4`, `6`, `0` for A, `.` for B, Enter and `+`); player 4 `T`, 
 
 `PAL PARK` moves six Pokémon from a GBA save's boxes into a Gen 4 game's PC, and `POKé TRANSFER` moves six from a
 Gen 4 save into a Gen 5 game's PC. Pick the game the Pokémon come from, tick six in its boxes, then pick the game they
-go to and press `A`. The DS game needs its National Dex and six free places in its boxes. Both saves are backed up
+go to and press `A`. The DS game needs its National Dex and six free places in its boxes, and they count as caught in
+its Pokédex, as the real Pal Park and Poké Transfer make them. Both saves are backed up
 before they change, as the save editor's are. The DS games' saves are the `.sav` files beside the `.nds` games in
 `saves`; the Gen 4 game's held items go back into its bag when its Pokémon leave for Gen 5.
 

@@ -503,7 +503,141 @@ int pd_ds_trainer_language(const struct pd_ds_save* s) {
 
 bool pd_ds_national_dex(const struct pd_ds_save* s) {
     if (s->l.gen5) return (u32(s->general + s->l.dex + 4) & 1) != 0;
-    return s->general[s->l.nationalDex] != 0;
+    return s->general[s->l.dex + s->l.nationalDex] != 0; // the Pokédex's own byte (Gen4Save's dexNational)
+}
+
+// ---- The Pokédex marks a received Pokémon makes (Gen4Save / Gen5SaveEditor.registerCaught) ----
+
+#define DEX_SPINDA 327
+
+static bool dex_bit(const uint8_t* b, int off, int n) { return (b[off + (n >> 3)] >> (n & 7)) & 1; }
+static void dex_set(uint8_t* b, int off, int n, bool on) {
+    if (on) b[off + (n >> 3)] |= (uint8_t) (1 << (n & 7));
+    else b[off + (n >> 3)] &= (uint8_t) ~(1 << (n & 7));
+}
+
+// Gen 4's Pokédex past the four flag arrays, per game (Gen4Layout): languages, the international byte, Unown's caught
+// letters, Pichu's forms; Diamond / Pearl keep languages for 14 species only.
+struct dex4 { int languages, international, unownCaught, pichu; bool meister; };
+static const uint16_t MEISTER_SPECIES[14] = {23, 25, 54, 77, 120, 129, 202, 214, 215, 216, 228, 278, 287, 315};
+
+static void dex4_append_unown(uint8_t* g, int base, int letter) {
+    for (int i = 0; i < 28; i++) if (g[base + i] == letter) return;
+    for (int i = 0; i < 28; i++) if (g[base + i] == 0xFF) { g[base + i] = (uint8_t) letter; return; }
+}
+
+// Pokedex_TryAppendSeenForm's three-form byte (Burmy, Wormadam, HG / SS's Pichu): two bits a form, 3 = none yet.
+static void dex4_three_max(uint8_t* g, int o, int state, bool seen) {
+    int v = g[o];
+    if (seen) for (int i = 0; i < 3; i++) if (((v >> (2 * i)) & 3) == state) return;
+    int n = 3;
+    if (!seen) n = 0;
+    else for (int i = 0; i < 3; i++) if (((v >> (2 * i)) & 3) == 3) { n = i; break; }
+    if (n < 3) g[o] = (uint8_t) ((v & ~(3 << (2 * n))) | (state << (2 * n)));
+}
+
+static void register_gen4(struct pd_ds_save* s, const struct pd_ds_mon* m) {
+    struct dex4 d;
+    switch (s->l.kind) {
+        case PD_DS_HGSS: d = (struct dex4){0x144, 0x335, 0x128, 0x33E, false}; break;
+        case PD_DS_PLATINUM: d = (struct dex4){0x128, -1, -1, -1, false}; break;
+        case PD_DS_DP: d = (struct dex4){0x129, -1, -1, -1, true}; break;
+        default: return;
+    }
+    const int sp = m->species, n = sp - 1;
+    if (sp < 1 || sp > 493) return;
+    uint8_t* g = s->general;
+    const int dex = s->l.dex, caught = dex + 0x04, seenOff = dex + 0x44, g0 = dex + 0x84, g1 = dex + 0xC4;
+    const int gender = m->gender > 2 ? 2 : m->gender; // 0 male, 1 female, 2 genderless
+    const int state = gender == 2 ? 0 : gender;
+    const bool seen = dex_bit(g, seenOff, n);
+    if (!seen) {
+        if (sp == DEX_SPINDA) put32(g, dex + 0x104, m->pid);
+        dex_set(g, g1, n, state);
+        dex_set(g, g0, n, state);
+    } else if ((int) dex_bit(g, g0, n) != gender) {
+        dex_set(g, g1, n, state);
+    }
+    // Pal Park brings Gen 3 species: of the form-keeping ones only Unown, Deoxys and HG / SS's Pichu can arrive.
+    if (sp == 201) dex4_append_unown(g, dex + 0x10C, m->form);
+    else if (sp == 172 && d.pichu >= 0) dex4_three_max(g, dex + d.pichu, m->form == 0 ? (gender == 0 ? 0 : 1) : 2, seen);
+    else if (sp == 386) {
+        // Four nibbles: the caught and seen arrays' last word, bits 24-31 each; 15 = none yet.
+        int at = -1;
+        for (int i = 0; i < 4; i++) {
+            int o = (i < 2 ? caught : seenOff) + 60, sh = 24 + 4 * (i % 2);
+            int v = (int) ((u32(g + o) >> sh) & 15);
+            if (v == m->form) { at = -2; break; }
+            if (v == 15 && at == -1) at = i;
+        }
+        if (at >= 0) {
+            int o = (at < 2 ? caught : seenOff) + 60, sh = 24 + 4 * (at % 2);
+            put32(g, o, (u32(g + o) & ~(15u << sh)) | ((uint32_t) (m->form & 15) << sh));
+        }
+    }
+    if (sp == 201 && d.unownCaught >= 0) dex4_append_unown(g, dex + d.unownCaught, m->form);
+    static const int LANG_ORDER[6] = {1, 2, 3, 5, 4, 7};
+    int shift = 6;
+    for (int i = 0; i < 6; i++) if (LANG_ORDER[i] == m->language) { shift = i; break; }
+    int lang = -1;
+    if (!d.meister) lang = d.languages + sp;
+    else for (int i = 0; i < 14; i++) if (MEISTER_SPECIES[i] == sp) { lang = d.languages + i; break; }
+    if (shift != 6 && lang >= 0) g[dex + lang] |= (uint8_t) (1 << shift);
+    if (d.international >= 0 && m->language != pd_ds_trainer_language(s)) g[dex + d.international] = 1;
+    dex_set(g, caught, n, true);
+    dex_set(g, seenOff, n, true);
+}
+
+// The species' first bit in Gen 5's form areas and how many forms it has.
+static bool gen5_form_index(enum pd_ds_kind kind, int sp, int* base, int* count) {
+    static const int16_t T[][3] = {
+        {201, 0, 28}, {386, 28, 4}, {492, 32, 2}, {487, 34, 2}, {479, 36, 6}, {422, 42, 2}, {423, 44, 2}, {412, 46, 3},
+        {413, 49, 3}, {351, 52, 4}, {421, 56, 2}, {585, 58, 4}, {586, 62, 4}, {648, 66, 2}, {555, 68, 2}, {550, 70, 2},
+    };
+    static const int16_t B2[][3] = {{646, 72, 3}, {647, 75, 2}, {642, 77, 2}, {641, 79, 2}, {645, 81, 2}};
+    for (size_t i = 0; i < sizeof T / sizeof T[0]; i++) if (T[i][0] == sp) { *base = T[i][1]; *count = T[i][2]; return true; }
+    if (kind == PD_DS_B2W2)
+        for (size_t i = 0; i < sizeof B2 / sizeof B2[0]; i++) if (B2[i][0] == sp) { *base = B2[i][1]; *count = B2[i][2]; return true; }
+    return false;
+}
+
+static void register_gen5(struct pd_ds_save* s, const struct pd_ds_mon* m) {
+    const bool b2 = s->l.kind == PD_DS_B2W2;
+    const int formLen = b2 ? 11 : 9, languages = b2 ? 0x328 : 0x320, spinda = b2 ? 0x4D8 : 0x4D0;
+    const int sp = m->species, n = sp - 1;
+    if (sp < 1 || sp > 649 || m->egg) return;
+    uint8_t* w = s->general;
+    const int dex = s->l.dex;
+    const bool shiny = pd_ds_shiny(m);
+    const int region = (shiny ? 2 : 0) | (m->gender == 1 ? 1 : 0);
+    bool seen = false, shown = false;
+    for (int r = 0; r < 4; r++) {
+        seen |= dex_bit(w, dex + 0x5C + r * 0x54, n);
+        shown |= dex_bit(w, dex + 0x1AC + r * 0x54, n);
+    }
+    if (sp == DEX_SPINDA && !seen) put32(w, dex + spinda, m->pid);
+    dex_set(w, dex + 0x5C + region * 0x54, n, true);
+    dex_set(w, dex + 0x08, n, true);
+    if (!shown) dex_set(w, dex + 0x1AC + region * 0x54, n, true);
+    static const int8_t LANG_BIT[9] = {-1, 0, 1, 2, 3, 4, -1, 5, 6};
+    if (sp <= 493 && m->language >= 0 && m->language < 9 && LANG_BIT[m->language] >= 0)
+        dex_set(w, dex + languages, n * 7 + LANG_BIT[m->language], true);
+    int base, count;
+    if (!gen5_form_index(s->l.kind, sp, &base, &count) || m->form >= count) return;
+    const int forms = dex + 0x2FC;
+    dex_set(w, forms + (shiny ? 1 : 0) * formLen, base + m->form, true);
+    bool any = false;
+    for (int i = 0; i < count; i++) any |= dex_bit(w, forms + 2 * formLen, base + i) || dex_bit(w, forms + 3 * formLen, base + i);
+    if (!any) dex_set(w, forms + (shiny ? 3 : 2) * formLen, base + m->form, true);
+}
+
+void pd_ds_register_caught(struct pd_ds_save* s, const uint8_t record[136]) {
+    struct pd_ds_mon m;
+    read_record(record, false, NULL, s->l.gen5, &m);
+    if (m.empty || m.badEgg || m.egg) return;
+    if (s->l.gen5) register_gen5(s, &m);
+    else register_gen4(s, &m);
+    s->dirty = true;
 }
 
 int pd_ds_current_box(const struct pd_ds_save* s) {

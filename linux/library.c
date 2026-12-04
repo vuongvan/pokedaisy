@@ -1227,7 +1227,12 @@ static void ds_apply_palpark(void) {
     why = pd_ds_palpark_record_for(&dsDst, &rec, version, records[i]);
     if (why) { snprintf(dsNote, sizeof dsNote, "%s", why); return; }
   }
-  for (int i = 0; i < 6; i++) pd_ds_put_record(&dsDst, dest[i] / 30, dest[i] % 30, records[i]);
+  // From here the saves in memory change: a refusal ends the visit unwritten (DONE closes them), never half applied.
+  for (int i = 0; i < 6; i++) {
+    const char *why = pd_ds_put_record(&dsDst, dest[i] / 30, dest[i] % 30, records[i]);
+    if (why) { snprintf(dsNote, sizeof dsNote, "%s", why); dsStage = DS_DONE; return; }
+    pd_ds_register_caught(&dsDst, records[i]); // the Pokédex marks the game makes for them (PalPark.migrate)
+  }
   for (int i = 0; i < 6; i++) pd_save_take_out_at(&dsGba, dsPick[i]);
   uint8_t *gbaOut = NULL, *dsOut = NULL;
   size_t gbaLen = 0, dsLen = 0;
@@ -1264,16 +1269,23 @@ static void ds_apply_transfer(void) {
     const char *why = pd_ds_transfer_blocker(&mons[i], dsSrc.l.kind == PD_DS_HGSS);
     if (why) { snprintf(dsNote, sizeof dsNote, "%s", why); return; }
   }
+  uint8_t records[6][136];
+  for (int i = 0; i < 6; i++) {
+    const char *why = pd_ds_transfer_record(mons[i].raw, records[i]);
+    if (why) { snprintf(dsNote, sizeof dsNote, "%s", why); return; }
+  }
+  // From here the saves in memory change: a refusal ends the visit unwritten (DONE closes them), never half applied, and
+  // never with the items handed back twice on a second try.
   for (int i = 0; i < 6; i++)
     if (mons[i].heldItem && !pd_ds_return_item(&dsSrc, mons[i].heldItem)) {
       snprintf(dsNote, sizeof dsNote, "The Gen 4 bag has no room for their items");
+      dsStage = DS_DONE;
       return;
     }
   for (int i = 0; i < 6; i++) {
-    uint8_t record[136];
-    const char *why = pd_ds_transfer_record(mons[i].raw, record);
-    if (why) { snprintf(dsNote, sizeof dsNote, "%s", why); return; }
-    pd_ds_put_record(&dsDst, dest[i] / 30, dest[i] % 30, record);
+    const char *why = pd_ds_put_record(&dsDst, dest[i] / 30, dest[i] % 30, records[i]);
+    if (why) { snprintf(dsNote, sizeof dsNote, "%s", why); dsStage = DS_DONE; return; }
+    pd_ds_register_caught(&dsDst, records[i]); // the Pokédex marks the Lab's arrivals make (PokeTransfer)
   }
   for (int i = 0; i < 6; i++) pd_ds_take_out(&dsSrc, dsPick[i] / 30, dsPick[i] % 30);
   uint8_t *srcOut = NULL, *dstOut = NULL;

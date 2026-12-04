@@ -32,6 +32,7 @@ they differ); trainers files/poketool/trainer/trainers.json (id = index).
 import json
 import os
 import re
+import struct
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -60,6 +61,17 @@ def chunks(rows, size=40000):
     if cur:
         out.append(cur)
     return out
+
+
+def narc_members(path):
+    """A NARC's files, in order."""
+    b = open(path, "rb").read()
+    assert b[:4] == b"NARC" and b[0x10:0x14] == b"BTAF"
+    size, count = struct.unpack_from("<II", b, 0x14)
+    spans = [struct.unpack_from("<II", b, 0x1C + 8 * i) for i in range(count)]
+    fnt = 0x10 + size
+    data = fnt + struct.unpack_from("<I", b, fnt + 4)[0] + 8
+    return [b[data + a:data + z] for a, z in spans]
 
 
 def kraw(name, rows, doc):
@@ -190,6 +202,84 @@ def platinum(dec):
     print(f"wrote {out}: {len(sets)} encounter sets, {len(bosses)} bosses, {len(areas)} items")
 
 
+def platinum_people(dec):
+    """HERE's PEOPLE in Platinum, as GuideAreas.kt's lines: gift Pokémon, eggs, in-game trades and items handed over, from
+    each map's own script (pret/pokeplatinum's layout since late 2026: res/field/maps/<map>/header.json + scripts.s). A
+    done flag only where the script names one FLAG_RECEIVED_* / FLAG_OBTAINED_* in the same block: no guessed marks."""
+    species = {s: i for i, s in enumerate(lines(os.path.join(dec, "generated/species.txt")))}
+    items = {s: i for i, s in enumerate(lines(os.path.join(dec, "generated/items.txt")))}
+    vf = defines(os.path.join(dec, "build/generated/vars_flags.h"), "FLAG_")
+    places = json.load(open(os.path.join(dec, "res/text/location_names.json")))["messages"]
+    place_index = {m["id"]: i for i, m in enumerate(places) if m["en_US"]}
+    maps_dir = os.path.join(dec, "res/field/maps")
+    label = re.compile(r"^\w+:$")
+    people = []
+    for name in sorted(os.listdir(maps_dir)):
+        head, scr = os.path.join(maps_dir, name, "header.json"), os.path.join(maps_dir, name, "scripts.s")
+        if not os.path.exists(head) or not os.path.exists(scr) or name.startswith("unused"):
+            continue
+        h = json.load(open(head))
+        place = place_index.get(h.get("locationName"))
+        if place is None:
+            continue
+        where = "" if h.get("mapType") in ("MAP_TYPE_OUTDOORS", "MAP_TYPE_TOWN_CITY") else name.upper().replace("_", " ")
+        text = open(scr).read().split("\n")
+        start = 0
+        for i, raw in enumerate(text):
+            t = raw.strip()
+            if label.match(t):
+                start = i
+                continue
+            end = next((j for j in range(i + 1, len(text)) if label.match(text[j].strip())), len(text))
+            def got():
+                near = [(abs(j - i), vf[f]) for j in range(start, end)
+                        for f in re.findall(r"(?:SetFlag|GoToIfSet|GoToIfUnset)\s+(FLAG_(?:RECEIVED|OBTAINED|GOT)_\w+)", text[j]) if f in vf]
+                return min(near)[1] if near else 0
+            def var(v):
+                for j in range(i - 1, start, -1):
+                    if g := re.match(r"SetVar %s, (\w+)" % v, text[j].strip()):
+                        return g.group(1)
+                return None
+            if (g := re.match(r"GivePokemon (SPECIES_\w+), (\d+)", t)) and g.group(1) in species:
+                people.append(f"{place}|MON|{species[g.group(1)]}|{got()}|{g.group(2)}|0|{where}")
+            elif (g := re.match(r"GiveEgg (SPECIES_\w+)", t)) and g.group(1) in species:
+                people.append(f"{place}|EGG|{species[g.group(1)]}|{got()}|1|0|{where}")
+            elif g := re.match(r"InitNPCTrade NPC_TRADE_(\w+)", t):
+                d = json.load(open(os.path.join(dec, "res/npc_trades", g.group(1).lower() + ".json")))
+                people.append(f"{place}|TRADE|{species[d['species']]}|0|1|{species[d['requestedSpecies']]}|{where}")
+            elif (g := re.match(r"AddItem (ITEM_\w+), (\d+)", t)) and g.group(1) in items:
+                people.append(f"{place}|GIFT|{items[g.group(1)]}|{got()}|{g.group(2)}|0|{where}")
+            elif re.match(r"CallCommonScript CommonScript_AddItemQuantity", t):
+                it, q = var("VAR_0x8004"), var("VAR_0x8005")
+                if it in items and items[it] > 0:
+                    people.append(f"{place}|GIFT|{items[it]}|{got()}|{int(q) if q and q.isdigit() else 1}|0|{where}")
+    berry = lambda l: l.split("|")[1] == "GIFT" and items["ITEM_CHERI_BERRY"] <= int(l.split("|")[2]) <= items["ITEM_ROWAP_BERRY"] and l.split("|")[3] == "0"
+    for pl in {l.split("|")[0] for l in people}:
+        if sum(berry(l) and l.split("|")[0] == pl for l in people) > 3:
+            people = [l for l in people if not (berry(l) and l.split("|")[0] == pl)]
+    people = sorted(set(people))
+    assert any(l.split("|")[1:3] == ["EGG", str(species["SPECIES_TOGEPI"])] for l in people)
+    assert any(l.split("|")[1:3] == ["MON", str(species["SPECIES_EEVEE"])] for l in people)
+    assert sum(l.split("|")[1] == "TRADE" for l in people) == 4
+    assert any(l.split("|")[1:4] == ["GIFT", str(items["ITEM_TM76"]), str(vf["FLAG_RECEIVED_ROARK_TM76"])] for l in people)
+    return people
+
+
+def platinum_people_into_generated(dec):
+    """The decomp's layout moved on from what [platinum] reads (its map headers, events and encounters are per map now):
+    until that's ported, only the people lines are refreshed, in place, the wild sets, bosses and items kept as generated."""
+    out = os.path.join(OUT_DIR, "GuideGen4PlatinumGen.kt")
+    src = open(out).read()
+    head, tail = src.split("internal val PT_AREAS_RAW: List<String> = listOf(", 1)
+    doc_at = head.rindex("/**")
+    kept = [l for l in re.findall(r"^\d+\|\w+\|.*$", tail, re.M) if l.split("|")[1] in ("ITEM", "HIDDEN")]
+    people = platinum_people(dec)
+    areas = sorted(set(kept + people), key=lambda l: (int(l.split("|")[0]), l))
+    with open(out, "w") as f:
+        f.write(head[:doc_at] + kraw("PT_AREAS_RAW", areas, "Platinum's item balls, hidden items and people (gifts, eggs, trades) by place (GuideAreas.kt's lines)."))
+    print(f"wrote {out}: {len(kept)} items kept, {len(people)} people")
+
+
 def heartgold(dec):
     species = defines(os.path.join(dec, "include/constants/species.h"), "SPECIES_")
     moves = defines(os.path.join(dec, "include/constants/moves.h"), "MOVE_")
@@ -311,7 +401,73 @@ def heartgold(dec):
             if sid is not None and 8000 <= sid < 8800 and sid - 8000 < len(hidden):
                 it, q, f = hidden[sid - 8000]
                 areas.append(f"{place}|HIDDEN|{it}|{fl['HIDDEN_ITEMS_FLAG_BASE'] + f}|{q}|0|{where}")
+    # People (2026-12-04): gift Pokémon, eggs, in-game trades and items handed over, from each map's own script file
+    # (scr_seq_NNNN_<map code>.s; maps.h's comments give a map's code). A done flag only where the script names one
+    # FLAG_GOT_* in the same block (between two labels): no guessed marks.
+    code_of = dict(re.findall(r"#define (MAP_\w+)\s+\d+\s*//\s*MAP_(\w+)", open(os.path.join(dec, "include/constants/maps.h")).read()))
+    by_code = {c: m for m, c in code_of.items()}
+    trades = narc_members(os.path.join(dec, "files/a/1/1/2"))
+    seq = os.path.join(dec, "files/fielddata/script/scr_seq")
+    people = []
+    for fn in sorted(os.listdir(seq)):
+        mm = re.match(r"scr_seq_\d+_(\w+)\.s$", fn)
+        m = by_code.get(mm.group(1)) if mm else None
+        msec = sec_of.get(m)
+        if m not in maps or msec not in mapsecs:
+            continue
+        place = mapsecs[msec]
+        where = "" if matrix_of.get(m, "").endswith("0000_EVERYWHERE_bin") else m[len("MAP_"):].replace("_", " ")
+        text = open(os.path.join(seq, fn)).read().split("\n")
+        start = 0
+        for i, raw in enumerate(text):
+            t = raw.strip()
+            if re.match(r"^\w+:$", t):
+                start = i
+                continue
+            end = next((j for j in range(i + 1, len(text)) if re.match(r"^\w+:$", text[j].strip())), len(text))
+            def got():
+                near = [(abs(j - i), fl[f]) for j in range(start, end)
+                        for f in re.findall(r"(?:SetFlag|GoToIfSet|GoToIfUnset)\s+(FLAG_GOT_\w+)", text[j]) if f in fl]
+                return min(near)[1] if near else 0
+            def var(name):
+                for j in range(i - 1, start, -1):
+                    v = re.match(r"SetVar %s, (\w+)" % name, text[j].strip())
+                    if v:
+                        return v.group(1)
+                return None
+            if (g := re.match(r"GiveMon (SPECIES_\w+), (\d+)", t)) and g.group(1) in species:
+                people.append(f"{place}|MON|{species[g.group(1)]}|{got()}|{g.group(2)}|0|{where}")
+            elif (g := re.match(r"GiveEgg (SPECIES_\w+)", t)) and g.group(1) in species:
+                people.append(f"{place}|EGG|{species[g.group(1)]}|{got()}|1|0|{where}")
+            elif t.startswith("GiveTogepiEgg"):
+                people.append(f"{place}|EGG|{species['SPECIES_TOGEPI']}|{got()}|1|0|{where}")
+            elif (g := re.match(r"LoadNPCTrade (\d+)", t)) and int(g.group(1)) < len(trades):
+                give, want = struct.unpack_from("<i", trades[int(g.group(1))], 0)[0], struct.unpack_from("<i", trades[int(g.group(1))], 0x4C)[0]
+                if 0 < give < 494 and 0 < want < 494:
+                    people.append(f"{place}|TRADE|{give}|0|1|{want}|{where}")
+            elif (g := re.match(r"GiveItemNoCheck (ITEM_\w+), (\d+)", t)) and g.group(1) in items:
+                people.append(f"{place}|GIFT|{items[g.group(1)]}|{got()}|{g.group(2)}|0|{where}")
+            elif re.match(r"CallStd std_(give|obtain)_item_verbose", t):
+                it, q = var("VAR_SPECIAL_x8004"), var("VAR_SPECIAL_x8005")
+                # The usual macro sets both before the call: GoToIfNoItemSpace ITEM, count, label.
+                for j in range(i - 1, start, -1):
+                    if sp_ := re.match(r"GoToIfNoItemSpace (ITEM_\w+), (\d+)", text[j].strip()):
+                        it, q = sp_.group(1), sp_.group(2)
+                        break
+                if it in items and items[it] > 0:
+                    people.append(f"{place}|GIFT|{items[it]}|{got()}|{int(q) if q and q.isdigit() else 1}|0|{where}")
+    # A daily berry giver hands out one of a dozen: listing each as a gift would mislead. A place with more than three
+    # unmarked berry gifts keeps none of them.
+    berry = lambda l: l.split("|")[1] == "GIFT" and items["ITEM_CHERI_BERRY"] <= int(l.split("|")[2]) <= items["ITEM_ROWAP_BERRY"] and l.split("|")[3] == "0"
+    for pl in {l.split("|")[0] for l in people}:
+        if sum(berry(l) and l.split("|")[0] == pl for l in people) > 3:
+            people = [l for l in people if not (berry(l) and l.split("|")[0] == pl)]
+    areas += people
     areas = sorted(set(areas), key=lambda l: (int(l.split("|")[0]), l))
+    assert any(l.split("|")[1:3] == ["EGG", str(species["SPECIES_MAREEP"])] and l.split("|")[3] == str(fl["FLAG_GOT_MAREEP_EGG_FROM_PRIMO"]) for l in areas)
+    assert any(l.split("|")[1:3] == ["MON", str(species["SPECIES_TYROGUE"])] for l in areas)
+    assert sum(l.split("|")[1] == "TRADE" for l in areas) >= 6
+    assert any(l.split("|")[1:4] == ["GIFT", str(items["ITEM_TM51"]), str(fl["FLAG_GOT_TM51_FROM_FALKNER"])] for l in areas)
     assert f"{mapsecs['MAPSEC_ROUTE_29']}|ITEM|{items['ITEM_POTION']}|{fl['FLAG_HIDE_ITEMBALL_R29_POTION']}|1|0|" in areas
     assert f"{mapsecs['MAPSEC_ROUTE_29']}|HIDDEN|{items['ITEM_NUGGET']}|{fl['FLAG_HIDDENITEM_R29_R30_T21_NUGGET']}|1|0|" in areas
 
@@ -338,7 +494,11 @@ def heartgold(dec):
 
 def main():
     decomps = os.environ.get("DECOMPS") or sys.exit("set DECOMPS (local.mk)")
-    platinum(os.path.join(decomps, "pokeplatinum"))
+    pt = os.path.join(decomps, "pokeplatinum")
+    if os.path.exists(os.path.join(pt, "include/data/map_headers.h")):
+        platinum(pt)
+    else:
+        platinum_people_into_generated(pt)
     heartgold(os.path.join(decomps, "pokeheartgold"))
 
 

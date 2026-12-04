@@ -238,4 +238,40 @@ class Gen4GuideTest {
         assertTrue(patrat.any { it.first == "ROUTE 1" && it.second == WildMethod.GRASS })
         activeGame = GameKind.FIRERED
     }
+
+    /** HERE's PEOPLE in HeartGold / SoulSilver: gift Pokémon, eggs, in-game trades and items handed over, from the maps'
+     * own scripts (the generator's doc). Violet City is place 128. */
+    @Test fun heartGoldPeople() {
+        val violet = areaThings(GuideId.HEARTGOLD, 128)
+        // The egg from the professor's aide, the three from the man in the Pokémon Center (each with its own flag).
+        assertEquals(listOf(175, 179, 194, 218), violet.filter { it.kind == AreaKind.EGG }.map { it.id }.sorted())
+        assertTrue(violet.filter { it.kind == AreaKind.EGG }.all { it.flag > 0 })
+        // The house's trade: theirs for the one they ask.
+        val trade = violet.single { it.kind == AreaKind.TRADE }
+        assertEquals(95 to 69, trade.id to trade.wants)
+        // The gym leader's TM, marked done by its own flag.
+        assertTrue(violet.any { it.kind == AreaKind.GIFT && it.flag > 0 && it.where.contains("GYM") })
+        // No daily berry lottery listed as a dozen gifts.
+        assertTrue(violet.count { it.kind == AreaKind.GIFT && it.id in 149..212 } <= 3)
+        // SoulSilver shares the lines.
+        assertEquals(violet, areaThings(GuideId.SOULSILVER, 128))
+        // Every trade in the game names two real species.
+        val all = (0..400).flatMap { areaThings(GuideId.HEARTGOLD, it) }
+        assertTrue(all.count { it.kind == AreaKind.TRADE } >= 9)
+        assertTrue(all.filter { it.kind == AreaKind.TRADE }.all { it.id in 1..493 && it.wants in 1..493 })
+    }
+
+    /** HERE's PEOPLE in Platinum: its four in-game trades, the two eggs, gift Pokémon and the gym leaders' TMs. Oreburgh
+     * City is place 8, Eterna City 9. */
+    @Test fun platinumPeople() {
+        val all = (0..130).flatMap { areaThings(GuideId.PLATINUM, it) }
+        assertEquals(setOf(63 to 66, 441 to 418, 93 to 308, 129 to 456), all.filter { it.kind == AreaKind.TRADE }.map { it.id to it.wants }.toSet())
+        assertEquals(listOf(175, 447), all.filter { it.kind == AreaKind.EGG }.map { it.id }.sorted())
+        assertTrue(all.any { it.kind == AreaKind.MON && it.id == 133 && it.flag > 0 })
+        val oreburgh = areaThings(GuideId.PLATINUM, 8)
+        assertTrue(oreburgh.any { it.kind == AreaKind.TRADE && it.where == "OREBURGH CITY NORTH HOUSE 1F" })
+        assertTrue(oreburgh.any { it.kind == AreaKind.GIFT && it.flag > 0 && it.where.contains("GYM") })
+        // The items the generator wrote before are all still there.
+        assertTrue(all.count { it.kind == AreaKind.ITEM || it.kind == AreaKind.HIDDEN } >= 591)
+    }
 }

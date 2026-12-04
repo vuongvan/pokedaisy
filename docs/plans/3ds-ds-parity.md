@@ -9,7 +9,7 @@ Sizes: **S** = data we already hold or the cart gives, no new address. **M** = a
 (`n3ds_dump` / `nds_dump`) and pinned by a fixture or dump test. **L** = writes to the game or calls into it,
 each proven headless and then on a device. **n/a** = the game has it itself or it can't apply.
 
-## Where it stands (2026-12-04, after the third session)
+## Where it stands (2026-12-04, after the fourth session)
 
 Done, each with tests or renders but **none of it tried on a device**:
 
@@ -26,6 +26,7 @@ Done, each with tests or renders but **none of it tried on a device**:
   in the DEX entry and LEARN, who can use a TM under it in the bag, item pictures in the bag and the summary (every
   family); a move's category, accuracy, PP and priority on the move page and the battle rows; GAME VOLUME / MUTE GAME
   into the 3DS core (a new native call, not built here).
+- DS, fourth session: GUIDE > HERE's PEOPLE (gifts, eggs, in-game trades) for Platinum and HeartGold / SoulSilver.
 - DS: BOXES (view only), a plain CARD tab and HOME's play time and badges, the DEX's AREA, the GUIDE's EVOLUTIONS
   (the hacks too), the held Mail mark.
 
@@ -137,7 +138,7 @@ against GBA:
 | D2 | CARD tab: HOME's TRAINER card has the play time and badges since 2026-12-04 (`gen4TrainerGlance` / `gen5TrainerGlance`); and the CARD tab is the plain card (`GlanceCardScreen`) | M | Trainer data is in the save image; drawn in our pieces |
 | D3 | ~~DEX AREA section~~ done 2026-12-04 (`DexDetails.worldCatchSpots` over `GuideWorld.wildMaps` / `encounterSets`) | S | `Gen4World` / `Gen5World` wild sets, no `guideTables` needed |
 | D4 | ~~GUIDE EVOLUTIONS page~~ done 2026-12-04 from the DEX's links, the DS hacks too (not rendered) | S | DEX EVOLVE already reads the cart's evolutions |
-| D5 | GUIDE HERE's PEOPLE (gifts, trades) | M | Generators write only items today |
+| D5 | ~~GUIDE HERE's PEOPLE (gifts, eggs, trades)~~ done 2026-12-04 for HeartGold / SoulSilver and Platinum, from each map's own script (`gen_gen4_guide.py`: a done mark only where the script names its own got / received flag; daily berry lotteries left out). The Platinum decomp's layout moved on, so the generator refreshes only Platinum's people in place until `platinum()` is ported to it. Left: Black / White and their sequels (no decomp: their scripts would have to be read from the cart) | M | |
 | D6 | Move advice card on the HUD | M | Needs the DS games' "forget a move" screen read from memory, per cart: not the small job first thought |
 | D7 | Guides, move stats and SUGGESTIONS for the hacks (Renegade, Redux, Origin, Heartfelt, Sacred / Storm, Boundless) | M | Read the cart's own tables as `NdsArt` does for names |
 | D8 | AREA map | L | A DS map renderer; later |

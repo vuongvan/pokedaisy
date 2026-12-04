@@ -107,6 +107,10 @@ on the snapshot for HOME and the plain CARD tab, `GlanceCardScreen`), because th
 in memory are offsets from the bag's base (`Gen6Reader.SaveBlocks`, found by looking a save file's blocks up in an `n3ds_dump` dump: docs/3DS_GAMES_PLAN.md's
 "More of the companion"). The DS games' BOXES come from the save in memory through the SAVE EDITOR's records (`DsBoxes`, tables read by `NdsArt.prefetch`),
 their DEX's AREA and GUIDE's EVOLUTIONS from the guide world and the DEX's links (`GuideWorld.wildMaps` / `encounterSets`, `DexDetails.worldCatchSpots`).
+No shared runtime starts for a 3DS game (`GameRuntime.start` never runs): what it would have started is started by the activity for the session
+(SPOILERS: `n3dsSpoilers`, fed each snapshot), GAME SPEED / SPEED CYCLE set Azahar's speed (`n3dsBasePercent`), and the SETTINGS rows of the
+GBA / DS engine and its picture are left out (`CompanionSettings.notInThisGame`: REWIND, CHEATS, SPEED OPTIONS, SHADERS, OVERLAY). GUIDE > NEXT BOSS
+on retail X / Y and Omega Ruby / Alpha Sapphire reads the cart's trainers (`Gen6Trainers.Game`: each boss's number found by its name in the cart).
 A worktree needs `local.properties` (the SDK; `pokedaisy.n3ds=false` without the Azahar submodule), the submodules (`git -c protocol.file.allow=always
 submodule update --init` clones them from the main checkout) and `test-fixtures/resources` linked from the main checkout, or the fixture tests skip quietly.
 

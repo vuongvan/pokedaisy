@@ -9,7 +9,7 @@ Sizes: **S** = data we already hold or the cart gives, no new address. **M** = a
 (`n3ds_dump` / `nds_dump`) and pinned by a fixture or dump test. **L** = writes to the game or calls into it,
 each proven headless and then on a device. **n/a** = the game has it itself or it can't apply.
 
-## Where it stands (2026-12-04, the first session)
+## Where it stands (2026-12-04, after the second session)
 
 Done, each with tests or renders but **none of it tried on a device**:
 
@@ -18,6 +18,10 @@ Done, each with tests or renders but **none of it tried on a device**:
   with abilities, base stats, family, areas, moves, category and Pokedex text); GUIDE's HERE; MAP as a tab with PLACES
   and ME (Sun / Moon's places too, Omega Ruby / Alpha Sapphire's own pins); item descriptions; fast-forward at FF
   SPEED and the slow motion hold; `3DS RESOLUTION`; RESTORE BACKUP; the library menu without what can't work.
+- 3DS, second session: SPOILERS (loaded and fed for a 3DS game, and applied on DEX, GUIDE, LEARN and the HUD's WILD);
+  the DEX list's TYPE, NAME, SORT and PARTY + PC; GAME SPEED and the SPEED CYCLE hotkey; SETTINGS without the rows
+  that can't work there; GUIDE > NEXT BOSS on X / Y and Omega Ruby / Alpha Sapphire; the manual and README now say a
+  3DS battle has a BATTLE tab.
 - DS: BOXES (view only), a plain CARD tab and HOME's play time and badges, the DEX's AREA, the GUIDE's EVOLUTIONS
   (the hacks too), the held Mail mark.
 
@@ -35,8 +39,16 @@ Check on a device before it ships (RP6 or Thor, a 3DS game and a DS game each):
    if the editor's tables know them); CARD's badges; the DEX's AREA page and GUIDE > EVOLUTIONS.
 7. The frame cost of the extra reads on a weak device (a 3DS game's boxes are 216 KB every fifth sample, a DS game's
    about 100 KB).
+8. SPOILERS on a 3DS game: the row keeps its choice across a restart; HIDE turns unmet names into ??? on DEX, GUIDE,
+   LEARN and WILD; an early save's question shows somewhere (its card may have no host over a 3DS game: then it only
+   comes up on the companion, from DEX or GUIDE).
+9. GAME SPEED at 0.5x and 2x and SPEED CYCLE on a 3DS game, and that FF still wins while it's on; the game starts at
+   the kept speed.
+10. A 3DS game's SETTINGS: no REWIND, CHEATS, SPEED OPTIONS, SHADERS or OVERLAY rows, and no group title left empty.
+11. NEXT BOSS on X / Y and Omega Ruby / Alpha Sapphire against the game: the right leader for the badges held, in Y
+    and Alpha Sapphire too (only the X and Omega Ruby carts were read).
 
-Next, in order: 3 above; the 3DS battle's own records (foe team, trainer or wild, status: items 6 and 7), which
+Next, in order: the device checks above; the 3DS battle's own records (foe team, trainer or wild, status: items 6 and 7), which
 SHINY ALERT, HUNT, NUZLOCKE and BOSS RETRY wait on; the TM list (in the game's code, not an archive); item icons; then
 the write features (32 on).
 

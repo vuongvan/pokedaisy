@@ -201,3 +201,22 @@ class XyDexListTest {
         assertEquals(listOf(com.pokedaisy.app.companion.data.DexSort.NUMBER), com.pokedaisy.app.companion.ui.xyDexSorts(all.map { it.copy(stats = emptyList()) }))
     }
 }
+
+/** SETTINGS without the rows a game can't use ([com.pokedaisy.app.companion.ui.withoutRows]): a 3DS game's list. */
+class RowsNotInThisGameTest {
+    private fun title(name: String) = com.pokedaisy.app.companion.ui.SettingRow(name, null, header = true) {}
+    private fun row(name: String, id: SharedSetting? = null) = com.pokedaisy.app.companion.ui.SettingRow(name, "ON", setting = id) {}
+    private val rows = listOf(
+        title("FF / SPEED"), row("FF", SharedSetting.FF), row("REWIND", SharedSetting.REWIND),
+        title("SHADERS"), row("FILTER", SharedSetting.FILTER), row("GRID", SharedSetting.GRID),
+        title("APP"), row("HELP"),
+    )
+
+    @Test fun nothingHiddenIsTheSameList() =
+        assertEquals(rows.map { it.label }, com.pokedaisy.app.companion.ui.withoutRows(rows, emptySet()).map { it.label })
+
+    @Test fun aHiddenRowGoesAndATitleLeftEmptyGoesWithIt() = assertEquals(
+        listOf("FF / SPEED", "FF", "APP", "HELP"),
+        com.pokedaisy.app.companion.ui.withoutRows(rows, setOf(SharedSetting.REWIND, SharedSetting.FILTER, SharedSetting.GRID)).map { it.label },
+    )
+}

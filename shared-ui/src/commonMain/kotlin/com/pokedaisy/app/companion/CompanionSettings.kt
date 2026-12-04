@@ -365,6 +365,9 @@ interface CompanionSettings : StoredCompanionSettings {
 
     /** A host that runs only part of the app (the iPad app, so far): SETTINGS' HOME, DISPLAY OPTIONS and SHADERS show only these shared settings, each group's title kept over the ones left. Null = every row. */
     val shownRows: Set<SharedSetting>? get() = null
+    /** Rows left out for the running game because they can do nothing there (a 3DS game runs on its own core: no
+     * rewind, shaders, overlay, cheats or FF music). Unlike a greyed-out N/A row, there's no way to make these work. */
+    val notInThisGame: Set<SharedSetting> get() = emptySet()
 
     /** Per-game settings (SETTINGS FOR: ALL GAMES / THIS GAME, GameSettings.kt); null = no game, or a host without them. */
     val gameSettings: GameSettingsControl? get() = null

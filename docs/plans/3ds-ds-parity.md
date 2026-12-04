@@ -85,6 +85,7 @@ the free camera, states, FF at 300%, texture packs. Everything else below is mis
 | 24 | ~~FF SPEED, slow motion~~ done 2026-12-04 (not tried on a device). GAME SPEED too (the row was there and did nothing). Left: SPEED CYCLE, SCENE SPEEDS, SMART FF | M | `setSpeed(percent)` exists; the battle wait is read |
 | 25 | RESTORE BACKUP in the library | S | `n3ds/backups/<title id>` isn't listed |
 | 26 | Stray library items on a `.3ds` (SAVE EDITOR, LINK PLAY, CHEATS) | S | Hide until they work |
+| 26b | ~~Stray companion SETTINGS rows~~ done 2026-12-04: REWIND, CHEATS, SPEED OPTIONS (FF MODE, FF MUSIC, SCENE SPEEDS), SHADERS and OVERLAY are left out on a 3DS game (`CompanionSettings.notInThisGame`). Still to look at: GAME VOLUME / MUTE GAME (no volume call into Azahar yet), ASPECT, and each QUALITY OF LIFE row's N/A | S | |
 | 27 | ~~RESOLUTION setting~~ done 2026-12-04: `3DS RESOLUTION` on both screens, ORIGINAL to 5x, 3x by default (not tried on a device) | S | `setResolution` exists |
 | 28 | Cloud sync of the save | M | `Cloud.kt` turns 3DS away |
 | 29 | Cheats | L | Azahar has a cheat engine; no JNI for it yet |

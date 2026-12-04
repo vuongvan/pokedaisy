@@ -222,6 +222,7 @@ fun CompanionSettingsScreen(
                         { c -> confirm = Confirm(c.title, c.message, c.confirmLabel, c.onConfirm).also { it.cancelLabel = c.cancelLabel; it.onCancel = c.onCancel } },
                         { startLevelUp(settings) { levelUp = it } })
                         .let { if (settings.gameBlocked) withoutGameRows(it) else it }
+                        .let { withoutRows(it, settings.notInThisGame) }
                         // The groups and pages where the whole list shows (iOS keeps the rows it has on HOME, filtered below).
                         .let { rows ->
                             when {
@@ -405,6 +406,7 @@ fun CompanionSettingsScreen(
                             add(SettingRow(tk("CANCEL"), null) { page = Page.DISPLAY })
                         }
                     Page.DISPLAY -> displayRows(settings, { tick++ }, { page = it }, { selector = it })
+                        .let { withoutRows(it, settings.notInThisGame) }
                         .let { rows -> settings.shownRows?.let { onlyRows(rows, it) } ?: rows } + SettingRow(tk("CANCEL"), null) { page = Page.HOME }
                     Page.CHEATS -> cheatRows(settings, changed = { tick++ }, removing = removingCheats,
                         onAdd = { page = Page.CHEAT_ADD },
@@ -814,6 +816,25 @@ private fun gameScopedRows(g: GameSettingsControl?, page: Page, rows: List<Setti
 }
 
 /** [rows] cut to the settings in [shown], with the titles of the groups that still have one. */
+/** [rows] without the settings in [hidden] ([CompanionSettings.notInThisGame]), and without a group title left with
+ * nothing under it. */
+internal fun withoutRows(rows: List<SettingRow>, hidden: Set<SharedSetting>): List<SettingRow> {
+    if (hidden.isEmpty()) return rows
+    val out = ArrayList<SettingRow>()
+    var title: SettingRow? = null   // a group title waiting for its first kept row
+    var lost = false                // ... that has had a row taken from under it
+    rows.forEach { r ->
+        when {
+            r.header -> { title?.takeIf { !lost }?.let(out::add); title = r; lost = false }
+            r.setting in hidden -> lost = true
+            else -> { title?.let(out::add); title = null; out += r }
+        }
+    }
+    // A title that was empty to begin with stays as it was; one emptied here goes.
+    title?.takeIf { !lost }?.let(out::add)
+    return out
+}
+
 internal fun onlyRows(rows: List<SettingRow>, shown: Set<SharedSetting>): List<SettingRow> {
     val kept = rows.filter { it.header || it.setting in shown }
     return kept.filterIndexed { i, r -> !r.header || kept.getOrNull(i + 1)?.header == false }

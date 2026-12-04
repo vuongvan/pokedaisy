@@ -1941,7 +1941,10 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             stored.setFfMusicMode(mode)
             if (::engine.isInitialized) engine.ffMusicMode = mode
         }
-        override val rewindSupported get() = !romIsNds
+        override val rewindSupported get() = !romIsNds && !romIs3ds
+        // A 3DS game runs on Azahar, which draws its own surface: the GBA / DS engine's picture passes, cheats, music
+        // clips and scene watches never touch it. SPEED OPTIONS goes with them (its page holds nothing else).
+        override val notInThisGame get() = if (romIs3ds) N3DS_ABSENT_ROWS else emptySet()
         override fun setRewind(on: Boolean) {
             stored.setRewind(on)
             if (::engine.isInitialized) {
@@ -4723,6 +4726,12 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
     /** A 3DS game's fast-forward as Azahar's frame limit: FF SPEED's own (1.5x ... 4x; uncapped = [N3DS_FF_UNCAPPED]). */
     /** GAME SPEED on a 3DS game (0.25x to 4x, kept per game on the idle engine's step): its pace with FF off. */
     private fun n3dsBasePercent(): Int = if (::engine.isInitialized) (engine.gameSpeed * 100).toInt().coerceIn(25, 400) else 100
+
+    private val N3DS_ABSENT_ROWS = setOf(
+        com.pokedaisy.app.companion.SharedSetting.REWIND, com.pokedaisy.app.companion.SharedSetting.CHEATS, com.pokedaisy.app.companion.SharedSetting.SPEED_OPTIONS, com.pokedaisy.app.companion.SharedSetting.FF_MODE, com.pokedaisy.app.companion.SharedSetting.FF_MUSIC,
+        com.pokedaisy.app.companion.SharedSetting.SCENE_SPEEDS, com.pokedaisy.app.companion.SharedSetting.SHADERS, com.pokedaisy.app.companion.SharedSetting.FILTER, com.pokedaisy.app.companion.SharedSetting.GRID,
+        com.pokedaisy.app.companion.SharedSetting.GBA_COLORS, com.pokedaisy.app.companion.SharedSetting.UNLIT_SCREEN, com.pokedaisy.app.companion.SharedSetting.SMOOTHING, com.pokedaisy.app.companion.SharedSetting.OVERLAY,
+    )
 
     private fun n3dsFfPercent(): Int = Prefs(this).ffMaxSpeed.let { if (it <= 0f) N3DS_FF_UNCAPPED else (it * 100).toInt().coerceIn(110, N3DS_FF_UNCAPPED) }
 

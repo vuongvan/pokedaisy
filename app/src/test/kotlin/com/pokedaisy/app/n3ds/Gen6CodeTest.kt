@@ -74,6 +74,10 @@ class Gen6CodeTest {
         val (sapphire, _) = tables("Pokemon Alpha Sapphire (USA) (En,Ja,Fr,De,Es,It,Ko) (Rev 2).3ds", N3dsLayout.ORAS)
         assertEquals(or.machines, sapphire.machines)
         assertEquals(or.itemIcons!!.toList(), sapphire.itemIcons!!.toList())
+        val (sun, _) = tables("Pokemon Sun (USA) (En,Ja,Fr,De,Es,It,Zh,Ko).3ds", N3dsLayout.SM)
+        val (moon, _) = tables("Pokemon Moon (USA) (En,Ja,Fr,De,Es,It,Zh,Ko).3ds", N3dsLayout.SM)
+        assertEquals(sun.machines, moon.machines)
+        assertEquals(sun.itemIcons!!.toList(), moon.itemIcons!!.toList())
     }
 
     /** Items to pictures: every item has one, the machines share a few (one a type), and the pictures decode at 30 x 30.

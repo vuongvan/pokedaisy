@@ -43,6 +43,8 @@ The DS ROM is most likely still **encrypted**. Many DS dumps keep the start of t
 
 Use a decrypted copy of your game instead: the usual DS ROM tools decrypt one in a moment, and every ROM hack comes decrypted already, which is why hacks play when the original game doesn't.
 
+On a Chromebook with an Intel or AMD processor, every DS game stayed on a white screen before version 1.7.1, while GBA games played. Update to 1.7.1 or newer.
+
 ## My saves didn't carry over after updating from an old version
 
 Early versions of PokeDaisy had a different app id (the name Android knows an app by). It changed twice, from `com.pokedaisey.PokeDaiseyApp` to `com.pokedaisey.app` and then to `com.pokedaisy.app`, when the "Daisey" misspelling was fixed. To Android each of those is a different app, so a version with a new id starts empty, and your old games, saves, states and settings stay where the old one left them.

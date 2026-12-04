@@ -3853,7 +3853,9 @@ frame, which then read 3D lines not drawn yet: black rows on the Thor, never on 
 patch's `EnableRenderThread` starts none on a skipped frame now, and `RenderFrame` drops and logs any left over -
 nds_dump prints `3D: dropped ...`), its OpenGL renderer ported to OpenGL ES (DS RESOLUTION, below) and the
 JIT with fast memory (since 2026-11-09; melonDS's own fault handler, set up with the JIT either way, takes the faults in
-compiled code and passes the rest on to crash reporting's). Our changes are three ordered patches,
+compiled code and passes the rest on to crash reporting's; off, for all three DS cores, when the ARM64 library runs translated
+on an x86 Android, `pk_nds_abi_translated` in `pk_nds_cores.h`: an Intel Chromebook's houdini never saw the patched access
+sites, and every DS game stayed white until 1.7.1). Our changes are three ordered patches,
 `third_party/patches/melonds-pokedaisy.patch`, `third_party/patches/melonds-pokedaisy-mmap.patch`, and
 `third_party/patches/melonds-pokedaisy-metal.patch`, applied independently in order to the submodule's working tree at
 configure time by `apply_melonds_patch.cmake` (already-applied patches are left alone, so existing checkouts with only

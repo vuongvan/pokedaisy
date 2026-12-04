@@ -102,7 +102,10 @@ def platinum(dec):
     sets = {}
     for i, h in enumerate(headers):
         path = os.path.join(folder(h), "encounters.json")
-        if os.path.exists(path):
+        # A map can carry a set its header doesn't point at (Turnback Cave's rooms: header.json's overrideNoEncounters;
+        # the app's cart reader agrees, RenegadePlatinumTest).
+        head = os.path.join(folder(h), "header.json")
+        if os.path.exists(path) and not json.load(open(head)).get("overrideNoEncounters"):
             idx = order.index("encounters_" + os.path.basename(folder(h)))
             rows.append(f"M|{i}|{idx}")
             sets[idx] = path

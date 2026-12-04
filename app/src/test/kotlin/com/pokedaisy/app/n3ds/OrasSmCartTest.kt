@@ -336,4 +336,26 @@ class SmReaderTest {
         org.junit.Assert.assertEquals(listOf(552), game.ahead(0b0011_1111))
         org.junit.Assert.assertEquals(game.league, game.ahead(0xFF))
     }
+
+    /** Y and Alpha Sapphire number their bosses as X and Omega Ruby do: the same people, with teams of the same sizes. */
+    @Test fun theSecondVersionsNumberTheirBossesTheSame() {
+        val dir = File(com.pokedaisy.app.companion.data.RETAIL_ROM_DIR).parentFile
+        for ((first, second, game, layout) in listOf(
+            listOf("Pokemon X (USA) (En,Ja,Fr,De,Es,It,Ko).3ds", "Pokemon Y (USA) (En,Ja,Fr,De,Es,It,Ko).3ds", Gen6Trainers.XY, N3dsLayout.XY),
+            listOf("Pokemon Omega Ruby (USA) (En,Ja,Fr,De,Es,It,Ko) (Rev 2).3ds", "Pokemon Alpha Sapphire (USA) (En,Ja,Fr,De,Es,It,Ko) (Rev 2).3ds", Gen6Trainers.ORAS, N3dsLayout.ORAS),
+        )) {
+            val a = File(dir, "3ds/$first")
+            val b = File(dir, "3ds/$second")
+            if (!a.isFile || !b.isFile) continue
+            game as Gen6Trainers.Game
+            layout as N3dsLayout
+            val ids = game.gyms + game.league
+            val namesA = Gen6Text.load(a, 2, layout)!!.lines(game.namesFile)
+            val namesB = Gen6Text.load(b, 2, layout)!!.lines(game.namesFile)
+            org.junit.Assert.assertEquals(second as String, ids.map { namesA[it] }, ids.map { namesB[it] })
+            val teamsA = Gen6Trainers.bosses(a, game)!!
+            val teamsB = Gen6Trainers.bosses(b, game)!!
+            org.junit.Assert.assertEquals(second, ids.map { id -> teamsA.getValue(id).map { it.level } }, ids.map { id -> teamsB.getValue(id).map { it.level } })
+        }
+    }
 }

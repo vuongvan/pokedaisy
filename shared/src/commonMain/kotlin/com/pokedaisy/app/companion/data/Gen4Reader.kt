@@ -1123,7 +1123,7 @@ fun readGen4Telemetry(r: MemoryReader, cfg: Gen4Config): Telemetry {
 
 /**
  * HOME's TRAINER card from a Gen 4 PlayerProfile and the play time after it ([trainer]: 0x28 bytes from
- * [Gen4Config.trainerOff]): the OT ID at +0x10, the badges' byte at +0x1A ([twoRegions]: HeartGold / SoulSilver's
+ * [Gen4Config.trainerOff]): the name (eight characters of the game's own), the OT ID at +0x10, the badges' byte at +0x1A ([twoRegions]: HeartGold / SoulSilver's
  * Kanto badges at +0x1F, as the second eight), the hours (u16) and minutes at +0x22 / +0x24. Read back from a player's
  * HeartGold in memory (2026-12-04: 16 badges, 20:36). Null for a block that isn't a save's (hours past the games' 999).
  */
@@ -1133,7 +1133,7 @@ internal fun gen4TrainerGlance(trainer: ByteArray, twoRegions: Boolean): Trainer
     val minutes = u8(trainer, 0x24)
     if (hours > 999 || minutes > 59) return null
     val badges = u8(trainer, 0x1A) or if (twoRegions) u8(trainer, 0x1F) shl 8 else 0
-    return TrainerGlance("", u16(trainer, 0x10), hours, minutes, badges)
+    return TrainerGlance(Gen4Text.name(trainer, 0, 8), u16(trainer, 0x10), hours, minutes, badges)
 }
 
 /** REPEL's kinds on a Gen 4 game, weakest first: item id and steps (Platinum's REPEL / SUPER REPEL / MAX REPEL). */

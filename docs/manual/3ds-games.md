@@ -100,7 +100,7 @@ On the field you can move the game's own camera:
 
 ## The companion
 
-The companion has `HOME`, `PARTY`, `DEX`, `MAP`, `GUIDE`, `BAG`, `BOXES` and `STATES` for 3DS games, drawn in each game's own colours.
+The companion has `HOME`, `PARTY`, `DEX`, `MAP`, `GUIDE`, `BAG`, `BOXES`, `CARD` and `STATES` for 3DS games, drawn in each game's own colours.
 
 - `HOME`: your party, where you are, and a trainer card with your play time, your badges (not in Sun and Moon, which
   have none) and how many Pokémon your Pokédex has caught and seen. Your money is on the status bar.
@@ -115,6 +115,7 @@ The companion has `HOME`, `PARTY`, `DEX`, `MAP`, `GUIDE`, `BAG`, `BOXES` and `ST
 - `GUIDE`: `HERE` lists the wild Pokémon of the place you're in, by how you meet them, with their levels and how
   often they appear, and says how many of them you have caught. Tap one you have seen to open its `DEX` entry.
 - `BAG`: every pocket with your items, named and described as the game does.
+- `CARD`: a plain [trainer card](trainer-card.md) with your name, ID number, money, play time, Pokédex counts and badges.
 - `BOXES`: every box of your PC with its own name, read while you play. Tap a Pokémon for its summary. You can look,
   but moving Pokémon between the party and the PC is done in the game.
 

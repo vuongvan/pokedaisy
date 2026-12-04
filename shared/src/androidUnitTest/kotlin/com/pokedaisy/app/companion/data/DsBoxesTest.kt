@@ -99,6 +99,8 @@ class DsBoxesTest {
         val b2 = bytes("120600004d00690063006800610065006c00ffff0824083e0000000000000217050000000c0038140c85930600000000")
         val t = gen5TrainerGlance(b2, bytes("7f969800ff0000000000000000010000"))!!
         assertEquals(9224, t.trainerId)
+        assertEquals("Michael", t.name)
+        assertTrue(g.name.isNotBlank())
         assertEquals(0xFF, t.badges)
         assertEquals(12 to 56, t.hours to t.minutes)
         // Not a save's block: no card.

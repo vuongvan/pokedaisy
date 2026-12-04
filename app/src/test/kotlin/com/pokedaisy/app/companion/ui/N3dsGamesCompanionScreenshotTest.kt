@@ -108,6 +108,19 @@ class N3dsGamesCompanionScreenshotTest {
         )
     }
 
+    /** The CARD tab in our own windows (no card of the game's is drawn): X's eight badges, Sun's none. */
+    private fun card(game: GameKind, badges: Int?) = paparazzi.snapshot {
+        activeGame = game
+        val trainer = com.pokedaisy.app.companion.data.TrainerGlance("Mattia", 58557, 651, 50, badges, 412, 698)
+        CompanionScreen(
+            SampleCompanion.snapshot.copy(game = game, trainerCard = null, pokedex = null, money = 9_999_999L, trainer = trainer),
+            SampleCompanion.Slots, SampleCompanion.Settings(), initialTab = "CARD",
+        )
+    }
+
+    @Test fun xCard() = card(GameKind.POKEMON_X, 0x3F)
+    @Test fun sunCard() = card(GameKind.POKEMON_SUN, null)
+
     @Test fun xHome() = home(GameKind.POKEMON_X, 0x3F)
     @Test fun sunHome() = home(GameKind.POKEMON_SUN, null)
 

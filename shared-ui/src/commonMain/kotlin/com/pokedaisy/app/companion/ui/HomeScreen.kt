@@ -347,7 +347,7 @@ private fun TrainerCardContent(form: Form, card: TrainerCardInfo?, snapshot: Sna
 
 /** The badges as pips, got ones gold: 8, or 16 when the game has two regions' (a bit past the eighth is set). */
 @Composable
-private fun BadgePips(bits: Int, small: GbaTextMetrics, modifier: Modifier) {
+internal fun BadgePips(bits: Int, small: GbaTextMetrics, modifier: Modifier) {
     val count = if (bits ushr 8 != 0) 16 else 8
     val got = OptionColors.favorite
     val empty = OptionColors.divider

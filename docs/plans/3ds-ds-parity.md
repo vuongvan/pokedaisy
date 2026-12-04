@@ -40,7 +40,7 @@ the free camera, states, FF at 300%, texture packs. Everything else below is mis
 | 15 | ~~MAP tab: Town Map, the pin, tap a place for its name~~ done 2026-12-04. Left: a PLACES list, Sun / Moon's places, Omega Ruby's pin picture (a red dot stands in) | S | Town Map and spots are read already |
 | 16 | DEX tab: ~~list with seen / caught, abilities, base stats, family, areas, level-up moves~~ done 2026-12-04 as its own screen (`XyDex.kt`, fed whole by the session). Left: pictures and the Pokédex text, TMs, filters / sort, the regional dexes' order, forms, SPOILERS, the 3DS smooth look | M | 3, 4, 9; AREA from `Gen6Wild` |
 | 17 | GUIDE: ~~HERE's wild Pokémon with caught marks~~ done 2026-12-04 (`XyGuideTab`). Left: NEXT BOSS (trainer data from the cart + badges), items on the map, hand-written pages | M | 9, 11; trainer GARCs |
-| 18 | CARD tab, HOME's TRAINER card | M | 8 (drawn in our pieces, the 3DS games' smooth look) |
+| 18 | ~~CARD tab, HOME's TRAINER card~~ done 2026-12-04: a plain card in the menus' windows (`GlanceCardScreen`), not a drawing of the game's own | M | 8 (drawn in our pieces, the 3DS games' smooth look) |
 | 19 | ~~BOXES tab~~ done 2026-12-04 (view only) | M | 10 |
 | 20 | LEARN page, TM learners in the bag, move advice | S | 3, 4 |
 | 21 | HUNT, NUZLOCKE, SPOILERS, SHINY ALERT, BOSS RETRY | M | 7, 9; a foe's shiny bit |
@@ -83,7 +83,7 @@ against GBA:
 | # | Gap | Size | Notes |
 |---|-----|------|-------|
 | D1 | ~~BOXES tab, DEX PARTY + PC filter~~ done 2026-12-04 (`DsBoxes`: the PC block in the SaveData's body at the file's own offset, Gen 5's live image; checked on dumps of US Platinum, HeartGold, Black and Black 2 with players' saves; the other carts the editor's tables know are read the same way, a wrong place showing no tab since every record's checksum must hold). Left: WITHDRAW / DEPOSIT | M, then L | The save editor already decodes these boxes from the file; read them from RAM |
-| D2 | CARD tab: HOME's TRAINER card has the play time and badges since 2026-12-04 (`gen4TrainerGlance` / `gen5TrainerGlance`); a drawn CARD tab still to do | M | Trainer data is in the save image; drawn in our pieces |
+| D2 | CARD tab: HOME's TRAINER card has the play time and badges since 2026-12-04 (`gen4TrainerGlance` / `gen5TrainerGlance`); and the CARD tab is the plain card (`GlanceCardScreen`) | M | Trainer data is in the save image; drawn in our pieces |
 | D3 | ~~DEX AREA section~~ done 2026-12-04 (`DexDetails.worldCatchSpots` over `GuideWorld.wildMaps` / `encounterSets`) | S | `Gen4World` / `Gen5World` wild sets, no `guideTables` needed |
 | D4 | ~~GUIDE EVOLUTIONS page~~ done 2026-12-04 from the DEX's links, the DS hacks too (not rendered) | S | DEX EVOLVE already reads the cart's evolutions |
 | D5 | GUIDE HERE's PEOPLE (gifts, trades) | M | Generators write only items today |

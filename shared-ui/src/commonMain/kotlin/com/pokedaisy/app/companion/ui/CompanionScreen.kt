@@ -354,7 +354,7 @@ fun CompanionScreen(
             // Its MAP once the cart's Town Map and the player's place on it are read (XyMapNow).
             // Its BOXES once the PC is read from the game's memory.
             if (game.isN3ds) return@filter id in N3DS_TABS || id == "MAP" && XyMapNow.spot != null || id == "BOXES" && snapshot.pcBoxes != null ||
-                id == "DEX" && XyDexNow.rows.isNotEmpty() || id == "GUIDE" && XyGuideNow.ready
+                id == "DEX" && XyDexNow.rows.isNotEmpty() || id == "GUIDE" && XyGuideNow.ready || id == "CARD" && snapshot.trainer != null
             // Battle Revolution: battles only (its teams; BATTLE comes with a battle), docs/plans/battle-revolution.md.
             if (com.pokedaisy.app.companion.data.battleRevolution) return@filter id in PBR_TABS
             // A PC fan game: what its own data sends (linux/pc_games/pokedaisy_companion.rb).
@@ -369,7 +369,8 @@ fun CompanionScreen(
             when (id) {
                 "DEX" -> dex != null || id in cachedTabs
                 "GUIDE" -> guide != null || id in cachedTabs
-                "CARD" -> card != null && cardArt?.style == card.style || id in cachedTabs
+                // The game's own card, drawn from its art; else (a DS game) the trainer's facts in our own windows.
+                "CARD" -> card != null && cardArt?.style == card.style || card == null && snapshot.trainer != null || id in cachedTabs
                 "BOXES" -> snapshot.pcBoxes != null || id in cachedTabs
                 // The game's own mission log (Unbound's), where its config has one.
                 "MISSIONS" -> com.pokedaisy.app.companion.FlaggedFeatures.missions && (snapshot.missions != null || id in cachedTabs)
@@ -944,6 +945,8 @@ fun CompanionScreen(
                                 onAccept = { game?.let { settings?.acceptGuideNotice(it.name) }; noticeAccepted = true },
                                 onBack = { selectedLabel = backTab },
                             )
+                        } else if (tab == "CARD" && card == null && snapshot.trainer != null) {
+                            snapshot.trainer?.let { GlanceCardScreen(snapshot, it, Modifier.fillMaxSize()) }
                         } else if (tab == "CARD" && card != null && cardArt?.style == card.style) {
                             // The game's own card fills the tab, over the backdrop.
                             TrainerCardScreen(card, cardArt, Modifier.fillMaxSize(), initialBack = initialCardBack)

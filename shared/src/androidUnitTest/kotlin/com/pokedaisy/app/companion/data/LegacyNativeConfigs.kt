@@ -1388,6 +1388,8 @@ val LEGACY_NATIVE_QUETZAL_V1 = LEGACY_NATIVE_QUETZAL.copy(
     pokedex = POKEDEX_QUETZAL_V1,
     guideTables = GUIDE_TABLES_QUETZAL_V1,
     quetzalV1 = true,
+    teraMaskOff = 0x261,
+    teraTypeOff = 0x1F,
 )
 
 val LEGACY_NATIVE_QUETZAL_ES_V1 = LEGACY_NATIVE_QUETZAL_ES.copy(
@@ -1405,6 +1407,8 @@ val LEGACY_NATIVE_QUETZAL_ES_V1 = LEGACY_NATIVE_QUETZAL_ES.copy(
     pokedex = POKEDEX_QUETZAL_ES_V1,
     guideTables = GUIDE_TABLES_QUETZAL_ES_V1,
     quetzalV1 = true,
+    teraMaskOff = 0x261,
+    teraTypeOff = 0x1F,
 )
 
 // Pokémon Quetzal English Alpha 0.8.4 (sha1 6806c714…) - the release before Alpha 9: the same engine with Hoenn alone

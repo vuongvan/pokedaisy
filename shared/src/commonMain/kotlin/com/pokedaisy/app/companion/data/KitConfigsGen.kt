@@ -165,6 +165,8 @@ internal fun kitBuildNativeConfig(t: KitNode, base: NativeConfig?): NativeConfig
         battlerPartyIndexes = t.long("battlerPartyIndexes", b.battlerPartyIndexes, null),
         battleStructPtr = t.long("battleStructPtr", b.battleStructPtr, null),
         monToSwitchIntoOff = t.int("monToSwitchIntoOff", b.monToSwitchIntoOff, null),
+        teraMaskOff = t.int("teraMaskOff", b.teraMaskOff, null),
+        teraTypeOff = t.int("teraTypeOff", b.teraTypeOff, null),
         battleStructStatic = t.bool("battleStructStatic", b.battleStructStatic, null),
         staticSaveBlocks = t.bool("staticSaveBlocks", b.staticSaveBlocks, null),
         inBattleOff = t.long("inBattleOff", b.inBattleOff, null),
@@ -917,6 +919,8 @@ internal fun kitConfigField(c: NativeConfig, name: String): Any? = when (name) {
     "battlerPartyIndexes" -> c.battlerPartyIndexes
     "battleStructPtr" -> c.battleStructPtr
     "monToSwitchIntoOff" -> c.monToSwitchIntoOff
+    "teraMaskOff" -> c.teraMaskOff
+    "teraTypeOff" -> c.teraTypeOff
     "battleStructStatic" -> c.battleStructStatic
     "staticSaveBlocks" -> c.staticSaveBlocks
     "inBattleOff" -> c.inBattleOff

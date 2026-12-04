@@ -188,7 +188,10 @@ ios-app:
   - third_party/armgba
   - third_party/zlib
   - third_party/dsperate-lr
-  - shared/src/commonMain/cpp/nds/pk_nds_field.*
+  - shared/src/commonMain/cpp/nds/**/*
+  - windows/ds-core/**/*
+  - third_party/melonds
+  - third_party/patches/**/*
   - gamedata/**/*
   - .gitlab-ci.yml
 
@@ -231,8 +234,8 @@ linux-aarch64:
   script:
     - *apt_base
     - apt-get install -y -qq --no-install-recommends qemu-user-static gcc-aarch64-linux-gnu g++-aarch64-linux-gnu binutils-aarch64-linux-gnu libc6-dev-arm64-cross >/dev/null
-    - git submodule update --init third_party/mgba third_party/armgba third_party/zlib
-    - git submodule update --init --recursive third_party/dsperate-lr
+    - git submodule update --init third_party/mgba third_party/armgba third_party/zlib third_party/rcheevos
+    - git submodule update --init --recursive third_party/dsperate-lr third_party/melonds
     - scripts/ci/linux_aarch64.sh "$CI_PROJECT_DIR/.cache/trimui-sdk" "$CI_PROJECT_DIR/linux-artifacts"
   artifacts:
     expire_in: 14 days

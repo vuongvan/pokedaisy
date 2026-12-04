@@ -202,6 +202,12 @@ class XyDexListTest {
         assertEquals(listOf(1, 2, 3, 4), list(held))
     }
 
+    @Test fun nameKeepsTheSeenEntriesStartingWithALetter() {
+        val named = listOf(row(1, seen = true).copy(name = "Bulba"), row(2, seen = true).copy(name = "ivy"), row(3, seen = false).copy(name = "Bird"))
+        assertEquals(listOf('B', 'I'), com.pokedaisy.app.companion.ui.xyDexLetters(named))
+        assertEquals(listOf(1), com.pokedaisy.app.companion.ui.xyDexList(named, com.pokedaisy.app.companion.ui.XyDexFilter.ALL, null, com.pokedaisy.app.companion.data.DexSort.NUMBER, letter = 'B').map { it.number })
+    }
+
     @Test fun sortIsOfferedOnlyWithStats() {
         assertEquals(com.pokedaisy.app.companion.data.DexSort.offered(false), com.pokedaisy.app.companion.ui.xyDexSorts(all))
         assertEquals(listOf(com.pokedaisy.app.companion.data.DexSort.NUMBER), com.pokedaisy.app.companion.ui.xyDexSorts(all.map { it.copy(stats = emptyList()) }))

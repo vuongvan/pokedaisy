@@ -1,6 +1,7 @@
 package com.pokedaisy.app.companion.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -88,19 +89,27 @@ class XyDexUiState {
     var type by mutableStateOf<String?>(null)
     /** SORT: the Pokédex's order, or a base stat, highest first. */
     var sort by mutableStateOf(DexSort.NUMBER)
+    /** NAME: only entries seen whose name starts with this letter; null = all. */
+    var letter by mutableStateOf<Char?>(null)
 }
 
 /**
  * What the list shows: [all] through SHOW, TYPE and SORT. As in the other games' DEX, TYPE and a stat SORT only know
  * what the Pokédex has seen (a type or a stat would give an unseen one away), so they leave the rest out.
  */
-fun xyDexList(all: List<XyDexRow>, filter: XyDexFilter, type: String?, sort: DexSort, held: Set<Int>? = null): List<XyDexRow> {
+fun xyDexList(all: List<XyDexRow>, filter: XyDexFilter, type: String?, sort: DexSort, held: Set<Int>? = null, letter: Char? = null): List<XyDexRow> {
     val stat = sort.stat
     // PARTY + PC where the boxes aren't read (or a pick kept from before they were): everything, as the other games' DEX.
     val own = held.takeIf { filter == XyDexFilter.HELD }
-    val shown = all.filter { r -> filter.shows(r) && (own == null || r.species in own) && (type == null || r.seen && type in r.types) && (stat == null || r.seen && stat < r.stats.size) }
+    val shown = all.filter { r -> filter.shows(r) && (own == null || r.species in own) && (type == null || r.seen && type in r.types) && (letter == null || r.seen && xyInitial(r.name) == letter) && (stat == null || r.seen && stat < r.stats.size) }
     return if (stat == null) shown else shown.sortedWith(compareByDescending<XyDexRow> { it.stats[stat] }.thenBy { it.number })
 }
+
+/** A name's first letter as NAME lists it (upper case; null for a name without one). */
+fun xyInitial(name: String): Char? = name.firstOrNull { it.isLetterOrDigit() }?.uppercaseChar()
+
+/** The letters NAME offers: the first letters of the entries seen, in order. */
+fun xyDexLetters(all: List<XyDexRow>): List<Char> = all.filter { it.seen }.mapNotNull { xyInitial(it.name) }.distinct().sorted()
 
 /** The types TYPE offers: those of the entries seen, in the games' order of first appearance. */
 fun xyDexTypes(all: List<XyDexRow>): List<String> = all.filter { it.seen }.flatMap { it.types }.distinct()
@@ -126,7 +135,8 @@ enum class XyDexFilter(val label: String) {
 @Composable
 fun XyDexTab(ui: XyDexUiState, modifier: Modifier = Modifier, /** The species in the party and PC now; null = boxes not read. */ held: Set<Int>? = null) {
     val all = XyDexNow.rows
-    val rows = remember(all, ui.filter, ui.type, ui.sort, held) { xyDexList(all, ui.filter, ui.type, ui.sort, held) }
+    val rows = remember(all, ui.filter, ui.type, ui.sort, held, ui.letter) { xyDexList(all, ui.filter, ui.type, ui.sort, held, ui.letter) }
+    var pickingName by remember { mutableStateOf(false) }
     var picking by remember { mutableStateOf(false) }
     var pickingType by remember { mutableStateOf(false) }
     var pickingSort by remember { mutableStateOf(false) }
@@ -143,16 +153,18 @@ fun XyDexTab(ui: XyDexUiState, modifier: Modifier = Modifier, /** The species in
     val list = rememberLazyListState(ui.firstRow)
     androidx.compose.runtime.LaunchedEffect(list.firstVisibleItemIndex) { ui.firstRow = list.firstVisibleItemIndex }
     // Another SHOW pick: the list from its top (the first pass keeps the place the tab was left on).
-    var shownFilter by remember { mutableStateOf(Triple(ui.filter, ui.type, ui.sort)) }
-    androidx.compose.runtime.LaunchedEffect(ui.filter, ui.type, ui.sort) {
-        val now = Triple(ui.filter, ui.type, ui.sort)
+    var shownFilter by remember { mutableStateOf(listOf(ui.filter, ui.type, ui.sort, ui.letter)) }
+    androidx.compose.runtime.LaunchedEffect(ui.filter, ui.type, ui.sort, ui.letter) {
+        val now = listOf(ui.filter, ui.type, ui.sort, ui.letter)
         if (shownFilter != now) { shownFilter = now; list.scrollToItem(0) }
     }
     Column(modifier.testTag("xy-dex"), verticalArrangement = Arrangement.spacedBy(u * 2)) {
         OptionTitleWindow(tr("POKéDEX"), m, trailing = "${all.count { it.caught }} / ${all.count { it.seen }}")
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(u * 2, Alignment.End)) {
+        // Four buttons can be wider than a narrow companion: the row scrolls sideways rather than squeeze them.
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(u * 2, Alignment.End)) {
             OptionButton(tr("SHOW") + ": " + tr((ui.filter.takeIf { it != XyDexFilter.HELD || held != null } ?: XyDexFilter.ALL).label), small, onClick = { picking = true })
             OptionButton(tr("TYPE") + ": " + (ui.type?.let(::typeLabel) ?: tr("ALL")), small, onClick = { pickingType = true })
+            OptionButton(tr("NAME") + ": " + (ui.letter?.toString() ?: tr("ALL")), small, onClick = { pickingName = true })
             if (sorts.size > 1) OptionButton(tr("SORT") + ": " + tr(ui.sort.label), small, onClick = { pickingSort = true })
         }
         OptionListWindow(m, Modifier.fillMaxWidth().weight(1f)) {
@@ -188,6 +200,10 @@ fun XyDexTab(ui: XyDexUiState, modifier: Modifier = Modifier, /** The species in
     if (pickingType) OptionSelector(
         tr("TYPE"), listOf<String?>(null) + xyDexTypes(all), ui.type, { it?.let(::typeLabel) ?: tr("ALL") }, m,
         onPick = { pickingType = false; ui.type = it; ui.firstRow = 0 }, onDismiss = { pickingType = false },
+    )
+    if (pickingName) OptionSelector(
+        tr("NAME"), listOf<Char?>(null) + xyDexLetters(all), ui.letter, { it?.toString() ?: tr("ALL") }, m,
+        onPick = { pickingName = false; ui.letter = it; ui.firstRow = 0 }, onDismiss = { pickingName = false },
     )
     if (pickingSort) OptionSelector(
         tr("SORT"), sorts, ui.sort, { tr(it.label) }, m,

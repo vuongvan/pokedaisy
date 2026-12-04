@@ -66,6 +66,23 @@ with tempfile.TemporaryDirectory(prefix='pd-linux-package-') as d:
         assert z.getinfo(pm+'/pokedaisy/pokedaisy-linux').external_attr>>16 & 0o111
         assert not any(n.endswith('launch.sh') for n in names)
         assert all(n==pm+'/PokeDaisy.sh' or n.startswith(pm+'/pokedaisy/') for n in names)
+# The aarch64 package's two DS cores: the plain default (DSperate) and the melonDS one the host's DS CORE row picks.
+repo=Path(__file__).resolve().parents[1]
+if (repo/'third_party/melonds/LICENSE').is_file():
+    dsd=cores/'ds';dsd.mkdir()
+    plain=dsd/'pokedaisy_ds_libretro.so';plain.write_bytes(binary.read_bytes())
+    melon=dsd/'pokedaisy_ds_melonds_libretro.so';melon.write_bytes(binary.read_bytes())
+    with tempfile.TemporaryDirectory(prefix='pd-linux-package-') as d:
+        result=subprocess.run([sys.executable,str(script),'--core',str(plain),'--core',str(melon),str(binary),d],capture_output=True,text=True)
+        assert result.returncode==0,result.stderr
+        with zipfile.ZipFile(Path(d)/(name+'.zip')) as z:
+            names=z.namelist()
+            assert name+'/pokedaisy_ds_libretro.so' in names and name+'/pokedaisy_ds_melonds_libretro.so' in names,names
+            assert name+'/licenses/melonDS-GPL-3.0.txt' in names,names
+            source=z.read(name+'/SOURCE.txt')
+            assert b'melonDS: ' in source and b'DSperate libretro: ' in source,source
+else:
+    print('note: third_party/melonds is not initialized; the two-DS-core package was not checked')
 # PortMaster-New's repository layout: the catalogue files beside the script, the rest in pokedaisy/, no zip.
 with tempfile.TemporaryDirectory(prefix='pd-linux-package-') as d:
     result=subprocess.run([sys.executable,str(script),'--portmaster-source',*options,str(binary),d],capture_output=True,text=True)

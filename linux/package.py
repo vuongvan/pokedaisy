@@ -11,11 +11,19 @@ p.add_argument('binary',type=Path);p.add_argument('output',type=Path)
 p.add_argument('--portmaster',action='store_true',help='a PortMaster port: PokeDaisy.sh + pokedaisy/')
 p.add_argument('--portmaster-source',action='store_true',help='the port as ports/pokedaisy/ in a PortMaster repository, no zip')
 p.add_argument('--dsperate',action='store_true',help='label the opt-in DS experiment and include its notices')
-p.add_argument('--ds-engine',choices=('dsperate','melon'),default='dsperate',help='the DS core being packaged: the aarch64 DSperate core or the app-engine melonDS core')
+p.add_argument('--ds-engine',choices=('dsperate','melon'),default='dsperate',help='the engine of the plain pokedaisy_ds core; a *_melonds_* core is always melonDS')
 p.add_argument('--core',type=Path,action='append',default=[],help='a core to ship beside the binary (pokedaisy_gba / _gbc / _ds)')
 a=p.parse_args();repo=Path(__file__).resolve().parents[1]
 if a.portmaster_source:a.portmaster=True
-if a.ds_engine=='melon' and not any('_ds_' in c.name for c in a.core):p.error('--ds-engine melon needs a pokedaisy_ds_libretro.so core')
+ds_cores=[c for c in a.core if '_ds_' in c.name]
+if a.ds_engine=='melon' and not ds_cores:p.error('--ds-engine melon needs a pokedaisy_ds_libretro.so core')
+# The plain pokedaisy_ds core is the package's default; a *_melonds_* core beside it is the handheld's optional
+# melonDS (real EXPAND), and then the plain one is DSperate, which sits in every aarch64 package.
+melon_named=any('_melonds_' in c.name for c in ds_cores)
+dsperate_named=any('_dsperate_' in c.name for c in ds_cores)
+plain_ds=any('_ds_' in c.name and '_melonds_' not in c.name and '_dsperate_' not in c.name for c in ds_cores)
+ds_melon=melon_named or (plain_ds and a.ds_engine=='melon')
+ds_dsperate=dsperate_named or (plain_ds and (melon_named or a.ds_engine=='dsperate'))
 header=a.binary.read_bytes()[:20]
 if header[:6] != b'\x7fELF\x02\x01':p.error('Expected a 64-bit little-endian Linux ELF')
 arch=int.from_bytes(header[18:20],'little')
@@ -99,15 +107,14 @@ if any('_gba_' in c.name for c in a.core):
 if dolphin_license:shutil.copy2(dolphin_license,licenses/dolphin_license_name)
 # zlib: the armGBA core's, and the host's own (cover art, zipped ROMs).
 shutil.copy2(repo/'third_party/zlib/LICENSE',licenses/'zlib.txt')
-ds_core=any('_ds_' in c.name for c in a.core)
-if ds_core and a.ds_engine=='dsperate':
+if ds_dsperate:
     tree=repo/'third_party/dsperate-lr'
     for f in sorted(tree.rglob('*')):
         if f.is_file() and f.name.lower().startswith(('license','copying','notice')):
             dest_notice=licenses/'dsperate-lr'/f.relative_to(tree)
             dest_notice.parent.mkdir(parents=True,exist_ok=True)
             shutil.copy2(f,dest_notice)
-if ds_core and a.ds_engine=='melon':
+if ds_melon:
     # The app-engine core: melonDS (GPL 3.0) and the Teakra DSP (MIT) it links.
     shutil.copy2(repo/'third_party/melonds/LICENSE',licenses/'melonDS-GPL-3.0.txt')
     if (repo/'third_party/melonds/src/teakra/LICENSE').is_file():
@@ -131,11 +138,11 @@ if any('_gba_' in c.name for c in a.core):
 if any(c.name=='dolphin_libretro.so' for c in a.core):
     with (dest/'SOURCE.txt').open('a') as f:
         f.write('Dolphin (libretro): https://github.com/libretro/dolphin a91b1d311d4d57757282e0644a63bfd100d8d232\n')
-if ds_core and a.ds_engine=='dsperate':
+if ds_dsperate:
     ds_commit=subprocess.check_output(['git','rev-parse','HEAD:third_party/dsperate-lr'],cwd=repo,text=True).strip()
     with (dest/'SOURCE.txt').open('a') as f:
         f.write(f'DSperate libretro: https://github.com/thwonp/dsperate-lr ({ds_commit})\n')
-if ds_core and a.ds_engine=='melon':
+if ds_melon:
     melon_commit=subprocess.check_output(['git','rev-parse','HEAD:third_party/melonds'],cwd=repo,text=True).strip()
     with (dest/'SOURCE.txt').open('a') as f:
         f.write(f'melonDS: https://github.com/melonDS-emu/melonDS ({melon_commit})\n')

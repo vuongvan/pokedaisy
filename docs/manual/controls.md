@@ -322,6 +322,9 @@ Two of the games' old habits, each a switch in the companion's `GAMEPLAY` > `QUA
 
 They work in FireRed, LeafGreen, Emerald, Ruby and Sapphire (every language and release PokeDaisy supports) and in many hacks built on their code. On the Game Boy they work too, in Red, Blue, Yellow, Gold, Silver and Crystal, Green (Translated) and the hacks built on them. Elsewhere they show `N/A`. The change applies at once, no restart needed.
 
+On the Windows and Linux desktop cores these two rows are for the Game Boy Advance games for now: the Game Boy, DS and
+GameCube cores don't offer them yet.
+
 ## BOSS RETRY
 
 `BOSS RETRY` lets you take another go at a trainer battle you lost, without walking back from the Pokémon Center. Turn it on in the companion's `GAMEPLAY` > `QUALITY OF LIFE`, and each time a trainer battle starts PokeDaisy keeps a save state of that moment, apart from your `STATES` slots. If you lose, a card asks whether to try that battle again: `RETRY` puts you back at its start, as if it never happened (your money and your Pokémon as they were then). `NO THANKS`, or letting the card's bar run out, leaves the game as it is.

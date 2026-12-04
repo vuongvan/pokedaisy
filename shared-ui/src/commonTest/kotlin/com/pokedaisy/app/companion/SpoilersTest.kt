@@ -131,3 +131,41 @@ class SpoilersTest {
         assertFalse(Spoilers.asking)
     }
 }
+
+/** The 3DS screens' own check ([com.pokedaisy.app.companion.ui.xyKnown]): they carry their Pokédex as rows, not a state. */
+class XySpoilersTest {
+    private fun row(species: Int, seen: Boolean) = com.pokedaisy.app.companion.ui.XyDexRow(species, species, "M$species", null, emptyList(), seen, false)
+    private var game = 0
+
+    @BeforeTest fun on() {
+        FlaggedFeatures.spoilerFree = true
+        game = Spoilers.start(Prefs(PrefsCompanionSettingsTest.Store()), "0004000000055d00")
+    }
+
+    @AfterTest fun off() {
+        Spoilers.close(game)
+        FlaggedFeatures.spoilerFree = false
+    }
+
+    @Test fun aWildPokemonIsNamedOnceThePokedexOrThePlayerHasSeenIt() {
+        val marks = listOf(row(10, seen = true), row(11, seen = false)).associateBy { it.species }
+        // SHOW (or never answered): everything is named, as before.
+        assertTrue(com.pokedaisy.app.companion.ui.xyKnown(11, marks))
+        Spoilers.set(true)
+        assertTrue(com.pokedaisy.app.companion.ui.xyKnown(10, marks))
+        assertFalse(com.pokedaisy.app.companion.ui.xyKnown(11, marks))
+        Spoilers.reveal(Spoilers.monKey(11))
+        assertTrue(com.pokedaisy.app.companion.ui.xyKnown(11, marks))
+    }
+
+    @Test fun whatTheCompanionReadCountsAsSeen() {
+        Spoilers.set(true)
+        val mon = MonView(species = 25, name = "M25", level = 12, hp = 10, maxHp = 10, status = "", types = emptyList(), iconAsset = null, personality = 25)
+        Spoilers.onSample(game, SnapshotView(connected = true, game = GameKind.FIRERED, party = listOf(mon), location = LocationView("ROUTE 1", null, 0, 0, 0, 0)))
+        assertTrue(com.pokedaisy.app.companion.ui.xyKnown(25, emptyMap()))
+        assertEquals(12, Spoilers.knownLevel(25))
+        // A move past its level is still to come; its own level's isn't.
+        assertTrue(Spoilers.moveAhead(25, 20, 85, Spoilers.knownLevel(25)))
+        assertFalse(Spoilers.moveAhead(25, 12, 84, Spoilers.knownLevel(25)))
+    }
+}

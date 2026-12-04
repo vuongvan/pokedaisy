@@ -125,7 +125,7 @@ class N3dsGamesCompanionScreenshotTest {
     @Test fun sunHome() = home(GameKind.POKEMON_SUN, null)
 
     /** The DEX tab from the X cart (names, types, icons, an entry's page), a few species marked seen / caught. */
-    private fun dex(open: Int?, guideZone: Int? = null) {
+    private fun dex(open: Int?, guideZone: Int? = null, hide: Boolean = false) {
         val cart = java.io.File(java.io.File(com.pokedaisy.app.companion.data.RETAIL_ROM_DIR).parentFile, "3ds/Pokemon X (USA) (En,Ja,Fr,De,Es,It,Ko).3ds")
         org.junit.Assume.assumeTrue(cart.isFile)
         val layout = com.pokedaisy.app.n3ds.N3dsLayout.XY
@@ -150,6 +150,16 @@ class N3dsGamesCompanionScreenshotTest {
             XyGuideNow.wild = com.pokedaisy.app.n3ds.N3dsCompanionData.wild(com.pokedaisy.app.n3ds.Gen6Wild.load(cart, layout)!![guideZone], text, layout)
             XyGuideNow.ready = true
         }
+        // SPOILERS on HIDE: what the Pokédex hasn't seen reads ???.
+        com.pokedaisy.app.companion.FlaggedFeatures.spoilerFree = hide
+        if (hide) com.pokedaisy.app.companion.Spoilers.set(true)
+        try { dexShot(open, guideZone, zones, text) } finally {
+            if (hide) com.pokedaisy.app.companion.Spoilers.set(false)
+            com.pokedaisy.app.companion.FlaggedFeatures.spoilerFree = false
+        }
+    }
+
+    private fun dexShot(open: Int?, guideZone: Int?, zones: IntArray?, text: com.pokedaisy.app.n3ds.Gen6Text?) {
         paparazzi.snapshot {
             activeGame = GameKind.POKEMON_X
             if (guideZone != null) CompanionScreen(
@@ -198,6 +208,8 @@ class N3dsGamesCompanionScreenshotTest {
     @Test fun xDexEntry() = dex(25)
     /** GUIDE > HERE on Route 2 (zone 259). */
     @Test fun xGuide() = dex(null, guideZone = 259)
+    @Test fun xGuideSpoilers() = dex(null, guideZone = 259, hide = true)
+    @Test fun xDexEntrySpoilers() = dex(133, hide = true)
 
     @Test fun xMap() = map(GameKind.POKEMON_X, "Pokemon X (USA) (En,Ja,Fr,De,Es,It,Ko).3ds", com.pokedaisy.app.n3ds.N3dsLayout.XY, 259)
     @Test fun omegaRubyMap() = map(GameKind.POKEMON_OMEGA_RUBY, "Pokemon Omega Ruby (USA) (En,Ja,Fr,De,Es,It,Ko) (Rev 2).3ds", com.pokedaisy.app.n3ds.N3dsLayout.ORAS, 265)

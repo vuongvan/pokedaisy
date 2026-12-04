@@ -235,7 +235,7 @@ object N3dsCompanionData {
             val s = queue.removeFirst()
             if (!done.add(s)) continue
             evolutions?.getOrNull(s).orEmpty().distinctBy { it.species to it.method }.forEach { e ->
-                steps += com.pokedaisy.app.companion.ui.XyDexEvo(name(s), name(e.species), Gen6Dex.how(e, sunMoon, text))
+                steps += com.pokedaisy.app.companion.ui.XyDexEvo(name(s), name(e.species), Gen6Dex.how(e, sunMoon, text), s, e.species)
                 queue.add(e.species)
             }
         }
@@ -256,6 +256,7 @@ object N3dsCompanionData {
                 com.pokedaisy.app.companion.ui.XyDexMove(
                     lm.level, text?.moves?.getOrNull(lm.move) ?: "#${lm.move}",
                     moves?.getOrNull(lm.move)?.let { Gen6Moves.TYPES.getOrNull(it.type) } ?: "NORMAL",
+                    lm.move,
                 )
             },
             areas = areas.map { (place, ways) -> "$place: " + ways.joinToString(", ") },

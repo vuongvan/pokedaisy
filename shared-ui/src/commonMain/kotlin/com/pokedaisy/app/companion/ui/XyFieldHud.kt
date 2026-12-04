@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -491,19 +492,24 @@ private fun XyWildPanel(rows: List<XyWildRow>, frame: Rect, p: Float, bottomRoom
             Modifier.fillMaxSize().padding(dp(5f * p)).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(dp(2.5f * p)),
         ) {
+            val marks = XyDexNow.rows.associateBy { it.species }
             rows.groupBy { it.method }.forEach { (method, list) ->
                 Box(Modifier.height(dp(10f * p)).padding(start = dp(4f * p)), contentAlignment = Alignment.CenterStart) {
                     Canvas(Modifier.matchParentSize()) { drawXyTab(tint) }
                     XyText(" ${tr(method)} ", 6.5f * p, Color.White, Color.Black, 0.7f * p, Modifier.padding(horizontal = dp(2f * p)))
                 }
                 list.forEach { row ->
+                    // SPOILERS on HIDE: one the save hasn't met is ??? (no icon); a tap shows it, as on GUIDE > HERE.
+                    val known = xyKnown(row.species, marks)
+                    val line = Modifier.fillMaxWidth().height(dp(17f * p)).drawBehind { drawXyRowPill(p, tint) }
                     Row(
-                        Modifier.fillMaxWidth().height(dp(17f * p)).drawBehind { drawXyRowPill(p, tint) },
+                        if (known) line else line.soundClickable { com.pokedaisy.app.companion.Spoilers.reveal(com.pokedaisy.app.companion.Spoilers.monKey(row.species)) },
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        SpeciesIcon(row.iconAsset, size = dp(15f * p), modifier = Modifier.padding(start = dp(4f * p)))
+                        if (known) SpeciesIcon(row.iconAsset, size = dp(15f * p), modifier = Modifier.padding(start = dp(4f * p)))
+                        else Spacer(Modifier.width(dp(19f * p)))
                         Box(Modifier.weight(1f).padding(start = dp(2f * p))) {
-                            XyText(row.name, 7f * p, XyColors.name, Color.Transparent, 0f, weight = FontWeight.Medium)
+                            XyText(if (known) row.name else "???", 7f * p, XyColors.name, Color.Transparent, 0f, weight = FontWeight.Medium)
                         }
                         val lv = if (row.minLevel == row.maxLevel) "${row.minLevel}" else "${row.minLevel}-${row.maxLevel}"
                         XyText(tr("LV {0}", lv), 5.5f * p, XyColors.name, Color.Transparent, 0f)

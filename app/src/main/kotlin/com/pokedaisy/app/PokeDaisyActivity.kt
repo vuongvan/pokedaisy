@@ -4420,7 +4420,8 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         engine = EmulatorEngine(input, states!!, androidFfMusicCache(AppStorage.root(this), key), com.pokedaisy.app.companion.GameBattleInput(telemetry, null, 0, input = input), Prefs(this), telemetry)
         val session = com.pokedaisy.app.n3ds.N3dsSession(
             this, romFile, header.titleId, input,
-            onSnapshot = { telemetry.publish(it) },
+            // SPOILERS counts what the companion read as seen (the shared sampler does it for the other games).
+            onSnapshot = { telemetry.publish(it); n3dsSpoilers?.let { g -> com.pokedaisy.app.companion.Spoilers.onSample(g, it) } },
             onEnded = { status -> if (status != 0 && n3ds != null) { startCover.hide(); showHud(com.pokedaisy.app.companion.i18n.tr("The 3DS game stopped.")) } },
             // The touch screen's surface is laid out where DS LAYOUT places it or on the second display; elsewhere
             // (upright phones, for now) Azahar draws both screens on the one surface.
@@ -4432,6 +4433,8 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         )
         session.setResolution(Prefs(this).n3dsResolution)
         n3ds = session
+        // No shared runtime starts for a 3DS game, so its SPOILERS choice (kept under the title id) is loaded here.
+        n3dsSpoilers = if (com.pokedaisy.app.companion.FlaggedFeatures.spoilerFree) com.pokedaisy.app.companion.Spoilers.start(Prefs(this), key) else null
         // The idle engine's GL view stays laid out (the stage measures it) but draws nothing: its surface goes.
         view.visibility = View.INVISIBLE
         stage.viewport.addView(session.topView, stage.viewport.indexOfChild(view) + 1, FrameLayout.LayoutParams(-1, -1))
@@ -4456,11 +4459,16 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         syncGameScreen()
     }
 
+    /** [com.pokedaisy.app.companion.Spoilers]' handle for the running 3DS game (null = none, or SPOILERS off the build). */
+    private var n3dsSpoilers: Int? = null
+
     /** The 3DS game stopped and its views gone (another game, the activity leaving). */
     private fun endN3ds() {
         val session = n3ds ?: return
         n3ds = null
         romIs3ds = false
+        n3dsSpoilers?.let(com.pokedaisy.app.companion.Spoilers::close)
+        n3dsSpoilers = null
         n3dsTouchOnSecond = false
         n3dsFloating.value = false
         n3dsAutoFloat = false

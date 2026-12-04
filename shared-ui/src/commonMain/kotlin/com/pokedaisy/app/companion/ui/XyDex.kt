@@ -27,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import com.pokedaisy.app.companion.i18n.tk
 import com.pokedaisy.app.companion.i18n.tr
+import com.pokedaisy.app.companion.Spoilers
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.Dispatchers
@@ -43,10 +44,10 @@ data class XyDexRow(
 )
 
 /** A level-up move: [level] 0 or 1 = from the start. */
-data class XyDexMove(val level: Int, val name: String, val type: String)
+data class XyDexMove(val level: Int, val name: String, val type: String, /** The game's move id (SPOILERS' key). */ val move: Int = 0)
 
 /** One step of the family: [from] becomes [to], [how] in plain words. */
-data class XyDexEvo(val from: String, val to: String, val how: String)
+data class XyDexEvo(val from: String, val to: String, val how: String, val fromSpecies: Int = 0, val toSpecies: Int = 0)
 
 /** [stats]: HP, ATTACK, DEFENSE, SP. ATK, SP. DEF, SPEED. [areas]: a line per place it's met wild, with the way. */
 data class XyDexDetail(
@@ -152,6 +153,7 @@ private fun XyDexEntry(row: XyDexRow, onBack: () -> Unit, modifier: Modifier) {
     val m = rememberGbaTextMetrics()
     val small = rememberGbaTextMetrics(1f)
     val u = m.u
+    val marks = XyDexNow.rows.associateBy { it.species }
     val detail by produceState(XyDexNow.cached(row.species), row.species) {
         if (value == null) value = withContext(Dispatchers.Default) { XyDexNow.load(row.species) }
     }
@@ -175,7 +177,11 @@ private fun XyDexEntry(row: XyDexRow, onBack: () -> Unit, modifier: Modifier) {
                 Fact(tr("TOTAL"), d.stats.sum().toString(), m)
                 if (d.evolutions.isNotEmpty()) {
                     Heading(tr("EVOLVE"), small)
-                    d.evolutions.forEach { Fact("${it.from} > ${it.to}", it.how, m) }
+                    // SPOILERS: a family member not met yet is ???, and so is how to get it.
+                    d.evolutions.forEach {
+                        val to = xyKnown(it.toSpecies, marks)
+                        Fact("${if (xyKnown(it.fromSpecies, marks)) it.from else "???"} > ${if (to) it.to else "???"}", if (to) it.how else "???", m)
+                    }
                 }
                 if (d.areas.isNotEmpty()) {
                     Heading(tr("AREA"), small)
@@ -183,8 +189,11 @@ private fun XyDexEntry(row: XyDexRow, onBack: () -> Unit, modifier: Modifier) {
                 }
                 if (d.moves.isNotEmpty()) {
                     Heading(tr("MOVES"), small)
+                    val knownLevel = Spoilers.knownLevel(row.species)
                     d.moves.forEach { mv ->
-                        Row(Modifier.fillMaxWidth().height(m.rowHeight), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(u * 3)) {
+                        if (Spoilers.moveAhead(row.species, mv.level, mv.move, knownLevel)) {
+                            HiddenMove(mv.level, Spoilers.moveKey(row.species, mv.level, mv.move), m, small)
+                        } else Row(Modifier.fillMaxWidth().height(m.rowHeight), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(u * 3)) {
                             GbaText(if (mv.level <= 1) "-" else tr("LV {0}", mv.level), OptionColors.value, OptionColors.valueShadow, small, Modifier.width(u * 26))
                             GbaText(mv.name, OptionColors.label, OptionColors.labelShadow, m, Modifier.weight(1f))
                             TypeBadge(mv.type)
@@ -193,6 +202,25 @@ private fun XyDexEntry(row: XyDexRow, onBack: () -> Unit, modifier: Modifier) {
                 }
             }
         }
+    }
+}
+
+/** SPOILERS: whether [species] may be named. Not hiding: always. Hiding: the Pokédex has seen it, the companion read it
+ * (party, boxes, a battle), or the player tapped it open. */
+internal fun xyKnown(species: Int, marks: Map<Int, XyDexRow>): Boolean =
+    !Spoilers.hiding || species <= 0 || marks[species]?.seen == true || Spoilers.seenNational(0, species, null)
+
+/** A level-up move still hidden by SPOILERS: "???" until tapped. */
+@Composable
+private fun HiddenMove(level: Int, key: String, m: GbaTextMetrics, small: GbaTextMetrics, look: Boolean = false) {
+    val u = m.u
+    Row(
+        Modifier.fillMaxWidth().height(m.rowHeight).soundClickable { Spoilers.reveal(key) },
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(u * 3),
+    ) {
+        GbaText(tr("LV {0}", level), if (look) optionLook.value else OptionColors.value, if (look) optionLook.valueShadow else OptionColors.valueShadow, small, Modifier.width(u * (if (look) 32 else 26)))
+        // The other games' words: the summary says A NEW MOVE, the DEX ???.
+        GbaText(if (look) tr("A NEW MOVE") else "???", if (look) optionLook.label else OptionColors.label, if (look) optionLook.labelShadow else OptionColors.labelShadow, m, Modifier.weight(1f))
     }
 }
 
@@ -246,7 +274,15 @@ fun XyGuideTab(place: String, modifier: Modifier = Modifier, onOpenDex: (Int) ->
                     list.forEach { row ->
                         val mark = marks[row.species]
                         val line = Modifier.fillMaxWidth().height(m.rowHeight)
-                        Row(
+                        // SPOILERS: one not met yet is ??? with its level and odds; a tap shows it.
+                        if (!xyKnown(row.species, marks)) {
+                            Row(line.soundClickable { Spoilers.reveal(Spoilers.monKey(row.species)) }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(u * 3)) {
+                                Spacer(Modifier.width(m.rowHeight))
+                                GbaText("???", OptionColors.label, OptionColors.labelShadow, m, Modifier.weight(1f))
+                                GbaText("${row.percent}%", OptionColors.value, OptionColors.valueShadow, small, Modifier.width(u * 22))
+                                Spacer(Modifier.width(u * 7))
+                            }
+                        } else Row(
                             if (mark?.seen == true) line.soundClickable { onOpenDex(row.species) } else line,
                             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(u * 3),
                         ) {
@@ -283,7 +319,9 @@ internal fun XyLearnSection(species: Int, level: Int, known: List<String>, m: Gb
         if (next.isEmpty()) { GbaText(tr("NOTHING TO LEARN FOR NOW"), optionLook.muted, optionLook.mutedShadow, small, maxLines = 2); return@Column }
         GbaText(tr("NEXT LEVELS"), optionLook.value, optionLook.valueShadow, small)
         next.forEach { mv ->
-            Row(Modifier.fillMaxWidth().height(m.rowHeight), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(u * 3)) {
+            if (Spoilers.moveAhead(species, mv.level, mv.move, level)) {
+                HiddenMove(mv.level, Spoilers.moveKey(species, mv.level, mv.move), m, small, look = true)
+            } else Row(Modifier.fillMaxWidth().height(m.rowHeight), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(u * 3)) {
                 GbaText(tr("LV {0}", mv.level), optionLook.value, optionLook.valueShadow, small, Modifier.width(u * 32))
                 GbaText(mv.name, optionLook.label, optionLook.labelShadow, m, Modifier.weight(1f))
                 TypeBadge(mv.type)

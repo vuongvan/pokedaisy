@@ -18,6 +18,13 @@ object N3dsCompanionData {
         layout: N3dsLayout = N3dsLayout.XY, info: List<Gen6Personal.Info>? = null,
     ): List<MonView> = sample.party.map { monView(it, text, moves, personal, layout, info) }
 
+    /** A battle's foe party ([Gen6Reader.FoeSide.team]) as party Pokémon are shown: the FOE TEAM strip, and what the
+     * foe's battler takes its nature, stats, ability and item from. */
+    fun mons(
+        list: List<Gen6Reader.Mon>, text: Gen6Text?, moves: List<Gen6Moves.Move>?, personal: List<IntArray>?,
+        layout: N3dsLayout, info: List<Gen6Personal.Info>?,
+    ): List<MonView> = list.map { monView(it, text, moves, personal, layout, info) }
+
     /** The PC's boxes for the BOXES tab ([Gen6Reader.readBoxes]): each record as a party Pokémon is shown. The games'
      * wallpapers aren't drawn: every box gets the plain one. */
     fun boxes(
@@ -121,18 +128,21 @@ object N3dsCompanionData {
         foe: Gen6Reader.BattleMon? = null, layout: N3dsLayout = N3dsLayout.XY,
         /** The player's party, for the player's own battler: its record there fills what the battle's isn't read for. */
         party: List<MonView> = emptyList(),
+        /** The foe's personal record when it's a form with its own ([Gen6Personal.index]); null = its species'. */
+        foeRecord: Int? = null,
     ): MonView {
         val own = party.getOrNull(partyIndexOf(mon, party))
-        if (own != null) return battleMon(mon, text, moves, personal, foe, layout).copy(
+        if (own != null) return battleMon(mon, text, moves, personal, foe, layout, foeRecord = foeRecord).copy(
             // Its HP is the battle's (the party's follows it); a fainted one says so.
             status = if (mon.hp == 0) "FNT" else own.status.takeIf { it != "FNT" }.orEmpty(),
             types = own.types.ifEmpty { personal?.getOrNull(mon.species)?.distinct()?.mapNotNull { Gen6Moves.TYPES.getOrNull(it) }.orEmpty() },
             iconAsset = own.iconAsset, genderSymbol = own.genderSymbol, nickname = own.nickname, shiny = own.shiny,
             personality = own.personality, stats = own.stats, abilityId = own.abilityId, abilityName = own.abilityName,
             heldItem = own.heldItem, heldItemId = own.heldItemId,
+            weaknesses = own.weaknesses, resistances = own.resistances, immunities = own.immunities,
         )
         val types = personal?.getOrNull(mon.species)
-        val foeTypes = foe?.let { personal?.getOrNull(it.species) }
+        val foeTypes = foe?.let { personal?.getOrNull(foeRecord ?: it.species) }
         val foeName = foe?.let { text?.species?.getOrNull(it.species) ?: "#${it.species}" }.orEmpty()
         return MonView(
             species = mon.species,

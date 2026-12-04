@@ -1821,7 +1821,8 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             else Prefs(this@PokeDaisyActivity).shinyAlert = on
         }
         override val shinyHuntCount get() = if (::engine.isInitialized) engine.playback.shinyAlert.count else 0
-        override val shinyAlertSupported get() = ::engine.isInitialized && engine.playback.shinyAlertSupported(telemetry.snapshot.value.game)
+        override val shinyAlertSupported get() = if (romIs3ds) n3ds?.readsFoe == true
+            else ::engine.isInitialized && engine.playback.shinyAlertSupported(telemetry.snapshot.value.game)
         override val battleRetryAsking get() = hudEngine.value?.playback?.battleRetry?.asking == true
         override val battleRetry get() = Prefs(this@PokeDaisyActivity).battleRetry
         override fun setBattleRetry(on: Boolean) {
@@ -4426,7 +4427,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         val session = com.pokedaisy.app.n3ds.N3dsSession(
             this, romFile, header.titleId, input,
             // SPOILERS counts what the companion read as seen (the shared sampler does it for the other games).
-            onSnapshot = { telemetry.publish(it); n3dsSpoilers?.let { g -> com.pokedaisy.app.companion.Spoilers.onSample(g, it) } },
+            onSnapshot = { telemetry.publish(it); n3dsSpoilers?.let { g -> com.pokedaisy.app.companion.Spoilers.onSample(g, it) }; n3dsShinyAlert(it) },
             onEnded = { status -> if (status != 0 && n3ds != null) { startCover.hide(); showHud(com.pokedaisy.app.companion.i18n.tr("The 3DS game stopped.")) } },
             // The touch screen's surface is laid out where DS LAYOUT places it or on the second display; elsewhere
             // (upright phones, for now) Azahar draws both screens on the one surface.
@@ -4443,6 +4444,8 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         n3ds = session
         // No shared runtime starts for a 3DS game, so its SPOILERS choice (kept under the title id) is loaded here.
         n3dsSpoilers = if (com.pokedaisy.app.companion.FlaggedFeatures.spoilerFree) com.pokedaisy.app.companion.Spoilers.start(Prefs(this), key) else null
+        // SHINY ALERT's count for this game (the alert itself is fed in [n3dsShinyAlert]).
+        engine.playback.shinyAlert.start(key)
         // The idle engine's GL view stays laid out (the stage measures it) but draws nothing: its surface goes.
         view.visibility = View.INVISIBLE
         stage.viewport.addView(session.topView, stage.viewport.indexOfChild(view) + 1, FrameLayout.LayoutParams(-1, -1))
@@ -4465,6 +4468,26 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         n3dsZoomStep = Prefs(this).zoomLevelFor(key).coerceIn(0, N3DS_CAMERA_PULLS.size - 1)
         session.cameraZoom = N3DS_CAMERA_PULLS[n3dsZoomStep]
         syncGameScreen()
+    }
+
+    /**
+     * SHINY ALERT on a 3DS game (no shared runtime samples it): each snapshot goes to the idle engine's alert, which
+     * counts wild battles and reports a shiny foe once a battle. Only where the foe's own record is read, and never on a
+     * battle snapshot that doesn't yet say wild or trainer (a trainer's battle must not be counted before it's known).
+     */
+    private fun n3dsShinyAlert(snapshot: com.pokedaisy.app.companion.data.SnapshotView) {
+        val session = n3ds ?: return
+        if (!session.readsFoe || !::engine.isInitialized) return
+        if (snapshot.inBattle && snapshot.isTrainerBattle == null) return
+        val alert = engine.playback.shinyAlert.observe(snapshot, supported = true) ?: return
+        if (n3dsFfOn) {
+            n3dsFfOn = false
+            session.setSpeed(n3dsBasePercent())
+            if (::touchControls.isInitialized) touchControls.ffOn = false
+        }
+        input.releaseAll()
+        unlockSound?.play()
+        showHud(alert.message(), com.pokedaisy.app.companion.GameShinyAlert.NOTICE_MILLIS)
     }
 
     /** [com.pokedaisy.app.companion.Spoilers]' handle for the running 3DS game (null = none, or SPOILERS off the build). */

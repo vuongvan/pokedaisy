@@ -349,7 +349,7 @@ It works in single battles of the Game Boy Advance games. It's off during a [Nuz
 
 `SHINY ALERT` is for shiny hunting. Turn it on in the companion's `GAMEPLAY` > `QUALITY OF LIFE` and it counts your wild battles in this game, and the moment a shiny one shows up it says so: fast-forward and turbo stop, the game's level-up tune plays and a line on the game screen names the Pokémon and how many battles it took. The battle waits at its menu, so you can't miss your chance to catch it.
 
-While it's on, the row shows the count so far. It starts from 0 when you turn it on and again after each shiny, and each game keeps its own. Trainers' battles don't count. It works in the Game Boy Advance games the companion knows the shiny rule of, and in Gold, Silver, Crystal and the DS games too.
+While it's on, the row shows the count so far. It starts from 0 when you turn it on and again after each shiny, and each game keeps its own. Trainers' battles don't count. It works in the Game Boy Advance games the companion knows the shiny rule of, and in Gold, Silver, Crystal, the DS games, and X, Y, Omega Ruby and Alpha Sapphire too.
 
 It goes well with `SHINY ODDS`. Elsewhere it shows `N/A`.
 

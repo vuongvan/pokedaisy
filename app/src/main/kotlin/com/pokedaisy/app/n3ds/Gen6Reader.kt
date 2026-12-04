@@ -486,7 +486,7 @@ object Gen6Reader {
     }
 
     /** What [battleMon] reads of a battler's record in [c]'s game. */
-    fun battleMonBytes(c: Config): Int = c.battleMovesAt + 4 * 14
+    fun battleMonBytes(c: Config): Int = maxOf(c.battleMovesAt + 4 * 14, if (c.battleUi != 0) RECORD_BATTLE + 4 else 0)
 
     /** The command panel's address in [ui] (0 = none), where the battlers' record pointers are. */
     fun commandPanel(ui: ByteArray?): Int =
@@ -496,7 +496,13 @@ object Gen6Reader {
     fun inHeap(a: Int): Boolean = a in 0x08000000 until 0x10000000 || a in 0x30000000 until 0x40000000
 
     data class BattleMove(val id: Int, val pp: Int, val maxPp: Int)
-    data class BattleMon(val species: Int, val level: Int, val hp: Int, val maxHp: Int, val moves: List<BattleMove>)
+    data class BattleMon(
+        val species: Int, val level: Int, val hp: Int, val maxHp: Int, val moves: List<BattleMove>,
+        /** The record's first word: the Pokémon it was made from ([paramMon]); 0 = not read. */
+        val source: Int = 0,
+        /** The record's word at [RECORD_BATTLE]: into the battle's own table of parties ([foeSide]); 0 = not read. */
+        val battle: Int = 0,
+    )
     data class Battle(val input: Int, val player: BattleMon?, val foe: BattleMon?)
 
     /** A battler's record: +0xC species, +0xE max HP, +0x10 HP, +0x18 level, from +0x116 four 14-byte moves (id, PP,
@@ -511,8 +517,65 @@ object Gen6Reader {
             val id = b.getShort(o).toInt() and 0xFFFF
             if (id == 0 || id > 1000) null else BattleMove(id, rec[o + 2].toInt() and 0xFF, rec[o + 3].toInt() and 0xFF)
         }
-        return BattleMon(species, rec[0x18].toInt() and 0xFF, b.getShort(0x10).toInt() and 0xFFFF, b.getShort(0xE).toInt() and 0xFFFF, moves)
+        val full = rec.size >= RECORD_BATTLE + 4
+        return BattleMon(
+            species, rec[0x18].toInt() and 0xFF, b.getShort(0x10).toInt() and 0xFFFF, b.getShort(0xE).toInt() and 0xFFFF, moves,
+            source = if (full) b.getInt(0) else 0, battle = if (full) b.getInt(RECORD_BATTLE) else 0,
+        )
     }
+
+    /** A battler's record +0x210 points 0x74 into the battle's table: the four sides' parties first (the player's, the
+     * foe's), each a list of six Pokémon objects and its count. Found in three dumps of two Omega Ruby wild battles
+     * (2026-12-04), X / Y's battle module being the same code at other addresses. */
+    const val RECORD_BATTLE = 0x210
+    private const val BATTLE_BACK = 0x74
+    private const val PARTY_COUNT_AT = 0x18
+
+    /** Reads [n] bytes of the game's memory at an address, whole or not at all. */
+    fun interface Memory { fun read(address: Int, n: Int): ByteArray? }
+
+    private fun word(b: ByteArray?, at: Int): Int =
+        if (b == null || b.size < at + 4) 0 else ByteBuffer.wrap(b).order(ByteOrder.LITTLE_ENDIAN).getInt(at)
+
+    /**
+     * The Pokémon behind a battle object ([BattleMon.source], a party's member): the game's own Pokémon object, whose
+     * word at +4 is its record (the party's layout: 0xE8 bytes, the party stats at [Config.partyStatsAt]). Null when
+     * it isn't one (the record's checksum must hold).
+     */
+    fun paramMon(c: Config, param: Int, memory: Memory): Mon? {
+        if (!inHeap(param)) return null
+        val core = word(memory.read(param, 8), 4)
+        if (!inHeap(core)) return null
+        val stored = memory.read(core, STORED_SIZE) ?: return null
+        val stats = memory.read(core + c.partyStatsAt, PARTY_SIZE - STORED_SIZE) ?: return null
+        return decode(stored + stats)
+    }
+
+    /** The other side of a battle: the foe that's out as its own Pokémon record, its whole party in order, and where the
+     * one that's out sits in it. */
+    class FoeSide(val active: Mon, val team: List<Mon>, val activeIndex: Int)
+
+    /**
+     * [foe]'s side from the battle's own objects: null until they hold up (the record's Pokémon must be [foe]'s
+     * species, and the party must list it), so a half-built battle or another game's layout reads as nothing.
+     */
+    fun foeSide(c: Config, foe: BattleMon, memory: Memory): FoeSide? {
+        val active = paramMon(c, foe.source, memory)?.takeIf { it.species == foe.species } ?: return null
+        val table = foe.battle - BATTLE_BACK
+        val party = if (inHeap(foe.battle)) word(memory.read(table, 8), 4) else 0
+        val list = if (inHeap(party)) memory.read(party, PARTY_COUNT_AT + 4) else null
+        val count = word(list, PARTY_COUNT_AT)
+        if (list == null || count !in 1..6) return FoeSide(active, listOf(active), 0)
+        val members = (0 until count).map { word(list, it * 4) }
+        val at = members.indexOf(foe.source)
+        // A party that doesn't list the one that's out isn't the foe's: the one Pokémon alone.
+        if (at < 0) return FoeSide(active, listOf(active), 0)
+        val team = members.map { if (it == foe.source) active else paramMon(c, it, memory) ?: return FoeSide(active, listOf(active), 0) }
+        return FoeSide(active, team, at)
+    }
+
+    /** A wild Pokémon is made with the player's own trainer ID (public and secret); a trainer's has its own. */
+    fun isWild(foe: Mon, trainerId: Int, secretId: Int): Boolean = foe.ot == (trainerId.toLong() or (secretId.toLong() shl 16))
 
     fun configFor(titleId: Long): Config? = when (titleId) {
         // Y: X's code and memory, every address X's (headless on one save, 2026-11-15).
@@ -553,6 +616,8 @@ object Gen6Reader {
         val evs: IntArray = IntArray(6),
         /** The friendship toward whoever has it now: the trainer's own (+0xCA) or, traded, the new handler's (+0xA2). */
         val friendship: Int = 0,
+        /** Its original trainer's full ID: the public number in the low half, the secret one above it. */
+        val ot: Long = 0,
     )
 
     data class Item(val id: Int, val count: Int, val pocket: Int)
@@ -590,6 +655,8 @@ object Gen6Reader {
         val caught: BooleanArray = BooleanArray(0), val seen: BooleanArray = BooleanArray(0),
         /** In the Hall of Fame at least once (false where it isn't read). */
         val champion: Boolean = false,
+        /** The secret half of the trainer's ID (MyStatus +2). */
+        val secretId: Int = 0,
     )
 
     /** The memory [readTrainer] needs: MyStatus, the play time, Misc's first words and the Pokédex's flags. */
@@ -644,6 +711,7 @@ object Gen6Reader {
             caught = caughtFlags,
             seen = seenFlags,
             champion = champion,
+            secretId = b.getShort(2).toInt() and 0xFFFF,
         )
     }
 
@@ -826,6 +894,7 @@ object Gen6Reader {
             ivs = b.getInt(0x74).let { w -> IntArray(6) { (w ushr (5 * it)) and 0x1F } },
             evs = IntArray(6) { p[0x1E + it].toInt() and 0xFF },
             friendship = (if (p[0x93].toInt() and 0xFF == 1) p[0xA2] else p[0xCA]).toInt() and 0xFF,
+            ot = tid.toLong() or (sid.toLong() shl 16),
         )
     }
 }

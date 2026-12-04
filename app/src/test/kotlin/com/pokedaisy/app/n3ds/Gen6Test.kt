@@ -624,4 +624,96 @@ class Gen6Test {
         assertEquals(Gen6Reader.Scene.BATTLE,
             Gen6Reader.sceneOf("DllCaptureRegister\nDllBattle\nDllTownmap\nDllZukan\nDllBackGround", null, c))
     }
+
+    /**
+     * The foe's side of a battle, on a made-up heap laid out as the game's (found in real dumps: [aRealBattlesFoe]): the
+     * battler's record names its Pokémon object and the battle's table of parties; the foe's party lists its members;
+     * each object's word at +4 is its record, the party stats 0x158 on.
+     */
+    @Test fun readsTheFoesSide() {
+        val c = Gen6Reader.POKEMON_X_USA
+        val base = 0x08100000
+        val heap = ByteArray(0x4000)
+        val h = ByteBuffer.wrap(heap).order(ByteOrder.LITTLE_ENDIAN)
+        val table = 0x100; val party = 0x1000
+        fun obj(i: Int) = 0x2000 + i * 0x200
+        h.putInt(table + 4, base + party)
+        fun put(i: Int, ec: Int, species: Int, tid: Int, sid: Int) {
+            val plain = mon(ec)
+            val p = ByteBuffer.wrap(plain).order(ByteOrder.LITTLE_ENDIAN)
+            p.putShort(0x08, species.toShort()); p.putShort(0x0C, tid.toShort()); p.putShort(0x0E, sid.toShort())
+            var sum = 0
+            for (k in 8 until Gen6Reader.STORED_SIZE step 2) sum += p.getShort(k).toInt() and 0xFFFF
+            p.putShort(6, sum.toShort())
+            val stored = encrypt(plain)
+            val core = obj(i) + 0x40
+            h.putInt(obj(i) + 4, base + core)
+            stored.copyInto(heap, core, 0, Gen6Reader.STORED_SIZE)
+            stored.copyInto(heap, core + c.partyStatsAt, Gen6Reader.STORED_SIZE, Gen6Reader.PARTY_SIZE)
+            h.putInt(party + 4 * i, base + obj(i))
+        }
+        put(0, 0x011DE1FB, 25, 111, 222)
+        put(1, 0x53E9935E, 658, 111, 222)
+        h.putInt(party + 0x18, 2)
+        val memory = Gen6Reader.Memory { a, n -> if (a - base < 0 || a - base + n > heap.size) null else heap.copyOfRange(a - base, a - base + n) }
+        val foe = Gen6Reader.BattleMon(658, 100, 250, 289, emptyList(), source = base + obj(1), battle = base + table + 0x74)
+        val side = Gen6Reader.foeSide(c, foe, memory)!!
+        assertEquals(listOf(25, 658), side.team.map { it.species })
+        assertEquals(1, side.activeIndex)
+        assertEquals(10, side.active.nature)
+        // The player's own ID on it: wild. Any other: a trainer's.
+        assertTrue(Gen6Reader.isWild(side.active, 111, 222))
+        assertTrue(!Gen6Reader.isWild(side.active, 111, 223))
+        // The record's Pokémon must be the species the battle shows, else nothing is read from it.
+        assertEquals(null, Gen6Reader.foeSide(c, foe.copy(species = 1), memory))
+        // A table that doesn't lead to a party listing it: the one Pokémon alone.
+        assertEquals(listOf(658), Gen6Reader.foeSide(c, foe.copy(battle = base + 0x3000), memory)!!.team.map { it.species })
+        assertEquals(null, Gen6Reader.foeSide(c, foe.copy(source = 0), memory))
+        // The record's two words, where the whole record is read.
+        val rec = ByteArray(Gen6Reader.battleMonBytes(c))
+        val r = ByteBuffer.wrap(rec).order(ByteOrder.LITTLE_ENDIAN)
+        r.putInt(0, base + obj(1)); r.putShort(0xC, 658); r.putShort(0xE, 289); r.putShort(0x10, 250); rec[0x18] = 100
+        r.putInt(Gen6Reader.RECORD_BATTLE, base + table + 0x74)
+        val read = Gen6Reader.battleMon(rec, c.battleMovesAt)!!
+        assertEquals(base + obj(1) to base + table + 0x74, read.source to read.battle)
+    }
+
+    /**
+     * The foe's side of a battle from a real game's memory. Opt-in: POKEDAISY_N3DS_BATTLE_DUMPS names a folder of
+     * n3ds_dump `dump` folders taken at an Omega Ruby battle's command menu (never committed: game memory). Each must
+     * give the foe that's out as its own record, alone in a wild battle's party and carrying the player's trainer ID.
+     */
+    @Test fun aRealBattlesFoe() {
+        val root = System.getenv("POKEDAISY_N3DS_BATTLE_DUMPS")?.let(::File)
+        assumeTrue(root != null && root.isDirectory)
+        val c = Gen6Reader.POKEMON_ORAS_USA
+        var seen = 0
+        for (dump in root!!.listFiles { f -> f.isDirectory }!!.sortedBy { it.name }) {
+            val regions = dump.listFiles { f -> f.name.endsWith(".bin") }!!.map { it.name.removeSuffix(".bin").toLong(16).toInt() to it }
+            val memory = Gen6Reader.Memory { address, n ->
+                val (base, file) = regions.firstOrNull { (b, f) -> address >= b && address.toLong() + n <= b.toLong() + f.length() } ?: return@Memory null
+                java.io.RandomAccessFile(file, "r").use { r -> r.seek((address - base).toLong()); ByteArray(n).also(r::readFully) }
+            }
+            val panel = Gen6Reader.commandPanel(memory.read(c.battleUi, Gen6Reader.battleUiBytes(c)))
+            if (panel == 0) continue
+            val foeAt = ByteBuffer.wrap(memory.read(panel + c.panelFoe, 4)!!).order(ByteOrder.LITTLE_ENDIAN).getInt()
+            val foe = Gen6Reader.battleMon(memory.read(foeAt, Gen6Reader.battleMonBytes(c)), c.battleMovesAt)!!
+            assertTrue(Gen6Reader.inHeap(foe.source) && Gen6Reader.inHeap(foe.battle))
+            val side = Gen6Reader.foeSide(c, foe, memory)!!
+            assertEquals(foe.species, side.active.species)
+            assertEquals(foe.level, side.active.level)
+            assertEquals(foe.maxHp, side.active.maxHp)
+            assertEquals(foe.moves.map { it.id }, side.active.moves.filter { it != 0 }.toList())
+            assertEquals(1, side.team.size)
+            assertEquals(0, side.activeIndex)
+            assertTrue(side.active.ivs.all { it in 0..31 } && side.active.nature in 0..24)
+            val status = memory.read(c.myStatus, 4)!!
+            val id = ByteBuffer.wrap(status).order(ByteOrder.LITTLE_ENDIAN)
+            assertTrue(Gen6Reader.isWild(side.active, id.getShort(0).toInt() and 0xFFFF, id.getShort(2).toInt() and 0xFFFF))
+            assertTrue(!Gen6Reader.isWild(side.active, 1, 2))
+            println("BATTLE ${dump.name}: species ${side.active.species} Lv${side.active.level} nature ${side.active.nature} ivs ${side.active.ivs.toList()} shiny ${side.active.shiny} item ${side.active.heldItem} ability ${side.active.ability}")
+            seen++
+        }
+        assertTrue(seen > 0)
+    }
 }

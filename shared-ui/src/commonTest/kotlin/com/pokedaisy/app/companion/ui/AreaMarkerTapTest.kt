@@ -15,7 +15,7 @@ class AreaMarkerTapTest {
     private val ball = Marker(Kind.BALL, 4, 3, 5, 0x10)
     private val hidden = Marker(Kind.HIDDEN, 6, 3, 7, 0x11)
 
-    @Test fun `label is the item name, with hidden and picked up added`() {
+    @Test fun `label is the item name with hidden and picked up added`() {
         assertEquals(itemName(5), markerLabel(ball, taken = false))
         assertEquals("${itemName(7)} ${tr("(hidden)")}", markerLabel(hidden, taken = false))
         assertEquals("${itemName(5)} ${tr("picked up")}", markerLabel(ball, taken = true))

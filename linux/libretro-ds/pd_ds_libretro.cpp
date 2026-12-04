@@ -58,6 +58,7 @@ static bool ds_load_state_keeping_save(const void* data,size_t n){
     if(!dirty)nds->cart->clear_sram_dirty();
     if(sram.data()!=frontendSave)log(RETRO_LOG_WARN,"PokeDaisy DS: the save buffer moved on a state load\n");
   }
+  if(ok&&nds)nds->io.start_rtc_clock(); // the device's time again, not the state's (Android's DSperate does the same)
   return ok;
 }
 extern "C" {
@@ -1778,6 +1779,9 @@ RETRO_API bool retro_load_game(const retro_game_info* info){
     if(ms>0 && ms<=17)pd_ds::frameBudget=ms;
   }
   if(!ds_load_game(info))return false;
+  // DSperate's clock stays at 0:00 on 1/1/2000 until a frontend starts it: the device's time (day / night, berries,
+  // the games' clocks). It survives a reset, which seeds it again.
+  if(nds)nds->io.start_rtc_clock();
   // Read for the hash and the companion's art: a game too big for memory (or not a file) leaves the companion off
   // rather than throwing out of a C entry point.
   std::vector<uint8_t> rom;

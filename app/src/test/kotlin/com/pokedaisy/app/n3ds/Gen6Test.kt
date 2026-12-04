@@ -245,7 +245,7 @@ class Gen6Test {
         assertEquals(listOf("GRASS", "POISON"), rows[0].types)
     }
 
-    /** The carts' item descriptions, Pokedex categories and Pokedex text (X / Y, Omega Ruby / Alpha Sapphire). */
+    /** The carts' item descriptions, Pokedex categories and Pokedex text (one file a version). */
     @Test fun readsTheCartsDescriptions() {
         val dir = File(File(RETAIL_ROM_DIR).parentFile, "3ds")
         var seen = 0
@@ -265,7 +265,13 @@ class Gen6Test {
             if (layout != N3dsLayout.SM) {
                 assertTrue(name, t.dexText(1, second = false).isNotBlank())
                 assertTrue(name, t.dexText(1, second = true).isNotBlank())
-            } else assertEquals("", t.dexText(1, second = false))
+            } else {
+                // Sun / Moon write pages for Alola's own Pokédex alone: Paras has one in each version, Bulbasaur none.
+                assertTrue(t.dexText(46, second = false).startsWith("No matter how much it eats"))
+                assertTrue(t.dexText(46, second = true).isNotBlank())
+                assertTrue(t.dexText(46, second = true) != t.dexText(46, second = false))
+                assertEquals("", t.dexText(1, second = false))
+            }
         }
         assumeTrue(seen > 0)
     }

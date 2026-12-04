@@ -514,7 +514,7 @@ The gaps against the GBA games and the order of work are in `docs/plans/3ds-ds-p
 - **The cart's other tables**: `Gen6Personal.info` (base stats, abilities, growth rate, where a form's own record is),
   `Gen6Dex` (level-up moves and evolutions: the archives two and three after the moves', Sun / Moon's evolution entries
   8 bytes with a form and a level), `Gen6Text`'s item descriptions (text file 99 / 117 / 35), species categories (2 / 2 /
-  116) and Pokedex text (6 and 7, one a version; Sun / Moon's isn't found).
+  116) and Pokedex text (6 and 7, one a version; Sun / Moon 119 and 120, blank outside Alola's own Pokedex).
 - **DEX, GUIDE, MAP, CARD tabs**: their own screens (`XyDex.kt`, `XyMapTab`, `GlanceCardScreen`), fed whole by the
   session (`XyDexNow`, `XyGuideNow`, `XyMapNow`): the shared Pokedex tables aren't filled for a 3DS game, so the shared
   DEX / GUIDE / LEARN pages don't apply. Giving 3DS games an entry into those tables (as the DS games' `gen4`) is what

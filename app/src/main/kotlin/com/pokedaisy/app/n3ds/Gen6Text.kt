@@ -26,7 +26,7 @@ class Gen6Text private constructor(private val files: List<ByteArray>, private v
     /** An item's description as the bag prints it, on one line; "" for none. */
     fun itemDescription(id: Int): String = if (id <= 0) "" else itemDescriptions.getOrNull(id).orEmpty().flowed()
 
-    /** A species' Pokédex text, the version's own ([second]: Y, Alpha Sapphire); "" where it isn't read. */
+    /** A species' Pokédex text, the version's own ([second]: Y, Alpha Sapphire, Moon); "" where the game has none. */
     fun dexText(species: Int, second: Boolean): String =
         if (layout.dexTextFile < 0) "" else lines(layout.dexTextFile + if (second) 1 else 0).getOrNull(species).orEmpty().flowed()
 

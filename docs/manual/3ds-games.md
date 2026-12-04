@@ -129,7 +129,7 @@ game's own touch screen for you: FIGHT and a move, BAG, POKEMON and RUN. With `B
 well it works on the foe. The bag and the party float in as the game's own screens. With two screens, the battle's
 touch screen is right there on your bottom screen.
 
-3DS games have no battle tab in the companion yet, and their `GUIDE` has only the `HERE` page. Their `DEX` has no pictures or TM list yet, and Sun and Moon's has no Pokédex text.
+3DS games have no battle tab in the companion yet, and their `GUIDE` has only the `HERE` page. Their `DEX` has no pictures or TM list yet. Sun and Moon wrote Pokédex text only for the Pokémon of their own region, so the others show none.
 
 ## X Legacy and Y Legacy
 

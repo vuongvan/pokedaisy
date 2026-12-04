@@ -354,6 +354,20 @@ internal class IosGameScreen(
         game?.dsBattleMenuCaptured = shouldCapture
     }
 
+    /**
+     * Keeps [syncDsBattleCapture] in step with the strip: called from the DS battle overlay's composition, so the
+     * strip coming up (its [DsBattleMenuState.mode]), a modal closing or the phone turning hand the buttons over again.
+     * A SideEffect alone read them outside the composition and missed those changes: the strip showed with its cursor
+     * on FIGHT and the D-pad never reached it.
+     */
+    @Composable
+    fun DsBattleCaptureSync() {
+        val up = dsBattleMenu.mode != 0
+        val modal = modalInputCaptured
+        val upright = portrait
+        LaunchedEffect(up, modal, upright) { syncDsBattleCapture(up) }
+    }
+
     /** Clears hidden DS battle strip ownership, mode, tab elevation, and touch cover (e.g. on portrait rotation or dispose). */
     fun clearDsBattleOverlayState() {
         dsBattleMenu.mode = 0

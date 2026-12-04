@@ -3853,7 +3853,9 @@ frame, which then read 3D lines not drawn yet: black rows on the Thor, never on 
 patch's `EnableRenderThread` starts none on a skipped frame now, and `RenderFrame` drops and logs any left over -
 nds_dump prints `3D: dropped ...`), its OpenGL renderer ported to OpenGL ES (DS RESOLUTION, below) and the
 JIT with fast memory (since 2026-11-09; melonDS's own fault handler, set up with the JIT either way, takes the faults in
-compiled code and passes the rest on to crash reporting's). Our changes are three ordered patches,
+compiled code and passes the rest on to crash reporting's; off, for all three DS cores, when the ARM64 library runs translated
+on an x86 Android, `pk_nds_abi_translated` in `pk_nds_cores.h`: an Intel Chromebook's houdini never saw the patched access
+sites, and every DS game stayed white until 1.7.1). Our changes are three ordered patches,
 `third_party/patches/melonds-pokedaisy.patch`, `third_party/patches/melonds-pokedaisy-mmap.patch`, and
 `third_party/patches/melonds-pokedaisy-metal.patch`, applied independently in order to the submodule's working tree at
 configure time by `apply_melonds_patch.cmake` (already-applied patches are left alone, so existing checkouts with only
@@ -4221,7 +4223,8 @@ tried: DSperate, BananaDS.
   Written over and left there, it hung the next battle's BAG and POKéMON (the screen picked, never opened: the ARM9
   aborted in the job's arguments, `nds_dump` without `--jit` prints the abort). The unpacked ARM9 holds the ITCM's image at
   0xBB8DC (every byte of 0x01FF9400 .. 0x01FFFDA0 checked), so `NdsArt.readBoundless` keeps its 8 KB from 0x01FFC000
-  (`Data.itcm`), the app hands them to the core when it starts (`DsWildRates.itcmKeep`, `MgbaCore.pkNdsKeepItcm`), and
+  (`Data.itcm`), the app hands them to the core when it starts (`DsWildRates.itcmKeep`; Android's `MgbaCore.pkNdsKeepItcm`, iOS's
+  `PkApiCore.ndsKeepItcm` from `PokeDaisyHost`'s `onCoreStarted`: until 1.7.1 iOS never did, and a PC / FLY job hung the next battle), and
   `pk_nds_call_keep_itcm` writes them back on the first frame no job is in there (after each job, a reset, a loaded
   state: an older build's damaged resume state heals too). `nds_dump`'s `itcmkeep FILE ADDR` does the same headless. A
   job of ours that writes past 0x01FFE000 (the Gen 5 bag helper, NO HMS NEEDED) would need the kept range widened.

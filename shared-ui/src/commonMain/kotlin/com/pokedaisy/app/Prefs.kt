@@ -1236,9 +1236,15 @@ class Prefs(
     var menuBarPlace: Int
         get() = if (!com.pokedaisy.app.companion.FlaggedFeatures.modernLook) 0 else p.getInt("menu_bar_place", 0)
         set(v) = p.edit().putInt("menu_bar_place", v).apply()
-    var menuBarCompact: Boolean
-        get() = com.pokedaisy.app.companion.FlaggedFeatures.modernLook && p.getBoolean("menu_bar_compact", false)
-        set(v) = p.edit().putBoolean("menu_bar_compact", v).apply()
+    /** MENU BAR SIZE: a MenuBarSize ordinal. Before AUTO it was COMPACT or not ("menu_bar_compact"). */
+    var menuBarSize: Int
+        get() = when {
+            !com.pokedaisy.app.companion.FlaggedFeatures.modernLook -> 0
+            p.contains("menu_bar_size") -> p.getInt("menu_bar_size", 0)
+            p.getBoolean("menu_bar_compact", false) -> 2   // MenuBarSize.COMPACT
+            else -> 0
+        }
+        set(v) = p.edit().putInt("menu_bar_size", v).apply()
 
     /** COMPANION > TAB BAR's SHOW AS: false = the tabs' names, true = their icons. */
     var tabIcons: Boolean

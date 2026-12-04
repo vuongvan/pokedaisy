@@ -290,8 +290,11 @@ bool pk_ndsm_init(const char* romPath, const char* savePath, int sampleRate)
     // page or sending the access to the slow path. The fault handler (ARMJIT_Memory::SigsegvHandler) is melonDS's own,
     // set up with the JIT whether fast memory is on or not; it takes only faults in compiled code and passes the rest to
     // the handler before it (crash reporting's, set up at app start; pk_wide.c's guard). Off where melonDS can't
-    // (IsFastMemSupported: page sizes other than 4 / 16 KB); 32-bit ARM has no JIT at all.
-    args.JIT = JITArgs {32, true, true, true};
+    // (IsFastMemSupported: page sizes other than 4 / 16 KB), or by us running translated (pk_nds_abi_translated); 32-bit
+    // ARM has no JIT at all.
+    const bool translated = pk_nds_abi_translated();
+    if (translated) LOGI("translated ABI (an x86 device): the JIT without fast memory");
+    args.JIT = JITArgs {32, true, true, !translated};
 #else
     args.JIT = std::nullopt;
 #endif

@@ -502,7 +502,8 @@ fun readGen5Telemetry(r: MemoryReader, cfg: Gen5Config): Telemetry {
         bits
     }
     return Telemetry(
-        frameCounter = 0,
+        // The trainer block's play time (+0x24, Gen 4's layout): SHINY HUNT's RESETS sees the game's own reset by it.
+        frameCounter = dsPlayFrames(trainer, 0x24),
         inBattle = battle != null,
         isDoubleBattle = battle?.doubles == true,
         battleActiveBattler = gen5Input?.first ?: BATTLE_POS_PLAYER_LEFT,

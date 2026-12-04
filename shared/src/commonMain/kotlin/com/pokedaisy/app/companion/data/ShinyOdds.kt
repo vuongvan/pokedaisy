@@ -183,6 +183,7 @@ object ShinyOdds {
         val storageDirect: Boolean = false,
         val storageBoxes: Int = 0,
         val storageRecord: Int = 0,
+        val storageMonsOff: Int = 4,
     ) : FoeTarget {
         override fun roller(): FoeRoller = Roller(this)
 
@@ -244,6 +245,7 @@ object ShinyOdds {
             // Vanilla's struct PokemonStorage only (CFRU spreads its boxes over EWRAM: not read here).
             storagePtr = cfg.pokemonStoragePtr.takeIf { cfg.pcStorage.cfru == null } ?: 0L,
             storageDirect = cfg.pcStorage.direct, storageBoxes = cfg.pcStorage.boxes, storageRecord = cfg.pcStorage.recordSize,
+            storageMonsOff = cfg.pcStorage.monsOff,
         )
     }
 
@@ -503,13 +505,13 @@ object ShinyOdds {
             if (target.storagePtr == 0L || target.storageRecord <= 0) return
             val at = (if (target.storageDirect) target.storagePtr else u32(read(target.storagePtr, 4), 0))
             val records = target.storageBoxes * PC_SLOTS
-            val end = at + 4 + records.toLong() * target.storageRecord
+            val end = at + target.storageMonsOff + records.toLong() * target.storageRecord
             if (!inRam(at) || !inRam(end - 1)) return
             val bytes = ByteArray(records * target.storageRecord)
             var o = 0
             while (o < bytes.size) {
                 val n = minOf(4096, bytes.size - o)
-                read(at + 4 + o, n).copyInto(bytes, o)
+                read(at + target.storageMonsOff + o, n).copyInto(bytes, o)
                 o += n
             }
             for (i in 0 until records) key(bytes, i * target.storageRecord).takeIf { it != 0L }?.let(known::add)

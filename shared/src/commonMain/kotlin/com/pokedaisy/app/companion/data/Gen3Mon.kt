@@ -353,10 +353,12 @@ fun decodeBoxMon(
     expTables: Array<IntArray> = gen3ExperienceTables, speciesMask: Int = 0xFFFF, expMask: Long = 0xFFFFFFFFL,
     // Hasep's ARCEUS FORMULAS swaps the stat formula (hasepArceusStats).
     stats: (species: Int, base: IntArray, ivs: List<Int>, evs: List<Int>, nature: Int, level: Int) -> List<Int> = ::gen3Stats,
+    // PLAIN: the IV word's place in the record's growth substruct ([PcStorageLayout.plainIvs]).
+    plainIvs: Int = PLAIN_BOX_IVS,
 ): Mon? {
     val dec = when (format) {
         BoxRecordFormat.ENCRYPTED -> if (raw.size < off + BOX_MON_SIZE) null else decryptGen3Substructs(raw, off)
-        BoxRecordFormat.PLAIN -> plainBoxSubstructs(raw, off, layout)
+        BoxRecordFormat.PLAIN -> plainBoxSubstructs(raw, off, layout, plainIvs)
         BoxRecordFormat.CFRU -> cfruBoxSubstructs(raw, off, movePp)
     } ?: return null
     val species = dec.species and speciesMask
@@ -406,7 +408,7 @@ private fun boxMonLevel(tables: Array<IntArray>, rate: Int?, exp: Long): Int {
 
 /** A plaintext box ([BoxRecordFormat.PLAIN]): growth, attacks, EVs and misc in that order from [PartyMonLayout.plainBox],
  * the box ending where the party fields start ([PartyMonLayout.status]). */
-private fun plainBoxSubstructs(raw: ByteArray, off: Int, layout: PartyMonLayout): Gen3Substructs? {
+private fun plainBoxSubstructs(raw: ByteArray, off: Int, layout: PartyMonLayout, ivs: Int = PLAIN_BOX_IVS): Gen3Substructs? {
     if (raw.size < off + layout.status) return null
     val box = off + layout.plainBox
     val species = u16(raw, box) and layout.plainSpeciesMask
@@ -418,10 +420,13 @@ private fun plainBoxSubstructs(raw: ByteArray, off: Int, layout: PartyMonLayout)
         moves = moves,
         pp = pp,
         evs = List(6) { raw[box + 0x18 + it].toInt() and 0xFF },
-        ivWord = u32(raw, box + 0x28),
+        ivWord = u32(raw, box + ivs),
         heldItem = u16(raw, box + 2) and layout.plainItemMask,
     )
 }
+
+/** A plain record's IV word: misc's second word, past growth, attacks and EVs (+0x28 from the growth substruct). */
+const val PLAIN_BOX_IVS = 0x28
 
 private const val CFRU_RECORD_SIZE = 58
 

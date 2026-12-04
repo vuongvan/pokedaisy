@@ -1184,11 +1184,16 @@ class SettingsActivity : ComponentActivity() {
                     }
                 }
             },
-            SettingRow(tk("MENU BAR SIZE"), if (com.pokedaisy.app.companion.ui.theme.CustomLook.menuBarCompact) tk("COMPACT") else tk("NORMAL"),
-                subtitle = "COMPACT: the icons alone",
-                labelBadge = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.TAB_BAR_PLACE)) {
-                com.pokedaisy.app.companion.ui.theme.CustomLook.let { it.changeMenuBar(compact = !it.menuBarCompact) }
-                revision++
+            com.pokedaisy.app.companion.ui.theme.CustomLook.let { look ->
+                val sizes = com.pokedaisy.app.companion.ui.theme.MenuBarSize.entries
+                SettingRow(tk("MENU BAR SIZE"), tk(look.menuBarSize.label),
+                    subtitle = "AUTO: the icons alone on a short screen. COMPACT: always",
+                    labelBadge = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.TAB_BAR_PLACE)) {
+                    selector = Selector(tk("MENU BAR SIZE"), sizes.map { it.label }, look.menuBarSize.label) { l ->
+                        sizes.firstOrNull { it.label == l }?.let { look.changeMenuBar(size = it) }
+                        revision++
+                    }
+                }
             },
             // The game's frames per second and the app's CPU share, in the game's corner.
             SettingRow(tk("FPS / CPU"), onOff(prefs.showPerformance), subtitle = "Speed and CPU use in the game's corner") {

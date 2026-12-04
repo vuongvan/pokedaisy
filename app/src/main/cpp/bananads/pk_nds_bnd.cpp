@@ -524,6 +524,7 @@ bool pk_ndsb_init(const char* romPath, const char* savePath, int sampleRate)
     bananaEnv();
     NDSArgs args;   // FreeBIOS and a generated firmware, as BananaDS
     args.OutputSampleRate = ds->sampleRate;
+    if (pk_nds_abi_translated()) args.JIT->FastMemory = false;   // an x86 device running us translated (pk_nds_cores.h)
     ds->nds = new NDS(std::move(args), ds);
     ds->nds->SetNDSCart(std::move(cart));
     ds->nds->Reset();

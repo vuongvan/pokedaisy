@@ -792,6 +792,7 @@ private fun kitRefNativeConfigPcStorage(name: String): PcStorageLayout = when (n
     "PcStorageLayout(expansionSpecies = PcSpeciesInfo(0x089C83D0L, 0x10C, 1573))" -> PcStorageLayout(expansionSpecies = PcSpeciesInfo(0x089C83D0L, 0x10C, 1573))
     "RADICAL_RED_PC_STORAGE" -> RADICAL_RED_PC_STORAGE
     "SOULGOLD_PC_STORAGE" -> SOULGOLD_PC_STORAGE
+    "SOULGOLD_V1_2_1_PC_STORAGE" -> SOULGOLD_V1_2_1_PC_STORAGE
     "STATIC_PC_STORAGE" -> STATIC_PC_STORAGE
     "SWORD_SHIELD_PC_STORAGE" -> SWORD_SHIELD_PC_STORAGE
     "UNBOUND_PC_STORAGE" -> UNBOUND_PC_STORAGE

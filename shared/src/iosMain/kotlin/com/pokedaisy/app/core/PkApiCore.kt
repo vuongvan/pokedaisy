@@ -118,6 +118,7 @@ import com.pokedaisy.app.core.pkapi.pk_nds_set_keep_start_menu
 import com.pokedaisy.app.core.pkapi.pk_nds_set_scale
 import com.pokedaisy.app.core.pkapi.pk_nds_set_wild_off
 import com.pokedaisy.app.core.pkapi.pk_nds_set_wild_rates
+import com.pokedaisy.app.core.pkapi.pk_nds_keep_itcm
 import com.pokedaisy.app.core.pkapi.pk_nds_touch
 import com.pokedaisy.app.core.pkapi.pk_nds_wide_draw
 import com.pokedaisy.app.core.pkapi.pk_nds_wide_enable
@@ -477,6 +478,14 @@ object PkApiCore : EmulatorCore, RomOptionPatcher, GameCalls, FlightCore, Follow
         if (!pk_nds_active()) return
         if (triples.isEmpty()) pk_nds_set_wild_rates(null, 0)
         else triples.usePinned { pk_nds_set_wild_rates(it.addressOf(0), triples.size / 3) }
+    }
+
+    /** A hack's own ITCM code under the PC / FLY jobs' hook (DsWildRates.itcmKeep: Boundless Black 2's), put back by the
+     * core after every job and over a loaded state; empty [bytes] = none. Android's MgbaCore.pkNdsKeepItcm. Emu thread. */
+    fun ndsKeepItcm(addr: Int, bytes: ByteArray) {
+        if (!pk_nds_active()) return
+        if (bytes.isEmpty()) pk_nds_keep_itcm(addr.toUInt(), null, 0u)
+        else bytes.usePinned { pk_nds_keep_itcm(addr.toUInt(), it.addressOf(0).reinterpret(), bytes.size.toUInt()) }
     }
 
     /** Queue a DS field action (PC, FLY_CHECK, FLY) for the next frame; returns sequence id or 0. Emu thread. */

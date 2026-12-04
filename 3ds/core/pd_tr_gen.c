@@ -2,7 +2,7 @@
 // hand: change those and run `make -C 3ds tables`. The keys the 3DS / Linux code uses, in strcmp order (pd_tr.h).
 #include "pd_tr.h"
 
-const struct pd_tr_entry pd_tr_table[946] = {
+const struct pd_tr_entry pd_tr_table[947] = {
     { "  HACK", { "  HACK", NULL, NULL, NULL, NULL, NULL, NULL } },
     { "  NONE", { "  NONE", "  AUCUN", "  KEINS", "  NESSUNO", "  NINGUNO", "  NENHUM", "  NENHUM" } },
     { "  SHINY", { "  SHINY", "  CHROMATIQUE", "  SCHILLERND", "  CROMATICO", "  VARIOCOLOR", "  BRILHANTE", "  BRILHANTE" } },
@@ -536,6 +536,7 @@ const struct pd_tr_entry pd_tr_table[946] = {
     { "No state saved yet", { "No state saved yet", "Aucun état sauvegardé", "Noch kein Stand gespeichert", "Ancora nessuno stato salvato", "Aún no hay estados guardados", "Nenhum estado salvo ainda", "Ainda sem estado guardado" } },
     { "Nobody in the party knows FLY.", { "Nobody in the party knows FLY.", "Aucun POKéMON de l'équipe ne connaît VOL.", "Kein POKéMON im Team beherrscht FLIEGEN.", "Nessun POKéMON della squadra conosce VOLO.", "Ningún POKéMON del equipo sabe VUELO.", "Nenhum POKéMON da equipe conhece VOAR.", "Nenhum POKéMON da equipe conhece VOAR." } },
     { "Nobody yet", { "Nobody yet", "Personne pour l'instant", "Noch niemand", "Ancora nessuno", "Nadie todavía", "Ninguém ainda", "Ninguém ainda" } },
+    { "None", { "None", "Aucun", "Keine", "Nessuno", "Ninguno", "Nenhum", "Nenhum" } },
     { "None left in the bag.", { "None left in the bag.", "Il n'y en a plus dans le sac.", "Keins mehr im Beutel.", "Non ce ne sono più nella borsa.", "No quedan en la mochila.", "Não sobrou nenhum na mochila.", "Não resta nenhum na mochila." } },
     { "None of your other GBA saves has one, or one that evolves into it by trading.", { "None of your other GBA saves has one, or one that evolves into it by trading.", "Aucune autre sauvegarde GBA n'en a, ni de Pokémon qui évolue en lui par échange.", "Keiner deiner anderen GBA-Spielstände hat eines oder eines, das sich durch Tausch dazu entwickelt.", "Nessun altro salvataggio GBA ne ha uno, né uno che si evolve in lui con lo scambio.", "Ninguna otra partida de GBA tiene uno ni uno que evolucione a él al cambiarlo.", "Nenhum outro save de GBA tem um, nem um que evolua para ele por troca.", "Nenhum outro jogo de GBA tem um, nem um que evolua para ele por troca." } },
     { "None yet", { "None yet", "Aucun pour l'instant", "Noch keine", "Ancora nessuno", "Ninguno aún", "Nenhuma ainda", "Ainda nenhuma" } },
@@ -950,4 +951,4 @@ const struct pd_tr_entry pd_tr_table[946] = {
     { "x%d  (a stack holds %d)", { "x%d  (a stack holds %d)", "x%d  (une pile en contient %d)", "x%d  (ein Stapel fasst %d)", "x%d  (una pila ne tiene %d)", "x%d  (un montón lleva %d)", "x%d  (uma pilha tem %d)", "x%d  (uma pilha tem %d)" } },
     { "{0}  {1}/6 in the party", { "{0}  {1}/6 in the party", "{0}  {1}/6 dans l'équipe", "{0}  {1}/6 im Team", "{0}  {1}/6 in squadra", "{0}  {1}/6 en el equipo", "{0}  {1}/6 na equipe", "{0}  {1}/6 na equipa" } },
 };
-const int pd_tr_table_count = 946;
+const int pd_tr_table_count = 947;

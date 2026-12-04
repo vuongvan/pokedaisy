@@ -260,7 +260,8 @@ bool pk_ndsd_init(const char* romPath, const char* savePath, int sampleRate)
 {
     pk_ndsd_deinit();
     // Fast memory maps the guest in 4 KB views; a 16 KB-page kernel can't: the recompiler goes through the page table.
-    if (sysconf(_SC_PAGESIZE) != 4096) setenv("DS_FASTMEM", "0", 0);
+    // Nor under an ABI translator, which never sees the patched access sites (pk_nds_abi_translated).
+    if (sysconf(_SC_PAGESIZE) != 4096 || pk_nds_abi_translated()) setenv("DS_FASTMEM", "0", 0);
     d = new Ds();
     d->romPath = romPath;
     d->rate = sampleRate > 0 ? sampleRate : 48000;

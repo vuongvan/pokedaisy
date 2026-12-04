@@ -106,6 +106,19 @@ object BoundlessBlack2 {
         return BUILDS.firstOrNull { it.arm9Crc == crc }
     }
 
+    /** Whether [read] is Boundless Black 2 at all, any build: its game code and title. One that isn't one of [BUILDS]
+     * (v1.0.4, v1.0.6...) is told so by name, with the versions that are ([UNSUPPORTED_BUILD]): until 1.7.1 it read as
+     * "DS game IMWE isn't supported yet", which players took for the app mistaking it for another game. */
+    fun isAnyBuild(read: (Long, Int) -> ByteArray?): Boolean {
+        val head = read(0, 0x30)?.takeIf { it.size == 0x30 } ?: return false
+        return asciiString(head, 0x0C, 4) == CODE && asciiString(head, 0, TITLE.length) == TITLE
+    }
+
+    /** The NOT SUPPORTED page's line for a build [isAnyBuild] but not [buildOf]. */
+    val UNSUPPORTED_BUILD: String get() =
+        "this Boundless Black 2 build isn't supported: ${BUILDS.joinToString(" and ") { it.version }} are " +
+            "(PATCH A ROM makes ${BUILDS.last().version} from a clean Black 2)"
+
     /** Whether [read] (cart offset, length) is one of its builds ([buildOf]). */
     fun matches(read: (Long, Int) -> ByteArray?): Boolean = buildOf(read) != null
 

@@ -114,7 +114,8 @@ on retail X / Y and Omega Ruby / Alpha Sapphire reads the cart's trainers (`Gen6
 Two of a 3DS game's tables are in its code, not an archive, and are found there by their contents (`Gen6Code`, from the ExeFS `.code` unpacked by
 `N3dsImage.unpackCode`): the machines' moves (in the items' order: handed out as TM01-100 then the HMs, the personal records' bit order) and which
 picture of the item archive an item draws. What the shared screens ask by id goes through hooks the session sets and clears: `OwnItemNames.lookup`,
-`itemIconLookup` (a held item's picture), `ownMoveFacts` (category, accuracy, PP, priority).
+`itemIconLookup` (a held item's picture), `ownMoveFacts` (category, accuracy, PP, priority, the cart's description), `OwnTypeChart` (Gen 6's types and chart:
+without it the shared type lists fall back to the old games' chart, and a 3DS label like "ELECTRIC" finds no type at all).
 A worktree needs `local.properties` (the SDK; `pokedaisy.n3ds=false` without the Azahar submodule), the submodules (`git -c protocol.file.allow=always
 submodule update --init` clones them from the main checkout) and `test-fixtures/resources` linked from the main checkout, or the fixture tests skip quietly.
 

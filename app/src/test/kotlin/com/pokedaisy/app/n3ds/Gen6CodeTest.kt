@@ -140,4 +140,27 @@ class Gen6CodeTest {
             assertEquals(name, 1, facts.stats(id("Quick Attack"))!!.priority)
         }
     }
+
+    /** The shared screens' chart on a 3DS game is Gen 6's: Fairy is there, Steel no longer resists Ghost and Dark. */
+    @Test fun theSharedChartIsGenSix() {
+        val before = com.pokedaisy.app.companion.data.activeGame
+        try {
+            com.pokedaisy.app.companion.data.activeGame = com.pokedaisy.app.companion.data.GameKind.POKEMON_X
+            com.pokedaisy.app.companion.data.OwnTypeChart.chart = Gen6Types.pairs
+            com.pokedaisy.app.companion.data.OwnTypeChart.names = Gen6Types.names
+            fun id(n: String) = com.pokedaisy.app.companion.data.typeIdOf(n).also { assertTrue(n, it >= 0 && it != com.pokedaisy.app.companion.data.TYPE_NONE) }
+            fun hit(a: String, d: String) = com.pokedaisy.app.companion.data.singleTypeMultiplierPct(id(a), id(d))
+            assertEquals(200, hit("FAIRY", "DRAGON"))
+            assertEquals(0, hit("DRAGON", "FAIRY"))
+            assertEquals(100, hit("GHOST", "STEEL"))
+            assertEquals(100, hit("DARK", "STEEL"))
+            assertEquals(200, hit("ELECTRIC", "WATER"))
+            assertEquals(0, hit("ELECTRIC", "GROUND"))
+            assertEquals("FAIRY", com.pokedaisy.app.companion.data.typeName(id("FAIRY")))
+        } finally {
+            com.pokedaisy.app.companion.data.activeGame = before
+            com.pokedaisy.app.companion.data.OwnTypeChart.names = emptyMap()
+            com.pokedaisy.app.companion.data.OwnTypeChart.chart = emptyMap()
+        }
+    }
 }

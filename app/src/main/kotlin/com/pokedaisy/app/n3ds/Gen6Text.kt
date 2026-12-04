@@ -429,6 +429,13 @@ object Gen6Types {
         }
     }
 
+    /** The chart in the shared screens' shapes ([com.pokedaisy.app.companion.data.OwnTypeChart]): the types' names by
+     * number, and attacker * 100 + defender -> percent for every pair that isn't 1x. */
+    val names: Map<Int, String> = Gen6Moves.TYPES.withIndex().associate { (i, n) -> i to n }
+    val pairs: Map<Int, Int> = buildMap {
+        for (a in CHART.indices) for (d in CHART[a].indices) if (CHART[a][d] != 100) put(a * 100 + d, CHART[a][d])
+    }
+
     /** Percent (0, 25 ... 400) for a move of type [atk] on a Pokemon of [def1] / [def2] (the same twice for one type);
      * 100 when a type is out of range. */
     fun multiplierPct(atk: Int, def1: Int, def2: Int): Int {

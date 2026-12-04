@@ -147,6 +147,8 @@ class N3dsSession(
         OwnItemNames.lookup = null
         com.pokedaisy.app.companion.data.itemIconLookup = null
         com.pokedaisy.app.companion.data.ownMoveFacts = null
+        com.pokedaisy.app.companion.data.OwnTypeChart.names = emptyMap()
+        com.pokedaisy.app.companion.data.OwnTypeChart.chart = emptyMap()
         ui.post { com.pokedaisy.app.companion.ui.XyMapNow.spot = null; com.pokedaisy.app.companion.ui.XyMapNow.places = emptyList(); com.pokedaisy.app.companion.ui.XyDexNow.rows = emptyList(); com.pokedaisy.app.companion.ui.XyDexNow.machineItems = emptySet(); com.pokedaisy.app.companion.ui.XyDexNow.bagItems = emptySet(); com.pokedaisy.app.companion.ui.XyDexNow.detail = null; com.pokedaisy.app.companion.ui.XyGuideNow.ready = false; com.pokedaisy.app.companion.ui.XyGuideNow.wild = emptyList(); com.pokedaisy.app.companion.ui.XyGuideNow.bosses = emptyList() }
         val game = thread ?: run { after(); return }
         thread = null
@@ -859,6 +861,9 @@ class N3dsSession(
                         OwnItemNames.lookup = { id -> names.getOrNull(id) }
                         com.pokedaisy.app.companion.data.itemIconLookup = heldItemIcon
                         moveData?.let { com.pokedaisy.app.companion.data.ownMoveFacts = N3dsCompanionData.moveFacts(it, text) }
+                        // The shared screens' type lists (the move page): Gen 6's chart, not the older games'.
+                        com.pokedaisy.app.companion.data.OwnTypeChart.chart = Gen6Types.pairs
+                        com.pokedaisy.app.companion.data.OwnTypeChart.names = Gen6Types.names
                     }
                     // The MAP tab's places: every spot of the Town Map under its zone's name, once a language.
                     if (placesLanguage != textLanguage && townSpots.isNotEmpty()) {

@@ -249,6 +249,8 @@ class N3dsGamesCompanionScreenshotTest {
         org.junit.Assume.assumeTrue(cart.isFile)
         val layout = com.pokedaisy.app.n3ds.N3dsLayout.XY
         val text = com.pokedaisy.app.n3ds.Gen6Text.load(cart, 2, layout)!!
+        com.pokedaisy.app.companion.data.OwnTypeChart.chart = com.pokedaisy.app.n3ds.Gen6Types.pairs
+        com.pokedaisy.app.companion.data.OwnTypeChart.names = com.pokedaisy.app.n3ds.Gen6Types.names
         com.pokedaisy.app.companion.data.ownMoveFacts = com.pokedaisy.app.n3ds.N3dsCompanionData.moveFacts(com.pokedaisy.app.n3ds.Gen6Moves.load(cart, layout)!!, text)
         val mon = SampleCompanion.snapshot.party.first().copy(
             species = 25, name = "Pikachu", level = 30, types = listOf("ELECTRIC"),
@@ -262,7 +264,11 @@ class N3dsGamesCompanionScreenshotTest {
                 activeGame = GameKind.POKEMON_X
                 XyBackdropped { MonDetailScreen(listOf(mon), 0, {}, {}, initialMove = 0) }
             }
-        } finally { com.pokedaisy.app.companion.data.ownMoveFacts = null }
+        } finally {
+            com.pokedaisy.app.companion.data.ownMoveFacts = null
+            com.pokedaisy.app.companion.data.OwnTypeChart.names = emptyMap()
+            com.pokedaisy.app.companion.data.OwnTypeChart.chart = emptyMap()
+        }
     }
 
     @Test fun xDex() = dex(null)

@@ -79,6 +79,17 @@ int main(int argc,char** argv){
     DsCompanion moved=ds_read_companion(work.data(),work.size(),DsGame::Platinum);
     assert(ds_read_boxes(work.data(),work.size(),DsGame::Platinum,moved));
     assert(!moved.boxes[0].has[0] && moved.boxes[1].has[0]);
+    {
+      // A boxed Pokémon's HP: none without the cart's data, its full HP from the base stats with it (never made up).
+      const DsMon& b=moved.boxes[1].mons[0];
+      assert(b.hp==0 && b.maxHp==0);
+      DsDexArt cart;cart.details.resize(700);
+      for(auto& d:cart.details){d.stats={50,60,70,80,90,100};d.growth=0;}
+      DsCompanion withCart=ds_read_companion(work.data(),work.size(),DsGame::Platinum);
+      assert(ds_read_boxes(work.data(),work.size(),DsGame::Platinum,withCart,&cart));
+      const DsMon& h=withCart.boxes[1].mons[0];
+      assert(h.hp==h.maxHp && h.maxHp==(2*50+h.ivs[0]+h.evs[0]/4)*h.level/100+h.level+10);
+    }
     assert(ds_box_move_to(work.data(),work.size(),DsGame::Platinum,1,0,0,0,why));
     // A withdraw needs the cart's base stats and growth rates: without them it's refused and nothing moves.
     why.clear();assert(!ds_box_move(work.data(),work.size(),DsGame::Platinum,1,-1,0,0,why) && !why.empty());

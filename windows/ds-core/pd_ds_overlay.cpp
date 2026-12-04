@@ -374,7 +374,7 @@ void refresh()
         return;
     }
     DsCompanion next = ds_read_companion(ram, ramSize, companionGame);
-    ds_read_boxes(ram, ramSize, companionGame, next);
+    ds_read_boxes(ram, ramSize, companionGame, next, &shell.dexArt);
     // ITEM POPUPS: an item the bag gained since the last read gets a short notice.
     if (shell.settings.itemPopups && snapshot.valid && next.valid) {
         for (const auto& item : next.bag) {

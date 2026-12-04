@@ -623,7 +623,7 @@ extern std::string notice;
 extern unsigned noticeFrames;
 void refresh(bool keepGuide=false) {
   auto next=ds_read_companion(nds->bus.main_ram.get(),nds->bus.main_ram_size(),companionGame);
-  ds_read_boxes(nds->bus.main_ram.get(),nds->bus.main_ram_size(),companionGame,next);
+  ds_read_boxes(nds->bus.main_ram.get(),nds->bus.main_ram_size(),companionGame,next,&shell.dexArt);
   // ITEM POPUPS: an item the bag gained since the last read gets a short notice.
   if(shell.settings.itemPopups && snapshot.valid && next.valid){
     for(const auto& item:next.bag){

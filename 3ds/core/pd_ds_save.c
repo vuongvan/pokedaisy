@@ -20,7 +20,6 @@
 #define DS_RECORD 136
 #define DS_PARTY_MAX 236
 static int party_size(const struct pd_ds_save* s) { return s->l.gen5 ? 220 : 236; }
-#define DS_LAST_SPECIES 649
 
 static uint16_t u16(const uint8_t* b) { return (uint16_t) (b[0] | b[1] << 8); }
 static uint8_t* pc_data(const struct pd_ds_save* s);
@@ -107,21 +106,20 @@ static void encode_record(uint32_t pid, uint16_t flags, const uint8_t* logical, 
     crypt(out + 8, 128, sum);
 }
 
+// A species' level from its EXP, without a cart open: Gen 4's growth rates to ARCEUS (pd_ds_gen4_growth, from pret's
+// Platinum), so Gen 5's own species (494 on) read on medium fast; the companion passes the cart's (pd_ds_species_data).
 static int level_for(int species, uint32_t exp) {
-    static uint8_t national_rate[DS_LAST_SPECIES + 1];
-    static bool ready;
-    if (!ready) {
-        for (int i = 1; i < PD_SAVE_SPECIES && i < pd_growth_rates_count; i++) {
-            int n = pd_species_national[i];
-            if (n > 0 && n <= DS_LAST_SPECIES) national_rate[n] = pd_growth_rates[i];
-        }
-        ready = true;
-    }
-    int rate = species > 0 && species <= DS_LAST_SPECIES ? national_rate[species] : 0;
+    int rate = species > 0 && species < pd_ds_gen4_growth_count ? pd_ds_gen4_growth[species] : 0;
     if (rate < 0 || rate > 5) rate = 0;
     int level = 1;
     while (level < 100 && exp >= pd_experience_tables[rate][level + 1]) level++;
     return level;
+}
+
+// A move's base PP in Gen 4 (pd_ds_gen4_move_pp, every move to SHADOW FORCE), else Gen 3's table, else 0 (unknown).
+static int base_pp(int move) {
+    if (move > 0 && move < pd_ds_gen4_move_pp_count && pd_ds_gen4_move_pp[move]) return pd_ds_gen4_move_pp[move];
+    return move > 0 ? pd_move_max_pp(NULL, move) : 0;
 }
 
 const char* pd_ds_save_species_name(int species) {
@@ -986,7 +984,7 @@ const char* pd_ds_palpark_record_for(const struct pd_ds_save* dst, const struct 
         int ups = (ppBonus >> (i * 2)) & 3;
         put16(d, 32 + i * 2, (unsigned) move);
         d[32 + 0x0C + i] = (uint8_t) ups;
-        int pp = move > 0 ? pd_move_max_pp(NULL, move) : 0;
+        int pp = base_pp(move);
         d[32 + 8 + i] = (uint8_t) (pp <= 0 ? 0 : pp + pp * 20 * ups / 100);
     }
     uint32_t ivWord = u32(s + 40) & 0x3FFFFFFF;
@@ -1087,9 +1085,9 @@ const char* pd_ds_transfer_record(const uint8_t in[136], uint8_t out[136]) {
     if (u16(d) == 292) d[32 + 0x18] = (uint8_t) ((d[32 + 0x18] & 0xF9) | (2 << 1));
     for (int i = 0; i < 4; i++) {
         int move = u16(d + 32 + i * 2);
-        int pp = move > 0 ? pd_move_max_pp(NULL, move) : 0;
+        int pp = base_pp(move);
         int ups = d[32 + 0x0C + i] & 3;
-        // A move past Gen 3's table (no PP known here) keeps the PP it had.
+        // Gen 4's base PP for every move it has; one it doesn't know (none should reach here) keeps the PP it had.
         if (move == 0) d[32 + 8 + i] = 0;
         else if (pp > 0) d[32 + 8 + i] = (uint8_t) (pp + pp * 20 * ups / 100);
     }

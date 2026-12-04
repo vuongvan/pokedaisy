@@ -304,7 +304,7 @@ DsCompanion ds_read_companion(const uint8_t* ram,size_t size,DsGame game) {
 // The PC block's records, through the same save layout the save editor uses. The live save pointer is the
 // one Gen4Reader reads its party from: its image starts at save + bodyOff, and the PC block follows it at
 // the layout's own offset.
-bool ds_read_boxes(const uint8_t* ram,size_t size,DsGame game,DsCompanion& out){
+bool ds_read_boxes(const uint8_t* ram,size_t size,DsGame game,DsCompanion& out,const DsDexArt* art){
   using namespace pd_ds_data;
   if(!ram || !size)return false;
   Ram memory{ram,size};
@@ -331,7 +331,16 @@ bool ds_read_boxes(const uint8_t* ram,size_t size,DsGame game,DsCompanion& out){
       pd_ds_mon dm{};
       if(!pd_ds_box_mon(&save,box,slot,&dm) || dm.empty)continue;
       DsMon& m=b.mons[size_t(slot)];
-      m={};m.species=dm.species;m.level=dm.level;m.hp=m.maxHp=dm.level*2+10;m.heldItem=dm.heldItem;
+      m={};m.species=dm.species;m.level=dm.level;m.heldItem=dm.heldItem;
+      // A boxed Pokemon is healed: its HP is its max HP, worked out the game's way from the cart's base stats and growth
+      // rate. Without the cart's data none is shown (0 / 0: no bar), never a made-up number.
+      if(art && !dm.egg && dm.species>0 && size_t(dm.species)<art->details.size()){
+        const auto& d=art->details[size_t(dm.species)];
+        if(d.growth>=0 && d.growth<=5 && d.stats[0]){
+          const int level=pd_ds_level_for(d.growth,dm.exp);
+          if(level>=1){int stats[6];pd_ds_calc_stats(&dm,d.stats.data(),level,stats);m.level=level;m.hp=m.maxHp=stats[0];}
+        }
+      }
       m.personality=dm.pid;m.experience=dm.exp;m.otId=dm.otId;m.egg=dm.egg;
       m.gender=dm.gender;m.nature=dm.nature;m.friendship=dm.friendship;m.nickname=dm.nickname;
       for(int i=0;i<4;i++){m.moves[i]=dm.moves[i];m.pp[i]=dm.pp[i];}

@@ -75,7 +75,6 @@ void pd_settings_defaults(struct pd_settings* s) {
     s->battleFocus = s->lightCompanion = s->swapScreens = s->singleScreen = s->touchStretch = false;
     s->tabAnimations = s->jumpBattle = true;
     s->overlay = 0;
-    s->font = 0;
 }
 
 const int PD_FF_SPEEDS[PD_FF_CHOICES] = {2, 3, 4, 5, 6, 8, 10, 0};
@@ -205,7 +204,6 @@ bool pd_settings_load(struct pd_settings* s, const char* path) {
         else if (!strcmp(key, "tabanimations")) s->tabAnimations = atoi(value) != 0;
         else if (!strcmp(key, "jumpbattle")) s->jumpBattle = atoi(value) != 0;
         else if (!strcmp(key, "overlay")) int_in(value, 0, 2, &s->overlay);
-        else if (!strcmp(key, "font")) int_in(value, 0, 1, &s->font);
         else {
             int on;
             bool* b = !strcmp(key, "ffaudio") ? &s->ffAudio : !strcmp(key, "rewind") ? &s->rewind
@@ -288,10 +286,10 @@ bool pd_settings_save(const struct pd_settings* s, const char* path) {
     fprintf(f, "hidebattlemenu=%d\nlastball=%d\nturboa=%d\nturbob=%d\n", s->hideBattleMenu ? 1 : 0, s->lastBall ? 1 : 0,
             s->turboA ? 1 : 0, s->turboB ? 1 : 0);
     fprintf(f, "pokemonpictures=%d\nbattlefocus=%d\nitempopups=%d\nclicksound=%d\naudioeffects=%d\nlightcompanion=%d\n"
-            "swapscreens=%d\nsinglescreen=%d\ntouchstretch=%d\ntabanimations=%d\njumpbattle=%d\noverlay=%d\nfont=%d\n",
+            "swapscreens=%d\nsinglescreen=%d\ntouchstretch=%d\ntabanimations=%d\njumpbattle=%d\noverlay=%d\n",
             s->pokemonPictures ? 1 : 0, s->battleFocus ? 1 : 0, s->itemPopups ? 1 : 0, s->clickSound ? 1 : 0,
             s->audioEffects ? 1 : 0, s->lightCompanion ? 1 : 0, s->swapScreens ? 1 : 0, s->singleScreen ? 1 : 0,
-            s->touchStretch ? 1 : 0, s->tabAnimations ? 1 : 0, s->jumpBattle ? 1 : 0, s->overlay, s->font);
+            s->touchStretch ? 1 : 0, s->tabAnimations ? 1 : 0, s->jumpBattle ? 1 : 0, s->overlay);
     fprintf(f, "expandoff=%d\nlang=%s\nresume=%d\ntips=%d\n", s->expandOff ? 1 : 0, pd_lang_code(s->language),
             s->autoResume ? 1 : 0, s->tips ? 1 : 0);
     for (int i = 0; i < PD_SCENES; i++) fprintf(f, "scene%d=%d\n", i, s->sceneSpeed[i]);

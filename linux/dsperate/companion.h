@@ -60,7 +60,9 @@ bool ds_shiny(uint32_t personality,uint32_t otId,bool egg);
 DsCompanion ds_read_companion(const uint8_t* ram, size_t size,DsGame game=DsGame::Platinum);
 // The PC's boxes from the running game's save (the same block the party comes from). False when this game's
 // save isn't where the reader knows it; [out].boxes is left alone then.
-bool ds_read_boxes(const uint8_t* ram, size_t size, DsGame game, DsCompanion& out);
+struct DsDexArt;
+// [art] (the cart's base stats and growth rates) gives each box Pokemon its level and full HP; without it, no HP.
+bool ds_read_boxes(const uint8_t* ram, size_t size, DsGame game, DsCompanion& out, const DsDexArt* art=nullptr);
 // A companion BOXES move in the running game: action 0 = deposit [partySlot] into [box], 1 = withdraw
 // [box]'s [slot] into the party, 2 = swap them. Edits the live save in place; false and [error] when the game wouldn't
 // (Mail held, the last POKéMON that can fight). A withdraw / swap needs [art] (the cart's base stats and growth rates)

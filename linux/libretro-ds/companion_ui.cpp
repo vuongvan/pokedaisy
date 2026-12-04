@@ -25,6 +25,9 @@ extern "C" {
 #include "pd_tr.h"
 #include "pd_ui_internal.h" // the shared hit ids (HIT_OPTION)
 }
+// SETTINGS' rows (and the host's) are HIT_OPTION + row: they must stay clear of every other id, the DS touch ids included.
+static_assert(HIT_OPTION>HIT_ACH_FILTER && HIT_OPTION+DsCompanionUi::Rows+DsCompanionUi::FrontMax<DS_HIT_PARTY,
+              "SETTINGS' row ids run into another hit id");
 namespace {
 constexpr int dsTabs=(1<<PD_TAB_PARTY)|(1<<PD_TAB_BAG)|(1<<PD_TAB_MAP)|(1<<PD_TAB_GUIDE)|(1<<PD_TAB_DEX)|
                       (1<<PD_TAB_BOXES)|(1<<PD_TAB_NUZLOCKE)|(1<<PD_TAB_ACHIEVEMENTS);

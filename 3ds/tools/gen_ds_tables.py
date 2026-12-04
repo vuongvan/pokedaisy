@@ -104,6 +104,14 @@ def main():
     lines.append("const uint16_t pd_ds_palpark_new_ability[] = {" + ", ".join(str(x) for x in sorted(newab)) + "};")
     lines.append("const int pd_ds_palpark_new_ability_count = %d;" % len(newab))
     lines.append("")
+    # Gen 4's growth rates (by species) and base PP (by move): a met level and full PP without a cart open.
+    for name, table in (("pd_ds_gen4_growth", int_array(pal, "gen4GrowthRates")), ("pd_ds_gen4_move_pp", int_array(pal, "gen4MovePp"))):
+        lines.append("const uint8_t %s[%d] = {" % (name, len(table)))
+        for i in range(0, len(table), 24):
+            lines.append("    " + ", ".join(str(x) for x in table[i:i + 24]) + ",")
+        lines.append("};")
+        lines.append("const int %s_count = %d;" % (name, len(table)))
+    lines.append("")
     # sGBACharToDSChars: a GBA text byte's DS code, for Japanese text and for every other language.
     for name, table in (("pd_ds_palpark_chars_intl", intl), ("pd_ds_palpark_chars_jp", japan)):
         lines.append("const uint16_t %s[%d] = {" % (name, len(table)))
@@ -144,6 +152,10 @@ extern const uint16_t pd_ds_palpark_hms[];
 extern const int pd_ds_palpark_hms_count;
 extern const uint16_t pd_ds_palpark_new_ability[];
 extern const int pd_ds_palpark_new_ability_count;
+extern const uint8_t pd_ds_gen4_growth[];
+extern const int pd_ds_gen4_growth_count;
+extern const uint8_t pd_ds_gen4_move_pp[];
+extern const int pd_ds_gen4_move_pp_count;
 extern const uint16_t pd_ds_palpark_chars_intl[];
 extern const uint16_t pd_ds_palpark_chars_jp[];
 extern const int pd_ds_palpark_chars_count;

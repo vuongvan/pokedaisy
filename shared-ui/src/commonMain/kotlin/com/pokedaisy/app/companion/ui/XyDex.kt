@@ -362,7 +362,7 @@ object XyGuideNow {
 }
 
 /** A boss ahead and the team the cart gives it, in the game's words. */
-data class XyBoss(val name: String, val team: List<XyBossMon>)
+data class XyBoss(val name: String, val team: List<XyBossMon>, /** Beaten already (the League, once in the Hall of Fame): still listed, it can be challenged again. */ val beaten: Boolean = false)
 data class XyBossMon(val species: Int, val name: String, val iconAsset: String?, val level: Int, val types: List<String>, val moves: List<String>)
 
 /**
@@ -449,6 +449,7 @@ fun XyGuideTab(
                             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(u * 3),
                         ) {
                             GbaText(boss.name, OptionColors.label, OptionColors.labelShadow, m, Modifier.weight(1f))
+                            if (boss.beaten) GbaText(tr("BEATEN"), OptionColors.muted, OptionColors.mutedShadow, small)
                             GbaText(tr("LV {0}", boss.team.maxOf { it.level }), OptionColors.value, OptionColors.valueShadow, small)
                         }
                         if (shown) boss.team.forEach { mon ->

@@ -234,12 +234,15 @@ object N3dsCompanionData {
     fun bosses(
         ahead: List<Int>, teams: Map<Int, List<Gen6Trainers.Mon>>, text: Gen6Text?, personal: List<IntArray>?,
         info: List<Gen6Personal.Info>?, layout: N3dsLayout, game: Gen6Trainers.Game = Gen6Trainers.XY,
+        /** The League's five once the save is in the Hall of Fame. */
+        beaten: Boolean = false,
     ): List<com.pokedaisy.app.companion.ui.XyBoss> {
         val names = text?.lines(game.namesFile).orEmpty()
         return ahead.mapNotNull { id ->
             val team = teams[id] ?: return@mapNotNull null
             com.pokedaisy.app.companion.ui.XyBoss(
                 name = names.getOrNull(id)?.takeIf { it.isNotBlank() } ?: "#$id",
+                beaten = beaten && id in game.league,
                 team = team.map { m ->
                     val form = info?.let { Gen6Personal.index(it, m.species, m.form) }
                     com.pokedaisy.app.companion.ui.XyBossMon(

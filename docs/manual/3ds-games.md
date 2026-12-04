@@ -137,7 +137,7 @@ With `SPOILERS` on `HIDE`, their `DEX`, `GUIDE`, `LEARN` and the `HUD`'s `WILD` 
 
 When the companion is open in a battle, its `BATTLE` tab shows `INFO` and `SUGGESTIONS` for the two Pokémon that are out: your moves with how well each works, and what the foe is weak to. The foe's team, its hidden details and double battles aren't read yet.
 
-Their `GUIDE` is one page: `HERE`'s wild Pokémon, then `EVOLUTIONS` with how each of your party evolves next, and in X, Y, Omega Ruby and Alpha Sapphire a `NEXT BOSS` line with the next gym leader (the Elite Four and the Champion once you have every badge). Tap the name for the team, read from your cart. Their `DEX` has no pictures yet. Sun and Moon wrote Pokédex text only for the Pokémon of their own region, so the others show none.
+Their `GUIDE` is one page: `HERE`'s wild Pokémon, then `EVOLUTIONS` with how each of your party evolves next, and in X, Y, Omega Ruby and Alpha Sapphire a `NEXT BOSS` line with the next gym leader (the Elite Four and the Champion once you have every badge, marked `BEATEN` once you are in the Hall of Fame). Tap the name for the team, read from your cart. Their `DEX` has no pictures yet. Sun and Moon wrote Pokédex text only for the Pokémon of their own region, so the others show none.
 
 ## X Legacy and Y Legacy
 

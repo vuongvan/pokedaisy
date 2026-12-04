@@ -122,6 +122,17 @@ class Gen6Test {
         assertEquals(3, t.dexCaught)
         assertEquals(5, t.dexSeen) // the three caught, the female and the shiny one
         assertTrue(Gen6Reader.POKEMON_X_LEGACY.save === c.save)
+        // The Hall of Fame's first entry (the range after the Pokédex's, found in a real save's dump at 0x08C7E1F4):
+        // empty = not Champion yet; a species there = in the Hall of Fame.
+        assertEquals(0x08C7E1F4, ranges[8])
+        assertTrue(!t.champion)
+        b.putShort(bytes.size - 2, 681.toShort())
+        assertTrue(Gen6Reader.readTrainer(c, bytes)!!.champion)
+        b.putShort(bytes.size - 2, 0xFFFF.toShort())
+        assertTrue(!Gen6Reader.readTrainer(c, bytes)!!.champion)
+        // The same place past the bag in Omega Ruby (its dump: 0x08C82448); Sun / Moon's isn't mapped.
+        assertEquals(0x08C82448, Gen6Reader.trainerRanges(Gen6Reader.POKEMON_ORAS_USA)!![8])
+        assertEquals(8, Gen6Reader.trainerRanges(Gen6Reader.POKEMON_SM_USA)!!.size)
     }
 
     /** Sun / Moon: the money at Misc +4, no badges, the Pokedex's caught bits at +0x88 and its seen sets at +0xF0. */

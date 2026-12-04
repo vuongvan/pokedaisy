@@ -760,6 +760,7 @@ class N3dsSession(
         else -> null
     }
     private var bossBadges = -2
+    private var bossChampion = false
     private var bossLanguage = -1
 
     private fun withBattle(view: SnapshotView): SnapshotView {
@@ -936,10 +937,11 @@ class N3dsSession(
                     }
                     // GUIDE > NEXT BOSS (X / Y, Omega Ruby / Alpha Sapphire: the cart's own teams), again when a badge or the language changed.
                     val bossGame = bossGame
-                    if (trainer != null && bossGame != null && trainer.badges >= 0 && (trainer.badges != bossBadges || bossLanguage != textLanguage)) {
+                    if (trainer != null && bossGame != null && trainer.badges >= 0 && (trainer.badges != bossBadges || bossLanguage != textLanguage || trainer.champion != bossChampion)) {
                         bossBadges = trainer.badges
+                        bossChampion = trainer.champion
                         bossLanguage = textLanguage
-                        val ahead = Gen6Trainers.bosses(rom, bossGame)?.let { N3dsCompanionData.bosses(bossGame.ahead(trainer.badges), it, text, personalData, personalInfo, layout, bossGame) }.orEmpty()
+                        val ahead = Gen6Trainers.bosses(rom, bossGame)?.let { N3dsCompanionData.bosses(bossGame.ahead(trainer.badges), it, text, personalData, personalInfo, layout, bossGame, trainer.champion) }.orEmpty()
                         ui.post { com.pokedaisy.app.companion.ui.XyGuideNow.bosses = ahead }
                     }
                     // The DEX tab's list, again when a mark or the language changed; an entry's page is read as it opens.

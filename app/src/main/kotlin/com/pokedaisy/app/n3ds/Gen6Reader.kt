@@ -148,7 +148,7 @@ object Gen6Reader {
 
     /** Pokemon X (USA). */
     /** X / Y's save blocks from the bag's base (the Legacy hacks keep them, 0x10 later with their bag). */
-    val XY_SAVE = SaveBlocks(playTime = 0x1170, misc = 0x3540, zukan = 0x1377C, eventWork = 0x13274, box = 0x1F064, boxLayout = 0x3684)
+    val XY_SAVE = SaveBlocks(playTime = 0x1170, misc = 0x3540, zukan = 0x1377C, eventWork = 0x13274, box = 0x1F064, boxLayout = 0x3684, hallOfFame = 0x170A0)
 
     val POKEMON_X_USA = Config(
         party = 0x08CE1CE8,
@@ -232,7 +232,7 @@ object Gen6Reader {
         // Headless, 2026-12-04: an Omega Ruby save's blocks looked up in a dump of the game on the field with it (PlayTime
         // 0x08C6B9F8, Misc 0x08C6DDC8, EventWork 0x08C7DAEC, Zukan 0x08C7DFF4, the boxes 0x08C9A144; 9,999,999 money,
         // eight badges and 140:49 read back from memory).
-        save = SaveBlocks(playTime = 0x1178, misc = 0x3548, zukan = 0x13774, eventWork = 0x1326C, box = 0x2F8C4, boxLayout = 0x367C),
+        save = SaveBlocks(playTime = 0x1178, misc = 0x3548, zukan = 0x13774, eventWork = 0x1326C, box = 0x2F8C4, boxLayout = 0x367C, hallOfFame = 0x17BC8),
         staticModule = 0x01307000,
         fieldMenuRoot = 0x08C57660,
         fieldMenuOffset = 0x4C,
@@ -577,6 +577,9 @@ object Gen6Reader {
         val eventWork: Int, val box: Int,
         /** The boxes' names ([boxCount] of 0x22 bytes, UTF-16), wallpapers and the box the PC opens on. */
         val boxLayout: Int, val boxCount: Int = 31, val layoutSize: Int = 0x440, val wallpapersAt: Int = 0x41E, val currentBoxAt: Int = 0x43F,
+        /** The Hall of Fame's first entry (its first Pokémon's species): empty until the player first becomes Champion.
+         * -1 = not mapped. Found 2026-12-04 in dumps of an X and an Omega Ruby save (the file's block at 0x19400 / 0x19E00). */
+        val hallOfFame: Int = -1,
     )
 
     /** The trainer as [SaveBlocks] and MyStatus give them; [name] from MyStatus +[Config.nameAt]. */
@@ -585,6 +588,8 @@ object Gen6Reader {
         val badges: Int, val dexCaught: Int, val dexSeen: Int,
         /** By species (index 0 unused): caught, and seen in any way. */
         val caught: BooleanArray = BooleanArray(0), val seen: BooleanArray = BooleanArray(0),
+        /** In the Hall of Fame at least once (false where it isn't read). */
+        val champion: Boolean = false,
     )
 
     /** The memory [readTrainer] needs: MyStatus, the play time, Misc's first words and the Pokédex's flags. */
@@ -595,7 +600,7 @@ object Gen6Reader {
             c.bag + s.playTime, 4,
             c.bag + s.misc, 0x10,
             c.bag + s.zukan + s.ownedAt, dexLength(s),
-        )
+        ) + if (s.hallOfFame >= 0) intArrayOf(c.bag + s.hallOfFame, 2) else IntArray(0)
     }
 
     private fun dexLength(s: SaveBlocks) = s.seenAt - s.ownedAt + s.seenBytes * s.seenSets
@@ -621,6 +626,9 @@ object Gen6Reader {
             caughtFlags[n + 1] = own
             seenFlags[n + 1] = own || (0 until s.seenSets).any { bytes[seenAt + it * s.seenBytes + byte].toInt() and bit != 0 }
         }
+        // The Hall of Fame's first species, where it's read (the range after the Pokédex's): a real one = Champion.
+        val hof = dex + dexLength(s)
+        val champion = s.hallOfFame >= 0 && bytes.size >= hof + 2 && (b.getShort(hof).toInt() and 0xFFFF) in 1..s.species
         val caught = caughtFlags.count { it }
         val seen = seenFlags.count { it }
         return Trainer(
@@ -635,6 +643,7 @@ object Gen6Reader {
             dexSeen = seen,
             caught = caughtFlags,
             seen = seenFlags,
+            champion = champion,
         )
     }
 

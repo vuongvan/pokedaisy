@@ -317,6 +317,10 @@ class SmReaderTest {
         val shown = N3dsCompanionData.bosses(listOf(6), teams, text, Gen6Personal.load(cart, N3dsLayout.XY), Gen6Personal.info(cart, N3dsLayout.XY), N3dsLayout.XY).single()
         org.junit.Assert.assertEquals(2, shown.team.size)
         org.junit.Assert.assertEquals(listOf("BUG", "WATER"), shown.team[0].types)
+        // The League once the save is in the Hall of Fame: still listed (it can be challenged again), each marked beaten.
+        val league = N3dsCompanionData.bosses(Gen6Trainers.XY.league, teams, text, null, null, N3dsLayout.XY, Gen6Trainers.XY, beaten = true)
+        org.junit.Assert.assertTrue(league.size == 5 && league.all { it.beaten })
+        org.junit.Assert.assertTrue(!N3dsCompanionData.bosses(listOf(6), teams, text, null, null, N3dsLayout.XY, Gen6Trainers.XY, beaten = true).single().beaten)
     }
 
     /** Omega Ruby's bosses: 24-byte trainer records, the seventh gym's pair, the Champion's six. */

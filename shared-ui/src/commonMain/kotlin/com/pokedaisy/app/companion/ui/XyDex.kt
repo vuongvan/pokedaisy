@@ -26,6 +26,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import com.pokedaisy.app.companion.i18n.tr
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -58,16 +60,17 @@ object XyDexNow {
     var rows by mutableStateOf<List<XyDexRow>>(emptyList())
     /** An entry's page by species; reads the cart, so call it off the UI thread ([load] does, and keeps it). */
     var detail: ((Int) -> XyDexDetail?)? = null
-        set(value) { field = value; synchronized(loaded) { loaded.clear() } }
+        set(value) { field = value; synchronized(lock) { loaded.clear() } }
 
+    private val lock = SynchronizedObject()
     private val loaded = HashMap<Int, XyDexDetail>()
 
     /** A page read before, to start from (no blank page going back to an entry). */
-    fun cached(species: Int): XyDexDetail? = synchronized(loaded) { loaded[species] }
+    fun cached(species: Int): XyDexDetail? = synchronized(lock) { loaded[species] }
 
     /** [species]' page, read once per [detail] source. Off the UI thread. */
     fun load(species: Int): XyDexDetail? = cached(species)
-        ?: runCatching { detail?.invoke(species) }.getOrNull()?.also { synchronized(loaded) { loaded[species] = it } }
+        ?: runCatching { detail?.invoke(species) }.getOrNull()?.also { synchronized(lock) { loaded[species] = it } }
 }
 
 /** What the DEX tab keeps while other tabs are open: the entry on show and the list's place. */

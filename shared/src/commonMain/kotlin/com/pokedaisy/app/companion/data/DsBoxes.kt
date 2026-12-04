@@ -8,6 +8,8 @@ import com.pokedaisy.app.companion.data.save.Gen5SaveData
 import com.pokedaisy.app.companion.data.save.MonSave
 import com.pokedaisy.app.companion.data.save.SaveMon
 import kotlin.concurrent.Volatile
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
 
 /**
  * The BOXES tab on a DS game: the PC's boxes read from the save the game keeps in memory, decoded by the SAVE EDITOR's
@@ -28,13 +30,14 @@ object DsBoxes {
     @Volatile var gen4: Gen4GameData? = null
     @Volatile var gen5: Gen5GameData? = null
 
+    private val lock = SynchronizedObject()
     private var tick = 0
     private var lastSum = 0
     private var lastFor: Any? = null
     private var last: PcBoxes? = null
 
     /** Another game: nothing kept. */
-    fun reset() = synchronized(this) { gen4 = null; gen5 = null; tick = 0; lastFor = null; last = null }
+    fun reset() = synchronized(lock) { gen4 = null; gen5 = null; tick = 0; lastFor = null; last = null }
 
     /** A Gen 4 game's boxes, [body] the SaveData's body ([Gen4Config.bodyOff] past its pointer). */
     fun gen4Boxes(r: MemoryReader, body: Long): PcBoxes? {
@@ -52,7 +55,7 @@ object DsBoxes {
     /** The box names' block and the 24 boxes after it (0x1000 each from +0x400). */
     private const val GEN5_BOX_BYTES = 0x400 + 24 * 0x1000
 
-    private fun boxes(game: Any, read: () -> ByteArray, save: (ByteArray) -> MonSave): PcBoxes? = synchronized(this) {
+    private fun boxes(game: Any, read: () -> ByteArray, save: (ByteArray) -> MonSave): PcBoxes? = synchronized(lock) {
         if (lastFor === game && last != null && tick++ % 5 != 0) return last
         val raw = runCatching(read).getOrNull() ?: return last.takeIf { lastFor === game }
         val sum = raw.contentHashCode()

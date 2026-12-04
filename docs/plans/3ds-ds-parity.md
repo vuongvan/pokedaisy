@@ -53,7 +53,7 @@ the free camera, states, FF at 300%, texture packs. Everything else below is mis
 | 2 | ~~Types of forms (Megas, regional, Rotom...)~~ done for the party; battlers still by species | per-form types | S | Personal records' form pointer (+0x1C form stats index, +0x20 count) |
 | 3 | Base stats, abilities per species, growth rate, egg groups | dex INFO, stat recompute | S | Same personal records |
 | 4 | Level-up moves and evolutions are read (`Gen6Dex`), not shown yet. TM / HM list still to find (in the game's code, not a GARC) | DEX MOVES / EVOLVE, LEARN | S | Cart GARCs (level-up, evolution, personal's TM bits), found per family |
-| 5 | ~~Item descriptions~~ done 2026-12-04; item icons still to do | bag text + icons | S | Text file per family; icons GARC (XY `a/0/9/4` to confirm) |
+| 5 | ~~Item descriptions~~ done 2026-12-04; item icons still to do | bag text + icons | M | Text file per family. The pictures are found: X / Y `a/0/9/4` (579 files), Omega Ruby / Alpha Sapphire `a/0/9/2` (631), the species icons' own format. Fewer pictures than items (776), so which picture an item draws is a table in the game's code, still to find |
 | 6 | Battlers: the player's own takes its status, form, nickname, ability and item from its party record since 2026-12-04; the foe's, and stat stages, still need the battle's records read further | INFO cards, FOE DETAILS | M | The battler records (0x244) hold more than we decode |
 | 7 | Foe team, trainer vs wild, doubles | FOE TEAM, BOSS RETRY, SHINY ALERT | M | Find the battle's party arrays |
 | 8 | ~~Trainer: name, ID, money, play time, badges~~ read 2026-12-04 (`Gen6Reader.SaveBlocks`, every family): money on the status bar, HOME's TRAINER card. No CARD tab yet | status bar money, HOME TRAINER, CARD | M | Save blocks live in RAM beside the bag (MyStatus is mapped; Misc / PlayTime / badges to map) |
@@ -82,7 +82,7 @@ the free camera, states, FF at 300%, texture packs. Everything else below is mis
 | # | Gap | Size | Notes |
 |---|-----|------|-------|
 | 23 | Resume state on launch, undo save / load | M | States exist; the save-matches-state rule must hold first |
-| 24 | ~~FF SPEED, slow motion~~ done 2026-12-04 (not tried on a device). Left: GAME SPEED's steps, SCENE SPEEDS, SMART FF | M | `setSpeed(percent)` exists; the battle wait is read |
+| 24 | ~~FF SPEED, slow motion~~ done 2026-12-04 (not tried on a device). GAME SPEED too (the row was there and did nothing). Left: SPEED CYCLE, SCENE SPEEDS, SMART FF | M | `setSpeed(percent)` exists; the battle wait is read |
 | 25 | RESTORE BACKUP in the library | S | `n3ds/backups/<title id>` isn't listed |
 | 26 | Stray library items on a `.3ds` (SAVE EDITOR, LINK PLAY, CHEATS) | S | Hide until they work |
 | 27 | ~~RESOLUTION setting~~ done 2026-12-04: `3DS RESOLUTION` on both screens, ORIGINAL to 5x, 3x by default (not tried on a device) | S | `setResolution` exists |

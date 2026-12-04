@@ -73,7 +73,7 @@ A 3DS game's library menu has no `SAVE FOLDER`, `CHEATS`, `LINK PLAY` or `SAVE E
 Save states work as in every other game: the save and load hotkeys, the quick menu and the companion's `STATES` tab. A
 state never carries your save with it, so loading one can't write over newer progress in the save file. Fast forward
 works too, at the speed you picked in `FF SPEED`, and the slow motion hotkey halves the game's speed while you hold
-it. `REWIND` isn't available in 3DS games.
+it. `GAME SPEED` sets the game's pace while fast forward is off, from 0.25x to 4x, and is kept for each game. `REWIND` isn't available in 3DS games.
 
 `3DS RESOLUTION` (in the settings on either screen) picks how sharp the game is drawn: `ORIGINAL` is the console's own
 picture, and `2x` to `5x` draw it that many times finer. It starts on `3x`. If a game runs slow on your device, lower it.

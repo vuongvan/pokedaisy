@@ -114,6 +114,7 @@ class N3dsSession(
             runCatching { stopping?.join(STOP_WAIT_MS) }
             N3dsNative.init(userDir)
             N3dsNative.setResolution(resolution)
+            N3dsNative.setSpeed(speed)
             // The game's own texture pack, when the player added one (the library's TEXTURE PACK).
             N3dsNative.setCustomTextures(N3dsTexturePack.installed(java.io.File(userDir), titleId) != null)
             val result = N3dsNative.run(rom.absolutePath, ONE_SURFACE_LAYOUT)
@@ -263,8 +264,12 @@ class N3dsSession(
 
     /** Fast-forward at [percent] of real time (100 = normal, 0 = flat out). */
     fun setSpeed(percent: Int) {
+        speed = percent
         if (started) N3dsNative.setSpeed(percent)
     }
+
+    /** The speed asked for last, which a game that hasn't started yet takes as it starts (GAME SPEED is kept per game). */
+    @Volatile private var speed = 100
 
     /** Off the UI thread: Azahar takes / loads it between two frames. [done] on the UI thread. */
     fun saveState(file: File, done: (Boolean) -> Unit) {

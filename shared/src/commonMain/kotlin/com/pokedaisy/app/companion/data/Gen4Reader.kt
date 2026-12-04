@@ -568,6 +568,26 @@ private fun gen4Crypt(raw: ByteArray, off: Int, len: Int, seed: Long): ByteArray
  * on the field), so whichever way the checksum adds up is taken, and likewise the party fields that make sense.
  * Gen 5 keeps the same struct with shorter party fields (Black: [maxSpecies] 649, [size] 220: read as 236, a full
  * party's sixth slot ran past the read and threw, and the companion showed nothing). */
+/**
+ * A party Pokémon's status as the game keeps it. Gen 4: Gen 3's bits (sleep's turns 1-7, or poison, burn, freeze,
+ * paralysis or toxic alone). Gen 5: a number (0 none, 1 paralysis, 2 sleep, 3 freeze, 4 burn, 5 poison, 6 toxic); read as
+ * Gen 4's bits, every one showed as sleep (a paralyzed Boundless Black 2 Pokémon "asleep").
+ */
+internal fun dsStatusValid(status: Long, gen5: Boolean): Boolean =
+    if (gen5) status in 0L..6L
+    else status in 0L..7L || status == 0x08L || status == 0x10L || status == 0x20L || status == 0x40L || status == 0x80L
+
+/** Gen 5's status number as the app's (Gen 3's) bits, for [statusLabel]. */
+internal fun gen5StatusBits(status: Long): Long = when (status) {
+    1L -> 0x40L   // paralysis
+    2L -> 0x01L   // sleep (its turns aren't kept here)
+    3L -> 0x20L   // freeze
+    4L -> 0x10L   // burn
+    5L -> 0x08L   // poison
+    6L -> 0x80L   // toxic
+    else -> 0L
+}
+
 fun decodeGen4PartyMon(
     raw: ByteArray, off: Int, maxSpecies: Int = 493, size: Int = GEN4_MON_SIZE, formSpecies: ((Int, Int) -> Int)? = null,
     nicknameTransform: (String) -> String = { it },
@@ -603,8 +623,10 @@ fun decodeGen4PartyMon(
                 append(Gen5Text.char(ch))
             }
         }
-    // The party fields carry no checksum: a level or HP no Pokémon has is a read gone wrong.
-    fun sane(p: ByteArray) = u8(p, 4) in 1..100 && u16(p, 8) in 1..999 && u16(p, 6) <= u16(p, 8)
+    // The party fields carry no checksum: a level, HP or status no Pokémon has is a read gone wrong (a Platinum party
+    // showed a status nobody had now and then, outside battle).
+    val gen5 = size != GEN4_MON_SIZE
+    fun sane(p: ByteArray) = u8(p, 4) in 1..100 && u16(p, 8) in 1..999 && u16(p, 6) <= u16(p, 8) && dsStatusValid(u32(p, 0), gen5)
     val plainParty = raw.copyOfRange(off + GEN4_BOX_SIZE, off + size)
     val party = (if (decrypted and 1 != 0) plainParty.takeIf(::sane)
         else gen4Crypt(raw, off + GEN4_BOX_SIZE, size - GEN4_BOX_SIZE, personality).takeIf(::sane)
@@ -614,7 +636,7 @@ fun decodeGen4PartyMon(
         level = u8(party, 4),
         hp = u16(party, 6),
         maxHp = u16(party, 8),
-        status = u32(party, 0),
+        status = if (gen5) gen5StatusBits(u32(party, 0)) else u32(party, 0),
         moves = IntArray(4) { u16(blocks, b + it * 2) },
         pp = IntArray(4) { u8(blocks, b + 8 + it) },
         genderSymbol = when {

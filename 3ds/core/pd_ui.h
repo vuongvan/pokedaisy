@@ -162,7 +162,6 @@ struct pd_settings {
     bool tabAnimations;   // TWEAKS: the tab bar's slides
     bool jumpBattle;      // TWEAKS: a battle takes the open tab
     int overlay;          // OVERLAY: 0 NONE, 1 DAISY, 2 PIXEL
-    int font;             // FONT: 0 PIXEL, 1 PIXEL SMALL
     bool autoResume;     // RESUME GAMES: the host saves a state when a game closes and loads it when it opens
     bool tips;           // TIPS: the host shows a short tip when a game opens
     int language;        // LANGUAGE: PD_LANG_AUTO or an enum pd_lang (pd_tr.h)

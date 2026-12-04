@@ -883,10 +883,47 @@ static void cheats_clear(void) {
 #endif
 }
 
+// Whether [text] (mGBA's .cheats format) has a set that runs: one with a code line, not marked "!disabled" before it.
+static bool cheats_any_enabled(const char *text) {
+  bool nextDisabled = false, inSet = false, enabled = true;
+  for (const char *p = text; p && *p;) {
+    while (*p == ' ' || *p == '\t' || *p == '\r')
+      p++;
+    const char *nl = strchr(p, '\n');
+    const size_t n = nl ? (size_t)(nl - p) : strlen(p);
+    if (n && *p == '#') {
+      inSet = true;
+      enabled = !nextDisabled;
+      nextDisabled = false;
+    } else if (n && *p == '!') {
+      static const char word[] = "disabled";
+      bool same = n >= 9;
+      for (int k = 0; same && k < 8; k++)
+        same = (p[1 + k] | 0x20) == word[k];
+      if (same)
+        nextDisabled = true;
+    } else if (n) {
+      if (!inSet) {
+        inSet = true;
+        enabled = !nextDisabled;
+        nextDisabled = false;
+      }
+      if (enabled)
+        return true;
+    }
+    p = nl ? nl + 1 : NULL;
+  }
+  return false;
+}
+
 static void cheats_apply(void) {
   if (!core)
     return;
   const bool on = settings.cheats && hasCheatFile;
+  // RetroAchievements idle while one runs: the host hears it from here, as the cheats go in or out.
+  bool active = on && cheats_any_enabled(cheatText);
+  if (realEnv)
+    realEnv(PD_ENV_SET_CHEATS_ACTIVE, &active);
 #ifdef PD_ARMGBA
   pd_agba_cheats_apply(on ? cheatText : NULL);
 #else

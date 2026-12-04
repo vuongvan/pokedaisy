@@ -173,6 +173,12 @@ struct pd_shaders {
 #define PD_ENV_PLAY_SOUND 0x20010
 enum pd_sound { PD_SOUND_CLICK = 0, PD_SOUND_BEEP = 1 };
 
+/* CHEATS: the core says whether a cheat it loaded is running now ([data] a bool: an enabled set of the ROM's cheat file
+ * with the companion's CHEATS switch on). Sent when the game loads and whenever that changes. The host idles
+ * RetroAchievements while it's true (the app's achievementsIdle); a core that never sends it leaves the host to its own
+ * look at the cheat file. */
+#define PD_ENV_SET_CHEATS_ACTIVE 0x20014
+
 enum { PD_STATUS_BAR_HEIGHT = 20 };
 static inline int pd_status_bar_scale(int h) {
   const int s = h / 240;

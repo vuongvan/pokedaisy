@@ -326,10 +326,34 @@ static void pokedex(void) {
     CHECK(bit_at(five, b2.l.dex + 0x08, 24) && bit_at(five, b2.l.dex + 0x328, 24 * 7 + 1), "Black 2: caught, its language");
 }
 
+// Gen 4's own data without a cart: TURTWIG (medium slow) levels from its EXP, a Gen 4 move gets its full PP on transfer.
+static void gen4_data(void) {
+    uint8_t logical[128], rec[136], five[136];
+    memset(logical, 0, sizeof logical);
+    const uint32_t pid = 0x01020304;
+    put16(logical, 387);           // TURTWIG
+    put32(logical + 4, 0x0001E240);
+    put32(logical + 8, 560);       // medium slow: level 10 (medium fast would read 8)
+    logical[0x0F] = 2;             // English
+    put16(logical + 32, 400);      // NIGHT SLASH, 15 PP
+    logical[32 + 8] = 1;
+    for (int i = 0; i < 11; i++) put16(logical + 64 + i * 2, 0xFFFF);
+    for (int i = 0; i < 8; i++) put16(logical + 96 + i * 2, 0xFFFF);
+    encode4(pid, logical, rec);
+    struct pd_ds_mon m;
+    decode(rec, &m);
+    CHECK(m.checksumOk && m.species == 387 && m.level == 10, "TURTWIG's level from Gen 4's growth rate");
+    CHECK(!pd_ds_transfer_record(rec, five), "a transfer record");
+    decode(five, &m);
+    CHECK(m.pp[0] == 15, "a Gen 4 move at full PP");
+    CHECK(m.metLevel == 10, "met at its own level");
+}
+
 int main(void) {
     pal_park();
     live_moves();
     pokedex();
+    gen4_data();
     if (failures) {
         printf("%d failure(s)\n", failures);
         return 1;

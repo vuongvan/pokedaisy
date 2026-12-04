@@ -49,7 +49,9 @@ enum {
     HIT_ITEM_SLOT = 480,   // + party slot
     HIT_ITEM_MOVE = 486,   // + move
     HIT_SETTING = 600,     // + enum setting_row
-    HIT_OPTION = 700,      // + pick-list option
+    // + a pick-list option or an option-page row. Its own range, past every other id: the DS companion's SETTINGS has
+    // more than a hundred rows (and the host's), which from 700 ran into YES / NO / the scrim and the map.
+    HIT_OPTION = 50000,
     HIT_BAG_SORT = 6090,
     HIT_BOX_SLOT = 6100,   // + slot
     HIT_BOX_PREV = 6140,

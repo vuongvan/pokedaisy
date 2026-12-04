@@ -67,6 +67,10 @@ object Gen6Reader {
         val camera: Camera? = null,
         /** MyStatus' language byte (X / ORAS +0x2D, Sun / Moon +0x35). */
         val languageAt: Int = 0x2D,
+        /** MyStatus' trainer name, UTF-16 (X / ORAS +0x48, Sun / Moon +0x38). */
+        val nameAt: Int = 0x48,
+        /** The save's other blocks in memory ([SaveBlocks]); null = not mapped (no money, badges or Pokédex counts). */
+        val save: SaveBlocks? = null,
         /** The bag's entries: Gen 6's u16 item + u16 count, or Gen 7's u32 (item 10 bits, count the next 10). */
         val bagGen7: Boolean = false,
         /** The field's and the battle's modules ([sceneOf]): X / ORAS "DllField" / "DllBattle", Sun / Moon "FieldRo" /
@@ -143,6 +147,9 @@ object Gen6Reader {
 
 
     /** Pokemon X (USA). */
+    /** X / Y's save blocks from the bag's base (the Legacy hacks keep them, 0x10 later with their bag). */
+    val XY_SAVE = SaveBlocks(playTime = 0x1170, misc = 0x3540, zukan = 0x1377C, eventWork = 0x13274, box = 0x1F064, boxLayout = 0x3684)
+
     val POKEMON_X_USA = Config(
         party = 0x08CE1CE8,
         partyStride = 0x1E4,
@@ -165,6 +172,10 @@ object Gen6Reader {
         // at the command menu and from the moment a Poke Ball is thrown (the bag's 1 at +0x10 stays through the catch).
         bagUiAt = 0x170,
         camera = Camera(root = 0x08C54044, path = intArrayOf(0xD8, 0x21C, 0xB0C), setupAt = CAMERA_SETUP, pitch = 0x4, yaw = 0x8, distance = CAMERA_DISTANCE),
+        // Headless, 2026-12-04: every block of the player's save file looked up in a dump of X on the field with it
+        // (PlayTime 0x08C682C4, Misc 0x08C6A694, the boxes' layout 0x08C6A7D8, EventWork 0x08C7A3C8, Zukan 0x08C7A8D0, the boxes 0x08C861B8, each
+        // found once and whole; 9,999,999 money, eight badges, 651:50, 721 caught as the file says).
+        save = XY_SAVE,
     )
 
     /**
@@ -186,6 +197,7 @@ object Gen6Reader {
         bag = POKEMON_X_USA.bag + 0x10,
         zone = POKEMON_X_USA.zone + 0x10,
         pockets = POKEMON_X_USA.pockets,
+        save = XY_SAVE,
         staticModule = 0x012BA000,
         fieldMenuRoot = POKEMON_X_USA.fieldMenuRoot,
         fieldHold = POKEMON_X_USA.fieldHold + 0x10,
@@ -217,6 +229,10 @@ object Gen6Reader {
         bag = 0x08C6A880,
         zone = 0x08C6A7B2,
         pockets = POKEMON_X_USA.pockets,
+        // Headless, 2026-12-04: an Omega Ruby save's blocks looked up in a dump of the game on the field with it (PlayTime
+        // 0x08C6B9F8, Misc 0x08C6DDC8, EventWork 0x08C7DAEC, Zukan 0x08C7DFF4, the boxes 0x08C9A144; 9,999,999 money,
+        // eight badges and 140:49 read back from memory).
+        save = SaveBlocks(playTime = 0x1178, misc = 0x3548, zukan = 0x13774, eventWork = 0x1326C, box = 0x2F8C4, boxLayout = 0x367C),
         staticModule = 0x01307000,
         fieldMenuRoot = 0x08C57660,
         fieldMenuOffset = 0x4C,
@@ -246,6 +262,16 @@ object Gen6Reader {
         // The live zone (the save's situation at 0x330D6736 keeps the last save's place): 263 in the Moon save's dumps,
         // 77 / 134 walking out of / into Heahea City's Pokemon Center in Sun's.
         zone = 0x300019AC,
+        nameAt = 0x38,
+        // Headless, 2026-12-04: a Moon save's blocks looked up in a dump of Moon on the field with it (the Pokédex
+        // 0x330D7CC0, Misc 0x330D8FBC with the money at +4, the boxes' layout 0x330D924C, the 32 boxes 0x330D9838, the
+        // play time 0x3311558C). No badges in Alola. The event flags follow the party's copy (0x330D6EB8, not checked).
+        save = SaveBlocks(
+            playTime = 0x3FC58, misc = 0x3688, moneyAt = 0x4, badgesAt = -1,
+            zukan = 0x238C, ownedAt = 0x88, seenAt = 0xF0, seenBytes = 0x8C, species = 807,
+            eventWork = 0x1584, box = 0x3F04,
+            boxLayout = 0x3918, boxCount = 32, layoutSize = 0x5E6, wallpapersAt = 0x5C0, currentBoxAt = 0x5E3,
+        ),
         pockets = listOf(
             Pocket(0x000, 430, com.pokedaisy.app.companion.data.POCKET_ITEMS),
             Pocket(0x6B8, 184, com.pokedaisy.app.companion.data.POCKET_KEY_ITEMS),
@@ -531,6 +557,81 @@ object Gen6Reader {
 
     data class Item(val id: Int, val count: Int, val pocket: Int)
 
+    /**
+     * Where the save's other blocks sit in memory, from [Config.bag] (the game keeps the whole save there, block after
+     * block, without the file's padding: found by looking each block of a save file up in a dump of the game that
+     * loaded it): [playTime] (u16 hours, u8 minutes), [misc] (money u32 at [moneyAt], the badges' byte at [badgesAt]),
+     * the Pokédex ([zukan]: a bit per species from [ownedAt] and, in [seenSets] sets of the same length after it, per
+     * gender and shininess seen), the event flags' block and the PC's boxes ([box]: 31 of 30 stored records).
+     */
+    class SaveBlocks(
+        val playTime: Int, val misc: Int, val moneyAt: Int = 0x8,
+        /** The badges' byte in Misc; -1 = the game has none (Sun / Moon's trials). */
+        val badgesAt: Int = 0xC,
+        val zukan: Int,
+        /** The caught bits (a bit per species, from species 1) and the seen sets after them: [seenSets] of [seenBytes]
+         * each, whose first bits are the species (Sun / Moon's go on with forms). */
+        val ownedAt: Int = 0x8, val seenAt: Int = 0x68, val seenBytes: Int = 0x60, val seenSets: Int = 4,
+        /** The species the Pokédex counts (bits past it aren't species). */
+        val species: Int = 721,
+        val eventWork: Int, val box: Int,
+        /** The boxes' names ([boxCount] of 0x22 bytes, UTF-16), wallpapers and the box the PC opens on. */
+        val boxLayout: Int, val boxCount: Int = 31, val layoutSize: Int = 0x440, val wallpapersAt: Int = 0x41E, val currentBoxAt: Int = 0x43F,
+    )
+
+    /** The trainer as [SaveBlocks] and MyStatus give them; [name] from MyStatus +[Config.nameAt]. */
+    class Trainer(
+        val name: String, val trainerId: Int, val female: Boolean, val money: Long, val hours: Int, val minutes: Int,
+        val badges: Int, val dexCaught: Int, val dexSeen: Int,
+    )
+
+    /** The memory [readTrainer] needs: MyStatus, the play time, Misc's first words and the Pokédex's flags. */
+    fun trainerRanges(c: Config): IntArray? {
+        val s = c.save ?: return null
+        return intArrayOf(
+            c.myStatus, 0x170,
+            c.bag + s.playTime, 4,
+            c.bag + s.misc, 0x10,
+            c.bag + s.zukan + s.ownedAt, dexLength(s),
+        )
+    }
+
+    private fun dexLength(s: SaveBlocks) = s.seenAt - s.ownedAt + s.seenBytes * s.seenSets
+
+    /** [bytes] is [trainerRanges]' memory. Null before a save is loaded (no name yet). */
+    fun readTrainer(c: Config, bytes: ByteArray): Trainer? {
+        val s = c.save ?: return null
+        if (bytes.size < 0x170 + 4 + 0x10 + dexLength(s)) return null
+        val b = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
+        val name = String(bytes, c.nameAt, 26, Charsets.UTF_16LE).substringBefore('\u0000')
+        if (name.isEmpty()) return null
+        val time = 0x170
+        val misc = time + 4
+        val dex = misc + 0x10
+        val seenAt = dex + s.seenAt - s.ownedAt
+        // Seen = any of the sets (male, female, and each shiny) has the species' bit; caught = the owned bit.
+        var caught = 0
+        var seen = 0
+        for (n in 0 until s.species) {
+            val byte = n ushr 3
+            val bit = 1 shl (n and 7)
+            val own = bytes[dex + byte].toInt() and bit != 0
+            if (own) caught++
+            if (own || (0 until s.seenSets).any { bytes[seenAt + it * s.seenBytes + byte].toInt() and bit != 0 }) seen++
+        }
+        return Trainer(
+            name = name,
+            trainerId = b.getShort(0).toInt() and 0xFFFF,
+            female = bytes[5].toInt() and 0xFF == 1,
+            money = b.getInt(misc + s.moneyAt).toLong() and 0xFFFFFFFFL,
+            hours = b.getShort(time).toInt() and 0xFFFF,
+            minutes = bytes[time + 2].toInt() and 0xFF,
+            badges = if (s.badgesAt < 0) -1 else bytes[misc + s.badgesAt].toInt() and 0xFF,
+            dexCaught = caught,
+            dexSeen = seen,
+        )
+    }
+
     /** The memory [read] needs for [c], as (address, length) pairs: the party, MyStatus, the bag and the zone. */
     fun ranges(c: Config): IntArray = intArrayOf(
         c.party, c.partyStride * 6,
@@ -593,14 +694,16 @@ object Gen6Reader {
 
     /** A PK6 (0x104 bytes, party stats included) decrypted and unshuffled; null when empty or its checksum is off. */
     fun decrypt(raw: ByteArray): ByteArray? {
-        if (raw.size < PARTY_SIZE) return null
+        if (raw.size < STORED_SIZE) return null
         val b = ByteBuffer.wrap(raw).order(ByteOrder.LITTLE_ENDIAN)
         val ec = b.getInt(0).toLong() and 0xFFFFFFFFL
+        // A PC record has no party stats: they stay zero ([decodeStored] works them out).
+        val stored = raw.size < PARTY_SIZE
         val out = raw.copyOf(PARTY_SIZE)
         val o = ByteBuffer.wrap(out).order(ByteOrder.LITTLE_ENDIAN)
         var seed = ec
         var i = 8
-        while (i < PARTY_SIZE) {
+        while (i < (if (stored) STORED_SIZE else PARTY_SIZE)) {
             if (i == STORED_SIZE) seed = ec // the party stats: the cipher started again
             seed = (seed * 0x41C64E6DL + 0x6073L) and 0xFFFFFFFFL
             o.putShort(i, ((b.getShort(i).toInt() xor (seed ushr 16).toInt()) and 0xFFFF).toShort())
@@ -618,6 +721,61 @@ object Gen6Reader {
         while (j < STORED_SIZE) { sum = (sum + (p.getShort(j).toInt() and 0xFFFF)) and 0xFFFF; j += 2 }
         if (sum != (p.getShort(6).toInt() and 0xFFFF)) return null
         return plain
+    }
+
+    /**
+     * A PC box's record (0xE8 bytes, no party stats) as a [Mon]: its level from its EXP on the species' growth curve and
+     * its stats worked out as the game does when it's withdrawn (base stats, IVs, EVs, nature), at full HP. [info] is the
+     * cart's personal records ([Gen6Personal.info]); without them the level and stats stay 0.
+     */
+    fun decodeStored(raw: ByteArray, info: List<Gen6Personal.Info>?): Mon? {
+        val m = decode(raw.copyOf(STORED_SIZE)) ?: return null
+        val record = info?.getOrNull(Gen6Personal.index(info, m.species, m.form)) ?: return m
+        val curve = com.pokedaisy.app.companion.data.gen3ExperienceTables.getOrNull(record.growth)
+        // Level 1 whatever the table's first entry says (a fresh hatch has 0 EXP).
+        val level = curve?.let { c -> (2..100).lastOrNull { c[it].toLong() <= m.exp } ?: 1 } ?: return m
+        fun raw(i: Int) = (2 * record.stats[i] + m.ivs[i] + m.evs[i] / 4) * level / 100
+        // Shedinja's one HP is the game's own exception.
+        val maxHp = if (m.species == 292) 1 else raw(0) + level + 10
+        val up = m.nature / 5
+        val down = m.nature % 5
+        val stats = IntArray(5) { i ->
+            val base = raw(i + 1) + 5
+            if (up == down || m.nature !in 0..24) base else if (i == up) base * 110 / 100 else if (i == down) base * 90 / 100 else base
+        }
+        return m.copy(level = level, hp = maxHp, maxHp = maxHp, stats = stats)
+    }
+
+    /** The PC as [boxRanges] hands it over: each box's name, wallpaper and 30 records, and the box the PC opens on. */
+    class Boxes(val current: Int, val names: List<String>, val wallpapers: List<Int>, val mons: List<List<Mon?>>)
+
+    /** X / Y's and Omega Ruby / Alpha Sapphire's boxes (Sun / Moon have 32: [SaveBlocks.boxCount]). */
+    const val BOX_COUNT = 31
+    const val BOX_SLOTS = 30
+
+    /** The memory [readBoxes] needs: the boxes' layout block (names, wallpapers, the current box) and the boxes. */
+    fun boxRanges(c: Config): IntArray? {
+        val s = c.save ?: return null
+        return intArrayOf(c.bag + s.boxLayout, s.layoutSize, c.bag + s.box, s.boxCount * BOX_SLOTS * STORED_SIZE)
+    }
+
+    fun readBoxes(bytes: ByteArray, info: List<Gen6Personal.Info>?, s: SaveBlocks = XY_SAVE): Boxes? {
+        val layout = s.layoutSize
+        val count = s.boxCount
+        if (bytes.size < layout + count * BOX_SLOTS * STORED_SIZE) return null
+        val names = List(count) { String(bytes, it * 0x22, 0x22, Charsets.UTF_16LE).substringBefore('\u0000') }
+        // Before a save is loaded the block is blank: no names, no boxes.
+        if (names.all { it.isEmpty() }) return null
+        val mons = List(count) { box ->
+            List(BOX_SLOTS) { slot ->
+                val at = layout + (box * BOX_SLOTS + slot) * STORED_SIZE
+                decodeStored(bytes.copyOfRange(at, at + STORED_SIZE), info)
+            }
+        }
+        return Boxes(
+            current = (bytes[s.currentBoxAt].toInt() and 0xFF).coerceIn(0, count - 1), names = names,
+            wallpapers = List(count) { bytes[s.wallpapersAt + it].toInt() and 0xFF }, mons = mons,
+        )
     }
 
     fun decode(raw: ByteArray): Mon? {

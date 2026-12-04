@@ -99,13 +99,18 @@ On the field you can move the game's own camera:
 
 ## The companion
 
-The companion has `HOME`, `PARTY`, `MAP`, `BAG` and `STATES` for 3DS games, drawn in each game's own colours.
+The companion has `HOME`, `PARTY`, `MAP`, `BAG`, `BOXES` and `STATES` for 3DS games, drawn in each game's own colours.
+
+- `HOME`: your party, where you are, and a trainer card with your play time, your badges (not in Sun and Moon, which
+  have none) and how many Pokémon your Pokédex has caught and seen. Your money is on the status bar.
 
 - `PARTY`: your team with each Pokémon's summary, its types, moves and what it's weak to, with names, icons and text
   read from your cart. The summary's `STATS` page shows its nature, stats, IVs and EVs.
 - `MAP`: the game's own map with a pin where you are. In X, Y, Omega Ruby and Alpha Sapphire, tap a town or a route
   to see its name. Tap the sea to go back to your own place. Sun and Moon show the island you're on.
 - `BAG`: every pocket with your items, named as the game names them.
+- `BOXES`: every box of your PC with its own name, read while you play. Tap a Pokémon for its summary. You can look,
+  but moving Pokémon between the party and the PC is done in the game.
 
 On the field the [HUD](hud.md) shows your party (tap a Pokémon for its summary), a small piece of the game's own map
 (tap it for the whole map), `WILD` with the wild Pokémon of the place you're in, and `TOUCH` and `COMPANION`. It

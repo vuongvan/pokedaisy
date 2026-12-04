@@ -77,7 +77,7 @@ internal fun HomeScreen(
         when (c) {
             HomeCard.PARTY -> true
             HomeCard.MAP -> xyMap != null || mm.drawn || snapshot.location.mapSecName.isNotEmpty()
-            HomeCard.TRAINER -> trainerCard != null || snapshot.pokedex != null
+            HomeCard.TRAINER -> trainerCard != null || snapshot.pokedex != null || snapshot.trainer != null
         }
     }
     Column(modifier.testTag("home")) {
@@ -313,13 +313,17 @@ private fun LabelValue(label: String, value: String, small: GbaTextMetrics, modi
 @Composable
 private fun TrainerCardContent(form: Form, card: TrainerCardInfo?, snapshot: SnapshotView, small: GbaTextMetrics) {
     val u = small.u
+    // A game with no card of its own to draw (a 3DS game) brings the same facts as a TrainerGlance.
+    val glance = snapshot.trainer
     val time = card?.let { "${it.hours}:${it.minutes.toString().padStart(2, '0')}" }
-    val badges = card?.badges
+        ?: glance?.let { "${it.hours}:${it.minutes.toString().padStart(2, '0')}" }
+    val badges = card?.badges ?: glance?.badges
+    val dexLine = snapshot.pokedex?.let { "${it.caught.size} / ${it.seen.size}" }
+        ?: glance?.dexCaught?.let { c -> glance.dexSeen?.let { "$c / $it" } ?: "$c" }
     if (form == Form.LINE) {
         // A game with no trainer card (the DS games): the line is the POKéDEX's count, not an empty frame.
-        val dex = snapshot.pokedex
-        if (badges == null && time == null && dex != null) {
-            LabelValue(tr("POKéDEX"), "${dex.caught.size} / ${dex.seen.size}", small)
+        if (badges == null && time == null && dexLine != null) {
+            LabelValue(tr("POKéDEX"), dexLine, small)
             return
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(u * 6)) {
@@ -337,9 +341,7 @@ private fun TrainerCardContent(form: Form, card: TrainerCardInfo?, snapshot: Sna
         Box(Modifier.fillMaxWidth().height(small.lineHeight), contentAlignment = Alignment.CenterStart) {
             if (badges != null) BadgePips(badges, small, Modifier.fillMaxWidth().height(u * 7))
         }
-        snapshot.pokedex?.let { dex ->
-            LabelValue(tr("POKéDEX"), "${dex.caught.size} / ${dex.seen.size}", small)
-        }
+        dexLine?.let { LabelValue(tr("POKéDEX"), it, small) }
     }
 }
 

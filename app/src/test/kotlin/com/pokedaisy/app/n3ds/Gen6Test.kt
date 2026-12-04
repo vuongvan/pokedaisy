@@ -90,6 +90,123 @@ class Gen6Test {
         assertEquals(1_059_860L, view.exp!!.levelStart) // medium slow's Lv 100
     }
 
+    /** The trainer from MyStatus, the play time, Misc and the Pokedex's flags, as [Gen6Reader.trainerRanges] hands
+     * them over; nothing before a save is loaded (no name). */
+    @Test fun readsTheTrainer() {
+        val c = Gen6Reader.POKEMON_X_USA
+        val ranges = Gen6Reader.trainerRanges(c)!!
+        assertEquals(0x08C682C4, ranges[2])
+        assertEquals(0x08C6A694, ranges[4])
+        assertEquals(0x08C7A8D0 + 8, ranges[6])
+        val bytes = ByteArray((1 until ranges.size step 2).sumOf { ranges[it] })
+        assertEquals(null, Gen6Reader.readTrainer(c, bytes))
+        val b = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
+        b.putShort(0, 58557.toShort())
+        bytes[5] = 1
+        "Mattia".toByteArray(Charsets.UTF_16LE).copyInto(bytes, 0x48)
+        b.putShort(0x170, 651); bytes[0x172] = 50
+        b.putInt(0x174 + 8, 9_999_999); bytes[0x174 + 0xC] = 0x0F
+        val dex = 0x174 + 0x10
+        bytes[dex] = 0b0000_0111                 // three caught
+        bytes[dex + 0x60] = 0b0000_0011          // seen male: two of them
+        bytes[dex + 0x60 * 2] = 0b0001_0000      // seen female: another
+        bytes[dex + 0x60 * 4 + 1] = 0b0000_0001  // a shiny female seen
+        bytes[dex + 0x60 - 1] = 0x80.toByte()    // past species 721: not a species
+        val t = Gen6Reader.readTrainer(c, bytes)!!
+        assertEquals("Mattia", t.name)
+        assertEquals(58557, t.trainerId)
+        assertTrue(t.female)
+        assertEquals(9_999_999L, t.money)
+        assertEquals(651 to 50, t.hours to t.minutes)
+        assertEquals(0x0F, t.badges)
+        assertEquals(3, t.dexCaught)
+        assertEquals(5, t.dexSeen) // the three caught, the female and the shiny one
+        assertTrue(Gen6Reader.POKEMON_X_LEGACY.save === c.save)
+    }
+
+    /** Sun / Moon: the money at Misc +4, no badges, the Pokedex's caught bits at +0x88 and its seen sets at +0xF0. */
+    @Test fun readsSunMoonsTrainer() {
+        val c = Gen6Reader.POKEMON_SM_USA
+        val ranges = Gen6Reader.trainerRanges(c)!!
+        assertEquals(0x3311558C, ranges[2])
+        assertEquals(0x330D8FBC, ranges[4])
+        assertEquals(0x330D7CC0 + 0x88, ranges[6])
+        val bytes = ByteArray((1 until ranges.size step 2).sumOf { ranges[it] })
+        "Deadshot".toByteArray(Charsets.UTF_16LE).copyInto(bytes, 0x38)
+        val b = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
+        b.putShort(0x170, 24); bytes[0x172] = 28
+        b.putInt(0x174 + 4, 9_999_999)
+        val dex = 0x174 + 0x10
+        bytes[dex + 100] = 0x40                       // species 807 caught
+        bytes[dex + 0x68 + 0x8C * 2] = 1              // species 1 seen (a female)
+        bytes[dex + 0x68 + 110] = 0xFF.toByte()       // forms' bits: not species
+        val t = Gen6Reader.readTrainer(c, bytes)!!
+        assertEquals("Deadshot", t.name)
+        assertEquals(9_999_999L, t.money)
+        assertEquals(-1, t.badges)
+        assertEquals(1, t.dexCaught)
+        assertEquals(2, t.dexSeen)
+        val r = Gen6Reader.boxRanges(c)!!
+        assertEquals(0x330D924C, r[0]); assertEquals(0x5E6, r[1])
+        assertEquals(0x330D9838, r[2]); assertEquals(32 * 30 * 0xE8, r[3])
+    }
+
+    /** A PC record: no party stats, so the level comes from the EXP and the stats from the base stats, IVs, EVs and
+     * nature, as the game works them out; and a box block as the game keeps it. */
+    @Test fun readsThePcBoxes() {
+        val party = mon(0x011DE1FB)
+        val stored = encrypt(party).copyOf(Gen6Reader.STORED_SIZE)
+        // Greninja's base stats (72 / 95 / 67 / 122 / 103 / 71), medium slow.
+        val info = List(700) { Gen6Personal.Info(intArrayOf(72, 95, 67, 122, 103, 71), 10, 16, 3, intArrayOf(67, 67, 168), 0, 1) }
+        val m = Gen6Reader.decodeStored(stored, info)!!
+        assertEquals(658, m.species)
+        assertEquals(100, m.level)
+        // Timid (+Speed, -Attack), IVs 31 / 30 / 29 / 28 / 27 / 26, EVs 4 HP, 252 Speed and Sp. Atk.
+        assertEquals(2 * 72 + 31 + 1 + 110, m.maxHp)
+        assertEquals(m.maxHp, m.hp)
+        assertArrayEquals(intArrayOf((2 * 95 + 30 + 5) * 90 / 100, 2 * 67 + 29 + 5, (2 * 122 + 28 + 63 + 5) * 110 / 100, 2 * 103 + 27 + 63 + 5, 2 * 71 + 26 + 5), m.stats)
+
+        val block = ByteArray(0x440 + Gen6Reader.BOX_COUNT * Gen6Reader.BOX_SLOTS * Gen6Reader.STORED_SIZE)
+        assertEquals(null, Gen6Reader.readBoxes(block, info))
+        "Love".toByteArray(Charsets.UTF_16LE).copyInto(block, 0)
+        "Spare".toByteArray(Charsets.UTF_16LE).copyInto(block, 0x22 * 2)
+        block[0x43F] = 2
+        stored.copyInto(block, 0x440 + (2 * 30 + 7) * Gen6Reader.STORED_SIZE)
+        val boxes = Gen6Reader.readBoxes(block, info)!!
+        assertEquals(2, boxes.current)
+        assertEquals("Love", boxes.names[0])
+        assertEquals(658, boxes.mons[2][7]!!.species)
+        assertEquals(1, boxes.mons.sumOf { b -> b.count { it != null } })
+        val view = N3dsCompanionData.boxes(boxes, null, null, null, N3dsLayout.XY, info)
+        assertEquals("Spare", view.boxes[2].name)
+        assertEquals("BOX 2", view.boxes[1].name)
+        assertEquals(100, view.boxes[2].mons[7]!!.level)
+        val r = Gen6Reader.boxRanges(Gen6Reader.POKEMON_X_USA)!!
+        assertEquals(0x08C6A7D8, r[0])
+        assertEquals(0x08C861B8, r[2])
+    }
+
+    /**
+     * A player's own X / Y save through the box reader, with the cart's records and names. Opt-in: POKEDAISY_XY_SAVE
+     * names a `main` (never committed); the file keeps the boxes' layout at 0x4400 and the boxes at 0x22600.
+     */
+    @Test fun aRealSavesBoxes() {
+        val save = System.getenv("POKEDAISY_XY_SAVE")?.let(::File)
+        val cart = File(File(RETAIL_ROM_DIR).parentFile, "3ds/Pokemon X (USA) (En,Ja,Fr,De,Es,It,Ko).3ds")
+        assumeTrue(save != null && save.isFile && cart.isFile)
+        val file = save!!.readBytes()
+        val block = file.copyOfRange(0x4400, 0x4400 + 0x440) + file.copyOfRange(0x22600, 0x22600 + Gen6Reader.BOX_COUNT * Gen6Reader.BOX_SLOTS * Gen6Reader.STORED_SIZE)
+        val info = Gen6Personal.info(cart)!!
+        val boxes = Gen6Reader.readBoxes(block, info)!!
+        val text = Gen6Text.load(cart, 2)!!
+        val view = N3dsCompanionData.boxes(boxes, text, Gen6Moves.load(cart), Gen6Personal.load(cart), N3dsLayout.XY, info)
+        val all = view.boxes.flatMap { it.mons.filterNotNull() }
+        println("XY BOXES current=${view.currentBox} boxes=${view.boxes.count { it.count > 0 }} mons=${all.size}")
+        view.boxes.first { it.count > 0 }.let { b -> println("XY BOX ${b.name}: " + b.mons.filterNotNull().take(8).joinToString { "${it.name} Lv${it.level} ${it.hp}hp ${it.types} ${it.stats?.stats}" }) }
+        assertTrue(all.isNotEmpty())
+        assertTrue(all.all { it.isEgg || it.level in 1..100 && it.maxHp > 0 && it.types.isNotEmpty() })
+    }
+
     /** Level-up moves and evolutions from each family's cart, a form's by its own record. */
     @Test fun readsTheCartsLearnsetsAndEvolutions() {
         val dir = File(File(RETAIL_ROM_DIR).parentFile, "3ds")

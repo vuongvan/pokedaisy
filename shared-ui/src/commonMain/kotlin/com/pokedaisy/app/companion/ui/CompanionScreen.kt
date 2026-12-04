@@ -352,7 +352,8 @@ fun CompanionScreen(
         val available = COMPANION_TABS.filter { id ->
             // A 3DS game: what its reader has so far (docs/3DS_GAMES_PLAN.md).
             // Its MAP once the cart's Town Map and the player's place on it are read (XyMapNow).
-            if (game.isN3ds) return@filter id in N3DS_TABS || id == "MAP" && XyMapNow.spot != null
+            // Its BOXES once the PC is read from the game's memory.
+            if (game.isN3ds) return@filter id in N3DS_TABS || id == "MAP" && XyMapNow.spot != null || id == "BOXES" && snapshot.pcBoxes != null
             // Battle Revolution: battles only (its teams; BATTLE comes with a battle), docs/plans/battle-revolution.md.
             if (com.pokedaisy.app.companion.data.battleRevolution) return@filter id in PBR_TABS
             // A PC fan game: what its own data sends (linux/pc_games/pokedaisy_companion.rb).

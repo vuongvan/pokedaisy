@@ -25,10 +25,10 @@ the free camera, states, FF at 300%, texture packs. Everything else below is mis
 | 5 | Item descriptions and item icons | bag text + icons | S | Text file per family; icons GARC (XY `a/0/9/4` to confirm) |
 | 6 | Battlers: status, stat stages, ability, item, form | INFO cards, FOE DETAILS | M | The battler records (0x244) hold more than we decode |
 | 7 | Foe team, trainer vs wild, doubles | FOE TEAM, BOSS RETRY, SHINY ALERT | M | Find the battle's party arrays |
-| 8 | Trainer: name, ID, money, play time, badges | status bar money, HOME TRAINER, CARD | M | Save blocks live in RAM beside the bag (MyStatus is mapped; Misc / PlayTime / badges to map) |
-| 9 | Pokedex seen / caught | DEX tab, GUIDE "N of M caught here", SPOILERS | M | Zukan block |
-| 10 | PC boxes | BOXES tab, DEX PARTY + PC, MISSING | M | Box block in RAM, PK6 box records |
-| 11 | Event flags / progress | GUIDE done marks, NEXT BOSS | M | EventWork block |
+| 8 | ~~Trainer: name, ID, money, play time, badges~~ read 2026-12-04 (`Gen6Reader.SaveBlocks`, every family): money on the status bar, HOME's TRAINER card. No CARD tab yet | status bar money, HOME TRAINER, CARD | M | Save blocks live in RAM beside the bag (MyStatus is mapped; Misc / PlayTime / badges to map) |
+| 9 | Pokedex seen / caught: the counts are read (HOME); the per-species flags still to hand to a DEX tab | DEX tab, GUIDE "N of M caught here", SPOILERS | M | Zukan block |
+| 10 | ~~PC boxes~~ read 2026-12-04 (31 boxes, Sun / Moon 32), BOXES tab on; drawn in the GBA PC's pixel look, the 3DS smooth look still to do | BOXES tab, DEX PARTY + PC, MISSING | M | Box block in RAM, PK6 box records |
+| 11 | Event flags / progress: the block's address is mapped (X / Y, OR / AS; Sun / Moon's unchecked), nothing reads it yet | GUIDE done marks, NEXT BOSS | M | EventWork block |
 | 12 | Repel steps, ball count | HUD REPEL / balls | M | Misc block; balls are in the Items pocket by id |
 | 13 | Player tile position (XY / ORAS) | exact map pin | M | Sun / Moon has it through the camera target |
 
@@ -41,7 +41,7 @@ the free camera, states, FF at 300%, texture packs. Everything else below is mis
 | 16 | DEX tab: list, INFO (cart text + picture), EVOLVE, MOVES, AREA, filters | M | 3, 4, 9; AREA from `Gen6Wild` |
 | 17 | GUIDE: HERE (wild list is in the HUD already), NEXT BOSS (trainer data from the cart + badges), items on the map | M | 9, 11; trainer GARCs |
 | 18 | CARD tab, HOME's TRAINER card | M | 8 (drawn in our pieces, the 3DS games' smooth look) |
-| 19 | BOXES tab | M | 10 |
+| 19 | ~~BOXES tab~~ done 2026-12-04 (view only) | M | 10 |
 | 20 | LEARN page, TM learners in the bag, move advice | S | 3, 4 |
 | 21 | HUNT, NUZLOCKE, SPOILERS, SHINY ALERT, BOSS RETRY | M | 7, 9; a foe's shiny bit |
 | 22 | ACHIEVEMENTS | n/a | RetroAchievements has no 3DS sets |
@@ -116,6 +116,14 @@ against GBA:
 | D22 | LOW HP BEEP, FIELD POISON, RUN INDOORS | L | Low value; last |
 | D23 | DSperate / BananaDS: everything gated `!dsperate` | L | RAM-only features could run there (bag edits, repels do) |
 | D24 | REWIND, LINK PLAY, MAKEOVER, HIDE BATTLE MENU | n/a for now | DS has its own floating battle menu |
+
+## How the save's blocks were found (2026-12-04)
+
+The games keep the whole save in memory, block after block without the file's 0x200 padding. `n3ds_dump` booted
+each game with a player's save to the field and dumped memory; every 0x200-aligned block of the save file was then
+looked up in the dump (scratch scripts: a 48-byte window per block, then the named blocks whole). Each named block
+was found once. Offsets are kept from the bag's base, so X / Y Legacy (0x10 later) share X's. To redo for a new
+cart: boot, `dump`, match the file's blocks, read money / play time back.
 
 ## Order of work
 

@@ -60,6 +60,51 @@ class N3dsGamesCompanionScreenshotTest {
         tab(game, "MAP", place)
     }
 
+    /** The BOXES tab on a player's own save (opt-in: POKEDAISY_XY_SAVE names a `main`, never committed) with the X
+     * cart's names, types and icons (rebuilt into build/). */
+    @Test fun xBoxes() {
+        val save = System.getenv("POKEDAISY_XY_SAVE")?.let { java.io.File(it) }
+        val cart = java.io.File(java.io.File(com.pokedaisy.app.companion.data.RETAIL_ROM_DIR).parentFile, "3ds/Pokemon X (USA) (En,Ja,Fr,De,Es,It,Ko).3ds")
+        org.junit.Assume.assumeTrue(save != null && save.isFile && cart.isFile)
+        val layout = com.pokedaisy.app.n3ds.N3dsLayout.XY
+        val art = java.io.File("build/rom-art-paparazzi-n3ds").also { com.pokedaisy.app.companion.data.RomArt.dirOverride = it.toOkioPath() }
+        com.pokedaisy.app.n3ds.Gen6Icons.extractTo(cart, art, layout)
+        val file = save!!.readBytes()
+        val r = com.pokedaisy.app.n3ds.Gen6Reader
+        val block = file.copyOfRange(0x4400, 0x4400 + 0x440) + file.copyOfRange(0x22600, 0x22600 + r.BOX_COUNT * r.BOX_SLOTS * r.STORED_SIZE)
+        val info = com.pokedaisy.app.n3ds.Gen6Personal.info(cart, layout)
+        val boxes = com.pokedaisy.app.n3ds.N3dsCompanionData.boxes(
+            r.readBoxes(block, info)!!, com.pokedaisy.app.n3ds.Gen6Text.load(cart, 2, layout), com.pokedaisy.app.n3ds.Gen6Moves.load(cart, layout),
+            com.pokedaisy.app.n3ds.Gen6Personal.load(cart, layout), layout, info,
+        )
+        paparazzi.snapshot {
+            activeGame = GameKind.POKEMON_X
+            CompanionScreen(SampleCompanion.snapshot.copy(game = GameKind.POKEMON_X, pcBoxes = boxes), SampleCompanion.Slots, SampleCompanion.Settings(), initialTab = "BOXES")
+        }
+    }
+
+    /** HOME with the trainer as the 3DS session reads them (the save's blocks in memory): play time, badges, the
+     * Pokédex's counts, money on the bar. Sun has no badges. */
+    private fun home(game: GameKind, badges: Int?) {
+        val was = com.pokedaisy.app.companion.FlaggedFeatures.homeTab
+        com.pokedaisy.app.companion.FlaggedFeatures.homeTab = true   // else HOME isn't a tab and this drew PARTY
+        try { paparazzi.snapshot { Home(game, badges) } } finally { com.pokedaisy.app.companion.FlaggedFeatures.homeTab = was }
+    }
+
+    @androidx.compose.runtime.Composable
+    private fun Home(game: GameKind, badges: Int?) {
+        activeGame = game
+        XyMapNow.spot = XyMapSpot("missing.png", null, 320, 210, 212f, 145f, 15f, 8f)
+        val trainer = com.pokedaisy.app.companion.data.TrainerGlance("Mattia", 58557, 651, 50, badges, 412, 698)
+        CompanionScreen(
+            SampleCompanion.snapshot.copy(game = game, trainerCard = null, pokedex = null, money = 9_999_999L, trainer = trainer),
+            SampleCompanion.Slots, SampleCompanion.Settings(), initialTab = "HOME",
+        )
+    }
+
+    @Test fun xHome() = home(GameKind.POKEMON_X, 0x3F)
+    @Test fun sunHome() = home(GameKind.POKEMON_SUN, null)
+
     @Test fun xMap() = map(GameKind.POKEMON_X, "Pokemon X (USA) (En,Ja,Fr,De,Es,It,Ko).3ds", com.pokedaisy.app.n3ds.N3dsLayout.XY, 259)
     @Test fun omegaRubyMap() = map(GameKind.POKEMON_OMEGA_RUBY, "Pokemon Omega Ruby (USA) (En,Ja,Fr,De,Es,It,Ko) (Rev 2).3ds", com.pokedaisy.app.n3ds.N3dsLayout.ORAS, 265)
 

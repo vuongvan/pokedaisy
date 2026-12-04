@@ -16,7 +16,29 @@ object N3dsCompanionData {
     fun party(
         sample: Gen6Reader.Sample, text: Gen6Text?, moves: List<Gen6Moves.Move>? = null, personal: List<IntArray>? = null,
         layout: N3dsLayout = N3dsLayout.XY, info: List<Gen6Personal.Info>? = null,
-    ): List<MonView> = sample.party.map { m ->
+    ): List<MonView> = sample.party.map { monView(it, text, moves, personal, layout, info) }
+
+    /** The PC's boxes for the BOXES tab ([Gen6Reader.readBoxes]): each record as a party Pokémon is shown. The games'
+     * wallpapers aren't drawn: every box gets the plain one. */
+    fun boxes(
+        boxes: Gen6Reader.Boxes, text: Gen6Text?, moves: List<Gen6Moves.Move>?, personal: List<IntArray>?,
+        layout: N3dsLayout, info: List<Gen6Personal.Info>?,
+    ): com.pokedaisy.app.companion.data.BoxesView = com.pokedaisy.app.companion.data.BoxesView(
+        boxes.current,
+        boxes.mons.mapIndexed { i, box ->
+            com.pokedaisy.app.companion.data.BoxView(
+                boxes.names[i].ifEmpty { "BOX ${i + 1}" }, PLAIN_WALLPAPER, box.map { m -> m?.let { monView(it, text, moves, personal, layout, info) } },
+            )
+        },
+    )
+
+    /** A wallpaper id none of the drawn ones has: the BOXES tab's plain one. */
+    private const val PLAIN_WALLPAPER = 15
+
+    private fun monView(
+        m: Gen6Reader.Mon, text: Gen6Text?, moves: List<Gen6Moves.Move>?, personal: List<IntArray>?,
+        layout: N3dsLayout, info: List<Gen6Personal.Info>?,
+    ): MonView = run {
         val species = text?.species?.getOrNull(m.species) ?: "#${m.species}"
         // A form with a record of its own (a Mega, Rotom's appliances, an Alolan one) has that record's types.
         val record = Gen6Personal.index(info, m.species, m.form)

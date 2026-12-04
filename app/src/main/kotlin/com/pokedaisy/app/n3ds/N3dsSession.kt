@@ -785,6 +785,10 @@ class N3dsSession(
         val config = Gen6Reader.configFor(titleId)
         var textLanguage = -1
         var placesLanguage = -2
+        var boxTick = 0
+        var boxSum = -1L
+        var boxLanguage = -2
+        var boxesView: com.pokedaisy.app.companion.data.BoxesView? = null
         val zones = Gen6Zones.load(rom, layout)
         while (running) {
             if (config != null && !paused) {
@@ -832,9 +836,26 @@ class N3dsSession(
                         }
                         mapHere = if (island != 0 && island == smLastIsland) smLast else null
                     }
+                    // The trainer (money, play time, badges, the Pokédex's counts) where the save's blocks are mapped.
+                    val trainer = Gen6Reader.trainerRanges(config)?.let { N3dsNative.readMemory(it) }?.let { Gen6Reader.readTrainer(config, it) }
+                    // The PC's boxes, every fifth sample (216 KB): decoded again only when their bytes changed.
+                    if (boxTick++ % 5 == 0) Gen6Reader.boxRanges(config)?.let { N3dsNative.readMemory(it) }?.let { raw ->
+                        val sum = java.util.zip.CRC32().apply { update(raw) }.value
+                        if (sum != boxSum || boxLanguage != textLanguage) {
+                            boxSum = sum
+                            boxLanguage = textLanguage
+                            boxesView = Gen6Reader.readBoxes(raw, personalInfo, config.save ?: Gen6Reader.XY_SAVE)?.let { N3dsCompanionData.boxes(it, text, moveData, personalData, layout, personalInfo) }
+                        }
+                    }
                     val view = SnapshotView(
                         connected = true,
                         game = N3dsCart.kindOf(titleId),
+                        pcBoxes = boxesView,
+                        money = trainer?.money,
+                        playerGender = trainer?.let { if (it.female) 1 else 0 } ?: -1,
+                        trainer = trainer?.let {
+                            com.pokedaisy.app.companion.data.TrainerGlance(it.name, it.trainerId, it.hours, it.minutes, it.badges.takeIf { b -> b >= 0 }, it.dexCaught, it.dexSeen)
+                        },
                         frameCounter = N3dsNative.frames(),
                         party = N3dsCompanionData.party(sample, text, moveData, personalData, layout, personalInfo),
                         items = N3dsCompanionData.bag(sample, text),

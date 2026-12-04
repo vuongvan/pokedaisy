@@ -308,6 +308,8 @@ data class SnapshotView(
     val playerGender: Int = -1,
     /** The CARD tab's data; null = the game gets no card. */
     val trainerCard: TrainerCardInfo? = null,
+    /** The trainer in short, for a game with no card to draw (a 3DS game): HOME's TRAINER card. */
+    val trainer: TrainerGlance? = null,
     /** The game's move-learning summary is up: that party member is choosing a move to forget. */
     val moveLearning: MoveLearningPrompt? = null,
     /** A Mystery Dungeon game's own state ([Telemetry.pmd]): team name, floor, bellies; null elsewhere. */
@@ -316,6 +318,13 @@ data class SnapshotView(
      * until the live game's data is in: the data tabs the game had then (DEX / GUIDE / CARD, whose
      * ROM tables aren't cached - they wait on LOADING). */
     val cachedTabs: Set<String>? = null,
+)
+
+/** A trainer's facts where the game's own card isn't drawn: [name] as the game shows it, the play time, the badges
+ * (bit i = badge i + 1; null = the game has none) and the Pokédex's counts (null = not read). */
+data class TrainerGlance(
+    val name: String, val trainerId: Int, val hours: Int, val minutes: Int, val badges: Int?,
+    val dexCaught: Int? = null, val dexSeen: Int? = null,
 )
 
 /** The game's data is in (not just detected): the save's party or the map. */

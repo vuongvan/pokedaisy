@@ -245,6 +245,8 @@ object N3dsCompanionData {
         wild: List<List<Gen6Wild.Table>>?, placeOf: (Int) -> String, sunMoon: Boolean,
         /** Y / Alpha Sapphire: the cart's second Pokédex text. */
         secondVersion: Boolean = false,
+        /** The machines' moves ([Gen6Code]); null = no TM / HM list. */
+        machines: List<Int>? = null,
     ): com.pokedaisy.app.companion.ui.XyDexDetail? {
         val record = info?.getOrNull(species) ?: return null
         fun name(s: Int) = text?.species?.getOrNull(s) ?: "#$s"
@@ -280,6 +282,13 @@ object N3dsCompanionData {
             abilities = listOfNotNull(ability(record.abilities[0]), ability(record.abilities[1]).takeIf { record.abilities[1] != record.abilities[0] }),
             hiddenAbility = ability(record.abilities[2]).takeIf { record.abilities[2] != record.abilities[0] },
             evolutions = steps,
+            machines = machines.orEmpty().mapIndexedNotNull { i, move ->
+                if (record.machines.getOrElse(i / 8) { 0 }.toInt() shr (i % 8) and 1 == 0) return@mapIndexedNotNull null
+                com.pokedaisy.app.companion.ui.XyDexMachine(
+                    Gen6Code.machineLabel(i), Gen6Code.machineItem(i), text?.moves?.getOrNull(move) ?: "#$move",
+                    moves?.getOrNull(move)?.let { Gen6Moves.TYPES.getOrNull(it.type) } ?: "NORMAL", move,
+                )
+            },
             moves = levelUp?.getOrNull(species).orEmpty().map { lm ->
                 com.pokedaisy.app.companion.ui.XyDexMove(
                     lm.level, text?.moves?.getOrNull(lm.move) ?: "#${lm.move}",
@@ -297,9 +306,9 @@ object N3dsCompanionData {
     fun location(sample: Gen6Reader.Sample, text: Gen6Text?, zones: IntArray?): com.pokedaisy.app.companion.data.LocationView =
         com.pokedaisy.app.companion.data.LocationView(Gen6Zones.placeName(zones, text, sample.zone), null, 0, 0, 0, 0)
 
-    fun bag(sample: Gen6Reader.Sample, text: Gen6Text?): List<ItemView> = sample.bag.map { i ->
+    fun bag(sample: Gen6Reader.Sample, text: Gen6Text?, itemIcon: (Int) -> String? = { null }): List<ItemView> = sample.bag.map { i ->
         ItemView(
-            itemId = i.id, name = text?.items?.getOrNull(i.id) ?: "#${i.id}", quantity = i.count, iconAsset = null, pocket = i.pocket,
+            itemId = i.id, name = text?.items?.getOrNull(i.id) ?: "#${i.id}", quantity = i.count, iconAsset = itemIcon(i.id), pocket = i.pocket,
             description = text?.itemDescription(i.id).orEmpty(),
         )
     }

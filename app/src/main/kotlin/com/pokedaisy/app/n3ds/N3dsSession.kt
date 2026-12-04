@@ -717,6 +717,14 @@ class N3dsSession(
     private val moveData by lazy { Gen6Moves.load(rom, layout) }
     private val personalData by lazy { Gen6Personal.load(rom, layout) }
     private val personalInfo by lazy { Gen6Personal.info(rom, layout) }
+    /** The tables in the game's code: the machines' moves and the items' pictures (read once, on the sampling thread; a DEX entry's page reads it after). */
+    private var codeRead: Gen6Code.Tables? = null
+    private val codeTables: Gen6Code.Tables? get() = codeRead ?: text?.let { t ->
+        // Once the text is in (the items' count sizes the picture table); a cart it can't be read from isn't tried again.
+        (runCatching { Gen6Code.load(rom, layout, t.items.size, Gen6Icons.itemIconCount(rom, layout)) }.getOrNull() ?: Gen6Code.Tables(emptyList(), null)).also { codeRead = it }
+    }
+    private val itemIcon: (Int) -> String? = { id -> codeTables?.itemIcons?.getOrNull(id)?.let(layout::itemIconAsset) }
+    private var bagIds: Set<Int> = emptySet()
     /** The retail games whose trainer numbers [Gen6Trainers] knows (X / Y Legacy edits its trainers; Sun / Moon not yet). */
     private val bossGame = when (titleId) {
         N3dsCart.POKEMON_X_USA, N3dsCart.POKEMON_Y_USA -> Gen6Trainers.XY
@@ -795,6 +803,9 @@ class N3dsSession(
         runCatching {
             if (Gen6Icons.extractTo(rom, com.pokedaisy.app.companion.data.RomArt.dir(appFiles.toOkioPath()).toFile(), layout)) com.pokedaisy.app.companion.data.RomArt.announce()
         }.onFailure { Log.w(TAG, "icons failed", it) }
+        runCatching {
+            if (Gen6Icons.extractItemsTo(rom, com.pokedaisy.app.companion.data.RomArt.dir(appFiles.toOkioPath()).toFile(), layout)) com.pokedaisy.app.companion.data.RomArt.announce()
+        }.onFailure { Log.w(TAG, "item icons failed", it) }
         // The Town Map's picture and pin (once per cart), and every zone's place on it (X / Y, Omega Ruby / Alpha
         // Sapphire); Sun / Moon's islands' pictures, the pin following the player ([SmTownMap]).
         val townMap = Gen6TownMap.specFor(layout)
@@ -910,6 +921,7 @@ class N3dsSession(
                                 N3dsCompanionData.dexDetail(
                                     species, names, personalInfo, moveData, Gen6Dex.levelUp(rom, layout), Gen6Dex.evolutions(rom, layout),
                                     Gen6Wild.load(rom, layout), { zone -> Gen6Zones.placeName(zones, names, zone) }, layout.family == N3dsLayout.Family.SM,
+                                    machines = codeTables?.machines,
                                     secondVersion = titleId == N3dsCart.POKEMON_Y_USA || titleId == N3dsCart.POKEMON_Y_LEGACY || titleId == N3dsCart.POKEMON_AS_USA ||
                                         titleId == N3dsCart.POKEMON_MOON_USA,
                                 )
@@ -928,9 +940,12 @@ class N3dsSession(
                         },
                         frameCounter = N3dsNative.frames(),
                         party = N3dsCompanionData.party(sample, text, moveData, personalData, layout, personalInfo),
-                        items = N3dsCompanionData.bag(sample, text),
+                        items = N3dsCompanionData.bag(sample, text, itemIcon),
                         location = N3dsCompanionData.location(sample, text, zones),
                     )
+                    // LEARN's TMs IN THE BAG.
+                    val ids = sample.bag.map { it.id }.toSet()
+                    if (ids != bagIds) { bagIds = ids; ui.post { com.pokedaisy.app.companion.ui.XyDexNow.bagItems = ids } }
                     lastView = view
                     val shown = withBattle(view)
                     // A girl hero's own pin, where the cart has one (Omega Ruby / Alpha Sapphire).

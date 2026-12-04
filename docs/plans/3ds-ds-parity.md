@@ -48,8 +48,7 @@ Check on a device before it ships (RP6 or Thor, a 3DS game and a DS game each):
 11. NEXT BOSS on X / Y and Omega Ruby / Alpha Sapphire against the game: the right leader for the badges held.
 
 Next, in order: the device checks above; the 3DS battle's own records (foe team, trainer or wild, status: items 6 and 7), which
-SHINY ALERT, HUNT, NUZLOCKE and BOSS RETRY wait on; the TM list (in the game's code, not an archive); item icons; then
-the write features (32 on).
+SHINY ALERT, HUNT, NUZLOCKE and BOSS RETRY wait on; then the write features (32 on).
 
 ## Part 1: 3DS games
 
@@ -63,8 +62,8 @@ the free camera, states, FF at 300%, texture packs. Everything else below is mis
 | 1 | ~~Summary: ability, nature, stats, IVs / EVs, held item's name, EXP bar~~ done 2026-12-04 | STATS page, FOE IVS | S | All inside the PK6 we already decrypt; ability / nature names are loaded from the cart and unused |
 | 2 | ~~Types of forms (Megas, regional, Rotom...)~~ done for the party; battlers still by species | per-form types | S | Personal records' form pointer (+0x1C form stats index, +0x20 count) |
 | 3 | Base stats, abilities per species, growth rate, egg groups | dex INFO, stat recompute | S | Same personal records |
-| 4 | Level-up moves and evolutions are read (`Gen6Dex`), not shown yet. TM / HM list still to find (in the game's code, not a GARC) | DEX MOVES / EVOLVE, LEARN | S | Cart GARCs (level-up, evolution, personal's TM bits), found per family |
-| 5 | ~~Item descriptions~~ done 2026-12-04; item icons still to do | bag text + icons | M | Text file per family. The pictures are found: X / Y `a/0/9/4` (579 files), Omega Ruby / Alpha Sapphire `a/0/9/2` (631), the species icons' own format. Fewer pictures than items (776), so which picture an item draws is a table in the game's code, still to find |
+| 4 | ~~Level-up moves, evolutions, TMs / HMs~~ done 2026-12-04: the machines' moves are a u16 list in the game's code in the items' order (`Gen6Code`, every family), who can use one is the personal record's bits at +0x28; shown in the DEX entry and as LEARN's TMs IN THE BAG | DEX MOVES / EVOLVE, LEARN | S | Cart GARCs (level-up, evolution, personal's TM bits), found per family |
+| 5 | ~~Item descriptions~~ and ~~item icons~~ done 2026-12-04 (X / Y `a/0/9/4`, Omega Ruby / Alpha Sapphire `a/0/9/2`: 30 x 30 pictures in the species icons' format; which picture an item draws is a u32 table in the game's code, found by its contents: `Gen6Code`). Sun / Moon's still to do | bag text + icons | S | |
 | 6 | Battlers: the player's own takes its status, form, nickname, ability and item from its party record since 2026-12-04; the foe's, and stat stages, still need the battle's records read further | INFO cards, FOE DETAILS | M | The battler records (0x244) hold more than we decode |
 | 7 | Foe team, trainer vs wild, doubles | FOE TEAM, BOSS RETRY, SHINY ALERT | M | Find the battle's party arrays |
 | 8 | ~~Trainer: name, ID, money, play time, badges~~ read 2026-12-04 (`Gen6Reader.SaveBlocks`, every family): money on the status bar, HOME's TRAINER card. No CARD tab yet | status bar money, HOME TRAINER, CARD | M | Save blocks live in RAM beside the bag (MyStatus is mapped; Misc / PlayTime / badges to map) |
@@ -80,11 +79,11 @@ the free camera, states, FF at 300%, texture packs. Everything else below is mis
 |---|-----|------|-------|
 | 14 | BATTLE tab (INFO / SUGGESTIONS): the session has put the battlers on the snapshot since 2026-11-15 and nothing holds the tab back, so the manual and README now say it's there (rendered: `xBattle`). Still to see on a device, then make it whole (foe team, stat stages, doubles) | M | 1, 3, 6, 7 |
 | 15 | ~~MAP tab: Town Map, the pin, tap a place for its name~~ done 2026-12-04. Sun / Moon's places too (each outdoor zone's arrival point). PLACES and ME too, and Omega Ruby / Alpha Sapphire's own pins (the boy's and the girl's: plain 16-bit pictures the decoder didn't read) | S | Town Map and spots are read already |
-| 16 | DEX tab: ~~list with seen / caught, abilities, base stats, family, areas, level-up moves~~ done 2026-12-04 as its own screen (`XyDex.kt`, fed whole by the session). A SHOW filter and the Pokédex text too. TYPE, NAME (a first letter), SORT (a base stat), PARTY + PC and SPOILERS too. Left: pictures, TMs, the regional dexes' order, forms, the 3DS smooth look | M | 3, 4, 9; AREA from `Gen6Wild` |
+| 16 | DEX tab: ~~list with seen / caught, abilities, base stats, family, areas, level-up moves~~ done 2026-12-04 as its own screen (`XyDex.kt`, fed whole by the session). A SHOW filter and the Pokédex text too. TYPE, NAME (a first letter), SORT (a base stat), PARTY + PC and SPOILERS too. Left: pictures, the regional dexes' order, forms, the 3DS smooth look | M | 3, 4, 9; AREA from `Gen6Wild` |
 | 17 | GUIDE: ~~HERE's wild Pokémon with caught marks~~ done 2026-12-04 (`XyGuideTab`). NEXT BOSS on retail X / Y and Omega Ruby / Alpha Sapphire too (`Gen6Trainers.Game`: X / Y's trainer records `a/0/3/8`, teams `a/0/4/0`, names text file 21; OR / AS `a/0/3/6`, `a/0/3/8`, file 22, 24-byte records with the team size at byte 7; gyms by badge bit, the League's five after the eighth, with no beaten mark since the event flags aren't read; checked on the X and Omega Ruby carts, and Y and Alpha Sapphire's carts name the same people at the same numbers with teams of the same levels). Left: NEXT BOSS on Sun / Moon (trials and kahunas, no badges) and X / Y Legacy (their own trainer numbers: find each by name in the cart's trainer names, as the X cart test does), items on the map, hand-written pages | M | 9, 11; trainer GARCs |
 | 18 | ~~CARD tab, HOME's TRAINER card~~ done 2026-12-04: a plain card in the menus' windows (`GlanceCardScreen`), not a drawing of the game's own | M | 8 (drawn in our pieces, the 3DS games' smooth look) |
 | 19 | ~~BOXES tab~~ done 2026-12-04 (view only) | M | 10 |
-| 20 | LEARN page: ~~the next level-up moves~~ done 2026-12-04 (`XyLearnSection`, the list alone). Left: TMs in the bag, move advice (verdicts) | S | 3, 4 |
+| 20 | LEARN page: ~~the next level-up moves~~ done 2026-12-04 (`XyLearnSection`, the list alone). The bag's TMs / HMs too. Left: move advice (verdicts) | S | 3, 4 |
 | 21 | HUNT, NUZLOCKE, SHINY ALERT, BOSS RETRY. ~~SPOILERS~~ done 2026-12-04: no shared runtime starts for a 3DS game, so the activity starts it under the title id and feeds it each snapshot; DEX, GUIDE, LEARN and the HUD's WILD hide by it | M | 7, 9; a foe's shiny bit |
 | 22 | ACHIEVEMENTS | n/a | RetroAchievements has no 3DS sets |
 

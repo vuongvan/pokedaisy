@@ -110,15 +110,15 @@ The companion has `HOME`, `PARTY`, `DEX`, `MAP`, `GUIDE`, `BAG`, `BOXES`, `CARD`
 
 - `PARTY`: your team with each Pokémon's summary, its types, moves and what it's weak to, with names, icons and text
   read from your cart. The summary's `STATS` page shows its nature, stats, IVs and EVs, and `LEARN` lists the next
-  moves it learns by level.
+  moves it learns by level and the TMs and HMs in your bag that it can use.
 - `DEX`: every Pokémon by its National number, with a mark on the ones you caught. As in the games, one you never saw
   is only a number. `SHOW` lists them all, the caught ones, the ones you only saw, the ones you haven't seen, or what's in your party and PC right now. `TYPE` keeps one type, `NAME` a first letter, and `SORT` orders the ones you have seen by a base stat, highest first. Tap one you have seen for its abilities, base stats, how its family evolves, where it lives in the
-  wild and the moves it learns by level, all read from your cart.
+  wild, the moves it learns by level and the TMs and HMs it can use, all read from your cart.
 - `MAP`: the game's own map with a pin where you are. Tap a town or a route to see its name, or pick
   one from `PLACES`. `ME` (or a tap on the sea) goes back to your own place. Sun and Moon show the island you're on.
 - `GUIDE`: `HERE` lists the wild Pokémon of the place you're in, by how you meet them, with their levels and how
   often they appear, and says how many of them you have caught. Tap one you have seen to open its `DEX` entry.
-- `BAG`: every pocket with your items, named and described as the game does.
+- `BAG`: every pocket with your items, named and described as the game does. In X, Y, Omega Ruby and Alpha Sapphire an item you tap shows the game's own picture of it.
 - `CARD`: a plain [trainer card](trainer-card.md) with your name, ID number, money, play time, Pokédex counts and badges.
 - `BOXES`: every box of your PC with its own name, read while you play. Tap a Pokémon for its summary. You can look,
   but moving Pokémon between the party and the PC is done in the game.
@@ -136,7 +136,7 @@ With `SPOILERS` on `HIDE`, their `DEX`, `GUIDE`, `LEARN` and the `HUD`'s `WILD` 
 
 When the companion is open in a battle, its `BATTLE` tab shows `INFO` and `SUGGESTIONS` for the two Pokémon that are out: your moves with how well each works, and what the foe is weak to. The foe's team, its hidden details and double battles aren't read yet.
 
-Their `GUIDE` is one page: `HERE`'s wild Pokémon, and in X, Y, Omega Ruby and Alpha Sapphire a `NEXT BOSS` line under them with the next gym leader (the Elite Four and the Champion once you have every badge). Tap the name for the team, read from your cart. Their `DEX` has no pictures or TM list yet. Sun and Moon wrote Pokédex text only for the Pokémon of their own region, so the others show none.
+Their `GUIDE` is one page: `HERE`'s wild Pokémon, and in X, Y, Omega Ruby and Alpha Sapphire a `NEXT BOSS` line under them with the next gym leader (the Elite Four and the Champion once you have every badge). Tap the name for the team, read from your cart. Their `DEX` has no pictures yet. Sun and Moon wrote Pokédex text only for the Pokémon of their own region, so the others show none.
 
 ## X Legacy and Y Legacy
 

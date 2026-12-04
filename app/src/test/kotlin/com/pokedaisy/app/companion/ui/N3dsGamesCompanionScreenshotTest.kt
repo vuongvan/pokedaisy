@@ -142,6 +142,7 @@ class N3dsGamesCompanionScreenshotTest {
                 species, text, com.pokedaisy.app.n3ds.Gen6Personal.info(cart, layout), com.pokedaisy.app.n3ds.Gen6Moves.load(cart, layout),
                 com.pokedaisy.app.n3ds.Gen6Dex.levelUp(cart, layout), com.pokedaisy.app.n3ds.Gen6Dex.evolutions(cart, layout),
                 com.pokedaisy.app.n3ds.Gen6Wild.load(cart, layout), { com.pokedaisy.app.n3ds.Gen6Zones.placeName(zones, text, it) }, false,
+                machines = com.pokedaisy.app.n3ds.Gen6Code.load(cart, layout, text!!.items.size, com.pokedaisy.app.n3ds.Gen6Icons.itemIconCount(cart, layout))?.machines,
             )
         }
         XyDexNow.detail = detail
@@ -189,9 +190,11 @@ class N3dsGamesCompanionScreenshotTest {
                 species, text, com.pokedaisy.app.n3ds.Gen6Personal.info(cart, layout), com.pokedaisy.app.n3ds.Gen6Moves.load(cart, layout),
                 com.pokedaisy.app.n3ds.Gen6Dex.levelUp(cart, layout), com.pokedaisy.app.n3ds.Gen6Dex.evolutions(cart, layout),
                 com.pokedaisy.app.n3ds.Gen6Wild.load(cart, layout), { com.pokedaisy.app.n3ds.Gen6Zones.placeName(zones, text, it) }, false,
+                machines = com.pokedaisy.app.n3ds.Gen6Code.load(cart, layout, text!!.items.size, com.pokedaisy.app.n3ds.Gen6Icons.itemIconCount(cart, layout))?.machines,
             )
         }
         XyDexNow.load(1)
+        XyDexNow.bagItems = setOf(com.pokedaisy.app.n3ds.Gen6Code.machineItem(5), com.pokedaisy.app.n3ds.Gen6Code.machineItem(21), com.pokedaisy.app.n3ds.Gen6Code.machineItem(34))
         val mon = SampleCompanion.snapshot.party.first().copy(
             species = 1, name = "Bulbasaur", level = 7, types = listOf("GRASS", "POISON"),
             moves = listOf(
@@ -202,6 +205,25 @@ class N3dsGamesCompanionScreenshotTest {
         paparazzi.snapshot {
             activeGame = GameKind.POKEMON_X
             XyBackdropped { MonDetailScreen(listOf(mon), 0, {}, {}, initialLearnPick = 0) }
+        }
+    }
+
+    /** The bag with the cart's own item pictures, each found through the table in the game's code. */
+    @Test fun xBagIcons() {
+        val cart = java.io.File(java.io.File(com.pokedaisy.app.companion.data.RETAIL_ROM_DIR).parentFile, "3ds/Pokemon X (USA) (En,Ja,Fr,De,Es,It,Ko).3ds")
+        org.junit.Assume.assumeTrue(cart.isFile)
+        val layout = com.pokedaisy.app.n3ds.N3dsLayout.XY
+        val art = java.io.File("build/rom-art-paparazzi-n3ds").also { com.pokedaisy.app.companion.data.RomArt.dirOverride = it.toOkioPath() }
+        com.pokedaisy.app.n3ds.Gen6Icons.extractItemsTo(cart, art, layout)
+        val text = com.pokedaisy.app.n3ds.Gen6Text.load(cart, 2, layout)!!
+        val icons = com.pokedaisy.app.n3ds.Gen6Code.load(cart, layout, text.items.size, com.pokedaisy.app.n3ds.Gen6Icons.itemIconCount(cart, layout))!!.itemIcons!!
+        val ids = listOf(4, 17, 26, 79, 50, 149, 328 + 5, 420)
+        val items = ids.mapIndexed { i, id ->
+            com.pokedaisy.app.companion.data.ItemView(itemId = id, name = text.items[id], quantity = i + 1, iconAsset = layout.itemIconAsset(icons[id]), pocket = SampleCompanion.snapshot.items.first().pocket, description = text.itemDescription(id))
+        }
+        paparazzi.snapshot {
+            activeGame = GameKind.POKEMON_X
+            XyBackdropped { ItemsScreen(items, androidx.compose.ui.Modifier.fillMaxSize(), initialItemId = 17) }
         }
     }
 

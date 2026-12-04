@@ -51,6 +51,9 @@ data class XyDexRow(
 /** A level-up move: [level] 0 or 1 = from the start. */
 data class XyDexMove(val level: Int, val name: String, val type: String, /** The game's move id (SPOILERS' key). */ val move: Int = 0)
 
+/** A TM or HM the species can use: [label] "TM06", its bag [item] and the move it teaches. */
+data class XyDexMachine(val label: String, val item: Int, val name: String, val type: String, val move: Int = 0)
+
 /** One step of the family: [from] becomes [to], [how] in plain words. */
 data class XyDexEvo(val from: String, val to: String, val how: String, val fromSpecies: Int = 0, val toSpecies: Int = 0)
 
@@ -60,11 +63,15 @@ data class XyDexDetail(
     val evolutions: List<XyDexEvo>, val moves: List<XyDexMove>, val areas: List<String>,
     /** "Seed Pokémon" and the Pokédex's own text, in the game's words (null = not read). */
     val category: String? = null, val text: String? = null,
+    /** The machines it can use, TM01 first (empty = the game's list isn't read). */
+    val machines: List<XyDexMachine> = emptyList(),
 )
 
 /** The running 3DS game's Pokédex now (the 3DS session sets it; empty = not read, no DEX tab). */
 object XyDexNow {
     var rows by mutableStateOf<List<XyDexRow>>(emptyList())
+    /** The item ids in the bag now: LEARN's TMs IN THE BAG. */
+    var bagItems by mutableStateOf<Set<Int>>(emptySet())
     /** An entry's page by species; reads the cart, so call it off the UI thread ([load] does, and keeps it). */
     var detail: ((Int) -> XyDexDetail?)? = null
         set(value) { field = value; synchronized(lock) { loaded.clear() } }
@@ -263,10 +270,28 @@ private fun XyDexEntry(row: XyDexRow, onBack: () -> Unit, modifier: Modifier) {
                         }
                     }
                 }
+                if (d.machines.isNotEmpty()) {
+                    Heading(tr("TM / HM"), small)
+                    d.machines.forEach { mc -> MachineRow(mc, m, small, look = false) }
+                }
             }
         }
     }
 }
+
+@Composable
+private fun MachineRow(mc: XyDexMachine, m: GbaTextMetrics, small: GbaTextMetrics, look: Boolean) {
+    val u = m.u
+    Row(Modifier.fillMaxWidth().height(m.rowHeight), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(u * 3)) {
+        GbaText(mc.label, if (look) optionLook.value else OptionColors.value, if (look) optionLook.valueShadow else OptionColors.valueShadow, small, Modifier.width(u * (if (look) 32 else 26)))
+        GbaText(mc.name, if (look) optionLook.label else OptionColors.label, if (look) optionLook.labelShadow else OptionColors.labelShadow, m, Modifier.weight(1f))
+        TypeBadge(mc.type)
+    }
+}
+
+/** LEARN's TMs IN THE BAG: the machines [d] can use that are in [bag] and teach a move it doesn't know. */
+fun xyBagMachines(d: XyDexDetail, bag: Set<Int>, known: List<String>): List<XyDexMachine> =
+    d.machines.filter { it.item in bag && it.name !in known }
 
 /** SPOILERS: whether [species] may be named. Not hiding: always. Hiding: the Pokédex has seen it, the companion read it
  * (party, boxes, a battle), or the player tapped it open. */
@@ -397,7 +422,7 @@ fun XyGuideTab(place: String, modifier: Modifier = Modifier, onOpenDex: (Int) ->
 
 /**
  * The summary's LEARN page on a 3DS game: the next few level-up moves the Pokémon doesn't know yet (its own level's
- * too), from the cart's level-up list ([XyDexNow.load]). The list alone: no verdicts, no TMs (their list isn't read).
+ * too), from the cart's level-up list ([XyDexNow.load]), then the bag's TMs and HMs it can use. The lists alone: no verdicts.
  */
 @Composable
 internal fun XyLearnSection(species: Int, level: Int, known: List<String>, m: GbaTextMetrics, small: GbaTextMetrics, modifier: Modifier = Modifier) {
@@ -409,8 +434,9 @@ internal fun XyLearnSection(species: Int, level: Int, known: List<String>, m: Gb
         val d = detail
         if (d == null) { GbaText(tr("LOADING"), optionLook.muted, optionLook.mutedShadow, small); return@Column }
         val next = xyUpcomingMoves(d.moves, level, known)
-        if (next.isEmpty()) { GbaText(tr("NOTHING TO LEARN FOR NOW"), optionLook.muted, optionLook.mutedShadow, small, maxLines = 2); return@Column }
-        GbaText(tr("NEXT LEVELS"), optionLook.value, optionLook.valueShadow, small)
+        val machines = xyBagMachines(d, XyDexNow.bagItems, known)
+        if (next.isEmpty() && machines.isEmpty()) { GbaText(tr("NOTHING TO LEARN FOR NOW"), optionLook.muted, optionLook.mutedShadow, small, maxLines = 2); return@Column }
+        if (next.isNotEmpty()) GbaText(tr("NEXT LEVELS"), optionLook.value, optionLook.valueShadow, small)
         next.forEach { mv ->
             if (Spoilers.moveAhead(species, mv.level, mv.move, level)) {
                 HiddenMove(mv.level, Spoilers.moveKey(species, mv.level, mv.move), m, small, look = true)
@@ -419,6 +445,10 @@ internal fun XyLearnSection(species: Int, level: Int, known: List<String>, m: Gb
                 GbaText(mv.name, optionLook.label, optionLook.labelShadow, m, Modifier.weight(1f))
                 TypeBadge(mv.type)
             }
+        }
+        if (machines.isNotEmpty()) {
+            GbaText(tr("TMs IN THE BAG"), optionLook.value, optionLook.valueShadow, small)
+            machines.forEach { MachineRow(it, m, small, look = true) }
         }
     }
 }

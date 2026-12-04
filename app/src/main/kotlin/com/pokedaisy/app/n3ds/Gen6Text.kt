@@ -348,6 +348,8 @@ object Gen6Personal {
     class Info(
         val stats: IntArray, val type1: Int, val type2: Int, val growth: Int, val abilities: IntArray,
         val formStats: Int, val formCount: Int,
+        /** A bit a machine it can learn, TM01 first ([Gen6Code]'s order); 16 bytes. */
+        val machines: ByteArray = ByteArray(0),
     )
 
     fun load(cart: File, layout: N3dsLayout = N3dsLayout.XY): List<IntArray>? = synchronized(cache) {
@@ -368,6 +370,7 @@ object Gen6Personal {
             stats = IntArray(6) { u8(it) }, type1 = u8(6), type2 = u8(7), growth = u8(0x15),
             abilities = IntArray(3) { u8(0x18 + it) },
             formStats = u8(0x1C) or (u8(0x1D) shl 8), formCount = u8(0x20),
+            machines = ByteArray(16) { u8(0x28 + it).toByte() },
         )
     }
 

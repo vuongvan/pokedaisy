@@ -42,6 +42,69 @@ object Gen6Icons {
         return true
     }
 
+    /** Writes [cart]'s item pictures into [dir] once, each under its own number in the archive ([N3dsLayout.itemIconAsset]);
+     * true when it wrote them. */
+    fun extractItemsTo(cart: File, dir: File, layout: N3dsLayout): Boolean {
+        val path = layout.itemIconPath ?: return false
+        val marker = File(dir, "${layout.artDir}/items-built")
+        val stamp = "v$VERSION ${cart.length()}"
+        if (marker.isFile && runCatching { marker.readText() }.getOrNull() == stamp) return false
+        val files = RomFs(cart).use { fs -> fs.read(path) }?.let { Gen6Text.garcFiles(it) } ?: return false
+        var wrote = 0
+        files.forEachIndexed { i, f ->
+            val img = decodeItem(f) ?: return@forEachIndexed
+            write(dir, layout.itemIconAsset(i), img.png())
+            wrote++
+        }
+        if (wrote == 0) return false
+        marker.parentFile?.mkdirs()
+        marker.writeText(stamp)
+        return true
+    }
+
+    /** How many pictures [N3dsLayout.itemIconPath] holds (what [Gen6Code] checks its table against); 0 = none. */
+    fun itemIconCount(cart: File, layout: N3dsLayout): Int =
+        layout.itemIconPath?.let { p -> runCatching { RomFs(cart).use { it.read(p) }?.let { Gen6Text.garcFiles(it).size } }.getOrNull() } ?: 0
+
+    /**
+     * An item's picture: the species icons' file (a palette, then indices in 8 x 8 Morton tiles) at the size its CLIM
+     * footer gives (30 x 30 in a texture of the next powers of two); null when it isn't one.
+     */
+    fun decodeItem(file: ByteArray): RomArt.Image? {
+        val d = if (file.isNotEmpty() && file[0].toInt() == 0x11) Gen5Lz.decompress(file) ?: return null else file
+        val foot = d.size - 0x28
+        if (foot < 8 || String(d, foot, 4, Charsets.US_ASCII) != "CLIM") return null
+        val b = ByteBuffer.wrap(d).order(ByteOrder.LITTLE_ENDIAN)
+        val w = b.getShort(foot + 0x1C).toInt() and 0xFFFF
+        val h = b.getShort(foot + 0x1E).toInt() and 0xFFFF
+        if (w !in 8..128 || h !in 8..128) return null
+        val n = b.getShort(2).toInt() and 0xFFFF
+        if (n == 0 || n > 256 || d.size < 4 + 2 * n) return null
+        val wide = n > 16
+        val pal = IntArray(n) { i ->
+            val v = b.getShort(4 + 2 * i).toInt() and 0xFFFF
+            if (v and 1 == 0) 0 else (0xFF shl 24) or (c5(v shr 11) shl 16) or (c5(v shr 6) shl 8) or c5(v shr 1)
+        }
+        fun pow2(v: Int): Int { var p = 8; while (p < v) p *= 2; return p }
+        val across = pow2(w) / 8
+        val down = pow2(h) / 8
+        val base = 4 + 2 * n
+        val img = RomArt.Image(w, h)
+        for (t in 0 until across * down) {
+            val tx = (t % across) * 8
+            val ty = (t / across) * 8
+            for (i in 0 until 64) {
+                val k = if (wide) base + t * 64 + i else base + t * 32 + i / 2
+                val byte = if (k < d.size) d[k].toInt() and 0xFF else 0
+                val idx = if (wide) byte else if (i and 1 == 1) byte and 0xF else byte shr 4
+                val x = tx + ((i and 1) or ((i shr 1) and 2) or ((i shr 2) and 4))
+                val y = ty + (((i shr 1) and 1) or ((i shr 2) and 2) or ((i shr 3) and 4))
+                if (x < w && y < h && idx < n) img.argb[y * w + x] = pal[idx]
+            }
+        }
+        return img
+    }
+
     /** One icon file (compressed or not) as 40 x 30 ARGB; null when it isn't one. */
     fun decode(file: ByteArray): RomArt.Image? {
         val d = if (file.isNotEmpty() && file[0].toInt() == 0x11) Gen5Lz.decompress(file) ?: return null else file

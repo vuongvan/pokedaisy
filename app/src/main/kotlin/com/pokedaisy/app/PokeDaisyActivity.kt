@@ -4715,8 +4715,15 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             Hotkeys.Action.ZOOM -> if (e.pressed) n3dsZoomNext()
             // Half speed while held; let go: back to the toggle's speed.
             Hotkeys.Action.SLOWMO_HOLD -> session.setSpeed(if (e.pressed) 50 else if (n3dsFfOn) n3dsFfPercent() else n3dsBasePercent())
-            Hotkeys.Action.REWIND_HOLD, Hotkeys.Action.SOFT_RESET, Hotkeys.Action.UNDO_SAVE, Hotkeys.Action.UNDO_LOAD,
-            Hotkeys.Action.SPEED_CYCLE -> Unit
+            // The GBA games' steps (1x, 1.5x ... 4x and round), kept per game like GAME SPEED; FF, when on, still wins.
+            Hotkeys.Action.SPEED_CYCLE -> if (e.pressed) {
+                engine.cycleSpeed()
+                Prefs(this).setSpeedIndexFor(romKey, engine.speedIndex)
+                if (!n3dsFfOn) session.setSpeed(n3dsBasePercent())
+                val speed = engine.gameSpeed
+                showHud(if (speed == 1f) com.pokedaisy.app.companion.i18n.tr("Normal speed") else com.pokedaisy.app.companion.i18n.tr("Speed {0}×", if (speed % 1f == 0f) speed.toInt() else speed))
+            }
+            Hotkeys.Action.REWIND_HOLD, Hotkeys.Action.SOFT_RESET, Hotkeys.Action.UNDO_SAVE, Hotkeys.Action.UNDO_LOAD -> Unit
             else -> return false
         }
         return true

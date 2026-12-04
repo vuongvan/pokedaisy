@@ -40,6 +40,8 @@ VANILLA_PC_STORAGE = '&pd_pc_vanilla'
 STATIC_PC_STORAGE = '&pd_pc_static'
 PLAIN_PC_STORAGE = '&pd_pc_plain'
 SOULGOLD_PC_STORAGE = '&pd_pc_soulgold'
+# v1.2.1's 68-byte records behind a header aren't read by the port yet: no BOXES rather than other Pokemon.
+SOULGOLD_V1_2_1_PC_STORAGE = 'NULL'
 UNBOUND_PC_STORAGE = '&pd_pc_unbound'
 RADICAL_RED_PC_STORAGE = '&pd_pc_radical_red'
 AMETHYST_PC_STORAGE = '&pd_pc_amethyst'

@@ -759,9 +759,17 @@ data class PcStorageLayout(
     val cfru: CfruStorage? = null,
     val direct: Boolean = false,
     val expansionSpecies: PcSpeciesInfo? = null,
+    /** Where the records start (after the current box, or a header of the game's own) and the current box's byte (-1:
+     * none known, box 1 first). */
+    val monsOff: Int = PC_STORAGE_MONS_OFF,
+    val currentBoxOff: Int = 0,
+    /** The struct's first word when it has a header of its own (0 = none): anything else isn't this layout's storage. */
+    val magic: Long = 0L,
+    /** A [BoxRecordFormat.PLAIN] record's IV word, from its growth substruct. */
+    val plainIvs: Int = PLAIN_BOX_IVS,
 ) {
     /** The struct's bytes: current box, the records, the names, the wallpapers (CFRU's stays vanilla's size). */
-    val size: Int get() = if (cfru != null) CFRU_STORAGE_SIZE else PC_STORAGE_MONS_OFF + boxes * PC_BOX_SLOTS * recordSize + boxes * (PC_BOX_NAME_LEN + 1)
+    val size: Int get() = if (cfru != null) CFRU_STORAGE_SIZE else monsOff + boxes * PC_BOX_SLOTS * recordSize + boxes * (PC_BOX_NAME_LEN + 1)
 }
 
 /** gSpeciesInfo for packed expansion boxes, where the full Pokédex layout is unavailable. */
@@ -792,6 +800,16 @@ val VANILLA_PC_STORAGE = PcStorageLayout()
 /** SoulGold: 15 boxes of its 76-byte plaintext BoxPokemon (its 96-byte struct Pokemon up to the status; headless on the
  * user's save, `soulgold_party`: 31 boxed Pokémon, each one's stats worked out the game's way equal to a party copy's). */
 val SOULGOLD_PC_STORAGE = PcStorageLayout(boxes = 15, recordSize = 0x4C, format = BoxRecordFormat.PLAIN)
+
+/** SoulGold v1.2.1: 21 boxes of 68-byte records after a 0x194-byte header ("BX21", u16 1, ...): v1.2's record without 8
+ * bytes, its IV word at +0x20 of the growth substruct (not +0x28) and its PP bit-packed like the party's. v1.2's layout
+ * read its boxes as other Pokémon (a player's Arceus at Lv100 it didn't have, the box names blank). Headless: the
+ * user's v1.1.4 save, 31 boxed, on v1.2.1 (`soulgold_v121_boxes`), the same Pokémon as v1.1.4 reads. Its current box
+ * isn't found yet: box 1 first. */
+val SOULGOLD_V1_2_1_PC_STORAGE = PcStorageLayout(
+    boxes = 21, recordSize = 0x44, format = BoxRecordFormat.PLAIN, monsOff = 0x194, currentBoxOff = -1, magic = 0x31325842L,
+    plainIvs = 0x20,
+)
 
 /** Ruby / Sapphire: vanilla's boxes in gPokemonStorage itself (their save blocks never move: 0x020300A0 in English). */
 val STATIC_PC_STORAGE = PcStorageLayout(direct = true)
@@ -873,6 +891,7 @@ internal fun readPcBoxes(c: MemoryReader, cfg: NativeConfig): PcBoxes? = runCatc
     val boxBytes = PC_BOX_SLOTS * rec
     val raw = ByteArray(layout.size + (cfru?.extraBoxes?.size ?: 0) * boxBytes)
     c.readInto(at, raw, 0, layout.size)
+    if (layout.magic != 0L && u32le(raw, 0) != layout.magic) return null
     cfru?.extraBoxes?.forEachIndexed { i, a -> c.readInto(a, raw, layout.size + i * boxBytes, boxBytes) }
     // With Hasep's ARCEUS FORMULAS on, the game's stats aren't the classic ones (hasepArceusStats).
     val arceus = runningHasep?.let { hasepArceusFormulasOn(it, c::readCoreMemory) } == true
@@ -904,10 +923,10 @@ internal fun readPcBoxes(c: MemoryReader, cfg: NativeConfig): PcBoxes? = runCatc
         }
     }
     fun slot(b: Int, s: Int): Int = when {
-        cfru == null || b < CFRU_BOXES_IN_PLACE -> PC_STORAGE_MONS_OFF + (b * PC_BOX_SLOTS + s) * rec
+        cfru == null || b < CFRU_BOXES_IN_PLACE -> layout.monsOff + (b * PC_BOX_SLOTS + s) * rec
         else -> layout.size + ((b - CFRU_BOXES_IN_PLACE) * PC_BOX_SLOTS + s) * rec
     }
-    val namesOff = PC_STORAGE_MONS_OFF + layout.boxes * PC_BOX_SLOTS * rec
+    val namesOff = layout.monsOff + layout.boxes * PC_BOX_SLOTS * rec
     fun name(b: Int): Int = when {
         cfru == null -> namesOff + b * PC_BOX_NAME_LEN
         b < PC_BOXES -> CFRU_NAMES_OFF + b * PC_BOX_NAME_LEN
@@ -928,12 +947,13 @@ internal fun readPcBoxes(c: MemoryReader, cfg: NativeConfig): PcBoxes? = runCatc
                     raw, o, cfg.monLayout, base, layout.format, growth, movePp, expTables,
                     speciesMask = if (expansion == null) 0xFFFF else cfg.speciesMask,
                     expMask = if (expansion == null) 0xFFFFFFFFL else 0x1FFFFFL,
-                    stats = statsFormula,
+                    stats = statsFormula, plainIvs = layout.plainIvs,
                 )?.masked(cfg)?.withNativeGender(raw, o, cfg.partyMonLayout, cfg.eggSpecies)
             },
         )
     }
-    PcBoxes(currentBox = (raw[0].toInt() and 0xFF).coerceIn(0, layout.boxes - 1), boxes = boxes).also {
+    val current = if (layout.currentBoxOff < 0) 0 else raw[layout.currentBoxOff].toInt() and 0xFF
+    PcBoxes(currentBox = current.coerceIn(0, layout.boxes - 1), boxes = boxes).also {
         synchronized(pcBoxesLock) { lastStorageRaw = raw; lastStorage = it; lastStorageArceus = arceus }
     }
 }.getOrNull()

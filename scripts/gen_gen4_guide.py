@@ -24,7 +24,7 @@ Area lines (GuideAreas.kt's format, HERE's ITEMS): <place>|ITEM or HIDDEN|<item>
     object's FLAG_HIDE_ITEMBALL_*), hidden items std_hiddenitem_* = 8000 + n (sHiddenItemParam[n]: done =
     HIDDEN_ITEMS_FLAG_BASE + its flag index).
 
-Platinum: map_headers.h's wildEncountersArchiveID -> pl_enc_data.naix's index -> res/field/encounters/<name>.json;
+Platinum: res/field/maps/<map>/encounters.json, its number in the cart's archive its line in res/field/encounters.order;
 trainers generated/trainers.txt (id = line), res/trainers/data/<name>.json. HeartGold / SoulSilver: map_headers.h's
 wildEncounterBank -> encounter_tables_narc.h's ENCDATA index -> gs_enc_data.json's entry (each game's branch where
 they differ); trainers files/poketool/trainer/trainers.json (id = index).
@@ -85,14 +85,15 @@ def platinum(dec):
     species = {s: i for i, s in enumerate(lines(os.path.join(dec, "generated/species.txt")))}
     moves = {s: i for i, s in enumerate(lines(os.path.join(dec, "generated/moves.txt")))}
     items = {s: i for i, s in enumerate(lines(os.path.join(dec, "generated/items.txt")))}
-    headers = lines(os.path.join(dec, "generated/map_headers.txt"))
-    src = open(os.path.join(dec, "include/data/map_headers.h")).read()
-    enc_of = dict(re.findall(r"\[(MAP_HEADER_\w+)\]\s*=\s*\{[^}]*?\.wildEncountersArchiveID\s*=\s*(\w+)", src, re.S))
-    naix = {}
-    for path in [os.path.join(r, f) for r, _, fs in os.walk(os.path.join(dec, "build")) for f in fs if f == "pl_enc_data.naix"]:
-        naix = {m.group(1): int(m.group(2)) for m in re.finditer(r"#define (\w+) (\d+)", open(path).read())}
-        break
-    assert naix["encounters_eterna_forest"] == 8, naix.get("encounters_eterna_forest")
+    # pret/pokeplatinum keeps a map's files together since late 2026: res/field/maps/<map>/header.json, events.json,
+    # encounters.json, scripts.s. A header's index is its line in generated/map_headers.txt, its folder its name in
+    # lower case; an encounter set's number in the cart's archive is its line in res/field/encounters.order.
+    headers = [h for h in lines(os.path.join(dec, "generated/map_headers.txt")) if re.fullmatch(r"MAP_HEADER_\w+", h) and h != "MAP_HEADER_COUNT"]
+    maps_dir = os.path.join(dec, "res/field/maps")
+    def folder(h):
+        return os.path.join(maps_dir, h[len("MAP_HEADER_"):].lower())
+    order = lines(os.path.join(dec, "res/field/encounters.order"))
+    assert order.index("encounters_eterna_forest") == 8
 
     def sp(s):
         return species[s] if s and s != "SPECIES_NONE" else 0
@@ -100,13 +101,14 @@ def platinum(dec):
     rows = []
     sets = {}
     for i, h in enumerate(headers):
-        e = enc_of.get(h)
-        if e and e != "ENCOUNTERS_NONE":
-            rows.append(f"M|{i}|{naix[e]}")
-            sets[naix[e]] = e
+        path = os.path.join(folder(h), "encounters.json")
+        if os.path.exists(path):
+            idx = order.index("encounters_" + os.path.basename(folder(h)))
+            rows.append(f"M|{i}|{idx}")
+            sets[idx] = path
     assert rows, "no map header has wild Pokémon"
     for idx, name in sorted(sets.items()):
-        d = json.load(open(os.path.join(dec, "res/field/encounters", name + ".json")))
+        d = json.load(open(name))
         land = " ".join(f"{m['level']}:{sp(m['species'])}" for m in d["land_encounters"])
         assert len(d["land_encounters"]) == 12, name
         def water(key):
@@ -119,7 +121,7 @@ def platinum(dec):
             str(d["good_rod_rate"]), water("good_rod_encounters"),
             str(d["super_rod_rate"]), water("super_rod_encounters"),
         ]))
-    eterna = json.load(open(os.path.join(dec, "res/field/encounters/encounters_eterna_forest.json")))
+    eterna = json.load(open(os.path.join(maps_dir, "eterna_forest/encounters.json")))
     assert eterna["land_encounters"][0]["species"] == "SPECIES_BUNEARY"
 
     trainers = lines(os.path.join(dec, "generated/trainers.txt"))
@@ -142,49 +144,40 @@ def platinum(dec):
     # HERE's items: each map header's events, by the place of its label.
     places = json.load(open(os.path.join(dec, "res/text/location_names.json")))["messages"]
     place_index = {m["id"]: i for i, m in enumerate(places) if m["en_US"]}
-    label_of = dict(re.findall(r"\[(MAP_HEADER_\w+)\]\s*=\s*\{[^}]*?\.mapLabelTextID\s*=\s*(\w+)", src, re.S))
-    events_of = dict(re.findall(r"\[(MAP_HEADER_\w+)\]\s*=\s*\{[^}]*?\.eventsArchiveID\s*=\s*(\w+)", src, re.S))
-    matrix = json.load(open(os.path.join(dec, "res/field/matrices/map_matrix_000.json")))["headers"]
-    outdoors = {h for r in matrix for h in r}
-    vis_src = open(os.path.join(dec, "res/field/scripts/scripts_visible_items.s")).read()
-    entries = re.findall(r"^\s*ScriptEntry (\w+)", vis_src, re.M)
+    vis_src = open(os.path.join(dec, "res/field/scripts/visible_items.s")).read()
     def body(label):
         m = re.search(r"^" + label + r":\n(.*?)\n\s*(?:End|GoTo)", vis_src, re.S | re.M)
         return m.group(1) if m else ""
     hid_src = open(os.path.join(dec, "include/data/field/hidden_items.h")).read()
     hidden = {vf[f]: (items[i], int(q)) for i, q, f in
               re.findall(r"HIDDEN_ITEM_ENTRY\((ITEM_\w+),\s*(\d+),\s*\d+,\s*(FLAG_\w+)\)", hid_src)}
-    hid_start = vf["HIDDEN_ITEM_FLAGS_START"] if "HIDDEN_ITEM_FLAGS_START" in vf else 730
     areas = []
     for h in headers:
-        place = place_index.get(label_of.get(h))
-        ev = events_of.get(h)
-        if place is None or not ev or ev == "events_empty":
+        head, ev = os.path.join(folder(h), "header.json"), os.path.join(folder(h), "events.json")
+        if not os.path.exists(head) or not os.path.exists(ev):
             continue
-        path = os.path.join(dec, "res/field/events", ev + ".json")
-        if not os.path.exists(path):
+        hd = json.load(open(head))
+        place = place_index.get(hd.get("locationName"))
+        if place is None:
             continue
-        where = "" if h in outdoors else h[len("MAP_HEADER_"):].replace("_", " ")
-        d = json.load(open(path))
-        def num(v):
-            try:
-                return int(v, 0) if isinstance(v, str) else int(v)
-            except ValueError:
-                return -1
-        for o in d["object_events"]:
-            sc = num(o["script"])
-            if 7000 <= sc < 8000 and sc - 7000 < len(entries):
-                b = body(entries[sc - 7000])
+        # Outdoors = on the region's own grid (the "TownsAndRoutes" group); anything else is named as a place within.
+        where = "" if hd.get("mapGroup") == "TownsAndRoutes" else h[len("MAP_HEADER_"):].replace("_", " ")
+        d = json.load(open(ev))
+        for o in d.get("object_events", []):
+            sc = o.get("script")
+            if isinstance(sc, str) and sc.startswith("VisibleItems_"):
+                b = body(sc)
                 it = re.search(r"VAR_0x8008, (ITEM_\w+)", b)
                 q = re.search(r"VAR_0x8009, (\d+)", b)
                 fl = vf.get(o["hidden_flag"], 0)
                 if it and fl:
                     areas.append(f"{place}|ITEM|{items[it.group(1)]}|{fl}|{q.group(1) if q else 1}|0|{where}")
-        for e in d["bg_events"]:
-            sc = num(e["script"])
-            if 8000 <= sc < 8800 and hid_start + sc - 8000 in hidden:
-                it, q = hidden[hid_start + sc - 8000]
-                areas.append(f"{place}|HIDDEN|{it}|{hid_start + sc - 8000}|{q}|0|{where}")
+        for e in d.get("bg_events", []):
+            f = vf.get(e.get("hidden_item"))
+            if f in hidden:
+                it, q = hidden[f]
+                areas.append(f"{place}|HIDDEN|{it}|{f}|{q}|0|{where}")
+    areas += platinum_people(dec)
     areas = sorted(set(areas), key=lambda l: (int(l.split("|")[0]), l))
     potion = [l for l in areas if f"|ITEM|{items['ITEM_POTION']}|{vf['FLAG_OBTAINED_ROUTE_202_POTION']}|" in l]
     assert potion and potion[0].endswith("|"), potion   # ROUTE 202's item ball, outdoors
@@ -198,7 +191,7 @@ def platinum(dec):
         f.write(f"internal const val PT_FLAG_GAME_COMPLETED = {vf['FLAG_GAME_COMPLETED']}\n\n")
         f.write(kraw("PT_WILD_RAW", rows, "Platinum's wild Pokémon (see the generator's doc for the line formats)."))
         f.write("\n" + kraw("PT_BOSSES_RAW", bosses, "Platinum's gym leaders, Elite Four and champion: key|trainer id|team."))
-        f.write("\n" + kraw("PT_AREAS_RAW", areas, "Platinum's item balls and hidden items by place (GuideAreas.kt's lines)."))
+        f.write("\n" + kraw("PT_AREAS_RAW", areas, "Platinum's item balls, hidden items and people (gifts, eggs, trades) by place (GuideAreas.kt's lines)."))
     print(f"wrote {out}: {len(sets)} encounter sets, {len(bosses)} bosses, {len(areas)} items")
 
 
@@ -222,7 +215,7 @@ def platinum_people(dec):
         place = place_index.get(h.get("locationName"))
         if place is None:
             continue
-        where = "" if h.get("mapType") in ("MAP_TYPE_OUTDOORS", "MAP_TYPE_TOWN_CITY") else name.upper().replace("_", " ")
+        where = "" if h.get("mapGroup") == "TownsAndRoutes" else name.upper().replace("_", " ")
         text = open(scr).read().split("\n")
         start = 0
         for i, raw in enumerate(text):
@@ -263,21 +256,6 @@ def platinum_people(dec):
     assert sum(l.split("|")[1] == "TRADE" for l in people) == 4
     assert any(l.split("|")[1:4] == ["GIFT", str(items["ITEM_TM76"]), str(vf["FLAG_RECEIVED_ROARK_TM76"])] for l in people)
     return people
-
-
-def platinum_people_into_generated(dec):
-    """The decomp's layout moved on from what [platinum] reads (its map headers, events and encounters are per map now):
-    until that's ported, only the people lines are refreshed, in place, the wild sets, bosses and items kept as generated."""
-    out = os.path.join(OUT_DIR, "GuideGen4PlatinumGen.kt")
-    src = open(out).read()
-    head, tail = src.split("internal val PT_AREAS_RAW: List<String> = listOf(", 1)
-    doc_at = head.rindex("/**")
-    kept = [l for l in re.findall(r"^\d+\|\w+\|.*$", tail, re.M) if l.split("|")[1] in ("ITEM", "HIDDEN")]
-    people = platinum_people(dec)
-    areas = sorted(set(kept + people), key=lambda l: (int(l.split("|")[0]), l))
-    with open(out, "w") as f:
-        f.write(head[:doc_at] + kraw("PT_AREAS_RAW", areas, "Platinum's item balls, hidden items and people (gifts, eggs, trades) by place (GuideAreas.kt's lines)."))
-    print(f"wrote {out}: {len(kept)} items kept, {len(people)} people")
 
 
 def heartgold(dec):
@@ -494,11 +472,7 @@ def heartgold(dec):
 
 def main():
     decomps = os.environ.get("DECOMPS") or sys.exit("set DECOMPS (local.mk)")
-    pt = os.path.join(decomps, "pokeplatinum")
-    if os.path.exists(os.path.join(pt, "include/data/map_headers.h")):
-        platinum(pt)
-    else:
-        platinum_people_into_generated(pt)
+    platinum(os.path.join(decomps, "pokeplatinum"))
     heartgold(os.path.join(decomps, "pokeheartgold"))
 
 

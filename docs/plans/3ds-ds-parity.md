@@ -27,8 +27,8 @@ Check on a device before it ships (RP6 or Thor, a 3DS game and a DS game each):
    doesn't flicker as the place changes. Icons show in DEX, GUIDE and BOXES (they load a moment after the page).
 2. Money, play time and badges match the game's own trainer card; BOXES matches the PC; a Pokemon moved in the PC shows
    within about five seconds.
-3. The BATTLE tab in a 3DS battle: the code adds it whenever a battle is read, the manual says there is none. See what
-   it shows on two screens and in the companion window, then fix whichever is wrong (item 14).
+3. The BATTLE tab in a 3DS battle: the code adds it whenever a battle is read, and the manual says so since this
+   session. See what it shows on two screens and in the companion window, and put the manual back if it isn't there.
 4. `3DS RESOLUTION` changes the picture at once from the companion, and survives a restart; ORIGINAL and 5x both run.
 5. FF at each FF SPEED, and SLOWMO HOLD, on a 3DS game.
 6. DS: BOXES on Platinum, HeartGold / SoulSilver and Black / White 2 (other carts than the US ones show the tab only
@@ -67,7 +67,7 @@ the free camera, states, FF at 300%, texture packs. Everything else below is mis
 
 | # | Gap | Size | Needs |
 |---|-----|------|-------|
-| 14 | BATTLE tab (INFO / SUGGESTIONS): shows by code, manual says no. Decide, then make it whole | S, then M | 1, 3, 6, 7 |
+| 14 | BATTLE tab (INFO / SUGGESTIONS): the session has put the battlers on the snapshot since 2026-11-15 and nothing holds the tab back, so the manual and README now say it's there (rendered: `xBattle`). Still to see on a device, then make it whole (foe team, stat stages, doubles) | M | 1, 3, 6, 7 |
 | 15 | ~~MAP tab: Town Map, the pin, tap a place for its name~~ done 2026-12-04. Sun / Moon's places too (each outdoor zone's arrival point). PLACES and ME too, and Omega Ruby / Alpha Sapphire's own pins (the boy's and the girl's: plain 16-bit pictures the decoder didn't read) | S | Town Map and spots are read already |
 | 16 | DEX tab: ~~list with seen / caught, abilities, base stats, family, areas, level-up moves~~ done 2026-12-04 as its own screen (`XyDex.kt`, fed whole by the session). A SHOW filter and the Pokédex text too. TYPE, SORT (a base stat), PARTY + PC and SPOILERS too. Left: pictures, TMs, the name search, the regional dexes' order, forms, the 3DS smooth look | M | 3, 4, 9; AREA from `Gen6Wild` |
 | 17 | GUIDE: ~~HERE's wild Pokémon with caught marks~~ done 2026-12-04 (`XyGuideTab`). Left: NEXT BOSS (trainer data from the cart + badges), items on the map, hand-written pages | M | 9, 11; trainer GARCs |

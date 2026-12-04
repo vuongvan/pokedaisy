@@ -134,7 +134,9 @@ touch screen is right there on your bottom screen.
 
 With `SPOILERS` on `HIDE`, their `DEX`, `GUIDE`, `LEARN` and the `HUD`'s `WILD` list keep what you haven't met as "???", like the other games.
 
-3DS games have no battle tab in the companion yet, and their `GUIDE` has only the `HERE` page. Their `DEX` has no pictures or TM list yet. Sun and Moon wrote Pokédex text only for the Pokémon of their own region, so the others show none.
+When the companion is open in a battle, its `BATTLE` tab shows `INFO` and `SUGGESTIONS` for the two Pokémon that are out: your moves with how well each works, and what the foe is weak to. The foe's team, its hidden details and double battles aren't read yet.
+
+Their `GUIDE` has only the `HERE` page. Their `DEX` has no pictures or TM list yet. Sun and Moon wrote Pokédex text only for the Pokémon of their own region, so the others show none.
 
 ## X Legacy and Y Legacy
 

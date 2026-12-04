@@ -220,6 +220,19 @@ class N3dsGamesCompanionScreenshotTest {
         CompanionScreen(if (place == null) sample else sample.copy(location = sample.location.copy(mapSecName = place)), SampleCompanion.Slots, SampleCompanion.Settings(), initialTab = name)
     }
 
+    /** A 3DS battle as the session publishes it (one battler a side, the game waiting at its menu): the BATTLE tab. */
+    @Test fun xBattle() = paparazzi.snapshot {
+        activeGame = GameKind.POKEMON_X
+        val sample = SampleCompanion.snapshot.copy(game = GameKind.POKEMON_X)
+        CompanionScreen(
+            sample.copy(
+                inBattle = true, battlePlayer = listOf(sample.party[0]), battleOpponent = listOf(sample.party[1]), playerBattlers = listOf(0),
+                battleInputState = com.pokedaisy.app.companion.data.BATTLE_INPUT_ACTION_SELECT,
+            ),
+            SampleCompanion.Slots, SampleCompanion.Settings(), initialTab = "BATTLE",
+        )
+    }
+
     @Test fun omegaRubyParty() = tab(GameKind.POKEMON_OMEGA_RUBY, "PARTY")
     @Test fun omegaRubyBag() = tab(GameKind.POKEMON_OMEGA_RUBY, "ITEMS")
     @Test fun alphaSapphireParty() = tab(GameKind.POKEMON_ALPHA_SAPPHIRE, "PARTY")

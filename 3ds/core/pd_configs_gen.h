@@ -18229,7 +18229,7 @@ static const struct pd_config PD_CONFIG_SOULGOLD_V1_2_1 = {
     .extraItemCount = 0,
     .extraItemStride = 8,
     .pokemonStoragePtr = 0x030040C8,
-    .pcStorage = NULL,
+    .pcStorage = &pd_pc_soulgold_v121,
     .text = &pd_text_soulgold_v1_2_1,
 };
 

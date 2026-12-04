@@ -137,8 +137,13 @@ struct pd_pc_storage {
     bool direct;
     uint32_t cfruStorage, cfruMoves;
     uint32_t cfruExtra[6];
+    // A header of the game's own: where the records start (0 = right after the current box) and the struct's first
+    // word (0 = none); a plain record's IV word when it isn't a struct Pokemon's (+0x48; 0 = where it is).
+    int monsOff;
+    uint32_t magic;
+    int plainIvs;
 };
-extern const struct pd_pc_storage pd_pc_vanilla, pd_pc_static, pd_pc_plain, pd_pc_soulgold, pd_pc_unbound, pd_pc_radical_red,
+extern const struct pd_pc_storage pd_pc_vanilla, pd_pc_static, pd_pc_plain, pd_pc_soulgold, pd_pc_soulgold_v121, pd_pc_unbound, pd_pc_radical_red,
     pd_pc_amethyst, pd_pc_amethyst_v141, pd_pc_sword_shield, pd_pc_gs_chronicles;
 
 // struct BattlePokemon's field offsets (the app's BattleMonLayout); a config without one is retail's.

@@ -289,4 +289,33 @@ class SmReaderTest {
         assertEquals(263, s.zone)
         assertEquals(listOf(17 to 999, 1 to 1), s.bag.map { it.id to it.count })
     }
+
+    /** GUIDE > NEXT BOSS on X: the first gym's team and the Champion's, by the cart's own trainer names. */
+    @Test fun xBossTeamsComeFromTheCart() {
+        val cart = File(File(com.pokedaisy.app.companion.data.RETAIL_ROM_DIR).parentFile, "3ds/Pokemon X (USA) (En,Ja,Fr,De,Es,It,Ko).3ds")
+        org.junit.Assume.assumeTrue(cart.isFile)
+        val teams = Gen6Trainers.xyBosses(cart)!!
+        val text = Gen6Text.load(cart, 2, N3dsLayout.XY)!!
+        val names = text.lines(Gen6Trainers.XY_NAMES_FILE)
+        // Thirteen different people, each a real name.
+        val ids = Gen6Trainers.XY_GYMS + Gen6Trainers.XY_LEAGUE
+        org.junit.Assert.assertEquals(13, ids.map { names[it] }.filter { it.isNotBlank() }.distinct().size)
+        val first = teams.getValue(Gen6Trainers.XY_GYMS[0])
+        org.junit.Assert.assertEquals(listOf(10, 12), first.map { it.level })
+        org.junit.Assert.assertEquals(listOf(283, 666), first.map { it.species })
+        org.junit.Assert.assertTrue(first.all { it.moves.isNotEmpty() })
+        val champion = teams.getValue(Gen6Trainers.XY_LEAGUE.last())
+        org.junit.Assert.assertEquals(6, champion.size)
+        org.junit.Assert.assertEquals(68, champion.maxOf { it.level })
+        // Levels climb gym by gym.
+        val tops = Gen6Trainers.XY_GYMS.map { g -> teams.getValue(g).maxOf { it.level } }
+        org.junit.Assert.assertEquals(tops.sorted(), tops)
+        // What's ahead: the first gym without its badge, then the League.
+        org.junit.Assert.assertEquals(listOf(6), Gen6Trainers.xyAhead(0))
+        org.junit.Assert.assertEquals(listOf(21), Gen6Trainers.xyAhead(0b011))
+        org.junit.Assert.assertEquals(Gen6Trainers.XY_LEAGUE, Gen6Trainers.xyAhead(0xFF))
+        val shown = N3dsCompanionData.bosses(listOf(6), teams, text, Gen6Personal.load(cart, N3dsLayout.XY), Gen6Personal.info(cart, N3dsLayout.XY), N3dsLayout.XY).single()
+        org.junit.Assert.assertEquals(2, shown.team.size)
+        org.junit.Assert.assertEquals(listOf("BUG", "WATER"), shown.team[0].types)
+    }
 }

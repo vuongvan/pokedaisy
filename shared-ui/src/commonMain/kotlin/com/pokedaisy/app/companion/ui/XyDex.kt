@@ -307,7 +307,13 @@ private fun Fact(label: String, value: String?, m: GbaTextMetrics) {
 object XyGuideNow {
     var ready by mutableStateOf(false)
     var wild by mutableStateOf<List<XyWildRow>>(emptyList())
+    /** NEXT BOSS: the next gym leader, or the League's five once every badge is in; empty = not read for this game. */
+    var bosses by mutableStateOf<List<XyBoss>>(emptyList())
 }
+
+/** A boss ahead and the team the cart gives it, in the game's words. */
+data class XyBoss(val name: String, val team: List<XyBossMon>)
+data class XyBossMon(val species: Int, val name: String, val iconAsset: String?, val level: Int, val types: List<String>, val moves: List<String>)
 
 /**
  * The GUIDE tab on a 3DS game: HERE, the wild Pokémon of the place you're in by the way you meet them, with how many
@@ -320,14 +326,12 @@ fun XyGuideTab(place: String, modifier: Modifier = Modifier, onOpenDex: (Int) ->
     val u = m.u
     val wild = XyGuideNow.wild
     val marks = XyDexNow.rows.associateBy { it.species }
+    var open by remember { mutableStateOf<String?>(null) }
     Column(modifier.testTag("xy-guide"), verticalArrangement = Arrangement.spacedBy(u * 2)) {
         OptionTitleWindow(tr("HERE"), m, trailing = place.takeIf { it.isNotEmpty() })
         OptionListWindow(m, Modifier.fillMaxWidth().weight(1f)) {
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = u * 3), verticalArrangement = Arrangement.spacedBy(u)) {
-                if (wild.isEmpty()) {
-                    GbaText(tr("No wild POKéMON on this map."), OptionColors.label, OptionColors.labelShadow, m, maxLines = 2)
-                    return@Column
-                }
+                if (wild.isEmpty()) GbaText(tr("No wild POKéMON on this map."), OptionColors.label, OptionColors.labelShadow, m, maxLines = 2)
                 val species = wild.map { it.species }.filter { it > 0 }.distinct()
                 if (species.isNotEmpty() && marks.isNotEmpty()) {
                     GbaText(tr("{0} of {1} caught here.", species.count { marks[it]?.caught == true }, species.size), OptionColors.label, OptionColors.labelShadow, small)
@@ -357,6 +361,32 @@ fun XyGuideTab(place: String, modifier: Modifier = Modifier, onOpenDex: (Int) ->
                             Box(Modifier.width(u * 7)) {
                                 if (mark?.caught == true) PixelIcon(PixelIcons.itemAction, OptionColors.value, Modifier.width(u * 7).height(u * 7))
                             }
+                        }
+                    }
+                }
+                // NEXT BOSS, hint first like the other games' GUIDE: the name, then a tap for the team.
+                val bosses = XyGuideNow.bosses
+                if (bosses.isNotEmpty()) {
+                    Heading(tr("NEXT BOSS"), small)
+                    bosses.forEach { boss ->
+                        val shown = open == boss.name
+                        Row(
+                            Modifier.fillMaxWidth().height(m.rowHeight).soundClickable { open = if (shown) null else boss.name },
+                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(u * 3),
+                        ) {
+                            GbaText(boss.name, OptionColors.label, OptionColors.labelShadow, m, Modifier.weight(1f))
+                            GbaText(tr("LV {0}", boss.team.maxOf { it.level }), OptionColors.value, OptionColors.valueShadow, small)
+                        }
+                        if (shown) boss.team.forEach { mon ->
+                            // SPOILERS: a team member not met yet keeps its name and moves; its level and types show.
+                            val known = xyKnown(mon.species, marks)
+                            Row(Modifier.fillMaxWidth().height(m.rowHeight), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(u * 3)) {
+                                Box(Modifier.width(m.rowHeight), contentAlignment = Alignment.Center) { if (known) SpeciesIcon(mon.iconAsset, m.rowHeight) }
+                                GbaText(if (known) mon.name else "???", OptionColors.label, OptionColors.labelShadow, m, Modifier.weight(1f))
+                                mon.types.forEach { TypeBadge(it) }
+                                GbaText(tr("LV {0}", mon.level), OptionColors.value, OptionColors.valueShadow, small)
+                            }
+                            if (known && mon.moves.isNotEmpty()) GbaText(mon.moves.joinToString(", "), OptionColors.label, OptionColors.labelShadow, small, Modifier.fillMaxWidth().padding(start = m.rowHeight + u * 3), maxLines = 2)
                         }
                     }
                 }

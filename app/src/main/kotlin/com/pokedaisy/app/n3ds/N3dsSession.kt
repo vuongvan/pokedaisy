@@ -142,7 +142,7 @@ class N3dsSession(
         wanted = false
         running = false
         OwnItemNames.lookup = null
-        ui.post { com.pokedaisy.app.companion.ui.XyMapNow.spot = null; com.pokedaisy.app.companion.ui.XyMapNow.places = emptyList(); com.pokedaisy.app.companion.ui.XyDexNow.rows = emptyList(); com.pokedaisy.app.companion.ui.XyDexNow.detail = null; com.pokedaisy.app.companion.ui.XyGuideNow.ready = false; com.pokedaisy.app.companion.ui.XyGuideNow.wild = emptyList() }
+        ui.post { com.pokedaisy.app.companion.ui.XyMapNow.spot = null; com.pokedaisy.app.companion.ui.XyMapNow.places = emptyList(); com.pokedaisy.app.companion.ui.XyDexNow.rows = emptyList(); com.pokedaisy.app.companion.ui.XyDexNow.detail = null; com.pokedaisy.app.companion.ui.XyGuideNow.ready = false; com.pokedaisy.app.companion.ui.XyGuideNow.wild = emptyList(); com.pokedaisy.app.companion.ui.XyGuideNow.bosses = emptyList() }
         val game = thread ?: run { after(); return }
         thread = null
         // Off the UI thread (2026-11-29: a switch to another 3DS game froze the UI up to 5 s while Azahar shut down,
@@ -717,6 +717,10 @@ class N3dsSession(
     private val moveData by lazy { Gen6Moves.load(rom, layout) }
     private val personalData by lazy { Gen6Personal.load(rom, layout) }
     private val personalInfo by lazy { Gen6Personal.info(rom, layout) }
+    /** Retail X / Y: the trainer numbers [Gen6Trainers] knows (X / Y Legacy edits its trainers, the other games have their own). */
+    private val xyBosses = titleId == N3dsCart.POKEMON_X_USA || titleId == N3dsCart.POKEMON_Y_USA
+    private var bossBadges = -2
+    private var bossLanguage = -1
 
     private fun withBattle(view: SnapshotView): SnapshotView {
         val b = battle ?: return view.copy(inBattle = false, battlePlayer = emptyList(), battleOpponent = emptyList(),
@@ -881,6 +885,13 @@ class N3dsSession(
                             boxLanguage = textLanguage
                             boxesView = Gen6Reader.readBoxes(raw, personalInfo, config.save ?: Gen6Reader.XY_SAVE)?.let { N3dsCompanionData.boxes(it, text, moveData, personalData, layout, personalInfo) }
                         }
+                    }
+                    // GUIDE > NEXT BOSS (X / Y: the cart's own teams), again when a badge or the language changed.
+                    if (trainer != null && xyBosses && trainer.badges >= 0 && (trainer.badges != bossBadges || bossLanguage != textLanguage)) {
+                        bossBadges = trainer.badges
+                        bossLanguage = textLanguage
+                        val ahead = Gen6Trainers.xyBosses(rom)?.let { N3dsCompanionData.bosses(Gen6Trainers.xyAhead(trainer.badges), it, text, personalData, personalInfo, layout) }.orEmpty()
+                        ui.post { com.pokedaisy.app.companion.ui.XyGuideNow.bosses = ahead }
                     }
                     // The DEX tab's list, again when a mark or the language changed; an entry's page is read as it opens.
                     if (trainer != null) {

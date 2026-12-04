@@ -211,6 +211,30 @@ object N3dsCompanionData {
         )
     }
 
+    /** GUIDE > NEXT BOSS: the trainers [ahead] ([Gen6Trainers.xyAhead]) with their teams in the game's words. */
+    fun bosses(
+        ahead: List<Int>, teams: Map<Int, List<Gen6Trainers.Mon>>, text: Gen6Text?, personal: List<IntArray>?,
+        info: List<Gen6Personal.Info>?, layout: N3dsLayout,
+    ): List<com.pokedaisy.app.companion.ui.XyBoss> {
+        val names = text?.lines(Gen6Trainers.XY_NAMES_FILE).orEmpty()
+        return ahead.mapNotNull { id ->
+            val team = teams[id] ?: return@mapNotNull null
+            com.pokedaisy.app.companion.ui.XyBoss(
+                name = names.getOrNull(id)?.takeIf { it.isNotBlank() } ?: "#$id",
+                team = team.map { m ->
+                    val form = info?.let { Gen6Personal.index(it, m.species, m.form) }
+                    com.pokedaisy.app.companion.ui.XyBossMon(
+                        species = m.species, name = text?.species?.getOrNull(m.species) ?: "#${m.species}",
+                        iconAsset = layout.iconIndex(m.species, m.form, false)?.let(layout::iconAsset), level = m.level,
+                        types = (form?.let { i -> info.getOrNull(i)?.let { listOf(it.type1, it.type2) } } ?: personal?.getOrNull(m.species)?.toList())
+                            ?.distinct()?.mapNotNull { Gen6Moves.TYPES.getOrNull(it) }.orEmpty(),
+                        moves = m.moves.map { text?.moves?.getOrNull(it) ?: "#$it" },
+                    )
+                },
+            )
+        }
+    }
+
     /**
      * A DEX entry's page from the cart: base stats and abilities ([Gen6Personal.info]), the family's evolutions and the
      * level-up moves ([Gen6Dex]), and the places it's met wild ([wild]: every zone's tables, [placeOf] a zone's name).

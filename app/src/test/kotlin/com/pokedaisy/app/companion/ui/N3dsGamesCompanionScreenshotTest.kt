@@ -149,6 +149,7 @@ class N3dsGamesCompanionScreenshotTest {
         if (guideZone != null) {
             XyGuideNow.wild = com.pokedaisy.app.n3ds.N3dsCompanionData.wild(com.pokedaisy.app.n3ds.Gen6Wild.load(cart, layout)!![guideZone], text, layout)
             XyGuideNow.ready = true
+            XyGuideNow.bosses = com.pokedaisy.app.n3ds.Gen6Trainers.xyBosses(cart)?.let { com.pokedaisy.app.n3ds.N3dsCompanionData.bosses(listOf(6), it, text, com.pokedaisy.app.n3ds.Gen6Personal.load(cart, layout), com.pokedaisy.app.n3ds.Gen6Personal.info(cart, layout), layout) }.orEmpty()
         }
         // SPOILERS on HIDE: what the Pokédex hasn't seen reads ???.
         com.pokedaisy.app.companion.FlaggedFeatures.spoilerFree = hide

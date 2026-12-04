@@ -169,3 +169,35 @@ class XySpoilersTest {
         assertFalse(Spoilers.moveAhead(25, 12, 84, Spoilers.knownLevel(25)))
     }
 }
+
+/** The 3DS DEX list's SHOW, TYPE and SORT ([com.pokedaisy.app.companion.ui.xyDexList]). */
+class XyDexListTest {
+    private fun row(n: Int, seen: Boolean, caught: Boolean = false, types: List<String> = emptyList(), speed: Int = 0) =
+        com.pokedaisy.app.companion.ui.XyDexRow(n, n, "M$n", null, types, seen, caught, stats = listOf(1, 1, 1, 1, 1, speed))
+    private val all = listOf(
+        row(1, seen = true, caught = true, types = listOf("GRASS", "POISON"), speed = 45),
+        row(2, seen = true, types = listOf("FIRE"), speed = 65),
+        row(3, seen = false, types = listOf("FIRE", "FLYING"), speed = 100),
+        row(4, seen = true, types = listOf("WATER"), speed = 65),
+    )
+    private fun list(filter: com.pokedaisy.app.companion.ui.XyDexFilter = com.pokedaisy.app.companion.ui.XyDexFilter.ALL, type: String? = null, sort: com.pokedaisy.app.companion.data.DexSort = com.pokedaisy.app.companion.data.DexSort.NUMBER) =
+        com.pokedaisy.app.companion.ui.xyDexList(all, filter, type, sort).map { it.number }
+
+    @Test fun theDexOrderKeepsEveryEntry() = assertEquals(listOf(1, 2, 3, 4), list())
+
+    @Test fun aTypeNeverGivesAnUnseenEntryAway() {
+        assertEquals(listOf(2), list(type = "FIRE"))
+        assertEquals(listOf("GRASS", "POISON", "FIRE", "WATER"), com.pokedaisy.app.companion.ui.xyDexTypes(all))
+    }
+
+    @Test fun aStatSortIsHighestFirstAmongTheSeenTiesByNumber() =
+        assertEquals(listOf(2, 4, 1), list(sort = com.pokedaisy.app.companion.data.DexSort.SPEED))
+
+    @Test fun showAndTypeAndSortCombine() =
+        assertEquals(listOf(1), list(com.pokedaisy.app.companion.ui.XyDexFilter.CAUGHT, "POISON", com.pokedaisy.app.companion.data.DexSort.HP))
+
+    @Test fun sortIsOfferedOnlyWithStats() {
+        assertEquals(com.pokedaisy.app.companion.data.DexSort.offered(false), com.pokedaisy.app.companion.ui.xyDexSorts(all))
+        assertEquals(listOf(com.pokedaisy.app.companion.data.DexSort.NUMBER), com.pokedaisy.app.companion.ui.xyDexSorts(all.map { it.copy(stats = emptyList()) }))
+    }
+}

@@ -25,6 +25,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import com.pokedaisy.app.companion.data.DexSort
+import com.pokedaisy.app.companion.data.typeLabel
 import com.pokedaisy.app.companion.i18n.tk
 import com.pokedaisy.app.companion.i18n.tr
 import com.pokedaisy.app.companion.Spoilers
@@ -41,6 +43,8 @@ import kotlinx.coroutines.withContext
 data class XyDexRow(
     val number: Int, val species: Int, val name: String, val iconAsset: String?, val types: List<String>,
     val seen: Boolean, val caught: Boolean,
+    /** Base stats in the entry page's order (HP, ATTACK, DEFENSE, SP. ATK, SP. DEF, SPEED); empty = not read. */
+    val stats: List<Int> = emptyList(),
 )
 
 /** A level-up move: [level] 0 or 1 = from the start. */
@@ -80,7 +84,28 @@ class XyDexUiState {
     var open by mutableStateOf<Int?>(null)
     var firstRow by mutableStateOf(0)
     var filter by mutableStateOf(XyDexFilter.ALL)
+    /** TYPE: only entries seen with this type (English); null = all. */
+    var type by mutableStateOf<String?>(null)
+    /** SORT: the Pokédex's order, or a base stat, highest first. */
+    var sort by mutableStateOf(DexSort.NUMBER)
 }
+
+/**
+ * What the list shows: [all] through SHOW, TYPE and SORT. As in the other games' DEX, TYPE and a stat SORT only know
+ * what the Pokédex has seen (a type or a stat would give an unseen one away), so they leave the rest out.
+ */
+fun xyDexList(all: List<XyDexRow>, filter: XyDexFilter, type: String?, sort: DexSort): List<XyDexRow> {
+    val stat = sort.stat
+    val shown = all.filter { r -> filter.shows(r) && (type == null || r.seen && type in r.types) && (stat == null || r.seen && stat < r.stats.size) }
+    return if (stat == null) shown else shown.sortedWith(compareByDescending<XyDexRow> { it.stats[stat] }.thenBy { it.number })
+}
+
+/** The types TYPE offers: those of the entries seen, in the games' order of first appearance. */
+fun xyDexTypes(all: List<XyDexRow>): List<String> = all.filter { it.seen }.flatMap { it.types }.distinct()
+
+/** SORT's choices: the six stats when the rows carry them. */
+fun xyDexSorts(all: List<XyDexRow>): List<DexSort> =
+    if (all.any { it.stats.size >= 6 }) DexSort.offered(false) else listOf(DexSort.NUMBER)
 
 /** The list's SHOW pick, in the other games' DEX's words; [label] is English (the pieces translate what they draw). */
 enum class XyDexFilter(val label: String) {
@@ -97,8 +122,11 @@ enum class XyDexFilter(val label: String) {
 @Composable
 fun XyDexTab(ui: XyDexUiState, modifier: Modifier = Modifier) {
     val all = XyDexNow.rows
-    val rows = remember(all, ui.filter) { all.filter(ui.filter::shows) }
+    val rows = remember(all, ui.filter, ui.type, ui.sort) { xyDexList(all, ui.filter, ui.type, ui.sort) }
     var picking by remember { mutableStateOf(false) }
+    var pickingType by remember { mutableStateOf(false) }
+    var pickingSort by remember { mutableStateOf(false) }
+    val sorts = remember(all) { xyDexSorts(all) }
     val open = ui.open?.let { s -> all.firstOrNull { it.species == s } }
     if (open != null) {
         CompanionBackHandler { ui.open = null }
@@ -111,12 +139,17 @@ fun XyDexTab(ui: XyDexUiState, modifier: Modifier = Modifier) {
     val list = rememberLazyListState(ui.firstRow)
     androidx.compose.runtime.LaunchedEffect(list.firstVisibleItemIndex) { ui.firstRow = list.firstVisibleItemIndex }
     // Another SHOW pick: the list from its top (the first pass keeps the place the tab was left on).
-    var shownFilter by remember { mutableStateOf(ui.filter) }
-    androidx.compose.runtime.LaunchedEffect(ui.filter) { if (shownFilter != ui.filter) { shownFilter = ui.filter; list.scrollToItem(0) } }
+    var shownFilter by remember { mutableStateOf(Triple(ui.filter, ui.type, ui.sort)) }
+    androidx.compose.runtime.LaunchedEffect(ui.filter, ui.type, ui.sort) {
+        val now = Triple(ui.filter, ui.type, ui.sort)
+        if (shownFilter != now) { shownFilter = now; list.scrollToItem(0) }
+    }
     Column(modifier.testTag("xy-dex"), verticalArrangement = Arrangement.spacedBy(u * 2)) {
         OptionTitleWindow(tr("POKéDEX"), m, trailing = "${all.count { it.caught }} / ${all.count { it.seen }}")
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(u * 2, Alignment.End)) {
             OptionButton(tr("SHOW") + ": " + tr(ui.filter.label), small, onClick = { picking = true })
+            OptionButton(tr("TYPE") + ": " + (ui.type?.let(::typeLabel) ?: tr("ALL")), small, onClick = { pickingType = true })
+            if (sorts.size > 1) OptionButton(tr("SORT") + ": " + tr(ui.sort.label), small, onClick = { pickingSort = true })
         }
         OptionListWindow(m, Modifier.fillMaxWidth().weight(1f)) {
             LazyColumn(Modifier.fillMaxSize(), state = list) {
@@ -135,6 +168,8 @@ fun XyDexTab(ui: XyDexUiState, modifier: Modifier = Modifier) {
                         }
                         GbaText(if (r.seen) r.name else "-----", OptionColors.label, OptionColors.labelShadow, m, Modifier.weight(1f))
                         if (r.seen) r.types.forEach { TypeBadge(it) }
+                        // A stat SORT: the number the list is in order of.
+                        ui.sort.stat?.let { st -> r.stats.getOrNull(st)?.let { GbaText(it.toString(), OptionColors.value, OptionColors.valueShadow, small) } }
                         if (r.caught) PixelIcon(PixelIcons.itemAction, OptionColors.value, Modifier.width(u * 7).height(u * 7))
                         Spacer(Modifier.width(u))
                     }
@@ -145,6 +180,14 @@ fun XyDexTab(ui: XyDexUiState, modifier: Modifier = Modifier) {
     if (picking) OptionSelector(
         tk("SHOW"), XyDexFilter.entries.toList(), ui.filter, { it.label }, m,
         onPick = { picking = false; ui.filter = it; ui.firstRow = 0 }, onDismiss = { picking = false },
+    )
+    if (pickingType) OptionSelector(
+        tr("TYPE"), listOf<String?>(null) + xyDexTypes(all), ui.type, { it?.let(::typeLabel) ?: tr("ALL") }, m,
+        onPick = { pickingType = false; ui.type = it; ui.firstRow = 0 }, onDismiss = { pickingType = false },
+    )
+    if (pickingSort) OptionSelector(
+        tr("SORT"), sorts, ui.sort, { tr(it.label) }, m,
+        onPick = { pickingSort = false; ui.sort = it; ui.firstRow = 0 }, onDismiss = { pickingSort = false },
     )
 }
 

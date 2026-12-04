@@ -69,12 +69,12 @@ the free camera, states, FF at 300%, texture packs. Everything else below is mis
 |---|-----|------|-------|
 | 14 | BATTLE tab (INFO / SUGGESTIONS): shows by code, manual says no. Decide, then make it whole | S, then M | 1, 3, 6, 7 |
 | 15 | ~~MAP tab: Town Map, the pin, tap a place for its name~~ done 2026-12-04. Sun / Moon's places too (each outdoor zone's arrival point). PLACES and ME too, and Omega Ruby / Alpha Sapphire's own pins (the boy's and the girl's: plain 16-bit pictures the decoder didn't read) | S | Town Map and spots are read already |
-| 16 | DEX tab: ~~list with seen / caught, abilities, base stats, family, areas, level-up moves~~ done 2026-12-04 as its own screen (`XyDex.kt`, fed whole by the session). A SHOW filter and the Pokédex text too. Left: pictures, TMs, type / name filters and sort, the regional dexes' order, forms, SPOILERS, the 3DS smooth look | M | 3, 4, 9; AREA from `Gen6Wild` |
+| 16 | DEX tab: ~~list with seen / caught, abilities, base stats, family, areas, level-up moves~~ done 2026-12-04 as its own screen (`XyDex.kt`, fed whole by the session). A SHOW filter and the Pokédex text too. TYPE and SORT (a base stat) and SPOILERS too. Left: pictures, TMs, the name search, the regional dexes' order, forms, the 3DS smooth look | M | 3, 4, 9; AREA from `Gen6Wild` |
 | 17 | GUIDE: ~~HERE's wild Pokémon with caught marks~~ done 2026-12-04 (`XyGuideTab`). Left: NEXT BOSS (trainer data from the cart + badges), items on the map, hand-written pages | M | 9, 11; trainer GARCs |
 | 18 | ~~CARD tab, HOME's TRAINER card~~ done 2026-12-04: a plain card in the menus' windows (`GlanceCardScreen`), not a drawing of the game's own | M | 8 (drawn in our pieces, the 3DS games' smooth look) |
 | 19 | ~~BOXES tab~~ done 2026-12-04 (view only) | M | 10 |
 | 20 | LEARN page: ~~the next level-up moves~~ done 2026-12-04 (`XyLearnSection`, the list alone). Left: TMs in the bag, move advice (verdicts) | S | 3, 4 |
-| 21 | HUNT, NUZLOCKE, SPOILERS, SHINY ALERT, BOSS RETRY | M | 7, 9; a foe's shiny bit |
+| 21 | HUNT, NUZLOCKE, SHINY ALERT, BOSS RETRY. ~~SPOILERS~~ done 2026-12-04: no shared runtime starts for a 3DS game, so the activity starts it under the title id and feeds it each snapshot; DEX, GUIDE, LEARN and the HUD's WILD hide by it | M | 7, 9; a foe's shiny bit |
 | 22 | ACHIEVEMENTS | n/a | RetroAchievements has no 3DS sets |
 
 ### 1c. Playing

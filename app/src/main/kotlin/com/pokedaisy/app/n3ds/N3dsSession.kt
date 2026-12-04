@@ -883,7 +883,7 @@ class N3dsSession(
                         if (marks != dexMarks || dexLanguage != textLanguage) {
                             dexMarks = marks
                             dexLanguage = textLanguage
-                            val rows = N3dsCompanionData.dexRows(trainer, text, personalData, layout)
+                            val rows = N3dsCompanionData.dexRows(trainer, text, personalData, layout, personalInfo)
                             val names = text
                             val detail = { species: Int ->
                                 N3dsCompanionData.dexDetail(

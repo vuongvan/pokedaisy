@@ -136,7 +136,7 @@ class N3dsGamesCompanionScreenshotTest {
         val seen = BooleanArray(722) { it in 1..9 || it == 25 || it == 133 || it in 650..658 }
         val caught = BooleanArray(722) { it in setOf(1, 4, 5, 7, 25, 133, 650, 651, 656) }
         val trainer = com.pokedaisy.app.n3ds.Gen6Reader.Trainer("A", 1, false, 0, 0, 0, 0, caught.count { it }, seen.count { it }, caught, seen)
-        XyDexNow.rows = com.pokedaisy.app.n3ds.N3dsCompanionData.dexRows(trainer, text, com.pokedaisy.app.n3ds.Gen6Personal.load(cart, layout), layout)
+        XyDexNow.rows = com.pokedaisy.app.n3ds.N3dsCompanionData.dexRows(trainer, text, com.pokedaisy.app.n3ds.Gen6Personal.load(cart, layout), layout, com.pokedaisy.app.n3ds.Gen6Personal.info(cart, layout))
         val detail = { species: Int ->
             com.pokedaisy.app.n3ds.N3dsCompanionData.dexDetail(
                 species, text, com.pokedaisy.app.n3ds.Gen6Personal.info(cart, layout), com.pokedaisy.app.n3ds.Gen6Moves.load(cart, layout),

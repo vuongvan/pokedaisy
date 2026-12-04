@@ -198,12 +198,16 @@ object N3dsCompanionData {
     /** The DEX tab's list: every species by its National number, with the save's seen / caught marks. */
     fun dexRows(
         trainer: Gen6Reader.Trainer, text: Gen6Text?, personal: List<IntArray>?, layout: N3dsLayout,
+        /** For SORT by a base stat ([Gen6Personal.info]); null = the rows carry none and SORT isn't offered. */
+        info: List<Gen6Personal.Info>? = null,
     ): List<com.pokedaisy.app.companion.ui.XyDexRow> = (1 until trainer.seen.size).map { n ->
         com.pokedaisy.app.companion.ui.XyDexRow(
             number = n, species = n, name = text?.species?.getOrNull(n) ?: "#$n",
             iconAsset = layout.iconIndex(n, 0, false)?.let(layout::iconAsset),
             types = personal?.getOrNull(n)?.distinct()?.mapNotNull { Gen6Moves.TYPES.getOrNull(it) }.orEmpty(),
             seen = trainer.seen[n], caught = trainer.caught[n],
+            // The entry page's order: HP, ATTACK, DEFENSE, SP. ATK, SP. DEF, SPEED (the cart keeps SPEED fourth).
+            stats = info?.getOrNull(n)?.stats?.let { st -> listOf(st[0], st[1], st[2], st[4], st[5], st[3]) }.orEmpty(),
         )
     }
 

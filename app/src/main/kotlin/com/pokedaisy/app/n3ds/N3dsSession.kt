@@ -141,7 +141,7 @@ class N3dsSession(
         wanted = false
         running = false
         OwnItemNames.lookup = null
-        ui.post { com.pokedaisy.app.companion.ui.XyMapNow.spot = null; com.pokedaisy.app.companion.ui.XyMapNow.places = emptyList(); com.pokedaisy.app.companion.ui.XyDexNow.rows = emptyList(); com.pokedaisy.app.companion.ui.XyDexNow.detail = null }
+        ui.post { com.pokedaisy.app.companion.ui.XyMapNow.spot = null; com.pokedaisy.app.companion.ui.XyMapNow.places = emptyList(); com.pokedaisy.app.companion.ui.XyDexNow.rows = emptyList(); com.pokedaisy.app.companion.ui.XyDexNow.detail = null; com.pokedaisy.app.companion.ui.XyGuideNow.ready = false; com.pokedaisy.app.companion.ui.XyGuideNow.wild = emptyList() }
         val game = thread ?: run { after(); return }
         thread = null
         // Off the UI thread (2026-11-29: a switch to another 3DS game froze the UI up to 5 s while Azahar shut down,
@@ -813,7 +813,10 @@ class N3dsSession(
                     if (sample.zone != wildZone || wildLanguage != textLanguage) {
                         wildZone = sample.zone
                         wildLanguage = textLanguage
-                        wildHere = N3dsCompanionData.wild(Gen6Wild.load(rom, layout)?.getOrNull(sample.zone).orEmpty(), text, layout)
+                        val tables = Gen6Wild.load(rom, layout)
+                        wildHere = N3dsCompanionData.wild(tables?.getOrNull(sample.zone).orEmpty(), text, layout)
+                        val here = wildHere
+                        if (tables != null) ui.post { com.pokedaisy.app.companion.ui.XyGuideNow.wild = here; com.pokedaisy.app.companion.ui.XyGuideNow.ready = true }
                         if (townMap != null) mapHere = townSpots[sample.zone]?.let {
                             com.pokedaisy.app.companion.ui.XyMapSpot(
                                 townMap.map, townMap.pinAsset, townMap.width, townMap.height, it.x, it.y, it.w, it.h,

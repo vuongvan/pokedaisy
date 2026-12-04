@@ -40,6 +40,8 @@ class N3dsGamesCompanionScreenshotTest {
         XyMapNow.places = emptyList()
         XyDexNow.rows = emptyList()
         XyDexNow.detail = null
+        XyGuideNow.ready = false
+        XyGuideNow.wild = emptyList()
         com.pokedaisy.app.companion.data.RomArt.dirOverride = null
     }
 
@@ -110,7 +112,7 @@ class N3dsGamesCompanionScreenshotTest {
     @Test fun sunHome() = home(GameKind.POKEMON_SUN, null)
 
     /** The DEX tab from the X cart (names, types, icons, an entry's page), a few species marked seen / caught. */
-    private fun dex(open: Int?) {
+    private fun dex(open: Int?, guideZone: Int? = null) {
         val cart = java.io.File(java.io.File(com.pokedaisy.app.companion.data.RETAIL_ROM_DIR).parentFile, "3ds/Pokemon X (USA) (En,Ja,Fr,De,Es,It,Ko).3ds")
         org.junit.Assume.assumeTrue(cart.isFile)
         val layout = com.pokedaisy.app.n3ds.N3dsLayout.XY
@@ -131,9 +133,17 @@ class N3dsGamesCompanionScreenshotTest {
         }
         XyDexNow.detail = detail
         open?.let { XyDexNow.load(it) }
+        if (guideZone != null) {
+            XyGuideNow.wild = com.pokedaisy.app.n3ds.N3dsCompanionData.wild(com.pokedaisy.app.n3ds.Gen6Wild.load(cart, layout)!![guideZone], text, layout)
+            XyGuideNow.ready = true
+        }
         paparazzi.snapshot {
             activeGame = GameKind.POKEMON_X
-            if (open == null) CompanionScreen(SampleCompanion.snapshot.copy(game = GameKind.POKEMON_X, pokedex = null), SampleCompanion.Slots, SampleCompanion.Settings(), initialTab = "DEX")
+            if (guideZone != null) CompanionScreen(
+                SampleCompanion.snapshot.copy(game = GameKind.POKEMON_X, pokedex = null, guideTables = null).let { it.copy(location = it.location.copy(mapSecName = com.pokedaisy.app.n3ds.Gen6Zones.placeName(zones, text, guideZone))) },
+                SampleCompanion.Slots, SampleCompanion.Settings(), initialTab = "GUIDE",
+            )
+            else if (open == null) CompanionScreen(SampleCompanion.snapshot.copy(game = GameKind.POKEMON_X, pokedex = null), SampleCompanion.Slots, SampleCompanion.Settings(), initialTab = "DEX")
             else XyBackdropped { XyDexTab(remember { XyDexUiState().also { it.open = open } }) }
         }
     }
@@ -145,6 +155,8 @@ class N3dsGamesCompanionScreenshotTest {
 
     @Test fun xDex() = dex(null)
     @Test fun xDexEntry() = dex(25)
+    /** GUIDE > HERE on Route 2 (zone 259). */
+    @Test fun xGuide() = dex(null, guideZone = 259)
 
     @Test fun xMap() = map(GameKind.POKEMON_X, "Pokemon X (USA) (En,Ja,Fr,De,Es,It,Ko).3ds", com.pokedaisy.app.n3ds.N3dsLayout.XY, 259)
     @Test fun omegaRubyMap() = map(GameKind.POKEMON_OMEGA_RUBY, "Pokemon Omega Ruby (USA) (En,Ja,Fr,De,Es,It,Ko) (Rev 2).3ds", com.pokedaisy.app.n3ds.N3dsLayout.ORAS, 265)

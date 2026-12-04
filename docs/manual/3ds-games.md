@@ -99,7 +99,7 @@ On the field you can move the game's own camera:
 
 ## The companion
 
-The companion has `HOME`, `PARTY`, `DEX`, `MAP`, `BAG`, `BOXES` and `STATES` for 3DS games, drawn in each game's own colours.
+The companion has `HOME`, `PARTY`, `DEX`, `MAP`, `GUIDE`, `BAG`, `BOXES` and `STATES` for 3DS games, drawn in each game's own colours.
 
 - `HOME`: your party, where you are, and a trainer card with your play time, your badges (not in Sun and Moon, which
   have none) and how many Pokémon your Pokédex has caught and seen. Your money is on the status bar.
@@ -111,7 +111,9 @@ The companion has `HOME`, `PARTY`, `DEX`, `MAP`, `BAG`, `BOXES` and `STATES` for
   wild and the moves it learns by level, all read from your cart.
 - `MAP`: the game's own map with a pin where you are. In X, Y, Omega Ruby and Alpha Sapphire, tap a town or a route
   to see its name. Tap the sea to go back to your own place. Sun and Moon show the island you're on.
-- `BAG`: every pocket with your items, named as the game names them.
+- `GUIDE`: `HERE` lists the wild Pokémon of the place you're in, by how you meet them, with their levels and how
+  often they appear, and says how many of them you have caught. Tap one you have seen to open its `DEX` entry.
+- `BAG`: every pocket with your items, named and described as the game does.
 - `BOXES`: every box of your PC with its own name, read while you play. Tap a Pokémon for its summary. You can look,
   but moving Pokémon between the party and the PC is done in the game.
 
@@ -124,7 +126,7 @@ game's own touch screen for you: FIGHT and a move, BAG, POKEMON and RUN. With `B
 well it works on the foe. The bag and the party float in as the game's own screens. With two screens, the battle's
 touch screen is right there on your bottom screen.
 
-3DS games have no guide or battle tab in the companion yet. Their `DEX` has no pictures or Pokédex text yet, and no TM list.
+3DS games have no battle tab in the companion yet, and their `GUIDE` has only the `HERE` page. Their `DEX` has no pictures or TM list yet, and Sun and Moon's has no Pokédex text.
 
 ## X Legacy and Y Legacy
 

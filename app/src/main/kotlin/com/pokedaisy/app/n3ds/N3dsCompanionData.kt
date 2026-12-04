@@ -165,6 +165,7 @@ object N3dsCompanionData {
                 minLevel = slots.minOf { it.minLevel },
                 maxLevel = slots.maxOf { it.maxLevel },
                 percent = slots.sumOf { it.percent },
+                species = species,
             )
         }.sortedByDescending { it.percent }
     }

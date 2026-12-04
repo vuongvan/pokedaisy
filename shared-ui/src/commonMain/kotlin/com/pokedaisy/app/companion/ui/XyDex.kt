@@ -180,3 +180,59 @@ private fun Fact(label: String, value: String?, m: GbaTextMetrics) {
         if (value != null) GbaText(value, OptionColors.value, OptionColors.valueShadow, m, maxLines = 2)
     }
 }
+
+/** The running 3DS game's GUIDE now: the wild Pokémon of the place the player is in (the HUD's WILD list), set by the
+ * 3DS session as the zone changes. [ready] once the cart's wild tables are read: the tab is there from then on, a place
+ * without wild Pokémon says so. */
+object XyGuideNow {
+    var ready by mutableStateOf(false)
+    var wild by mutableStateOf<List<XyWildRow>>(emptyList())
+}
+
+/**
+ * The GUIDE tab on a 3DS game: HERE, the wild Pokémon of the place you're in by the way you meet them, with how many
+ * of them the save has caught. A tap on one the Pokédex has seen opens its DEX entry ([onOpenDex]).
+ */
+@Composable
+fun XyGuideTab(place: String, modifier: Modifier = Modifier, onOpenDex: (Int) -> Unit = {}) {
+    val m = rememberGbaTextMetrics()
+    val small = rememberGbaTextMetrics(1f)
+    val u = m.u
+    val wild = XyGuideNow.wild
+    val marks = XyDexNow.rows.associateBy { it.species }
+    Column(modifier.testTag("xy-guide"), verticalArrangement = Arrangement.spacedBy(u * 2)) {
+        OptionTitleWindow(tr("HERE"), m, trailing = place.takeIf { it.isNotEmpty() })
+        OptionListWindow(m, Modifier.fillMaxWidth().weight(1f)) {
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = u * 3), verticalArrangement = Arrangement.spacedBy(u)) {
+                if (wild.isEmpty()) {
+                    GbaText(tr("No wild POKéMON on this map."), OptionColors.label, OptionColors.labelShadow, m, maxLines = 2)
+                    return@Column
+                }
+                val species = wild.map { it.species }.filter { it > 0 }.distinct()
+                if (species.isNotEmpty() && marks.isNotEmpty()) {
+                    GbaText(tr("{0} of {1} caught here.", species.count { marks[it]?.caught == true }, species.size), OptionColors.label, OptionColors.labelShadow, small)
+                }
+                wild.groupBy { it.method }.forEach { (method, list) ->
+                    Heading(tr(method), small)
+                    list.forEach { row ->
+                        val mark = marks[row.species]
+                        val line = Modifier.fillMaxWidth().height(m.rowHeight)
+                        Row(
+                            if (mark?.seen == true) line.soundClickable { onOpenDex(row.species) } else line,
+                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(u * 3),
+                        ) {
+                            Box(Modifier.width(m.rowHeight), contentAlignment = Alignment.Center) { SpeciesIcon(row.iconAsset, m.rowHeight) }
+                            GbaText(row.name, OptionColors.label, OptionColors.labelShadow, m, Modifier.weight(1f))
+                            val lv = if (row.minLevel == row.maxLevel) "${row.minLevel}" else "${row.minLevel}-${row.maxLevel}"
+                            GbaText(tr("LV {0}", lv), OptionColors.label, OptionColors.labelShadow, small)
+                            GbaText("${row.percent}%", OptionColors.value, OptionColors.valueShadow, small, Modifier.width(u * 22))
+                            Box(Modifier.width(u * 7)) {
+                                if (mark?.caught == true) PixelIcon(PixelIcons.itemAction, OptionColors.value, Modifier.width(u * 7).height(u * 7))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

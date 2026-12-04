@@ -354,7 +354,7 @@ fun CompanionScreen(
             // Its MAP once the cart's Town Map and the player's place on it are read (XyMapNow).
             // Its BOXES once the PC is read from the game's memory.
             if (game.isN3ds) return@filter id in N3DS_TABS || id == "MAP" && XyMapNow.spot != null || id == "BOXES" && snapshot.pcBoxes != null ||
-                id == "DEX" && XyDexNow.rows.isNotEmpty()
+                id == "DEX" && XyDexNow.rows.isNotEmpty() || id == "GUIDE" && XyGuideNow.ready
             // Battle Revolution: battles only (its teams; BATTLE comes with a battle), docs/plans/battle-revolution.md.
             if (com.pokedaisy.app.companion.data.battleRevolution) return@filter id in PBR_TABS
             // A PC fan game: what its own data sends (linux/pc_games/pokedaisy_companion.rb).
@@ -968,6 +968,8 @@ fun CompanionScreen(
                             PmdDungeonScreen(snapshot)
                         } else if (tab == "PARTY" && game.isPmd) {
                             PmdTeamScreen(snapshot)
+                        } else if (tab == "GUIDE" && game.isN3ds) {
+                            XyGuideTab(snapshot.location.mapSecName, Modifier.fillMaxSize()) { species -> xyDexUi.open = species; openTab("DEX") }
                         } else if (tab == "DEX" && game.isN3ds) {
                             XyDexTab(xyDexUi, Modifier.fillMaxSize())
                         } else if (tab == "MAP" && game.isN3ds) {

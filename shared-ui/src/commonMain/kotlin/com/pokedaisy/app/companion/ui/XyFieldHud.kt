@@ -182,7 +182,11 @@ fun XyMapWindow(map: XyMapSpot, modifier: Modifier = Modifier, across: Float = 1
 }
 
 /** A wild Pokemon of the zone the player is in, ready to draw: the 3DS session builds these from the cart (Gen6Wild). */
-data class XyWildRow(val method: String, val name: String, val iconAsset: String?, val minLevel: Int, val maxLevel: Int, val percent: Int)
+data class XyWildRow(
+    val method: String, val name: String, val iconAsset: String?, val minLevel: Int, val maxLevel: Int, val percent: Int,
+    /** The species (the GUIDE's caught mark and its way into the DEX); 0 = not given. */
+    val species: Int = 0,
+)
 
 private enum class XyPanel { SUMMARY, WILD, MAP }
 

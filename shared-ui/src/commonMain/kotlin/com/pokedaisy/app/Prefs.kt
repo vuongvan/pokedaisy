@@ -759,6 +759,12 @@ class Prefs(
         get() = p.getInt("ds_resolution", 1).coerceIn(1, DS_RESOLUTION_MAX)
         set(v) = p.edit().putInt("ds_resolution", v.coerceIn(1, DS_RESOLUTION_MAX)).apply()
 
+    /** GAME SCREEN > 3DS RESOLUTION: a 3DS game drawn at this many times the console's own 400 x 240 (Azahar's
+     * resolution factor; 3x was the app's fixed scale before the row). */
+    var n3dsResolution: Int
+        get() = p.getInt("n3ds_resolution", com.pokedaisy.app.companion.N3DS_RESOLUTION_DEFAULT).coerceIn(1, com.pokedaisy.app.companion.N3DS_RESOLUTION_MAX)
+        set(v) = p.edit().putInt("n3ds_resolution", v.coerceIn(1, com.pokedaisy.app.companion.N3DS_RESOLUTION_MAX)).apply()
+
     /** SCREEN > DS LAYOUT: where a DS game's two screens go on one screen held sideways
      * ([com.pokedaisy.app.companion.DsLayout] id; ONE SCREEN, the default: the game alone, its touch screen floating in). */
     var dsLayout: com.pokedaisy.app.companion.DsLayout

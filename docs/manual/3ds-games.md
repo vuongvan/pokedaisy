@@ -75,6 +75,9 @@ state never carries your save with it, so loading one can't write over newer pro
 works too, at the speed you picked in `FF SPEED`, and the slow motion hotkey halves the game's speed while you hold
 it. `REWIND` isn't available in 3DS games.
 
+`3DS RESOLUTION` (in the settings on either screen) picks how sharp the game is drawn: `ORIGINAL` is the console's own
+picture, and `2x` to `5x` draw it that many times finer. It starts on `3x`. If a game runs slow on your device, lower it.
+
 ## The screens
 
 **With two screens**, the 3DS's top screen fills your top screen and its touch screen your bottom one, with the

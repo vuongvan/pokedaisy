@@ -1855,6 +1855,11 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             Prefs(this@PokeDaisyActivity).dsResolution = scale
             if (::engine.isInitialized) engine.ndsScale = scale
         }
+        override val n3dsResolution get() = if (romIs3ds) Prefs(this@PokeDaisyActivity).n3dsResolution else null
+        override fun setN3dsResolution(scale: Int) {
+            Prefs(this@PokeDaisyActivity).n3dsResolution = scale
+            n3ds?.setResolution(scale)
+        }
         override val dsCpuBoost get() = if (romIsNds) Prefs(this@PokeDaisyActivity).dsCpuBoost else null
         override fun setDsCpuBoost(on: Boolean) {
             Prefs(this@PokeDaisyActivity).dsCpuBoost = on
@@ -4425,6 +4430,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             onFieldShot = { n3dsFieldShot.value = it.asImageBitmap() },
             onFieldHeld = { n3dsFieldHeld.value = it },
         )
+        session.setResolution(Prefs(this).n3dsResolution)
         n3ds = session
         // The idle engine's GL view stays laid out (the stage measures it) but draws nothing: its surface goes.
         view.visibility = View.INVISIBLE

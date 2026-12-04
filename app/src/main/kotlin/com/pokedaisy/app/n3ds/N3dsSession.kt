@@ -113,7 +113,7 @@ class N3dsSession(
             // The game before this one may still be shutting down ([stop]): Azahar is one per process.
             runCatching { stopping?.join(STOP_WAIT_MS) }
             N3dsNative.init(userDir)
-            N3dsNative.setResolution(RESOLUTION)
+            N3dsNative.setResolution(resolution)
             // The game's own texture pack, when the player added one (the library's TEXTURE PACK).
             N3dsNative.setCustomTextures(N3dsTexturePack.installed(java.io.File(userDir), titleId) != null)
             val result = N3dsNative.run(rom.absolutePath, ONE_SURFACE_LAYOUT)
@@ -250,6 +250,16 @@ class N3dsSession(
     }
 
     // ---- speed and states ----------------------------------------------------------------------------------------
+
+    /** 3DS RESOLUTION: the game drawn at this many times the console's own (Azahar's resolution factor). Set before the
+     * game starts ([setResolution] changes it while it runs: Azahar reads the factor as it draws). */
+    @Volatile var resolution: Int = RESOLUTION
+        private set
+
+    fun setResolution(scale: Int) {
+        resolution = scale
+        if (started) N3dsNative.setResolution(scale)
+    }
 
     /** Fast-forward at [percent] of real time (100 = normal, 0 = flat out). */
     fun setSpeed(percent: Int) {
@@ -938,7 +948,7 @@ class N3dsSession(
         /** Which way the circle pad turns with a positive camera turn (checked on the RP6). */
         private const val STICK_TURN_SIGN = -1f
         /** The 3D picture at 3x the 3DS's (the Thor / RP6 show the top screen at about 4x); a setting later. */
-        private const val RESOLUTION = 3
+        private const val RESOLUTION = com.pokedaisy.app.companion.N3DS_RESOLUTION_DEFAULT
         /** Azahar's Default layout: only used if the touch screen's surface were missing at boot (it never is here). */
         private const val ONE_SURFACE_LAYOUT = 0
         private const val BOOT_WAIT_MS = 60_000L

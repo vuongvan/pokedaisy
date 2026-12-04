@@ -54,6 +54,7 @@ object PerGameSettings {
         SharedSetting.RIDE_ON to listOf("ride_vehicle"),
         SharedSetting.DS_CORE to listOf("ds_core"),
         SharedSetting.DS_RESOLUTION to listOf("ds_resolution"),
+        SharedSetting.N3DS_RESOLUTION to listOf("n3ds_resolution"),
         SharedSetting.DS_CPU_BOOST to listOf("ds_cpu_boost"),
         SharedSetting.DS_LAYOUT to listOf("ds_layout"),
         SharedSetting.BATTLE_STYLE to listOf("battle_style"),

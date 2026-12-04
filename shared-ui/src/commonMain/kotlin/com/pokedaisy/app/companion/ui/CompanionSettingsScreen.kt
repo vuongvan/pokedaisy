@@ -1245,6 +1245,17 @@ private fun homeRows(
                 select(Selector(tk("DS RESOLUTION"), labels, dsResolutionLabel(scale)) { l -> s.setDsResolution(labels.indexOf(l) + 1); changed() })
             }
         },
+        // A 3DS game: drawn at 1x to 5x the console's own 400 x 240 (Azahar's resolution factor), taken at once.
+        s.n3dsResolution?.let { scale ->
+            SettingRow(
+                tk("3DS RESOLUTION"), dsResolutionLabel(scale), setting = SharedSetting.N3DS_RESOLUTION,
+                labelBadge = NewFeatures.badge(NewFeatures.N3DS_RESOLUTION),
+                subtitle = "Lower it if a 3DS game runs slow",
+            ) {
+                val labels = n3dsResolutionLabels()
+                select(Selector(tk("3DS RESOLUTION"), labels, dsResolutionLabel(scale)) { l -> s.setN3dsResolution(labels.indexOf(l) + 1); changed() })
+            }
+        },
         // A DS game: its CPU at twice the DS's clock, so the game's own slow frames go (HeartGold walking). melonDS only.
         s.dsCpuBoost?.let { on ->
             val boost = DsCore.boosts(s.dsCoreRunning)

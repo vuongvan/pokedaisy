@@ -87,6 +87,7 @@ enum class SharedSetting {
     RUNNING_SHOES,
     DS_CORE,
     DS_RESOLUTION,
+    N3DS_RESOLUTION,
     DS_CPU_BOOST,
     DS_LAYOUT,
     HIDE_BATTLE_MENU,

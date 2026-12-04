@@ -1028,6 +1028,17 @@ class SettingsActivity : ComponentActivity() {
                     }
                 }
             }.takeIf { com.pokedaisy.app.companion.data.TelemetrySampler.NDS_SUPPORT },
+            // 3DS games: drawn at 1x to 5x the console's own 400 x 240 (Azahar's resolution factor); a game takes it as it starts.
+            SettingRow(
+                tk("3DS RESOLUTION"), com.pokedaisy.app.companion.ui.dsResolutionLabel(prefs.n3dsResolution),
+                subtitle = "Lower it if a 3DS game runs slow",
+                labelBadge = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.N3DS_RESOLUTION),
+            ) {
+                val labels = com.pokedaisy.app.companion.ui.n3dsResolutionLabels()
+                selector = Selector(tk("3DS RESOLUTION"), labels, com.pokedaisy.app.companion.ui.dsResolutionLabel(prefs.n3dsResolution)) {
+                    prefs.n3dsResolution = labels.indexOf(it) + 1
+                }
+            }.takeIf { FeatureFlags.n3ds() },
             // DS games: the emulated CPU at twice the DS's clock, so a game's own slow frames go.
             SettingRow(
                 tk("DS CPU BOOST"), if (!dsBoosts) tk("N/A") else onOff(prefs.dsCpuBoost), enabled = dsBoosts,

@@ -491,6 +491,39 @@ Sun boots that Moon save too and reads it at every address below (party, bag, My
 - The look: `CompanionSkins.POKEMON_SM` (the X menu's indigo bands round white rows over its cyan), `SmBag`, the party screen and
   the HUD in Sun's orange / Moon's indigo (`XyTint.SUN` / `MOON`).
 
+## More of the companion (2026-12-04)
+
+The gaps against the GBA games and the order of work are in `docs/plans/3ds-ds-parity.md`. What this round added:
+
+- **The save's blocks in memory** (`Gen6Reader.SaveBlocks`, on each game's `Config.save`): the games keep the whole
+  save in memory, block after block without the file's 0x200 padding, so each block's place is an offset from the bag's
+  base. Found headless with `n3ds_dump`: boot with a player's save, `dump`, then look every 0x200-aligned block of the
+  save file up in the dump (a 48-byte window each, then the named blocks whole). X / Y (the Legacy hacks 0x10 later with
+  their bag): play time +0x1170, Misc +0x3540 (money +8, badges +0xC), the boxes' layout +0x3684, the event flags
+  +0x13274, the Pokedex +0x1377C (caught bits +8, four seen sets of 0x60 after them), the 31 boxes +0x1F064. Omega Ruby /
+  Alpha Sapphire: +0x1178, +0x3548, +0x367C, +0x1326C, +0x13774, +0x2F8C4. Sun / Moon: the Pokedex +0x238C (caught +0x88,
+  seen sets of 0x8C from +0xF0, forms after the species), Misc +0x3688 (money +4, no badges), the layout +0x3918 (32
+  names, wallpapers +0x5C0, the current box +0x5E3), the 32 boxes +0x3F04, the play time +0x3FC58. Read back from
+  memory: 9,999,999 money, eight badges and the play times of the X and Omega Ruby saves.
+- **Trainer**: `readTrainer` (name, ID, gender, money, play time, badges, the Pokedex per species) -> the status bar's
+  money, HOME's TRAINER card and the plain CARD tab through a `TrainerGlance` on the snapshot (no card of ours is drawn
+  for a 3DS game).
+- **BOXES**: `readBoxes` / `decodeStored` (a PC record has no party stats: the level from its EXP on the species'
+  curve, the stats from base stats, IVs, EVs and nature), every fifth sample, decoded again only when the bytes changed.
+  A player's X save: 547 Pokemon, every one with a level, HP and types.
+- **The cart's other tables**: `Gen6Personal.info` (base stats, abilities, growth rate, where a form's own record is),
+  `Gen6Dex` (level-up moves and evolutions: the archives two and three after the moves', Sun / Moon's evolution entries
+  8 bytes with a form and a level), `Gen6Text`'s item descriptions (text file 99 / 117 / 35), species categories (2 / 2 /
+  116) and Pokedex text (6 and 7, one a version; Sun / Moon's isn't found).
+- **DEX, GUIDE, MAP, CARD tabs**: their own screens (`XyDex.kt`, `XyMapTab`, `GlanceCardScreen`), fed whole by the
+  session (`XyDexNow`, `XyGuideNow`, `XyMapNow`): the shared Pokedex tables aren't filled for a 3DS game, so the shared
+  DEX / GUIDE / LEARN pages don't apply. Giving 3DS games an entry into those tables (as the DS games' `gen4`) is what
+  LEARN, move advice and SPOILERS wait on.
+- **Playing**: fast-forward follows FF SPEED (it was a fixed 300%), SLOWMO HOLD halves the speed; RESTORE BACKUP lists
+  `n3ds/backups/<title id>`; a 3DS game's library menu drops SAVE FOLDER, CHEATS, LINK PLAY and SAVE EDITOR.
+- Not tried on a device: any of the above. Renders: `N3dsGamesCompanionScreenshotTest` (xMap, xBoxes with
+  POKEDAISY_XY_SAVE, xDex, xDexEntry, xGuide, xCard, xHome).
+
 ## Open
 
 - Shader cache and pipeline compiles on first play (stutter): Azahar's disk cache under our files dir.

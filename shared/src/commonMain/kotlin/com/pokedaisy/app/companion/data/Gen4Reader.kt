@@ -1116,6 +1116,7 @@ fun readGen4Telemetry(r: MemoryReader, cfg: Gen4Config): Telemetry {
         pokegearState = pokegearState,
         pokedex = readGen4PokedexState(r, cfg, body),
         progress = readGen4Progress(r, cfg, body),
+        pcBoxes = DsBoxes.gen4Boxes(r, body),
     )
 }
 

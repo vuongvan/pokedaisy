@@ -557,6 +557,7 @@ fun readGen5Telemetry(r: MemoryReader, cfg: Gen5Config): Telemetry {
         progress = progress,
         regionMapTile = town?.let { it.x / GEN5_TOWN_MAP_TILE to it.y / GEN5_TOWN_MAP_TILE },
         townsVisited = if (townPlaces.isEmpty()) null else arrivals,
+        pcBoxes = DsBoxes.gen5Boxes(r, img),
     )
 }
 

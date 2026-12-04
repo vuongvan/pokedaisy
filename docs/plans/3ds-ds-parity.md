@@ -82,7 +82,7 @@ against GBA:
 
 | # | Gap | Size | Notes |
 |---|-----|------|-------|
-| D1 | BOXES tab, DEX PARTY + PC filter, WITHDRAW / DEPOSIT | M, then L | The save editor already decodes these boxes from the file; read them from RAM |
+| D1 | ~~BOXES tab, DEX PARTY + PC filter~~ done 2026-12-04 (`DsBoxes`: the PC block in the SaveData's body at the file's own offset, Gen 5's live image; checked on dumps of US Platinum, HeartGold, Black and Black 2 with players' saves; the other carts the editor's tables know are read the same way, a wrong place showing no tab since every record's checksum must hold). Left: WITHDRAW / DEPOSIT | M, then L | The save editor already decodes these boxes from the file; read them from RAM |
 | D2 | CARD tab | M | Trainer data is in the save image; drawn in our pieces |
 | D3 | ~~DEX AREA section~~ done 2026-12-04 (`DexDetails.worldCatchSpots` over `GuideWorld.wildMaps` / `encounterSets`) | S | `Gen4World` / `Gen5World` wild sets, no `guideTables` needed |
 | D4 | ~~GUIDE EVOLUTIONS page~~ done 2026-12-04 from the DEX's links, the DS hacks too (not rendered) | S | DEX EVOLVE already reads the cart's evolutions |

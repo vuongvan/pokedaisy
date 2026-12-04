@@ -70,7 +70,7 @@ Rather have the touch screen fill your whole bottom screen, without the bar? Set
 
 `SWAP SCREENS` trades a DS game's two screens too: the top screen goes on your bottom screen, and the touch screen, with its `COMPANION` button, on the top one. The touch screen stays up whatever `CLOSE COMPANION` says. `REWIND` isn't available in DS games.
 
-Turn off `COMPANION BUTTON` in the companion's SETTINGS and the touch screen's `COMPANION` button goes too, bar and tab, along with the small one on the top screen's edge. The touch screen then has the whole bottom screen, and the `COMPANION` hotkey and `BACK` still switch.
+Turn off `COMPANION BUTTON` in the companion's SETTINGS and the touch screen's `COMPANION` button goes too, bar and tab, along with the small one on the top screen's edge. The touch screen then has the whole bottom screen, and the `COMPANION` hotkey and `BACK` still switch. The hotkey also gives your buttons to the companion, with a silver strip along the bottom of the game: tap the strip to play on with the companion still showing.
 
 On a handheld or phone with one screen, a DS game shows both of its screens on it. Held upright, the touch screen sits under the game, where the companion would be. Its `COMPANION` button swaps it for the companion (and `GAME SCREEN` brings the touch screen back), the same switch as on a dual-screen device. With `COMPANION BUTTON` off that button is gone and the touch screen stays.
 

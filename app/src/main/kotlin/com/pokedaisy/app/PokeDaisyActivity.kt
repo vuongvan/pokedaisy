@@ -5013,7 +5013,10 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             }
             CompanionFocusStripe(
                 focused, hudFrame.value, if (engine?.gba == false && engine?.nds == false) GB_ROWS else GBA_ROWS,
-                onClose = { setBottomFocus(false) },
+                // A DS game's companion stays on its screen: the strip gives the game its buttons back (the touch
+                // screen comes back with the COMPANION hotkey or BACK), else with COMPANION BUTTON off there was no way
+                // to play with the companion showing.
+                onClose = { setBottomFocus(false, keepScreen = romIsNds) },
             )
             // A feature tip over the game, when the companion has no screen of its own: top centre, clear of the
             // minimap and the area's name.

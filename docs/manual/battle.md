@@ -24,7 +24,7 @@ These buttons press the game's buttons for you: tap `FIGHT` and then a move, and
 
 What each button does:
 
-- `FIGHT` opens your four moves right away. Tap one to use it, or `CANCEL` to go back.
+- `FIGHT` opens your four moves right away. Tap one to use it, or `CANCEL` to go back. Against a single foe, with `BATTLE HINTS` on, each move card shows the same numbers as `INFO` (see below): the share of the foe's HP it takes where its power was, the hits it takes as a tag by its name (`2HKO`), and `BEST` on the move to pick.
 - `BAG` opens the game's own bag on the top screen. Pick your item there; `BACK` on the companion backs out of it.
 - `POKéMON` opens your party on the companion to switch (see [Switching during a battle](#switching-during-a-battle)).
 - `RUN` runs away, and clears the "got away" message for you too. Against a shiny Pokémon it only picks `RUN` and leaves the rest to you: if the game asks whether you're sure (Unbound does), answer on the game's own `YES` or `NO`. If it asks at another time, `RUN` answers yes.
@@ -79,7 +79,7 @@ The battle screen comes in two looks, and both work the same way. `GEN 4` is the
 
 ![GEN 5: FIGHT! on the dark band across a red and white ball, round BAG, RUN and POKéMON plates below, the party's balls in between](shots/companion-battle-gen5.png "BATTLE STYLE: GEN 5")
 
-In `GEN 5`, `FIGHT!` grows the band into a dark field with your four moves on it, each plate edged in its move's type colour: the name, the type and PP, then the move's power and, with `BATTLE HINTS` on, how well it hits. The round plate with the arrow at the bottom right takes you back. `POKéMON` opens the game's style of party screen: a plate for each of your Pokémon with its HP bar, and the one to send in marked `BEST` when `BATTLE HINTS` is on. While the attacks play out, the tab shows a closed ball in the dark until your next turn. With a controller, the cursor is a set of rounded pink corners that pulse, as in the game.
+In `GEN 5`, `FIGHT!` grows the band into a dark field with your four moves on it, each plate edged in its move's type colour: the name, the type and PP, then the move's power and, with `BATTLE HINTS` on, how well it hits. Against a single foe, `BATTLE HINTS` puts the share of the foe's HP and the hits it takes in the power's place, and `BEST` beside the PP of the move to pick. The round plate with the arrow at the bottom right takes you back. `POKéMON` opens the game's style of party screen: a plate for each of your Pokémon with its HP bar, and the one to send in marked `BEST` when `BATTLE HINTS` is on. While the attacks play out, the tab shows a closed ball in the dark until your next turn. With a controller, the cursor is a set of rounded pink corners that pulse, as in the game.
 
 ![GEN 5's moves: four dark plates edged in their type's colour over a dark field, your party's balls under them and the arrow back](shots/companion-battle-gen5-moves.png "GEN 5's moves")
 

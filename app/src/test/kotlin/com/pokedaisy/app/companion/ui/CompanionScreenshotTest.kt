@@ -763,7 +763,10 @@ open class CompanionScreenshotTest {
 
     @Test fun battleControlsGen5Waiting() = gen5Shot(0)
 
-    private fun gen5Shot(state: Int) = paparazzi.snapshot {
+    /** BATTLE STYLE > GEN 4's moves, with BATTLE HINTS' numbers (a single battle: damage, hits to faint, BEST). */
+    @Test fun battleControlsMoves() = gen5Shot(com.pokedaisy.app.companion.data.BATTLE_INPUT_MOVE_SELECT, com.pokedaisy.app.companion.BattleStyle.GEN4)
+
+    private fun gen5Shot(state: Int, style: com.pokedaisy.app.companion.BattleStyle = com.pokedaisy.app.companion.BattleStyle.GEN5) = paparazzi.snapshot {
         AppTheme {
             val party = SampleCompanion.snapshot.party
             val input = object : com.pokedaisy.app.companion.BattleInput {
@@ -772,10 +775,12 @@ open class CompanionScreenshotTest {
                 override fun selectMove(moveIndex: Int) {}
                 override fun back() {}
             }
+            // Battle stats, so the moves show their numbers against the foe.
+            val foe = party[1].copy(battleStats = listOf(30, 60, 40, 60, 60))
             BattleControlsScreen(
-                activeMon = party[0].withMovesVs(party[1]), battleInput = input, battleInputState = state, party = party,
+                activeMon = party[0].copy(battleStats = listOf(30, 22, 48, 28, 26)).withMovesVs(foe), battleInput = input, battleInputState = state, party = party,
                 modifier = Modifier.padding(12.dp), foeParty = party.take(3),
-                style = com.pokedaisy.app.companion.BattleStyle.GEN5,
+                style = style, foe = foe, singleBattle = true,
             )
         }
     }

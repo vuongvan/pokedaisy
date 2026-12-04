@@ -65,11 +65,7 @@ internal fun BattleMoveList(
     order: com.pokedaisy.app.companion.data.TurnOrder? = null,
 ) {
     CompanionBackHandler(enabled = (battleInput != null || onPick != null) && !busy, onBack = onCancel)
-    val numbers = showHints && you != null && foe != null
-    val damage = remember(moves, you, foe, numbers) {
-        moves.map { mv -> if (numbers) com.pokedaisy.app.companion.data.damageRange(you!!, foe!!, mv) else null }
-    }
-    val best = remember(you, foe, numbers) { if (numbers) com.pokedaisy.app.companion.data.bestMoveIndex(you!!, foe!!) else null }
+    val (damage, best) = rememberMoveNumbers(moves, you, foe, showHints)
     Column(Modifier.width(width), verticalArrangement = Arrangement.spacedBy(gap)) {
         if (order != null && foe != null) TurnOrderRow(foe, order, rowH * TURN_ORDER_ROW, edge, gen5)
         for (i in 0 until 4) {
@@ -143,6 +139,23 @@ private fun MoveListRow(
 }
 
 /** A move list's damage words: "41-49% 2HKO", "KO", "KO?". */
+/**
+ * BATTLE HINTS' numbers for [moves] against [foe] in a single battle (both battlers given): each move's damage and hits to
+ * faint it, and the index of the BEST one. Empty / null without hints or a battler. The FIGHT lists over the game and the
+ * companion's own move screens take them from here, so both show the same.
+ */
+@Composable
+internal fun rememberMoveNumbers(
+    moves: List<MoveView>, you: MonView?, foe: MonView?, showHints: Boolean,
+): Pair<List<com.pokedaisy.app.companion.data.DamageRange?>, Int?> {
+    val numbers = showHints && you != null && foe != null
+    val damage = remember(moves, you, foe, numbers) {
+        if (numbers) moves.map { mv -> com.pokedaisy.app.companion.data.damageRange(you!!, foe!!, mv) } else emptyList()
+    }
+    val best = remember(you, foe, numbers) { if (numbers) com.pokedaisy.app.companion.data.bestMoveIndex(you!!, foe!!) else null }
+    return damage to best
+}
+
 internal fun damageWords(d: com.pokedaisy.app.companion.data.DamageRange): String =
     d.hitsLabel?.let { "${d.label} $it" } ?: d.label
 

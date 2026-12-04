@@ -110,6 +110,8 @@ internal fun Gen5BattleControls(
     battleInfo: Boolean = true,
     /** RUN was picked: no "Waiting for your turn" band while the battle ends ([BattleControlsScreen]'s). */
     ranAway: Boolean = false,
+    /** A single battle's foe: the move plates' numbers (BATTLE HINTS on) are worked out against it. */
+    numbersFoe: MonView? = null,
 ) {
     val busy = rememberBattleInputBusy(battleInput)
     var choosingMon by remember { mutableStateOf(false) }
@@ -181,7 +183,7 @@ internal fun Gen5BattleControls(
                             }
                             PartyBalls(g, party, centreY = 119f, small = false)
                         } else {
-                            MovePlates(g, activeMon, battleInput, busy, showHints, top = 3f, height = 96f)
+                            MovePlates(g, activeMon, battleInput, busy, showHints, top = 3f, height = 96f, foe = numbersFoe)
                             PartyBalls(g, party, centreY = 108f, small = false)
                         }
                         ActionDiscs(
@@ -196,7 +198,7 @@ internal fun Gen5BattleControls(
                     Gen5Page.MOVES -> {
                         val cancel: (() -> Unit)? = if (battleInputState == BATTLE_INPUT_ACTION_SELECT) ({ choosingMove = false }) else null
                         CompanionBackHandler(enabled = enabled) { cancel?.invoke() ?: battleInput?.back() }
-                        MovePlates(g, activeMon, battleInput, busy, showHints, top = 5f, height = 112f, cursor = moveCursor)
+                        MovePlates(g, activeMon, battleInput, busy, showHints, top = 5f, height = 112f, cursor = moveCursor, foe = numbersFoe)
                         PartyBalls(g, party, centreY = 126f, small = false)
                         BackDisc(g, enabled, pressesGame = cancel == null) { cancel?.invoke() ?: battleInput?.back() }
                     }
@@ -757,7 +759,10 @@ private fun MovePlates(
     g: G5, activeMon: MonView?, battleInput: BattleInput?, busy: Boolean, showHints: Boolean, top: Float, height: Float,
     /** The game's move cursor shown on them (HIDE BATTLE MENU); -1 none. */
     cursor: Int = -1,
+    /** A single battle's foe, for each plate's numbers. */
+    foe: MonView? = null,
 ) {
+    val (damage, best) = rememberMoveNumbers(activeMon?.moves.orEmpty(), activeMon, foe, showHints)
     val plateW = (g.w - 3 * g.len(1.5f)) / 2
     val rowH = (g.y(top + height) - g.y(top)) / 2
     for (i in 0 until 4) {
@@ -765,12 +770,16 @@ private fun MovePlates(
         val row = i / 2
         val l = g.snap(g.len(1.5f) + col * (plateW + g.len(1.5f)))
         val t = g.snap(g.y(top) + row * rowH)
-        MovePlate(g, Rect(l, t, l + g.snap(plateW), t + g.snap(rowH)), activeMon?.moves?.getOrNull(i), battleInput, i, busy, showHints, cursor == i)
+        MovePlate(g, Rect(l, t, l + g.snap(plateW), t + g.snap(rowH)), activeMon?.moves?.getOrNull(i), battleInput, i, busy, showHints, cursor == i,
+            damage = damage.getOrNull(i), best = i == best)
     }
 }
 
 @Composable
-private fun MovePlate(g: G5, rect: Rect, mv: MoveView?, battleInput: BattleInput?, index: Int, busy: Boolean, showHints: Boolean, highlighted: Boolean = false) {
+private fun MovePlate(
+    g: G5, rect: Rect, mv: MoveView?, battleInput: BattleInput?, index: Int, busy: Boolean, showHints: Boolean, highlighted: Boolean = false,
+    damage: com.pokedaisy.app.companion.data.DamageRange? = null, best: Boolean = false,
+) {
     val d = g.d
     val usable = mv != null && mv.pp > 0
     val type = mv?.let { AppColors.typeColors[it.type] } ?: EmptyRim
@@ -805,10 +814,12 @@ private fun MovePlate(g: G5, rect: Rect, mv: MoveView?, battleInput: BattleInput
                     TypeTag(mv.type, small, d)
                     Spacer(Modifier.width(with(LocalDensity.current) { (d * 4).toDp() }))
                     GbaText(tr("PP {0}", mv.pp), PlateText, PlateTextShadow, m)
+                    if (best) { Spacer(Modifier.width(with(LocalDensity.current) { (d * 4).toDp() })); Gen5Tag(tr("BEST"), SuggestGold, small, d) }
                 }
                 Spacer(Modifier.size(with(LocalDensity.current) { (d * 2).toDp() }))
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(with(LocalDensity.current) { (d * 3).toDp() })) {
-                    GbaText(tr("PWR {0}", powerLabel(mv.power)), PlateMuted, PlateTextShadow, small)
+                    if (damage != null) GbaText(damageWords(damage), PlateText, PlateTextShadow, small, maxLines = 1)
+                    else GbaText(tr("PWR {0}", powerLabel(mv.power)), PlateMuted, PlateTextShadow, small)
                     if (showHints) mv.vs.forEach { v -> MultiplierChip(v.label, v.pct, fontSize = 16.sp) }
                 }
             }

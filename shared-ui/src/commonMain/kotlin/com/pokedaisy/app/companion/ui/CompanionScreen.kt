@@ -1081,6 +1081,7 @@ fun CompanionScreen(
                                         foeParty = snapshot.enemyParty,
                                         foe = infoFoes.getOrNull(0),
                                         active = snapshot.battlePlayer,
+                                        singleBattle = snapshot.battlePlayer.size == 1 && infoFoes.size == 1,
                                     )
                                     "PLAIN" -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                                         Text(tr("Use the game's own menu"), color = AppColors.muted, fontSize = 22.sp)

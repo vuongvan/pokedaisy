@@ -211,6 +211,10 @@ object N3dsCompanionData {
         )
     }
 
+    /** Each machine's move name by the machine's bag item. */
+    fun machineMoves(machines: List<Int>, text: Gen6Text?): Map<Int, String> =
+        machines.withIndex().mapNotNull { (i, move) -> text?.moves?.getOrNull(move)?.let { Gen6Code.machineItem(i) to it } }.toMap()
+
     /** The move page's and the battle rows' facts for a 3DS game, from the cart's move records, and what it does in
      * the game's own words (the records' effect numbers aren't named). */
     fun moveFacts(moves: List<Gen6Moves.Move>, text: Gen6Text? = null): com.pokedaisy.app.companion.data.OwnMoveFacts = com.pokedaisy.app.companion.data.OwnMoveFacts(
@@ -329,9 +333,13 @@ object N3dsCompanionData {
     fun location(sample: Gen6Reader.Sample, text: Gen6Text?, zones: IntArray?): com.pokedaisy.app.companion.data.LocationView =
         com.pokedaisy.app.companion.data.LocationView(Gen6Zones.placeName(zones, text, sample.zone), null, 0, 0, 0, 0)
 
-    fun bag(sample: Gen6Reader.Sample, text: Gen6Text?, itemIcon: (Int) -> String? = { null }): List<ItemView> = sample.bag.map { i ->
+    fun bag(
+        sample: Gen6Reader.Sample, text: Gen6Text?, itemIcon: (Int) -> String? = { null },
+        /** A TM's or HM's move by its item id ([machineMoves]): named after the machine, "TM06 Toxic", as the other games' bags. */
+        machineMove: Map<Int, String> = emptyMap(),
+    ): List<ItemView> = sample.bag.map { i ->
         ItemView(
-            itemId = i.id, name = text?.items?.getOrNull(i.id) ?: "#${i.id}", quantity = i.count, iconAsset = itemIcon(i.id), pocket = i.pocket,
+            itemId = i.id, name = (text?.items?.getOrNull(i.id) ?: "#${i.id}").let { n -> machineMove[i.id]?.let { "$n $it" } ?: n }, quantity = i.count, iconAsset = itemIcon(i.id), pocket = i.pocket,
             description = text?.itemDescription(i.id).orEmpty(),
         )
     }

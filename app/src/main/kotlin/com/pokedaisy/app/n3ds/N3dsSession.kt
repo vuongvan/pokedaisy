@@ -740,6 +740,17 @@ class N3dsSession(
     private val itemIcon: (Int) -> String? = { id -> codeTables?.itemIcons?.getOrNull(id)?.let(layout::itemIconAsset) }
     private var bagIds: Set<Int> = emptySet()
     private var machinesSent = false
+    private var machineNamesFor: Gen6Text? = null
+    private var machineNamesRead: Map<Int, String> = emptyMap()
+    /** The machines' move names in the text's language, worked out again when the language changes. */
+    private fun machineNames(): Map<Int, String> {
+        val t = text ?: return emptyMap()
+        if (machineNamesFor !== t) {
+            machineNamesRead = codeTables?.machines?.let { N3dsCompanionData.machineMoves(it, t) }.orEmpty()
+            machineNamesFor = t
+        }
+        return machineNamesRead
+    }
     /** The same for anything that asks by item id (a held item in a summary): only what's already read, never a read. */
     private val heldItemIcon: (Int) -> String? = { id -> codeRead?.itemIcons?.getOrNull(id)?.let(layout::itemIconAsset) }
     /** The retail games whose trainer numbers [Gen6Trainers] knows (X / Y Legacy edits its trainers; Sun / Moon not yet). */
@@ -963,7 +974,7 @@ class N3dsSession(
                         },
                         frameCounter = N3dsNative.frames(),
                         party = N3dsCompanionData.party(sample, text, moveData, personalData, layout, personalInfo),
-                        items = N3dsCompanionData.bag(sample, text, itemIcon),
+                        items = N3dsCompanionData.bag(sample, text, itemIcon, machineNames()),
                         location = N3dsCompanionData.location(sample, text, zones),
                     )
                     // LEARN's TMs IN THE BAG.

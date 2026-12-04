@@ -32,6 +32,9 @@ class Gen6CodeTest {
         assertEquals("HM01", text.items[Gen6Code.machineItem(100)])
         assertEquals("TM06", Gen6Code.machineLabel(5))
         assertEquals("HM05", Gen6Code.machineLabel(104))
+        // The bag names a machine with its move.
+        assertEquals("Toxic", N3dsCompanionData.machineMoves(t.machines, text)[Gen6Code.machineItem(5)])
+        assertEquals(105, N3dsCompanionData.machineMoves(t.machines, text).size)
         assertEquals(listOf("Toxic", "Solar Beam", "Cut", "Fly"), listOf(5, 21, 100, 101).map { text.moves[t.machines[it]] })
         // The first species takes the poison and the sun moves and the first HM, not the fire one or the flying HM.
         val first = Gen6Personal.info(cart("Pokemon X (USA) (En,Ja,Fr,De,Es,It,Ko).3ds"), N3dsLayout.XY)!![1]

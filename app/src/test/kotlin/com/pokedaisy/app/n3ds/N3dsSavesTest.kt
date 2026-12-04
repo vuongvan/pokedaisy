@@ -44,6 +44,22 @@ class N3dsSavesTest {
         assertArrayEquals(old, File(backups[0], "main").readBytes())
     }
 
+    /** RESTORE BACKUP's list: the copy LOAD SAVE took of the save it replaced, and restoring it brings that save back. */
+    @Test fun aBackupIsListedAndRestores() {
+        val root = tmp.newFolder("n3ds")
+        val folder = N3dsSaves.saveFolder(root, N3dsCart.POKEMON_X_USA).apply { mkdirs() }
+        val old = ByteArray(xy) { 1 }
+        File(folder, "main").writeBytes(old)
+        assertTrue(N3dsSaves.backups(root, N3dsCart.POKEMON_X_USA).isEmpty())
+        assertTrue(N3dsSaves.load(root, N3dsCart.POKEMON_X_USA, ByteArray(xy) { 2 }) is GameSaves.Result.Loaded)
+        val kept = N3dsSaves.backups(root, N3dsCart.POKEMON_X_USA).single()
+        assertEquals("main", kept.name)
+        assertArrayEquals(old, kept.readBytes())
+        assertTrue(N3dsSaves.load(root, N3dsCart.POKEMON_X_USA, kept.readBytes()) is GameSaves.Result.Loaded)
+        assertArrayEquals(old, File(folder, "main").readBytes())
+        assertTrue(N3dsSaves.backups(root, N3dsCart.POKEMON_Y_USA).isEmpty())
+    }
+
     @Test fun anotherGamesSaveIsRefusedAndNothingChanges() {
         val root = tmp.newFolder("n3ds")
         val folder = N3dsSaves.saveFolder(root, N3dsCart.POKEMON_SUN_USA).apply { mkdirs() }

@@ -65,7 +65,10 @@ A 3DS game has no `SAVE FOLDER`: its save is always that `main` file, so `LOAD S
 bring one in or take a copy out.
 
 Before every start, the save is copied to `n3ds/backups/`, one folder per game, so you can always go back. The newest
-10 different copies are kept.
+10 different copies are kept. To go back to one, open the game's menu in the library and choose `RESTORE BACKUP`: it
+lists them by date, and the save you have now is backed up first.
+
+A 3DS game's library menu has no `SAVE FOLDER`, `CHEATS`, `LINK PLAY` or `SAVE EDITOR`: none of them work for 3DS games yet.
 
 Save states work as in every other game: the save and load hotkeys, the quick menu and the companion's `STATES` tab. A
 state never carries your save with it, so loading one can't write over newer progress in the save file. Fast forward

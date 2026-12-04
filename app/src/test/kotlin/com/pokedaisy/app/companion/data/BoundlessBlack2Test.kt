@@ -198,6 +198,17 @@ class BoundlessBlack2Test {
                 }
             }
             assertFalse(BoundlessBlack2.matches(read))
+            // ... but still Boundless Black 2, so NOT SUPPORTED names it and the builds that are.
+            assertTrue(BoundlessBlack2.isAnyBuild(read))
+            assertEquals("this Boundless Black 2 build isn't supported: v1.0 and v1.0.8 are " +
+                "(PATCH A ROM makes v1.0.8 from a clean Black 2)", BoundlessBlack2.UNSUPPORTED_BUILD)
+        }
+        assertTrue(BoundlessBlack2.isAnyBuild { off, len -> java.io.RandomAccessFile(rom, "r").use { f -> ByteArray(len).also { f.seek(off); f.readFully(it) } } })
+        for (other in listOf("Pokemon - Black Version 2 (USA, Europe) (NDSi Enhanced) [b].nds", "Pokemon Blaze Black 2 Redux (v1.4.1).nds")) {
+            val f = File(nds, other)
+            if (f.isFile) java.io.RandomAccessFile(f, "r").use { r ->
+                assertFalse(other, BoundlessBlack2.isAnyBuild { off, len -> ByteArray(len).also { r.seek(off); r.readFully(it) } })
+            }
         }
         val names = NdsArt.readNames(path)!!
         assertEquals('E', names.language)

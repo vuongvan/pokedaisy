@@ -995,7 +995,10 @@ class TelemetrySampler {
             }
             else -> {
                 kind = GameKind.FIRERED
-                unsupportedHackLabel = "DS game $code (rev $rev) isn't supported yet"
+                unsupportedHackLabel = if (code == BoundlessBlack2.CODE &&
+                    BoundlessBlack2.isAnyBuild { off, len -> EmulatorCore.current.readBytes(0x08000000L + off, len) }) {
+                    BoundlessBlack2.UNSUPPORTED_BUILD
+                } else "DS game $code (rev $rev) isn't supported yet"
             }
         }
     }

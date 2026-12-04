@@ -1706,6 +1706,8 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         override fun setFfMaxSpeed(v: Float) {
             stored.setFfMaxSpeed(v)
             if (::engine.isInitialized) engine.ffMaxSpeed = ffMaxSpeed
+            // A 3DS game's fast-forward takes the new speed at once while it's on.
+            if (romIs3ds && n3dsFfOn) n3ds?.setSpeed(n3dsFfPercent())
         }
         override val gameSpeed get() = if (::engine.isInitialized) engine.gameSpeed else 1f
         override val gameSpeeds get() = if (::engine.isInitialized) engine.gameSpeeds else super<com.pokedaisy.app.companion.CompanionSettings>.gameSpeeds
@@ -1919,7 +1921,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         override fun setFfToggled(on: Boolean) {
             if (romIs3ds) {
                 n3dsFfOn = on
-                n3ds?.setSpeed(if (on) N3DS_FF_PERCENT else 100)
+                n3ds?.setSpeed(if (on) n3dsFfPercent() else 100)
                 if (::touchControls.isInitialized) touchControls.ffOn = on
             } else if (::engine.isInitialized) engine.setFastForwardToggled(on)
         }
@@ -4683,20 +4685,25 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             Hotkeys.Action.SAVE_STATE -> if (e.pressed) n3dsSaveSlot(engine.currentSlot)
             Hotkeys.Action.LOAD_STATE -> if (e.pressed) n3dsLoadSlot(engine.currentSlot)
             // Let go: back to the toggle's speed.
-            Hotkeys.Action.FF_HOLD -> session.setSpeed(if (e.pressed || n3dsFfOn) N3DS_FF_PERCENT else 100)
+            Hotkeys.Action.FF_HOLD -> session.setSpeed(if (e.pressed || n3dsFfOn) n3dsFfPercent() else 100)
             Hotkeys.Action.FF_TOGGLE -> if (e.pressed) {
                 n3dsFfOn = !n3dsFfOn
-                session.setSpeed(if (n3dsFfOn) N3DS_FF_PERCENT else 100)
+                session.setSpeed(if (n3dsFfOn) n3dsFfPercent() else 100)
                 if (::touchControls.isInitialized) touchControls.ffOn = n3dsFfOn
             }
             Hotkeys.Action.ZOOM -> if (e.pressed) n3dsZoomNext()
+            // Half speed while held; let go: back to the toggle's speed.
+            Hotkeys.Action.SLOWMO_HOLD -> session.setSpeed(if (e.pressed) 50 else if (n3dsFfOn) n3dsFfPercent() else 100)
             Hotkeys.Action.REWIND_HOLD, Hotkeys.Action.SOFT_RESET, Hotkeys.Action.UNDO_SAVE, Hotkeys.Action.UNDO_LOAD,
-            Hotkeys.Action.SPEED_CYCLE, Hotkeys.Action.SLOWMO_HOLD -> Unit
+            Hotkeys.Action.SPEED_CYCLE -> Unit
             else -> return false
         }
         return true
     }
     private var n3dsFfOn = false
+
+    /** A 3DS game's fast-forward as Azahar's frame limit: FF SPEED's own (1.5x ... 4x; uncapped = [N3DS_FF_UNCAPPED]). */
+    private fun n3dsFfPercent(): Int = Prefs(this).ffMaxSpeed.let { if (it <= 0f) N3DS_FF_UNCAPPED else (it * 100).toInt().coerceIn(110, N3DS_FF_UNCAPPED) }
 
     /** The views [syncDsStage] places: the game's backdrop, the touch screen (beside / inset), the floating window. */
     private fun buildDsStageViews() {
@@ -6454,7 +6461,8 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         /** ... and at most this share of its width. */
         private const val N3DS_FLOAT_WIDTH = 0.94f
         /** FF in a 3DS game: Azahar's frame limit, percent. */
-        private const val N3DS_FF_PERCENT = 300
+        /** A 3DS game's fastest fast-forward (FF SPEED's uncapped): Azahar's frame limit as a percent. */
+        private const val N3DS_FF_UNCAPPED = 1000
         /** A 3DS game turned: its surfaces checked this long after ([checkN3dsSurfaces]), once it has drawn this many frames. */
         private const val N3DS_TURN_DELAY_MS = 700L
         private const val N3DS_TURN_MIN_FRAMES = 120L

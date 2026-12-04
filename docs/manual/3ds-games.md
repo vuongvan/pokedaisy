@@ -72,7 +72,8 @@ A 3DS game's library menu has no `SAVE FOLDER`, `CHEATS`, `LINK PLAY` or `SAVE E
 
 Save states work as in every other game: the save and load hotkeys, the quick menu and the companion's `STATES` tab. A
 state never carries your save with it, so loading one can't write over newer progress in the save file. Fast forward
-works too. `REWIND` isn't available in 3DS games.
+works too, at the speed you picked in `FF SPEED`, and the slow motion hotkey halves the game's speed while you hold
+it. `REWIND` isn't available in 3DS games.
 
 ## The screens
 

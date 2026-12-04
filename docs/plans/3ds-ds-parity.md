@@ -51,7 +51,7 @@ the free camera, states, FF at 300%, texture packs. Everything else below is mis
 | # | Gap | Size | Notes |
 |---|-----|------|-------|
 | 23 | Resume state on launch, undo save / load | M | States exist; the save-matches-state rule must hold first |
-| 24 | Speed steps, slow motion, FF SPEED, SCENE SPEEDS, SMART FF | M | `setSpeed(percent)` exists; the battle wait is read |
+| 24 | ~~FF SPEED, slow motion~~ done 2026-12-04 (not tried on a device). Left: GAME SPEED's steps, SCENE SPEEDS, SMART FF | M | `setSpeed(percent)` exists; the battle wait is read |
 | 25 | RESTORE BACKUP in the library | S | `n3ds/backups/<title id>` isn't listed |
 | 26 | Stray library items on a `.3ds` (SAVE EDITOR, LINK PLAY, CHEATS) | S | Hide until they work |
 | 27 | RESOLUTION setting (fixed at 3x) | S | `setResolution` exists |

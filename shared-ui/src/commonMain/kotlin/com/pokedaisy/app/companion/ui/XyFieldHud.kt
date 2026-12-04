@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -85,7 +86,17 @@ fun XyMapTab(map: XyMapSpot, place: String, game: com.pokedaisy.app.companion.da
     // 0.35 .. 0.85 and back, on a timer like the HUD's map (no infinite transition: iOS redraws on every refresh for one).
     val wave by rememberLoopPhase(700, 10, reverse = true)
     val pulse = 0.35f + 0.5f * (0.5f - 0.5f * kotlin.math.cos(kotlin.math.PI.toFloat() * wave))
-    androidx.compose.foundation.layout.BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
+    var placesOpen by remember { mutableStateOf(false) }
+    val buttons = rememberGbaTextMetrics(1f)
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+    // PLACES (every town and route by name) and ME (back to the player's place), over the map.
+    if (places.isNotEmpty()) Row(
+        Modifier.fillMaxWidth().padding(bottom = buttons.u * 2), horizontalArrangement = Arrangement.spacedBy(buttons.u * 3, Alignment.End),
+    ) {
+        if (picked != null) OptionButton(tr("ME"), buttons, onClick = { picked = null }, emphasis = true)
+        OptionButton(tr("PLACES"), buttons, onClick = { placesOpen = true })
+    }
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
         val density = LocalDensity.current
         val fullW = with(density) { maxWidth.toPx() }
         val fullH = with(density) { maxHeight.toPx() }
@@ -145,6 +156,22 @@ fun XyMapTab(map: XyMapSpot, place: String, game: com.pokedaisy.app.companion.da
             ) {
                 Canvas(Modifier.matchParentSize()) { drawXyTab(tint) }
                 XyText(" $name ", 8f * k, Color.White, Color.Black, 0.7f * k, Modifier.padding(horizontal = dp(3f * k)))
+            }
+        }
+    }
+    }
+    if (placesOpen) OptionOverlay(onDismiss = { placesOpen = false }) {
+        val m = rememberGbaTextMetrics()
+        OptionListWindow(m, Modifier.fillMaxWidth(0.7f).fillMaxHeight(0.85f)) {
+            androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxSize()) {
+                val names = places.sortedBy { it.name }
+                items(names.size) { i ->
+                    val p = names[i]
+                    Box(
+                        Modifier.fillMaxWidth().height(m.rowHeight).soundClickable { picked = p; placesOpen = false }.padding(horizontal = m.u * 4),
+                        contentAlignment = Alignment.CenterStart,
+                    ) { GbaText(p.name, OptionColors.label, OptionColors.labelShadow, m) }
+                }
             }
         }
     }

@@ -271,6 +271,26 @@ class N3dsGamesCompanionScreenshotTest {
         }
     }
 
+    /** The summary's STATS page for a Pokémon of a player's own X / Y save (opt-in: POKEDAISY_XY_SAVE names a `main`,
+     * never committed): its nature, IVs, EVs and stats as the box reader decodes them. */
+    @Test fun xStats() {
+        val save = System.getenv("POKEDAISY_XY_SAVE")?.let { java.io.File(it) }
+        val cart = java.io.File(java.io.File(com.pokedaisy.app.companion.data.RETAIL_ROM_DIR).parentFile, "3ds/Pokemon X (USA) (En,Ja,Fr,De,Es,It,Ko).3ds")
+        org.junit.Assume.assumeTrue(save != null && save.isFile && cart.isFile)
+        val file = save!!.readBytes()
+        val reader = com.pokedaisy.app.n3ds.Gen6Reader
+        val block = file.copyOfRange(0x4400, 0x4400 + 0x440) + file.copyOfRange(0x22600, 0x22600 + reader.BOX_COUNT * reader.BOX_SLOTS * reader.STORED_SIZE)
+        val layout = com.pokedaisy.app.n3ds.N3dsLayout.XY
+        val info = com.pokedaisy.app.n3ds.Gen6Personal.info(cart, layout)!!
+        val text = com.pokedaisy.app.n3ds.Gen6Text.load(cart, 2, layout)!!
+        val view = com.pokedaisy.app.n3ds.N3dsCompanionData.boxes(reader.readBoxes(block, info)!!, text, com.pokedaisy.app.n3ds.Gen6Moves.load(cart, layout), com.pokedaisy.app.n3ds.Gen6Personal.load(cart, layout), layout, info)
+        val mon = view.boxes.flatMap { it.mons.filterNotNull() }.first { !it.isEgg && it.stats != null && it.level > 30 }
+        paparazzi.snapshot {
+            activeGame = GameKind.POKEMON_X
+            XyBackdropped { MonDetailScreen(listOf(mon), 0, {}, {}, initialShowStats = true) }
+        }
+    }
+
     @Test fun xDex() = dex(null)
     @Test fun xDexEntry() = dex(25)
     /** GUIDE > HERE on Route 2 (zone 259). */

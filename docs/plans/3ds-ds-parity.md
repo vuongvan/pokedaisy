@@ -27,6 +27,9 @@ Done, each with tests or renders but **none of it tried on a device**:
   family); a move's category, accuracy, PP and priority on the move page and the battle rows; GAME VOLUME / MUTE GAME
   into the 3DS core (a new native call, not built here).
 - DS, fourth session: GUIDE > HERE's PEOPLE (gifts, eggs, in-game trades) for Platinum and HeartGold / SoulSilver.
+- 3DS, fourth session: the move page's description (the cart's own text) and its type lists by Gen 6's chart
+  (`OwnTypeChart`: the shared type tables had fallen back to the old games'); HT / WT on a DEX entry; a TM named with its
+  move in the bag; the STATS page rendered from a real X save (`xStats`, opt-in).
 - DS: BOXES (view only), a plain CARD tab and HOME's play time and badges, the DEX's AREA, the GUIDE's EVOLUTIONS
   (the hacks too), the held Mail mark.
 
@@ -55,6 +58,8 @@ Check on a device before it ships (RP6 or Thor, a 3DS game and a DS game each):
     game's sound at once.
 13. The bag's item pictures and a held item's in the summary (X / Y, Omega Ruby / Alpha Sapphire, Sun / Moon); a TM
     open in the bag shows who can use it; LEARN lists the bag's TMs; a DEX entry's TM / HM list.
+14. BATTLE > SUGGESTIONS and INFO's verdicts in a 3DS battle: the shared screens work type matchups out by Gen 6's
+    chart now (before, a 3DS type label matched no type there).
 
 Next, in order: the device checks above; the 3DS battle's own records (foe team, trainer or wild, status: items 6 and 7), which
 SHINY ALERT, HUNT, NUZLOCKE and BOSS RETRY wait on; then the write features (32 on).

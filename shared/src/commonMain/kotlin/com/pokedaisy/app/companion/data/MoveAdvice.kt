@@ -28,7 +28,13 @@ private val BY_TYPE = setOf(
 
 /** [mv]'s category, null where the game's rule isn't known. Gen 4 and 5 keep one on each move ([dsSpecialMoves],
  * [dsStatusMoves]); before that it went by the move's type. */
+/** A game whose session reads its moves whole from the cart (a 3DS game): each move's category and facts by id, set
+ * while the game runs and taken away after. */
+class OwnMoveFacts(val kind: (Int) -> MoveKind?, val stats: (Int) -> MoveStats?)
+@kotlin.concurrent.Volatile var ownMoveFacts: OwnMoveFacts? = null
+
 fun moveKind(mv: MoveView): MoveKind? = when {
+    activeGame.isN3ds -> ownMoveFacts?.kind?.invoke(mv.id)
     activeGame.isDsGame -> when {
         // Renegade Platinum moved a few moves between categories: its cart's own.
         renegadePlatinum && activeGame == GameKind.PLATINUM -> RenegadePlatinum.data?.moveCategories?.get(mv.id)?.let {
@@ -66,7 +72,7 @@ fun moveKind(mv: MoveView): MoveKind? = when {
 
 /** [id]'s [MoveStats]; null where the running game's moves aren't the original games'. A randomized retail ROM's
  * ([runningRandomized]) are its own, read from it; a retail DS cart's come from its own move records ([DsMoveStats]). */
-fun moveStats(id: Int): MoveStats? = if (activeGame.isDsGame) DsMoveStats.stats(id) else if (!movesAreVanilla) null
+fun moveStats(id: Int): MoveStats? = if (activeGame.isN3ds) ownMoveFacts?.stats?.invoke(id) else if (activeGame.isDsGame) DsMoveStats.stats(id) else if (!movesAreVanilla) null
     else runningRandomized?.moveStats?.let { it.getOrNull(id)?.takeIf { id > 0 } }
     // Emerald Legacy rebalanced ~130 moves (accuracy, PP, a few effects): its own table, read from its ROM.
     ?: (if (emeraldLegacy) moveStatsEmeraldLegacy else vanillaMoveStats).getOrNull(id)?.takeIf { id > 0 }

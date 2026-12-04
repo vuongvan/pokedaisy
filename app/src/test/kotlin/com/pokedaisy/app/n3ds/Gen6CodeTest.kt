@@ -102,4 +102,37 @@ class Gen6CodeTest {
             File(out).writeBytes(sheet.png())
         }
     }
+
+    /** The move page's facts from the X cart's move records: category, accuracy (none for a move that never misses), PP
+     * and priority. */
+    @Test fun xMoveFacts() {
+        val cart = cart("Pokemon X (USA) (En,Ja,Fr,De,Es,It,Ko).3ds")
+        val text = Gen6Text.load(cart, 2, N3dsLayout.XY)!!
+        val facts = N3dsCompanionData.moveFacts(Gen6Moves.load(cart, N3dsLayout.XY)!!)
+        fun id(name: String) = text.moves.indexOf(name).also { assertTrue(name, it > 0) }
+        assertEquals(com.pokedaisy.app.companion.data.MoveKind.PHYSICAL, facts.kind(id("Tackle")))
+        assertEquals(com.pokedaisy.app.companion.data.MoveKind.SPECIAL, facts.kind(id("Thunderbolt")))
+        assertEquals(com.pokedaisy.app.companion.data.MoveKind.STATUS, facts.kind(id("Growl")))
+        // Gen 4 on: by the move, not its type.
+        assertEquals(com.pokedaisy.app.companion.data.MoveKind.PHYSICAL, facts.kind(id("Waterfall")))
+        assertEquals(com.pokedaisy.app.companion.data.MoveKind.SPECIAL, facts.kind(id("Sludge Bomb")))
+        assertEquals(100 to 15, facts.stats(id("Thunderbolt"))!!.let { it.accuracy to it.pp })
+        assertEquals(70, facts.stats(id("Thunder"))!!.accuracy)
+        assertEquals(0, facts.stats(id("Swift"))!!.accuracy)
+        assertEquals(1, facts.stats(id("Quick Attack"))!!.priority)
+        assertEquals(-6, facts.stats(id("Roar"))!!.priority)
+        assertEquals(null, facts.kind(0))
+    }
+
+    @Test fun theOtherFamiliesMoveFacts() {
+        for ((name, layout) in listOf("Pokemon Omega Ruby (USA) (En,Ja,Fr,De,Es,It,Ko) (Rev 2).3ds" to N3dsLayout.ORAS, "Pokemon Sun (USA) (En,Ja,Fr,De,Es,It,Zh,Ko).3ds" to N3dsLayout.SM)) {
+            val cart = cart(name)
+            val text = Gen6Text.load(cart, 2, layout)!!
+            val facts = N3dsCompanionData.moveFacts(Gen6Moves.load(cart, layout)!!)
+            fun id(n: String) = text.moves.indexOf(n)
+            assertEquals(name, com.pokedaisy.app.companion.data.MoveKind.SPECIAL, facts.kind(id("Thunderbolt")))
+            assertEquals(name, 70 to 10, facts.stats(id("Thunder"))!!.let { it.accuracy to it.pp })
+            assertEquals(name, 1, facts.stats(id("Quick Attack"))!!.priority)
+        }
+    }
 }

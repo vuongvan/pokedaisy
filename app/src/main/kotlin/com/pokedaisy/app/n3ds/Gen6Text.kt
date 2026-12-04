@@ -305,7 +305,8 @@ class RomFs(cart: File) : AutoCloseable {
  * +2 category, +3 power, +4 accuracy, +5 PP). Kept per cart.
  */
 object Gen6Moves {
-    class Move(val type: Int, val category: Int, val power: Int)
+    /** [category]: 0 status, 1 physical, 2 special. [accuracy]: 0 = it never misses (the cart's 101). */
+    class Move(val type: Int, val category: Int, val power: Int, val accuracy: Int = 0, val pp: Int = 0, val priority: Int = 0)
 
     /** The types by their Gen 6 numbers, as the companion names them (its colours and chart go by these). */
     val TYPES = listOf(
@@ -324,7 +325,11 @@ object Gen6Moves {
                 val files = fs.read(layout.movesPath)?.let { Gen6Text.garcFiles(it) } ?: return@use null
                 val records = if (layout.movesPacked) files.firstOrNull()?.let(Gen6Text::packed) ?: return@use null else files
                 records.map { f ->
-                    if (f.size < 6) Move(0, 0, 0) else Move(f[0].toInt() and 0xFF, f[2].toInt() and 0xFF, f[3].toInt() and 0xFF)
+                    if (f.size < 7) Move(0, 0, 0)
+                    else Move(
+                        f[0].toInt() and 0xFF, f[2].toInt() and 0xFF, f[3].toInt() and 0xFF,
+                        accuracy = (f[4].toInt() and 0xFF).takeIf { it <= 100 } ?: 0, pp = f[5].toInt() and 0xFF, priority = f[6].toInt(),
+                    )
                 }
             }
         }.getOrNull()?.also { cache[key] = it }

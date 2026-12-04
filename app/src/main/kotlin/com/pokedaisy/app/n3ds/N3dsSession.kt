@@ -146,6 +146,7 @@ class N3dsSession(
         com.pokedaisy.app.GameVolume.removeListener(volumeListener)
         OwnItemNames.lookup = null
         com.pokedaisy.app.companion.data.itemIconLookup = null
+        com.pokedaisy.app.companion.data.ownMoveFacts = null
         ui.post { com.pokedaisy.app.companion.ui.XyMapNow.spot = null; com.pokedaisy.app.companion.ui.XyMapNow.places = emptyList(); com.pokedaisy.app.companion.ui.XyDexNow.rows = emptyList(); com.pokedaisy.app.companion.ui.XyDexNow.machineItems = emptySet(); com.pokedaisy.app.companion.ui.XyDexNow.bagItems = emptySet(); com.pokedaisy.app.companion.ui.XyDexNow.detail = null; com.pokedaisy.app.companion.ui.XyGuideNow.ready = false; com.pokedaisy.app.companion.ui.XyGuideNow.wild = emptyList(); com.pokedaisy.app.companion.ui.XyGuideNow.bosses = emptyList() }
         val game = thread ?: run { after(); return }
         thread = null
@@ -857,6 +858,7 @@ class N3dsSession(
                         val names = t.items
                         OwnItemNames.lookup = { id -> names.getOrNull(id) }
                         com.pokedaisy.app.companion.data.itemIconLookup = heldItemIcon
+                        moveData?.let { com.pokedaisy.app.companion.data.ownMoveFacts = N3dsCompanionData.moveFacts(it) }
                     }
                     // The MAP tab's places: every spot of the Town Map under its zone's name, once a language.
                     if (placesLanguage != textLanguage && townSpots.isNotEmpty()) {

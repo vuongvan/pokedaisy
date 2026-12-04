@@ -211,6 +211,20 @@ object N3dsCompanionData {
         )
     }
 
+    /** The move page's and the battle rows' facts for a 3DS game, from the cart's move records. No effect words: the
+     * records' effect numbers aren't named. */
+    fun moveFacts(moves: List<Gen6Moves.Move>): com.pokedaisy.app.companion.data.OwnMoveFacts = com.pokedaisy.app.companion.data.OwnMoveFacts(
+        kind = { id ->
+            when (moves.getOrNull(id)?.takeIf { id > 0 }?.category) {
+                0 -> com.pokedaisy.app.companion.data.MoveKind.STATUS
+                1 -> com.pokedaisy.app.companion.data.MoveKind.PHYSICAL
+                2 -> com.pokedaisy.app.companion.data.MoveKind.SPECIAL
+                else -> null
+            }
+        },
+        stats = { id -> moves.getOrNull(id)?.takeIf { id > 0 }?.let { com.pokedaisy.app.companion.data.MoveStats("", it.accuracy, it.pp, 0, it.priority) } },
+    )
+
     /** GUIDE > NEXT BOSS: the trainers [ahead] ([Gen6Trainers.Game.ahead]) with their teams in the game's words. */
     fun bosses(
         ahead: List<Int>, teams: Map<Int, List<Gen6Trainers.Mon>>, text: Gen6Text?, personal: List<IntArray>?,

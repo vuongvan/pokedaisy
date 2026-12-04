@@ -777,11 +777,13 @@ open class CompanionScreenshotTest {
             }
             // Battle stats, so the moves show their numbers against the foe.
             val foe = party[1].copy(battleStats = listOf(30, 60, 40, 60, 60))
-            BattleControlsScreen(
-                activeMon = party[0].copy(battleStats = listOf(30, 22, 48, 28, 26)).withMovesVs(foe), battleInput = input, battleInputState = state, party = party,
-                modifier = Modifier.padding(12.dp), foeParty = party.take(3),
-                style = style, foe = foe, singleBattle = true,
-            )
+            CompanionScreenSize {
+                BattleControlsScreen(
+                    activeMon = party[0].copy(battleStats = listOf(30, 22, 48, 28, 26)).withMovesVs(foe), battleInput = input, battleInputState = state, party = party,
+                    modifier = Modifier.padding(12.dp), foeParty = party.take(3),
+                    style = style, foe = foe, singleBattle = true,
+                )
+            }
         }
     }
 

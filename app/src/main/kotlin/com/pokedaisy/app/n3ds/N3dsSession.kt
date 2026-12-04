@@ -944,6 +944,7 @@ class N3dsSession(
                                     species, names, personalInfo, moveData, Gen6Dex.levelUp(rom, layout), Gen6Dex.evolutions(rom, layout),
                                     Gen6Wild.load(rom, layout), { zone -> Gen6Zones.placeName(zones, names, zone) }, layout.family == N3dsLayout.Family.SM,
                                     machines = codeTables?.machines,
+                                    metric = dexLanguage != 2, // the save's language: 2 is English
                                     secondVersion = titleId == N3dsCart.POKEMON_Y_USA || titleId == N3dsCart.POKEMON_Y_LEGACY || titleId == N3dsCart.POKEMON_AS_USA ||
                                         titleId == N3dsCart.POKEMON_MOON_USA,
                                 )

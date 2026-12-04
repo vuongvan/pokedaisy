@@ -65,6 +65,8 @@ data class XyDexDetail(
     val category: String? = null, val text: String? = null,
     /** The machines it can use, TM01 first (empty = the game's list isn't read). */
     val machines: List<XyDexMachine> = emptyList(),
+    /** The Pokédex's HT and WT as the game prints them (null = not read). */
+    val height: String? = null, val weight: String? = null,
 )
 
 /** The running 3DS game's Pokédex now (the 3DS session sets it; empty = not read, no DEX tab). */
@@ -239,6 +241,10 @@ private fun XyDexEntry(row: XyDexRow, onBack: () -> Unit, modifier: Modifier) {
                 }
                 val d = detail ?: return@Column
                 d.category?.let { GbaText(it, OptionColors.value, OptionColors.valueShadow, small) }
+                if (d.height != null || d.weight != null) Row(horizontalArrangement = Arrangement.spacedBy(u * 8)) {
+                    d.height?.let { GbaText(tr("HT") + " " + it, OptionColors.label, OptionColors.labelShadow, small) }
+                    d.weight?.let { GbaText(tr("WT") + " " + it, OptionColors.label, OptionColors.labelShadow, small) }
+                }
                 d.text?.let { GbaText(it, OptionColors.label, OptionColors.labelShadow, small, Modifier.fillMaxWidth(), maxLines = 6) }
                 Heading(tr("ABILITY"), small)
                 d.abilities.forEach { Fact(it, null, m) }

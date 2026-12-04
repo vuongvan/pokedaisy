@@ -360,6 +360,8 @@ object Gen6Personal {
         val formStats: Int, val formCount: Int,
         /** A bit a machine it can learn, TM01 first ([Gen6Code]'s order); 16 bytes. */
         val machines: ByteArray = ByteArray(0),
+        /** Height in centimetres and weight in tenths of a kilogram (the Pokédex's HT / WT). */
+        val heightCm: Int = 0, val weightHg: Int = 0,
     )
 
     fun load(cart: File, layout: N3dsLayout = N3dsLayout.XY): List<IntArray>? = synchronized(cache) {
@@ -381,6 +383,7 @@ object Gen6Personal {
             abilities = IntArray(3) { u8(0x18 + it) },
             formStats = u8(0x1C) or (u8(0x1D) shl 8), formCount = u8(0x20),
             machines = ByteArray(16) { u8(0x28 + it).toByte() },
+            heightCm = u8(0x24) or (u8(0x25) shl 8), weightHg = u8(0x26) or (u8(0x27) shl 8),
         )
     }
 

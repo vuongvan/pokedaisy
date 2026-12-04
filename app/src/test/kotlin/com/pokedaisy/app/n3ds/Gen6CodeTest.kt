@@ -163,4 +163,15 @@ class Gen6CodeTest {
             com.pokedaisy.app.companion.data.OwnTypeChart.chart = emptyMap()
         }
     }
+
+    /** HT / WT from the personal records: the first species is 0.7 m and 6.9 kg, printed the English games' way or metric. */
+    @Test fun heightAndWeight() {
+        val cart = cart("Pokemon X (USA) (En,Ja,Fr,De,Es,It,Ko).3ds")
+        val info = Gen6Personal.info(cart, N3dsLayout.XY)!!
+        assertEquals(70 to 69, info[1].heightCm to info[1].weightHg)
+        val text = Gen6Text.load(cart, 2, N3dsLayout.XY)
+        fun page(metric: Boolean) = N3dsCompanionData.dexDetail(1, text, info, null, null, null, null, { "" }, false, metric = metric)!!
+        assertEquals("2'04\"" to "15.2 lbs.", page(false).let { it.height to it.weight })
+        assertEquals("0.7 m" to "6.9 kg", page(true).let { it.height to it.weight })
+    }
 }

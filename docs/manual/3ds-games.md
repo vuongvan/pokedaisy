@@ -113,7 +113,7 @@ The companion has `HOME`, `PARTY`, `DEX`, `MAP`, `GUIDE`, `BAG`, `BOXES`, `CARD`
   moves it learns by level and the TMs and HMs in your bag that it can use. Tap a move for its page:
   physical, special or status, its power, accuracy and PP, and what it does in the game's own words.
 - `DEX`: every Pokémon by its National number, with a mark on the ones you caught. As in the games, one you never saw
-  is only a number. `SHOW` lists them all, the caught ones, the ones you only saw, the ones you haven't seen, or what's in your party and PC right now. `TYPE` keeps one type, `NAME` a first letter, and `SORT` orders the ones you have seen by a base stat, highest first. Tap one you have seen for its abilities, base stats, how its family evolves, where it lives in the
+  is only a number. `SHOW` lists them all, the caught ones, the ones you only saw, the ones you haven't seen, or what's in your party and PC right now. `TYPE` keeps one type, `NAME` a first letter, and `SORT` orders the ones you have seen by a base stat, highest first. Tap one you have seen for its height and weight, abilities, base stats, how its family evolves, where it lives in the
   wild, the moves it learns by level and the TMs and HMs it can use, all read from your cart.
 - `MAP`: the game's own map with a pin where you are. Tap a town or a route to see its name, or pick
   one from `PLACES`. `ME` (or a tap on the sea) goes back to your own place. Sun and Moon show the island you're on.

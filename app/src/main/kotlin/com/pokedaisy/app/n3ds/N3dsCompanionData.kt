@@ -262,6 +262,8 @@ object N3dsCompanionData {
         secondVersion: Boolean = false,
         /** The machines' moves ([Gen6Code]); null = no TM / HM list. */
         machines: List<Int>? = null,
+        /** HT / WT in metres and kilograms (every language but English, as the games print them). */
+        metric: Boolean = false,
     ): com.pokedaisy.app.companion.ui.XyDexDetail? {
         val record = info?.getOrNull(species) ?: return null
         fun name(s: Int) = text?.species?.getOrNull(s) ?: "#$s"
@@ -297,6 +299,12 @@ object N3dsCompanionData {
             abilities = listOfNotNull(ability(record.abilities[0]), ability(record.abilities[1]).takeIf { record.abilities[1] != record.abilities[0] }),
             hiddenAbility = ability(record.abilities[2]).takeIf { record.abilities[2] != record.abilities[0] },
             evolutions = steps,
+            height = record.heightCm.takeIf { it > 0 }?.let { cm ->
+                if (metric) "${cm / 100}.${cm % 100 / 10} m" else com.pokedaisy.app.companion.data.formatDexHeight((cm + 5) / 10)
+            },
+            weight = record.weightHg.takeIf { it > 0 }?.let { hg ->
+                if (metric) "${hg / 10}.${hg % 10} kg" else com.pokedaisy.app.companion.data.formatDexWeight(hg)
+            },
             machines = machines.orEmpty().mapIndexedNotNull { i, move ->
                 if (record.machines.getOrElse(i / 8) { 0 }.toInt() shr (i % 8) and 1 == 0) return@mapIndexedNotNull null
                 com.pokedaisy.app.companion.ui.XyDexMachine(

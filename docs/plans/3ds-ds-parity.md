@@ -60,6 +60,12 @@ Check on a device before it ships (RP6 or Thor, a 3DS game and a DS game each):
     open in the bag shows who can use it; LEARN lists the bag's TMs; a DEX entry's TM / HM list.
 14. BATTLE > SUGGESTIONS and INFO's verdicts in a 3DS battle: the shared screens work type matchups out by Gen 6's
     chart now (before, a 3DS type label matched no type there).
+15. NEXT BOSS's BEATEN tag on the League in X / Y and Omega Ruby / Alpha Sapphire: absent before the first Hall of
+    Fame entry, there after it.
+16. DS: GUIDE > HERE's PEOPLE in Platinum and HeartGold / SoulSilver (a gift, an egg, a trade and a gym leader's TM,
+    with its ball once received), and the same gifts on a DEX entry's AREA.
+17. A 3DS move's page: category, accuracy, the game's description and the AGAINST TYPES lists; a DEX entry's HT / WT.
+
 
 Next, in order: the device checks above; the 3DS battle's own records (foe team, trainer or wild, status: items 6 and 7), which
 SHINY ALERT, HUNT, NUZLOCKE and BOSS RETRY wait on; then the write features (32 on).

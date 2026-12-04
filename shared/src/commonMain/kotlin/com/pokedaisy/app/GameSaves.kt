@@ -12,7 +12,7 @@ import kotlinx.datetime.number
 import kotlinx.datetime.toLocalDateTime
 import okio.*
 
-/** Battery-save imports. Call off the UI thread, with the game's core stopped. */
+/** Battery-save imports and exports. Call off the UI thread, with the game's core stopped. */
 object GameSaves {
     /** Bigger than any GBA save (128 KB flash, plus mGBA's RTC footer) or a Pokémon DS game's (512 KB flash): at 256 KB,
      * SaveBackups skipped every DS save. */
@@ -175,6 +175,66 @@ object GameSaves {
             if (!restored && backup != null) return Result.Failed(
                 tr("Couldn't import the save. The previous save is kept as {0}", backup.name))
             Result.Failed(tr("Can't write the save to {0}", dir.toString()))
+        }
+    }
+
+    sealed class ExportResult {
+        class Exported(val bytes: ByteArray, val fileName: String) : ExportResult()
+        class Failed(val reason: String) : ExportResult()
+    }
+
+    sealed class ExportFileResult {
+        class Ready(val file: Path) : ExportFileResult()
+        class Failed(val reason: String) : ExportFileResult()
+    }
+
+    /** Read [current] for export without touching it. Rejects missing, empty or oversized files. */
+    fun readForExport(current: Path, fs: FileSystem = FileSystem.SYSTEM): ExportResult {
+        val meta = fs.metadataOrNull(current)
+        if (meta?.isRegularFile != true) return ExportResult.Failed(tr("This game has no save yet"))
+        val size = meta.size ?: 0L
+        if (size <= 0L) return ExportResult.Failed(tr("This game has no save yet"))
+        if (size > MAX_BYTES.toLong()) return ExportResult.Failed(tr("That isn't a game save"))
+        val bytes = runCatching { fs.read(current) { readByteArray() } }.getOrNull()
+            ?: return ExportResult.Failed(tr("Couldn't read {0}", current.name))
+        if (bytes.isEmpty() || bytes.size > MAX_BYTES) return ExportResult.Failed(tr("That isn't a game save"))
+        return ExportResult.Exported(bytes, current.name)
+    }
+
+    /** Write [current]'s bytes to [destination], always closing [destination]. */
+    fun export(current: Path, destination: Sink, fs: FileSystem = FileSystem.SYSTEM): ExportResult {
+        return destination.use { sink ->
+            when (val read = readForExport(current, fs)) {
+                is ExportResult.Failed -> read
+                is ExportResult.Exported -> try {
+                    sink.buffer().use { it.write(read.bytes) }
+                    read
+                } catch (_: Exception) {
+                    ExportResult.Failed(tr("Can't write the file"))
+                }
+            }
+        }
+    }
+
+    /** Stage a copy of [current] in [destinationDir] under [current]'s filename (for system export pickers). */
+    fun exportTo(current: Path, destinationDir: Path, fs: FileSystem = FileSystem.SYSTEM): ExportFileResult {
+        return when (val read = readForExport(current, fs)) {
+            is ExportResult.Failed -> ExportFileResult.Failed(read.reason)
+            is ExportResult.Exported -> try {
+                fs.createDirectories(destinationDir)
+                val out = destinationDir / read.fileName
+                val tmp = destinationDir / "${read.fileName}.tmp"
+                try {
+                    fs.write(tmp) { write(read.bytes) }
+                    fs.atomicMove(tmp, out)
+                } catch (e: Exception) {
+                    runCatching { fs.delete(tmp) }
+                    throw e
+                }
+                ExportFileResult.Ready(out)
+            } catch (_: Exception) {
+                ExportFileResult.Failed(tr("Can't write the file"))
+            }
         }
     }
 }

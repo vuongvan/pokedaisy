@@ -382,6 +382,14 @@ class LibraryActivity : ComponentActivity() {
         }
     }
 
+    /** EXPORT SAVE's game, while the system's "save as" picker is up. */
+    private var exportSaveTarget: File? = null
+    private val exportSaveFile = registerForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
+        val rom = exportSaveTarget
+        exportSaveTarget = null
+        if (rom != null && uri != null) exportSave(rom, uri)
+    }
+
     /** The GitHub update check / offer (internal for the ui-preview harness). */
     internal val updates by lazy { AppUpdateFlow(this) }
 
@@ -1466,6 +1474,10 @@ class LibraryActivity : ComponentActivity() {
             add(RomMenuItem(tr("LOAD SAVE"), LibraryIcons.FileOpen, opens = true) {
                 saveImports.begin(rom)?.let { pick -> savePick = pick; pickSaveFile.launch(arrayOf("*/*")) }
             })
+            add(RomMenuItem(
+                tr("EXPORT SAVE"), LibraryIcons.Save, opens = true,
+                badge = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.EXPORT_SAVE),
+            ) { startExportSave(rom) })
             add(RomMenuItem(tr("RESTORE BACKUP"), LibraryIcons.History, opens = true) { showBackups(rom) })
             // CLOUD SYNC (hidden): this game's cloud saves and whether it syncs.
             if (com.pokedaisy.app.cloud.Cloud.active(this@LibraryActivity)) addAll(cloudMenuItems(rom))
@@ -1913,6 +1925,31 @@ class LibraryActivity : ComponentActivity() {
                 }
             }
         }, "pokedaisy-load-save").apply { isDaemon = true; start() }
+    }
+
+    private fun startExportSave(rom: File) {
+        if (preparing != null || saveImports.importing != null) return
+        val save = SavesLocation.saveFor(this, prefs, rom)
+        if (!save.isFile || save.length() == 0L) {
+            Toast.makeText(this, tr("This game has no save yet"), Toast.LENGTH_LONG).show()
+            return
+        }
+        exportSaveTarget = rom
+        exportSaveFile.launch(save.name)
+    }
+
+    private fun exportSave(rom: File, uri: Uri) {
+        Thread({
+            val result = runCatching { GameSaves.export(this, prefs, rom, uri) }
+                .getOrElse { GameSaves.ExportResult.Failed(tr("Can't export the save")) }
+            runOnUiThread {
+                val msg = when (result) {
+                    is GameSaves.ExportResult.Exported -> tr("Save exported")
+                    is GameSaves.ExportResult.Failed -> result.reason
+                }
+                Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
+            }
+        }, "pokedaisy-export-save").apply { isDaemon = true; start() }
     }
 
     /** Takes [rom] out of the library, keeping the file, its name, cover and saves;

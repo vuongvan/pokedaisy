@@ -1,10 +1,13 @@
 package com.pokedaisy.app
 
 import android.content.Context
+import android.net.Uri
+import com.pokedaisy.app.companion.i18n.tr
 import java.io.File
 import okio.Path.Companion.toOkioPath
+import okio.sink
 
-/** Android locations and its existing RZIP decoder; import/backup/rollback rules are common. */
+/** Android locations and its existing RZIP decoder; import/backup/rollback/export rules are common. */
 fun GameSaves.backupName(current: File, now: Long = System.currentTimeMillis()): String = backupName(current.name, now)
 fun GameSaves.load(context: Context, prefs: Prefs, rom: File, picked: ByteArray): GameSaves.Result {
     // A 3DS game's save is Azahar's `main` in its own folder: a `.sav` beside the others would never be read.
@@ -23,3 +26,11 @@ fun GameSaves.load(context: Context, prefs: Prefs, rom: File, picked: ByteArray)
 /** [rom]'s title id when it's a 3DS cart, whose save LOAD SAVE puts in Azahar's folder ([com.pokedaisy.app.n3ds.N3dsSaves]). */
 fun n3dsTitleId(rom: File): Long? =
     if (rom.extension.lowercase() in com.pokedaisy.app.n3ds.N3dsCart.EXTENSIONS) com.pokedaisy.app.n3ds.N3dsCart.header(rom)?.titleId else null
+
+fun GameSaves.export(context: androidx.activity.ComponentActivity, prefs: Prefs, rom: File, destination: Uri): GameSaves.ExportResult {
+    if (!SaveFileEdits.recover(context)) return GameSaves.ExportResult.Failed(ClosedSaveEdits.recoveryError())
+    val current = SavesLocation.saveFor(context, prefs, rom)
+    val sink = runCatching { context.contentResolver.openOutputStream(destination)?.sink() }.getOrNull()
+        ?: return GameSaves.ExportResult.Failed(tr("Can't write the file"))
+    return export(current.toOkioPath(), sink)
+}

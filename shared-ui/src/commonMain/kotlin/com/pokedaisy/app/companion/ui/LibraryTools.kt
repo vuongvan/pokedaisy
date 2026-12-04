@@ -145,9 +145,9 @@ fun LibraryNav(
     onPick: (LibrarySection) -> Unit,
 ) { KeepCaps {
     val u = m.u
-    // A short screen (the RG DS), or MENU BAR SIZE COMPACT: the icons alone, smaller, so the rail is a strip and the games
-    // get the width.
-    val short = LocalShortScreen.current || com.pokedaisy.app.companion.ui.theme.CustomLook.menuBarCompact
+    // A short screen (the RG DS) under MENU BAR SIZE AUTO, or COMPACT: the icons alone, smaller, so the rail is a strip and
+    // the games get the width.
+    val short = com.pokedaisy.app.companion.ui.theme.CustomLook.menuBarSize.compact(LocalShortScreen.current)
     val items = @Composable { weighted: Modifier ->
         for (s in LibrarySection.entries) {
             NavItem(s, s == open, m, small, badge = toolsBadge && s == LibrarySection.TOOLS, weighted, cursor = s == cursor) { onPick(s) }
@@ -216,8 +216,8 @@ private fun NavItem(
     val focused = interaction.collectIsFocusedAsState().value || cursor
     val label = tr(section.label)
     if (modernView) { ModernNavItem(section, on, m, small, badge, modifier, focused, interaction, label, onClick); return }
-    // A short screen or MENU BAR SIZE COMPACT: the icon alone.
-    val short = LocalShortScreen.current || com.pokedaisy.app.companion.ui.theme.CustomLook.menuBarCompact
+    // A short screen (MENU BAR SIZE AUTO) or COMPACT: the icon alone.
+    val short = com.pokedaisy.app.companion.ui.theme.CustomLook.menuBarSize.compact(LocalShortScreen.current)
     Box(
         modifier
             .gbaFocusRing(focused, PixelRoundedShape(u * 3))
@@ -266,7 +266,7 @@ private fun ModernNavItem(
     val u = m.u
     val accent = OptionColors.value
     // MENU BAR SIZE COMPACT: the pill narrower round its glyph, the rail with it (the user's call, 2026-11-29).
-    val compact = com.pokedaisy.app.companion.ui.theme.CustomLook.menuBarCompact
+    val compact = com.pokedaisy.app.companion.ui.theme.CustomLook.menuBarSize == com.pokedaisy.app.companion.ui.theme.MenuBarSize.COMPACT
     Box(
         modifier
             .gbaFocusRing(focused, androidx.compose.foundation.shape.RoundedCornerShape(u * 6))

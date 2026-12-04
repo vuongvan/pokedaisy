@@ -120,7 +120,7 @@ The `SHADERS` page:
 | `FONT TYPE` | **`PIXEL SMALL`**, `PIXEL`, `MODERN`, `SMOOTH`, `SMOOTH BOLD`, `SYSTEM`, and the fonts you added | The app's letters on both screens: pixel art or smooth ones. The list shows each in its own letters. | [Screen](screen.md#font) |
 | `FONT SIZE` | `SMALL`, **`MEDIUM`**, `LARGE`, `MORE SIZES` (50% to 200%) | The app's text a size smaller or bigger, on both screens. | [Screen](screen.md#font) |
 | `MENU BAR` | **`AUTO`**, `LEFT`, `RIGHT`, `TOP`, `BOTTOM` | Where the library's and Settings' `GAMES`, `TOOLS` and `SETTINGS` sit. | [Library](library.md#games-tools-and-settings) |
-| `MENU BAR SIZE` | **`NORMAL`**, `COMPACT` | `COMPACT`: their icons alone, smaller. | [Library](library.md#games-tools-and-settings) |
+| `MENU BAR SIZE` | **`AUTO`**, `NORMAL`, `COMPACT` | `AUTO`: their icons alone on a short screen (a phone held sideways, the RG DS), their names too elsewhere. `NORMAL`: their names always. `COMPACT`: their icons alone, smaller. | [Library](library.md#games-tools-and-settings) |
 | `MY LOOK` | a page | Your own themes (`CREATE A THEME`, each theme's page with `EXPORT`, `ADD A THEME` for a shared one), backgrounds (`APP BACKGROUND`, `COMPANION BACKGROUND`, still or moving), side bars (`SIDE BARS`, `LEFT BAR`, `RIGHT BAR`) and fonts. | [Screen](screen.md#my-look-your-own-backgrounds-themes-and-fonts) |
 
 ### Achievements

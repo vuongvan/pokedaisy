@@ -9,6 +9,37 @@ Sizes: **S** = data we already hold or the cart gives, no new address. **M** = a
 (`n3ds_dump` / `nds_dump`) and pinned by a fixture or dump test. **L** = writes to the game or calls into it,
 each proven headless and then on a device. **n/a** = the game has it itself or it can't apply.
 
+## Where it stands (2026-12-04, the first session)
+
+Done, each with tests or renders but **none of it tried on a device**:
+
+- 3DS: the summary's STATS (IVs, EVs, nature) and LEARN, per-form types, the player's battler from its party record;
+  money on the status bar, HOME's TRAINER card and a plain CARD tab; BOXES (view only); DEX (list with SHOW, entry
+  with abilities, base stats, family, areas, moves, category and Pokedex text); GUIDE's HERE; MAP as a tab with PLACES
+  and ME (Sun / Moon's places too, Omega Ruby / Alpha Sapphire's own pins); item descriptions; fast-forward at FF
+  SPEED and the slow motion hold; `3DS RESOLUTION`; RESTORE BACKUP; the library menu without what can't work.
+- DS: BOXES (view only), a plain CARD tab and HOME's play time and badges, the DEX's AREA, the GUIDE's EVOLUTIONS
+  (the hacks too), the held Mail mark.
+
+Check on a device before it ships (RP6 or Thor, a 3DS game and a DS game each):
+
+1. A 3DS game's tab bar: DEX, MAP, GUIDE, BOXES and CARD appear a few seconds after the field loads, and the bar
+   doesn't flicker as the place changes. Icons show in DEX, GUIDE and BOXES (they load a moment after the page).
+2. Money, play time and badges match the game's own trainer card; BOXES matches the PC; a Pokemon moved in the PC shows
+   within about five seconds.
+3. The BATTLE tab in a 3DS battle: the code adds it whenever a battle is read, the manual says there is none. See what
+   it shows on two screens and in the companion window, then fix whichever is wrong (item 14).
+4. `3DS RESOLUTION` changes the picture at once from the companion, and survives a restart; ORIGINAL and 5x both run.
+5. FF at each FF SPEED, and SLOWMO HOLD, on a 3DS game.
+6. DS: BOXES on Platinum, HeartGold / SoulSilver and Black / White 2 (other carts than the US ones show the tab only
+   if the editor's tables know them); CARD's badges; the DEX's AREA page and GUIDE > EVOLUTIONS.
+7. The frame cost of the extra reads on a weak device (a 3DS game's boxes are 216 KB every fifth sample, a DS game's
+   about 100 KB).
+
+Next, in order: 3 above; the 3DS battle's own records (foe team, trainer or wild, status: items 6 and 7), which
+SHINY ALERT, HUNT, NUZLOCKE and BOSS RETRY wait on; the TM list (in the game's code, not an archive); item icons; then
+the write features (32 on).
+
 ## Part 1: 3DS games
 
 Today: PARTY, BAG, HOME, STATES, the one-screen battle corner, the HUD (party, minimap, WILD, TOUCH), ZOOM and

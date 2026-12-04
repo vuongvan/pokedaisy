@@ -39,6 +39,17 @@ class N3dsLayout(
 ) {
     enum class Family { XY, ORAS, SM }
 
+    /** The level-up and evolution archives ([Gen6Dex]): the second and third after the moves', in every game. */
+    val levelUpPath: String get() = archiveAfter(movesPath, 2)
+    val evolutionPath: String get() = archiveAfter(movesPath, 3)
+    /** An evolution entry's size: Sun / Moon added the target's form and a level. */
+    val evolutionRecord: Int get() = if (family == Family.SM) 8 else 6
+
+    private fun archiveAfter(path: String, n: Int): String {
+        val number = path.filter(Char::isDigit).toInt() + n
+        return "a/" + number.toString().padStart(3, '0').toCharArray().joinToString("/")
+    }
+
     fun textArchive(language: Int): String = textPrefix + (textArchives[language] ?: textArchives.getValue(2))
 
     /** Which icon of [iconPath] the game draws for a species / form / gender. */

@@ -44,6 +44,11 @@ class Gen6Test {
         b.putShort(0x0A, 17)  // held item
         b.putInt(0x10, 1_059_860)
         b.put(0x14, 67)
+        b.put(0x1C, 10) // Timid
+        byteArrayOf(4, 0, 0, 252.toByte(), 252.toByte(), 0).copyInto(b.array(), 0x1E)
+        b.putInt(0x74, 31 or (30 shl 5) or (29 shl 10) or (28 shl 15) or (27 shl 20) or (26 shl 25))
+        b.put(0xCA.toInt(), 200.toByte())
+        intArrayOf(120, 130, 377, 280, 140).forEachIndexed { i, v -> b.putShort(0xF4 + i * 2, v.toShort()) }
         "Greninja".toByteArray(Charsets.UTF_16LE).copyInto(b.array(), 0x40)
         intArrayOf(518, 122, 326, 56).forEachIndexed { i, m -> b.putShort(0x5A + i * 2, m.toShort()) }
         b.put(0xEC, 100)
@@ -64,7 +69,84 @@ class Gen6Test {
             assertEquals(100, m.level)
             assertEquals(250, m.hp)
             assertEquals(289, m.maxHp)
+            assertArrayEquals(intArrayOf(31, 30, 29, 28, 27, 26), m.ivs)
+            assertArrayEquals(intArrayOf(4, 0, 0, 252, 252, 0), m.evs)
+            assertEquals(10, m.nature)
+            assertEquals(200, m.friendship)
         }
+    }
+
+    /** What the summary's STATS page takes: the IVs, EVs and nature, max HP then the party stats, the EXP's place. */
+    @Test fun partyViewCarriesItsStats() {
+        val m = Gen6Reader.decode(encrypt(mon(0x011DE1FB)))!!
+        val info = List(700) { Gen6Personal.Info(IntArray(6), 10, 16, 3, intArrayOf(67, 67, 168), 0, 1) }
+        val view = N3dsCompanionData.party(Gen6Reader.Sample(listOf(m), 2, emptyList()), null, info = info).single()
+        val stats = view.stats!!
+        assertEquals(listOf(31, 30, 29, 28, 27, 26), stats.ivs)
+        assertEquals(listOf(289, 120, 130, 377, 280, 140), stats.stats)
+        assertEquals(10, stats.nature)
+        assertEquals(67, view.abilityId)
+        assertEquals(1_059_860L, view.exp!!.total)
+        assertEquals(1_059_860L, view.exp!!.levelStart) // medium slow's Lv 100
+    }
+
+    /** Level-up moves and evolutions from each family's cart, a form's by its own record. */
+    @Test fun readsTheCartsLearnsetsAndEvolutions() {
+        val dir = File(File(RETAIL_ROM_DIR).parentFile, "3ds")
+        var seen = 0
+        for ((name, layout) in listOf(
+            "Pokemon X (USA) (En,Ja,Fr,De,Es,It,Ko).3ds" to N3dsLayout.XY,
+            "Pokemon Alpha Sapphire (USA) (En,Ja,Fr,De,Es,It,Ko) (Rev 2).3ds" to N3dsLayout.ORAS,
+            "Pokemon Moon (USA) (En,Ja,Fr,De,Es,It,Zh,Ko).3ds" to N3dsLayout.SM,
+        )) {
+            val cart = File(dir, name)
+            if (!cart.isFile) continue
+            seen++
+            val learn = Gen6Dex.levelUp(cart, layout)!!
+            val bulbasaur = learn[1].map { it.level to it.move }
+            assertTrue(name, (1 to 33) in bulbasaur)  // Tackle from the start
+            assertTrue(name, ((if (layout == N3dsLayout.SM) 7 else 9) to 22) in bulbasaur) // Vine Whip: 9, Sun / Moon 7
+            assertTrue(name, bulbasaur.zipWithNext().all { (a, b) -> a.first <= b.first })
+            val evo = Gen6Dex.evolutions(cart, layout)!!
+            val toIvysaur = evo[1].single()
+            assertEquals(name, 2, toIvysaur.species)
+            assertEquals(name, 4, toIvysaur.method) // level up
+            assertEquals(name, 16, if (layout == N3dsLayout.SM) toIvysaur.level else toIvysaur.argument)
+            assertTrue(name, evo[3].isEmpty())
+            assertEquals(name, setOf(134, 135, 136, 196, 197, 470, 471, 700), evo[133].map { it.species }.toSet())
+            assertEquals(name, Gen6Personal.info(cart, layout)!!.size, learn.size + if (learn.size < Gen6Personal.info(cart, layout)!!.size) 1 else 0)
+        }
+        assumeTrue(seen > 0)
+    }
+
+    /** The personal records' other fields, in each family's cart: base stats, abilities, growth and a form's own record. */
+    @Test fun readsTheCartsPersonalRecords() {
+        val dir = File(File(RETAIL_ROM_DIR).parentFile, "3ds")
+        var seen = 0
+        for ((name, layout) in listOf(
+            "Pokemon X (USA) (En,Ja,Fr,De,Es,It,Ko).3ds" to N3dsLayout.XY,
+            "Pokemon Omega Ruby (USA) (En,Ja,Fr,De,Es,It,Ko) (Rev 2).3ds" to N3dsLayout.ORAS,
+            "Pokemon Sun (USA) (En,Ja,Fr,De,Es,It,Zh,Ko).3ds" to N3dsLayout.SM,
+        )) {
+            val cart = File(dir, name)
+            if (!cart.isFile) continue
+            seen++
+            val info = Gen6Personal.info(cart, layout)!!
+            val charizard = info[6]
+            assertArrayEquals(name, intArrayOf(78, 84, 78, 100, 109, 85), charizard.stats)
+            assertArrayEquals(name, intArrayOf(66, 66, 94), charizard.abilities) // Blaze twice, Solar Power hidden
+            assertEquals(name, 3, charizard.growth) // medium slow
+            val megaX = info[Gen6Personal.index(info, 6, 1)]
+            assertEquals(name, listOf("FIRE", "DRAGON"), listOf(megaX.type1, megaX.type2).map { Gen6Moves.TYPES[it] })
+            assertEquals(name, 6, Gen6Personal.index(info, 6, 9)) // no such form: the species' own
+            // X / Y's Pikachu has one form; Omega Ruby's Cosplay ones have records of their own.
+            if (layout == N3dsLayout.XY) assertEquals(25, Gen6Personal.index(info, 25, 1))
+            if (layout == N3dsLayout.SM) {
+                val raichu = info[Gen6Personal.index(info, 26, 1)]
+                assertEquals(listOf("ELECTRIC", "PSYCHIC"), listOf(raichu.type1, raichu.type2).map { Gen6Moves.TYPES[it] })
+            }
+        }
+        assumeTrue(seen > 0)
     }
 
     @Test fun refusesABrokenChecksum() {

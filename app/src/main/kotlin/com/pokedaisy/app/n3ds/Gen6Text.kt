@@ -326,16 +326,44 @@ object Gen6Moves {
  */
 object Gen6Personal {
     private val cache = HashMap<String, List<IntArray>>()
+    private val infoCache = HashMap<String, List<Info>>()
+
+    /**
+     * A personal record's other fields (the same places in X / Y, Omega Ruby / Alpha Sapphire and Sun / Moon): base stats
+     * +0 (HP, Attack, Defense, Speed, Sp. Atk, Sp. Def), the growth rate +0x15 (Gen 3's numbers), the three abilities
+     * +0x18 (two and the hidden one), and where its other forms' records are: the first at [formStats] (+0x1C, 0 = they
+     * share this one), [formCount] forms in all (+0x20).
+     */
+    class Info(
+        val stats: IntArray, val type1: Int, val type2: Int, val growth: Int, val abilities: IntArray,
+        val formStats: Int, val formCount: Int,
+    )
 
     fun load(cart: File, layout: N3dsLayout = N3dsLayout.XY): List<IntArray>? = synchronized(cache) {
         val key = "${cart.absolutePath}:${cart.length()}"
-        cache[key] ?: runCatching {
-            RomFs(cart).use { fs ->
-                fs.read(layout.personalPath)?.let { Gen6Text.garcFiles(it) }?.map { f ->
-                    if (f.size < 8) intArrayOf(0, 0) else intArrayOf(f[6].toInt() and 0xFF, f[7].toInt() and 0xFF)
-                }
-            }
-        }.getOrNull()?.also { cache[key] = it }
+        cache[key] ?: info(cart, layout)?.map { intArrayOf(it.type1, it.type2) }?.also { cache[key] = it }
+    }
+
+    fun info(cart: File, layout: N3dsLayout = N3dsLayout.XY): List<Info>? = synchronized(infoCache) {
+        val key = "${cart.absolutePath}:${cart.length()}"
+        infoCache[key] ?: runCatching {
+            RomFs(cart).use { fs -> fs.read(layout.personalPath)?.let { Gen6Text.garcFiles(it) }?.map(::parse) }
+        }.getOrNull()?.also { infoCache[key] = it }
+    }
+
+    private fun parse(f: ByteArray): Info {
+        fun u8(o: Int) = f.getOrElse(o) { 0 }.toInt() and 0xFF
+        return Info(
+            stats = IntArray(6) { u8(it) }, type1 = u8(6), type2 = u8(7), growth = u8(0x15),
+            abilities = IntArray(3) { u8(0x18 + it) },
+            formStats = u8(0x1C) or (u8(0x1D) shl 8), formCount = u8(0x20),
+        )
+    }
+
+    /** The record of [species] in [form]: the form's own when the species keeps one, else the species'. */
+    fun index(info: List<Info>?, species: Int, form: Int): Int {
+        val base = info?.getOrNull(species) ?: return species
+        return if (form in 1 until base.formCount && base.formStats != 0) base.formStats + form - 1 else species
     }
 }
 

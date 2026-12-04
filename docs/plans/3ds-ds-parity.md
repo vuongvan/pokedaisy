@@ -1,0 +1,133 @@
+# 3DS and DS games: parity with the GBA games
+
+Working plan (2026-12-04). The bar is what retail FireRed / Emerald get today: companion data, features and
+quality-of-life rows. 3DS games first (X / Y, Omega Ruby / Alpha Sapphire, Sun / Moon, X / Y Legacy, on Azahar,
+Android only), then the DS games. `docs/ROM_FEATURES.md` stays the per-ROM truth; this file is the order of work
+and is trimmed as items land.
+
+Sizes: **S** = data we already hold or the cart gives, no new address. **M** = a new RAM read, mapped headless
+(`n3ds_dump` / `nds_dump`) and pinned by a fixture or dump test. **L** = writes to the game or calls into it,
+each proven headless and then on a device. **n/a** = the game has it itself or it can't apply.
+
+## Part 1: 3DS games
+
+Today: PARTY, BAG, HOME, STATES, the one-screen battle corner, the HUD (party, minimap, WILD, TOUCH), ZOOM and
+the free camera, states, FF at 300%, texture packs. Everything else below is missing.
+
+### 1a. Companion data
+
+| # | Gap | GBA has | Size | Notes |
+|---|-----|---------|------|-------|
+| 1 | Summary: ability, nature, stats, IVs / EVs, held item's name, EXP bar, friendship | STATS page, FOE IVS | S | All inside the PK6 we already decrypt; ability / nature names are loaded from the cart and unused |
+| 2 | Types of forms (Megas, regional, Rotom...) | per-form types | S | Personal records' form pointer (+0x1C form stats index, +0x20 count) |
+| 3 | Base stats, abilities per species, growth rate, egg groups | dex INFO, stat recompute | S | Same personal records |
+| 4 | Level-up moves, TM / HM sets, evolutions | DEX MOVES / EVOLVE, LEARN | S | Cart GARCs (level-up, evolution, personal's TM bits), found per family |
+| 5 | Item descriptions and item icons | bag text + icons | S | Text file per family; icons GARC (XY `a/0/9/4` to confirm) |
+| 6 | Battlers: status, stat stages, ability, item, form | INFO cards, FOE DETAILS | M | The battler records (0x244) hold more than we decode |
+| 7 | Foe team, trainer vs wild, doubles | FOE TEAM, BOSS RETRY, SHINY ALERT | M | Find the battle's party arrays |
+| 8 | Trainer: name, ID, money, play time, badges | status bar money, HOME TRAINER, CARD | M | Save blocks live in RAM beside the bag (MyStatus is mapped; Misc / PlayTime / badges to map) |
+| 9 | Pokedex seen / caught | DEX tab, GUIDE "N of M caught here", SPOILERS | M | Zukan block |
+| 10 | PC boxes | BOXES tab, DEX PARTY + PC, MISSING | M | Box block in RAM, PK6 box records |
+| 11 | Event flags / progress | GUIDE done marks, NEXT BOSS | M | EventWork block |
+| 12 | Repel steps, ball count | HUD REPEL / balls | M | Misc block; balls are in the Items pocket by id |
+| 13 | Player tile position (XY / ORAS) | exact map pin | M | Sun / Moon has it through the camera target |
+
+### 1b. Companion tabs
+
+| # | Gap | Size | Needs |
+|---|-----|------|-------|
+| 14 | BATTLE tab (INFO / SUGGESTIONS): shows by code, manual says no. Decide, then make it whole | S, then M | 1, 3, 6, 7 |
+| 15 | MAP tab: Town Map full screen, PLACES list, the pin | S | Town Map and spots are read already |
+| 16 | DEX tab: list, INFO (cart text + picture), EVOLVE, MOVES, AREA, filters | M | 3, 4, 9; AREA from `Gen6Wild` |
+| 17 | GUIDE: HERE (wild list is in the HUD already), NEXT BOSS (trainer data from the cart + badges), items on the map | M | 9, 11; trainer GARCs |
+| 18 | CARD tab, HOME's TRAINER card | M | 8 (drawn in our pieces, the 3DS games' smooth look) |
+| 19 | BOXES tab | M | 10 |
+| 20 | LEARN page, TM learners in the bag, move advice | S | 3, 4 |
+| 21 | HUNT, NUZLOCKE, SPOILERS, SHINY ALERT, BOSS RETRY | M | 7, 9; a foe's shiny bit |
+| 22 | ACHIEVEMENTS | n/a | RetroAchievements has no 3DS sets |
+
+### 1c. Playing
+
+| # | Gap | Size | Notes |
+|---|-----|------|-------|
+| 23 | Resume state on launch, undo save / load | M | States exist; the save-matches-state rule must hold first |
+| 24 | Speed steps, slow motion, FF SPEED, SCENE SPEEDS, SMART FF | M | `setSpeed(percent)` exists; the battle wait is read |
+| 25 | RESTORE BACKUP in the library | S | `n3ds/backups/<title id>` isn't listed |
+| 26 | Stray library items on a `.3ds` (SAVE EDITOR, LINK PLAY, CHEATS) | S | Hide until they work |
+| 27 | RESOLUTION setting (fixed at 3x) | S | `setResolution` exists |
+| 28 | Cloud sync of the save | M | `Cloud.kt` turns 3DS away |
+| 29 | Cheats | L | Azahar has a cheat engine; no JNI for it yet |
+| 30 | Rewind | n/a for now | 13 MB states |
+| 31 | Tips for 3DS features (ZOOM, free camera, TOUCH) | S | |
+
+### 1d. Features that change the game (each proven headless, then on a device)
+
+| # | Gap | Size | Notes |
+|---|-----|------|-------|
+| 32 | Bag USE: keep-away sprays, medicine; GIVE / TAKE | L | Plain RAM edits of party + bag (PK6 re-encrypted, checksum) on a free field, the DS `DsBag` way |
+| 33 | AUTO REFILL | L | After 12 and 32 |
+| 34 | WILD ENCOUNTERS off | L | Zero the zone's rates in RAM, the DS way |
+| 35 | LEVEL CAP | L | Battle code patch per cart |
+| 36 | POKéMON switch from the companion | L | Taps on the party screen, closed loop on the battle UI read |
+| 37 | TRADE EVOS, QUICK HATCH, PC anywhere, FLY | L | Need game calls; nothing calls a 3DS game yet. Last |
+| 38 | Save editor, trades, COLLECTION, MISSING for Gen 6 / 7 saves | L | A PK6 / PK7 save model behind `SaveModel.kt` |
+| - | EXPAND, REUSABLE TMS, EXP SHARE, MAKEOVER | n/a | ZOOM stands in; Gen 6+ has the other two itself |
+
+## Part 2: DS games
+
+Retail Platinum, HeartGold / SoulSilver, Black / White and their sequels are close already. What they lack
+against GBA:
+
+### 2a. Companion data and tabs
+
+| # | Gap | Size | Notes |
+|---|-----|------|-------|
+| D1 | BOXES tab, DEX PARTY + PC filter, WITHDRAW / DEPOSIT | M, then L | The save editor already decodes these boxes from the file; read them from RAM |
+| D2 | CARD tab | M | Trainer data is in the save image; drawn in our pieces |
+| D3 | DEX AREA section | S | `Gen4World` / `Gen5World` wild sets, no `guideTables` needed |
+| D4 | GUIDE EVOLUTIONS page | S | DEX EVOLVE already reads the cart's evolutions |
+| D5 | GUIDE HERE's PEOPLE (gifts, trades) | M | Generators write only items today |
+| D6 | Move advice card on the HUD | S | `moveLearning` is only set by the GBA reader |
+| D7 | Guides, move stats and SUGGESTIONS for the hacks (Renegade, Redux, Origin, Heartfelt, Sacred / Storm, Boundless) | M | Read the cart's own tables as `NdsArt` does for names |
+| D8 | AREA map | L | A DS map renderer; later |
+| D9 | Diamond / Pearl: battle, map, dex, guide, every feature | L | Platinum's code at other addresses |
+
+### 2b. Bugs found while listing
+
+| # | Bug | Size |
+|---|-----|------|
+| D10 | Held Mail marker checks GBA's ids (121..132); DS Mail is 137..148 | S |
+| D11 | Android never tells the shared runtime a game is a DS game (`playback.start` without `nds`), iOS does | S |
+| D12 | COMPANION > LAST BALL row shows on DS, its button never does | S |
+
+### 2c. Features
+
+| # | Gap | Size | Notes |
+|---|-----|------|-------|
+| D13 | Language carts: bag USE / GIVE / TAKE, HM-free, trade evos, LEVEL CAP, SHINY ODDS only on the US carts | M each | `port_nds_fns.py` + a headless run per cart |
+| D14 | POKéMON switch on Platinum and Black / White | L | HG / SS and B2 / W2 have it |
+| D15 | LAST BALL | L | Bag tap sequence through `NdsBattleTaps` |
+| D16 | INSTANT TEXT on Gen 5 | L | |
+| D17 | BIKE / ROD on Gen 5 and the hacks | L | Registered-item shortcut |
+| D18 | POKéMON CENTER (heal, relearn, forget, nickname), QUICK HATCH | L | `pk_nds_call` jobs per cart |
+| D19 | TMs from the bag, FLASH, Rare Candy / stones | L | |
+| D20 | FREE FLIGHT / scenic FLY | L | `docs/plans/ds-free-flight.md` |
+| D21 | WILD PIN | L | Encounter slots are in RAM (WILD ENCOUNTERS already edits rates) |
+| D22 | LOW HP BEEP, FIELD POISON, RUN INDOORS | L | Low value; last |
+| D23 | DSperate / BananaDS: everything gated `!dsperate` | L | RAM-only features could run there (bag edits, repels do) |
+| D24 | REWIND, LINK PLAY, MAKEOVER, HIDE BATTLE MENU | n/a for now | DS has its own floating battle menu |
+
+## Order of work
+
+1. **3DS, cart and PK6 only** (1 to 5, 15, 20, 25 to 27, 31, and 14's decision). No new addresses: unit tests on
+   the carts in the ROM folder plus renders.
+2. **3DS, new reads** (6 to 13), then the tabs they unlock (16 to 19, 21) and 24. Needs `n3ds_dump` built on this
+   Mac and the saves in `~/Downloads/3ds-saves` / `XY Citra Saves`; each address checked on two saves per family.
+3. **3DS session** (23, 28).
+4. **3DS writes** (32 to 36), one at a time, device check on the RP6 / Thor after asking.
+5. **DS quick ones** (D3, D4, D6, D10 to D12), then D1, D2, D5, D7.
+6. **DS features** (D13 onward) by player value: D13, D14, D15, D18.
+7. 37, 38, D8, D9, D20 are projects of their own.
+
+Every step: its `ROM_FEATURES.md` / README row, the manual (`3ds-games.md`, `supported-games.md`), NEW tags and
+eight translations for new rows, `make test-quick` and the changed screens rendered.

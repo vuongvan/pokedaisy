@@ -1,7 +1,11 @@
 package com.pokedaisy.app.n3ds
 
 import com.pokedaisy.app.companion.data.GENDER_SYMBOL_UNKNOWN
+import com.pokedaisy.app.companion.data.ExpProgress
 import com.pokedaisy.app.companion.data.ItemView
+import com.pokedaisy.app.companion.data.MonStats
+import com.pokedaisy.app.companion.data.NO_NATURE
+import com.pokedaisy.app.companion.data.gen3ExperienceTables
 import com.pokedaisy.app.companion.data.MonView
 import com.pokedaisy.app.companion.data.statusLabel
 
@@ -11,10 +15,12 @@ object N3dsCompanionData {
      * there: the PARTY tab and the HUD's summary. */
     fun party(
         sample: Gen6Reader.Sample, text: Gen6Text?, moves: List<Gen6Moves.Move>? = null, personal: List<IntArray>? = null,
-        layout: N3dsLayout = N3dsLayout.XY,
+        layout: N3dsLayout = N3dsLayout.XY, info: List<Gen6Personal.Info>? = null,
     ): List<MonView> = sample.party.map { m ->
         val species = text?.species?.getOrNull(m.species) ?: "#${m.species}"
-        val types = if (m.isEgg) null else personal?.getOrNull(m.species)
+        // A form with a record of its own (a Mega, Rotom's appliances, an Alolan one) has that record's types.
+        val record = Gen6Personal.index(info, m.species, m.form)
+        val types = if (m.isEgg) null else personal?.getOrNull(record)
         val matchups = types?.let { matchups(it[0], it[1]) }
         MonView(
             species = m.species,
@@ -46,10 +52,26 @@ object N3dsCompanionData {
             heldItemId = m.heldItem,
             nickname = m.nickname.takeIf { it.isNotEmpty() },
             shiny = m.shiny,
+            exp = if (m.isEgg) null else info?.getOrNull(record)?.let { expProgress(it.growth, m.level, m.exp) },
+            // HP, ATTACK, DEFENSE, SPEED, SP. ATK, SP. DEF, as Gen 3's lists; the nature is the record's own byte.
+            stats = MonStats(
+                ivs = m.ivs.toList(), evs = m.evs.toList(), nature = m.nature.takeIf { it < 25 } ?: NO_NATURE,
+                stats = listOf(m.maxHp) + m.stats.toList(),
+            ).takeIf { !m.isEgg },
+            abilityId = if (m.isEgg) 0 else m.ability,
+            abilityName = text?.abilities?.getOrNull(m.ability)?.takeIf { !m.isEgg && m.ability != 0 && it.isNotBlank() },
+            heldItem = text?.items?.getOrNull(m.heldItem)?.takeIf { m.heldItem != 0 && it.isNotBlank() },
             weaknesses = matchups?.weaknesses.orEmpty(),
             resistances = matchups?.resistances.orEmpty(),
             immunities = matchups?.immunities.orEmpty(),
         )
+    }
+
+    /** Where [exp] sits in [level] on the species' growth curve (the six curves are Gen 3's, by the same numbers). */
+    fun expProgress(growth: Int, level: Int, exp: Long): ExpProgress? {
+        val table = gen3ExperienceTables.getOrNull(growth) ?: return null
+        val start = table.getOrNull(level)?.toLong() ?: return null
+        return ExpProgress(exp, start, table.getOrNull(level + 1)?.toLong() ?: start)
     }
 
     /** Every attacking type against [t1] / [t2] by Gen 6's chart, sorted into the summary's three lists. */

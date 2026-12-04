@@ -522,6 +522,11 @@ object Gen6Reader {
         val stats: IntArray,
         /** The record's gender bit 2: no gender. */
         val genderless: Boolean = false,
+        /** HP, Attack, Defense, Speed, Sp. Atk, Sp. Def (the IV word at +0x74, five bits each; the EVs at +0x1E). */
+        val ivs: IntArray = IntArray(6),
+        val evs: IntArray = IntArray(6),
+        /** The friendship toward whoever has it now: the trainer's own (+0xCA) or, traded, the new handler's (+0xA2). */
+        val friendship: Int = 0,
     )
 
     data class Item(val id: Int, val count: Int, val pocket: Int)
@@ -645,6 +650,9 @@ object Gen6Reader {
             maxHp = b.getShort(0xF2).toInt() and 0xFFFF,
             stats = IntArray(5) { b.getShort(0xF4 + it * 2).toInt() and 0xFFFF },
             genderless = p[0x1D].toInt() and 4 != 0,
+            ivs = b.getInt(0x74).let { w -> IntArray(6) { (w ushr (5 * it)) and 0x1F } },
+            evs = IntArray(6) { p[0x1E + it].toInt() and 0xFF },
+            friendship = (if (p[0x93].toInt() and 0xFF == 1) p[0xA2] else p[0xCA]).toInt() and 0xFF,
         )
     }
 }

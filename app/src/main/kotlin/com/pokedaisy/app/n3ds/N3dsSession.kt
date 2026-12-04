@@ -701,6 +701,7 @@ class N3dsSession(
     private val layout = N3dsLayout.forTitle(titleId)
     private val moveData by lazy { Gen6Moves.load(rom, layout) }
     private val personalData by lazy { Gen6Personal.load(rom, layout) }
+    private val personalInfo by lazy { Gen6Personal.info(rom, layout) }
 
     private fun withBattle(view: SnapshotView): SnapshotView {
         val b = battle ?: return view.copy(inBattle = false, battlePlayer = emptyList(), battleOpponent = emptyList(),
@@ -828,7 +829,7 @@ class N3dsSession(
                         connected = true,
                         game = N3dsCart.kindOf(titleId),
                         frameCounter = N3dsNative.frames(),
-                        party = N3dsCompanionData.party(sample, text, moveData, personalData, layout),
+                        party = N3dsCompanionData.party(sample, text, moveData, personalData, layout, personalInfo),
                         items = N3dsCompanionData.bag(sample, text),
                         location = N3dsCompanionData.location(sample, text, zones),
                     )

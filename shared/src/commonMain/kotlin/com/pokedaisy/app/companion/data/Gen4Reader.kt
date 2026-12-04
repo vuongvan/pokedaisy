@@ -1015,7 +1015,7 @@ fun readGen4Telemetry(r: MemoryReader, cfg: Gen4Config): Telemetry {
             ?: lastGoodParty[slot]?.takeIf { it.personality == personality }
     }
     val items = readGen4Bag(r, cfg, body)
-    val trainer = r.readCoreMemory(body + cfg.trainerOff, 0x1C)
+    val trainer = r.readCoreMemory(body + cfg.trainerOff, 0x26)
     val location = r.readCoreMemory(body + cfg.locationOff, 0x14)
     val map = cfg.townMap?.let { readGen4TownMap(r, it, body, cfg.locationOff) }
     // The live map and position where the field has them (the save's Location only moves on a warp or a save).
@@ -1043,7 +1043,7 @@ fun readGen4Telemetry(r: MemoryReader, cfg: Gen4Config): Telemetry {
     val foePid = battle?.personalities?.getOrNull(BATTLE_POS_OPPONENT_LEFT)
     val enemyActive = battle?.foes?.indexOfFirst { it.personality == foePid } ?: -1
     return Telemetry(
-        frameCounter = 0,
+        frameCounter = dsPlayFrames(trainer, GEN4_PLAY_TIME),
         inBattle = battle != null,
         // The battle type's trainer bit (BOSS RETRY, SHINY ALERT's count, NUZLOCKE).
         isTrainerBattle = battle?.trainer,
@@ -1135,6 +1135,24 @@ fun useGen4Repel(cfg: Gen4Config, calls: GameCalls, itemId: Int, steps: Int, fie
     if (!calls.write(pocket, out)) return ItemUseOutcome(ItemUseResult.FAILED)
     if (!calls.write(body + repelStepsOff, byteArrayOf((if (topUp) minOf(255, stepsLeft + steps) else steps).toByte()))) return ItemUseOutcome(ItemUseResult.FAILED)
     return ItemUseOutcome(ItemUseResult.USED, steps = steps)
+}
+
+/** TrainerInfo's play time ([dsPlayFrames]): hours (u16), minutes, seconds (HeartGold's save: 20:30:48 there). */
+private const val GEN4_PLAY_TIME = 0x22
+
+/**
+ * The save's play time at [at] in [trainer] (u16 hours, then minutes and seconds, live in RAM: the trainer card's), as
+ * frames: the DS games' [Telemetry.frameCounter]. It goes back to the saved time when the game resets itself (A + B +
+ * START + SELECT: the save read again), which is how SHINY HUNT's RESETS sees a DS game's own reset ([HuntCounter.resetBetween]);
+ * until 1.7.1 the DS games had none, and a starter hunt there never counted a reset. 0 = not read.
+ */
+internal fun dsPlayFrames(trainer: ByteArray, at: Int): Long {
+    if (trainer.size < at + 4) return 0
+    val hours = u16(trainer, at)
+    val minutes = u8(trainer, at + 2)
+    val seconds = u8(trainer, at + 3)
+    if (hours > 999 || minutes > 59 || seconds > 59) return 0
+    return ((hours * 3600L) + minutes * 60L + seconds) * 60L
 }
 
 private fun emptyTelemetry() = Telemetry(

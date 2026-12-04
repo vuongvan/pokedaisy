@@ -93,6 +93,19 @@ class OrasSmCartTest {
         File("build/n3ds-oras-map.png").writeBytes(img.png())
     }
 
+    /** Omega Ruby's pins are plain 16-bit pictures, not ETC1 as X's: both heroes' are written, with something drawn. */
+    @Test fun omegaRubysPins() {
+        assumeTrue(or.isFile)
+        val out = File("build/n3ds-oras-pins").also { it.deleteRecursively() }
+        assertTrue(Gen6TownMap.extractTo(or, out, N3dsLayout.ORAS))
+        for (asset in listOf(Gen6TownMap.ORAS.pinAsset, Gen6TownMap.ORAS.pinAssetGirl)) {
+            val f = File(out, asset)
+            assertTrue(asset, f.isFile && f.length() > 100)
+        }
+        // Written once: a second pass finds the marker.
+        assertTrue(!Gen6TownMap.extractTo(or, out, N3dsLayout.ORAS))
+    }
+
     @Test fun alphaSapphireIsOmegaRubysLayout() {
         assumeTrue(or.isFile && asCart.isFile)
         val l = N3dsLayout.ORAS

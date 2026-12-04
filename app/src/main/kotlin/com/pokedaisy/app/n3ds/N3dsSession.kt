@@ -789,6 +789,7 @@ class N3dsSession(
             if (Gen6TownMap.extractTo(rom, com.pokedaisy.app.companion.data.RomArt.dir(appFiles.toOkioPath()).toFile(), layout)) com.pokedaisy.app.companion.data.RomArt.announce()
             Gen6TownMap.spots(rom, layout)
         }.onFailure { Log.w(TAG, "town map failed", it) }.getOrDefault(emptyMap())
+        val girlPin = townMap?.pinAssetGirl?.takeIf { java.io.File(com.pokedaisy.app.companion.data.RomArt.dir(appFiles.toOkioPath()).toFile(), it).isFile }
         val smZones = if (layout.family != N3dsLayout.Family.SM) null else runCatching {
             if (SmTownMap.extractTo(rom, com.pokedaisy.app.companion.data.RomArt.dir(appFiles.toOkioPath()).toFile())) com.pokedaisy.app.companion.data.RomArt.announce()
             SmTownMap.zones(rom)
@@ -911,7 +912,8 @@ class N3dsSession(
                     )
                     lastView = view
                     val shown = withBattle(view)
-                    val spot = mapHere
+                    // A girl hero's own pin, where the cart has one (Omega Ruby / Alpha Sapphire).
+                    val spot = mapHere?.let { m -> if (trainer?.female == true && girlPin != null && m.pin == townMap?.pinAsset) m.copy(pin = girlPin) else m }
                     ui.post { com.pokedaisy.app.companion.ui.XyMapNow.spot = spot; onSnapshot(shown) }
                 }
             }

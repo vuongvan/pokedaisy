@@ -84,10 +84,10 @@ against GBA:
 |---|-----|------|-------|
 | D1 | BOXES tab, DEX PARTY + PC filter, WITHDRAW / DEPOSIT | M, then L | The save editor already decodes these boxes from the file; read them from RAM |
 | D2 | CARD tab | M | Trainer data is in the save image; drawn in our pieces |
-| D3 | DEX AREA section | S | `Gen4World` / `Gen5World` wild sets, no `guideTables` needed |
-| D4 | GUIDE EVOLUTIONS page | S | DEX EVOLVE already reads the cart's evolutions |
+| D3 | ~~DEX AREA section~~ done 2026-12-04 (`DexDetails.worldCatchSpots` over `GuideWorld.wildMaps` / `encounterSets`) | S | `Gen4World` / `Gen5World` wild sets, no `guideTables` needed |
+| D4 | ~~GUIDE EVOLUTIONS page~~ done 2026-12-04 from the DEX's links, the DS hacks too (not rendered) | S | DEX EVOLVE already reads the cart's evolutions |
 | D5 | GUIDE HERE's PEOPLE (gifts, trades) | M | Generators write only items today |
-| D6 | Move advice card on the HUD | S | `moveLearning` is only set by the GBA reader |
+| D6 | Move advice card on the HUD | M | Needs the DS games' "forget a move" screen read from memory, per cart: not the small job first thought |
 | D7 | Guides, move stats and SUGGESTIONS for the hacks (Renegade, Redux, Origin, Heartfelt, Sacred / Storm, Boundless) | M | Read the cart's own tables as `NdsArt` does for names |
 | D8 | AREA map | L | A DS map renderer; later |
 | D9 | Diamond / Pearl: battle, map, dex, guide, every feature | L | Platinum's code at other addresses |
@@ -96,9 +96,9 @@ against GBA:
 
 | # | Bug | Size |
 |---|-----|------|
-| D10 | Held Mail marker checks GBA's ids (121..132); DS Mail is 137..148 | S |
-| D11 | Android never tells the shared runtime a game is a DS game (`playback.start` without `nds`), iOS does | S |
-| D12 | COMPANION > LAST BALL row shows on DS, its button never does | S |
+| D10 | ~~Held Mail marker checks GBA's ids~~ fixed 2026-12-04 | S |
+| D11 | Android never tells the shared runtime a game is a DS game (`playback.start` without `nds`), iOS does. Left alone: Android's engine has its own DS paths, and what turning it on changes needs a device look | S |
+| D12 | COMPANION > LAST BALL row shows on DS, its button never does. The row is one global setting shown in every game (Game Boy games and hacks without the button too): not a DS bug, see D15 | S |
 
 ### 2c. Features
 

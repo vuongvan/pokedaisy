@@ -119,9 +119,16 @@ class Gen4World(
     /** NEXT BOSS's trainer id for boss [key] (the generator's: ROARK, WILL, ...). */
     fun trainer(key: String): Int = bosses.second[key] ?: error("no boss $key")
 
-    override fun encounters(group: Int, num: Int, progress: SaveProgress?): MapEncounters {
+    override fun encounters(group: Int, num: Int, progress: SaveProgress?): MapEncounters = encountersAt(num, timeOfDay(progress))
+
+    override fun wildMaps(): Collection<Int> = wild.maps.keys.sorted()
+
+    /** Morning, day and night (the AREA page's bits 0, 1 and 3). */
+    override fun encounterSets(num: Int): List<Pair<Int, MapEncounters>> =
+        listOf(0 to encountersAt(num, MORNING), 1 to encountersAt(num, DAY), 3 to encountersAt(num, NIGHT))
+
+    private fun encountersAt(num: Int, time: Int): MapEncounters {
         val set = wild.maps[num]?.let { wild.sets[it] } ?: return MapEncounters(emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), emptyList())
-        val time = timeOfDay(progress)
         fun merge(rows: List<Triple<Int, IntRange, Int>>): List<EncounterSlot> =
             rows.filter { it.first != 0 }.groupBy { it.first }.map { (species, g) ->
                 EncounterSlot(species, g.minOf { it.second.first }, g.maxOf { it.second.last }, g.sumOf { it.third })

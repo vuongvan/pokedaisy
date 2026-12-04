@@ -202,4 +202,40 @@ class Gen4GuideTest {
         assertTrue((hg.indices step 4).any { hg[it + 2] == 58 && hg[it + 3] == 37 })
         assertTrue(PLATINUM_WORLD.otherVersionSlots(PLATINUM_WORLD).isEmpty())
     }
+
+    /** The DEX's AREA on a DS game: a species' places from the guide world's wild sets (no GuideTables there). */
+    @Test
+    fun `the DEX's AREA comes from the world's wild sets`() {
+        activeGame = GameKind.PLATINUM
+        assertTrue(DexDetails.hasWorldSpots(PLATINUM_WORLD))
+        fun places(world: GuideWorld, game: GameKind, species: Int) =
+            DexDetails.worldCatchSpots(world, game, species).map { Triple(areaSectionName(game, it.mapsec)?.uppercase(), it.method, it.times) }
+        // STARLY (396): Route 201's grass, pokeplatinum's encounters_route_201.json.
+        val starly = places(PLATINUM_WORLD, GameKind.PLATINUM, 396)
+        println("AREA starly $starly")
+        assertTrue(starly.any { it.first == "ROUTE 201" && it.second == WildMethod.GRASS })
+        // MAGIKARP (129) is fished, and only fished or surfed.
+        val karp = DexDetails.worldCatchSpots(PLATINUM_WORLD, GameKind.PLATINUM, 129)
+        assertTrue(karp.any { it.method == WildMethod.OLD_ROD })
+        assertTrue(karp.none { it.method == WildMethod.GRASS })
+        // ARCEUS (493): nowhere in the wild.
+        assertTrue(DexDetails.worldCatchSpots(PLATINUM_WORLD, GameKind.PLATINUM, 493).isEmpty())
+        // A Pokémon out at night only is marked with its time; one out all day isn't.
+        val all = (1..493).flatMap { DexDetails.worldCatchSpots(PLATINUM_WORLD, GameKind.PLATINUM, it) }
+        assertTrue(all.any { it.times != 0 } && all.any { it.times == 0 })
+        println("AREA cached ${DexDetails.cachedWorldSpots(PLATINUM_WORLD, GameKind.PLATINUM, 396)?.size}")
+
+        activeGame = GameKind.HEARTGOLD
+        val hoothoot = places(HEARTGOLD_WORLD, GameKind.HEARTGOLD, 163)
+        println("AREA hoothoot $hoothoot")
+        // HOOTHOOT: Route 29's grass, at night only (bit 3).
+        assertTrue(hoothoot.any { it.first == "ROUTE 29" && it.second == WildMethod.GRASS && it.third == (1 shl 3) })
+
+        activeGame = GameKind.BLACK
+        assertTrue(DexDetails.hasWorldSpots(BLACK_WORLD))
+        val patrat = places(BLACK_WORLD, GameKind.BLACK, 504)
+        println("AREA patrat $patrat")
+        assertTrue(patrat.any { it.first == "ROUTE 1" && it.second == WildMethod.GRASS })
+        activeGame = GameKind.FIRERED
+    }
 }

@@ -112,6 +112,22 @@ fun areaSection(game: GameKind?, mapNum: Int, regionSec: Int): Int = when (game)
     else -> regionSec
 }
 
+/**
+ * A DS game's [areaSection] by name: the cart's own place name where its text is read ([NdsArt.names]), else the
+ * English one of a map header with that place. Null on other games (their sections are the region map's).
+ */
+fun areaSectionName(game: GameKind?, section: Int): String? {
+    val (ids, names) = when (game) {
+        GameKind.PLATINUM -> mapPlaceIdsPlatinum to mapPlacesPlatinum
+        GameKind.HEARTGOLD, GameKind.SOULSILVER -> hgHeaderPlaces to mapPlacesHeartGold
+        GameKind.BLACK, GameKind.WHITE -> mapPlaceIdsBlack to mapPlacesBlack
+        GameKind.BLACK2, GameKind.WHITE2 -> mapPlaceIdsBlack2 to mapPlacesBlack2
+        else -> return null
+    }
+    return NdsArt.names?.place(section)?.takeIf { it.isNotBlank() }
+        ?: ids.entries.firstOrNull { it.value == section }?.let { names[it.key] }
+}
+
 private val GEN1_GUIDES = setOf(GuideId.YELLOW, GuideId.RED, GuideId.BLUE, GuideId.YELLOW_LEGACY, GuideId.GREEN)
 
 /** Whether [guide] has area data at all (then HERE shows even without the ROM tables). */

@@ -748,7 +748,9 @@ internal fun achievementsIdle(cheats: Boolean, shinyOdds: Boolean, coopBattle: B
  * that had nothing to do with it, in every battle. So a rise past where the achievement has settled is held ([offer])
  * until the achievement list, read at least [HOLD_FRAMES] later ([listed]), still has it; and a value shows once a game.
  *
- * Where an achievement has settled is what the list reads twice in a row (or first, after [reset]: a load), up or down.
+ * Where an achievement has settled is what the list reads twice in a row (or first, after [reset]: a load), up or down,
+ * or the later of two reads in a row under it: a high read that settled during a battle (the list read twice there) and
+ * fell back with no progress event to read it again kept every real step under it from showing (Seaglass, 1.7.0).
  * Until 1.7.0 beta 1 the gate kept the most each achievement had ever read, a battle's moving memory included: one high
  * read put every real step after it under that mark, and progress pop-ups stopped for the rest of the game (a player's
  * report, Seaglass: 159 -> 160 trainers, no pop-up). A progress it can't read as "a/b" or "n%" shows at once.
@@ -785,7 +787,11 @@ internal class ProgressGate<T : Any> {
         for ((id, progress) in list) {
             val f = progressFraction(progress) ?: continue
             listedIds += id
-            if (baseline || lastListed[id] == f) settled[id] = f
+            val mark = settled[id]
+            val last = lastListed[id]
+            // Two reads alike settle it; so do two in a row under the mark (a high read that settled in a battle and
+            // never came back: else every real step under it was dropped for the rest of the game).
+            if (baseline || last == f || (mark != null && last != null && f < mark && last < mark)) settled[id] = f
             lastListed[id] = f
             val h = held[id] ?: continue
             if (frame - h.frame < HOLD_FRAMES) continue

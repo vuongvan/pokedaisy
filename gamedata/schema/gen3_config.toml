@@ -447,6 +447,19 @@ kotlin = 'Int'
 type = 'int'
 default = 0
 
+# Terastallization (Quetzal): gBattleStruct + [teraMaskOff] + side is a bitmap
+# of the party slots that have terastallized; a party record's Tera type is at
+# [teraTypeOff], stored as the type id + 1. -1 = the game has no Tera.
+[field.teraMaskOff]
+kotlin = 'Int'
+type = 'int'
+default = -1
+
+[field.teraTypeOff]
+kotlin = 'Int'
+type = 'int'
+default = -1
+
 # Ruby/Sapphire's BattleStruct isn't behind a pointer: it sits at a fixed
 # address (gSharedMem), and [battleStructPtr] is that address itself.
 [field.battleStructStatic]

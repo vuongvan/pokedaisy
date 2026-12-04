@@ -5142,6 +5142,12 @@ val NATIVE_QUETZAL_V1 = NATIVE_QUETZAL.copy(
     pokedex = POKEDEX_QUETZAL_V1,
     guideTables = GUIDE_TABLES_QUETZAL_V1,
     quetzalV1 = true,
+    // Terastallization (2026-12-04, Quetzal+'s developers, from mGBA states of Quetzal+ 0.9.1 on Alpha 9 v1's code: the game's
+    // own Tera check at 0x08295268 and type resolver at 0x082951EC run on them): gBattleStruct + 0x261 + side is the side's
+    // bitmap of party slots that have terastallized (not gBattleStruct + 0x263 + battler, which stays 1 after a switch), the
+    // Tera type is a party record's +0x1F, the type + 1.
+    teraMaskOff = 0x261,
+    teraTypeOff = 0x1F,
 )
 
 val NATIVE_QUETZAL_ES_V1 = NATIVE_QUETZAL_ES.copy(
@@ -5159,6 +5165,9 @@ val NATIVE_QUETZAL_ES_V1 = NATIVE_QUETZAL_ES.copy(
     pokedex = POKEDEX_QUETZAL_ES_V1,
     guideTables = GUIDE_TABLES_QUETZAL_ES_V1,
     quetzalV1 = true,
+    // English v1's Tera offsets (the same RAM).
+    teraMaskOff = 0x261,
+    teraTypeOff = 0x1F,
 )
 
 // German v017 (SHA1 64c03f28..., CRC32 5619F2D8) keeps the v1 English RAM,

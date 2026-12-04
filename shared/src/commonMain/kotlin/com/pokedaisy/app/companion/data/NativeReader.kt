@@ -173,6 +173,11 @@ data class NativeConfig(
     val battlerPartyIndexes: Long = 0,
     val battleStructPtr: Long = 0,
     val monToSwitchIntoOff: Int = 0,
+    // Terastallization (Quetzal): a bitmap a side of the party slots that have terastallized, at gBattleStruct +
+    // [teraMaskOff] + side (checked against the battler's party slot: the battler's own marker stays set after a switch),
+    // and the Tera type in a party record at [teraTypeOff], stored as the type id + 1. -1 = no Tera in this game.
+    val teraMaskOff: Int = -1,
+    val teraTypeOff: Int = -1,
     // Ruby/Sapphire's BattleStruct isn't behind a pointer: it sits at a fixed
     // address (gSharedMem), and [battleStructPtr] is that address itself.
     val battleStructStatic: Boolean = false,
@@ -517,6 +522,34 @@ private data class SummarySelect(val mode: Int, val mon: Int, val newMove: Int)
 
 /** [moveWatch]: the sampler's own [MoveLearningWatch], for the move-learning card; null (BEST EFFORT's candidates, tests)
  * = no card read. */
+/** Type 19: Stellar, which keeps the battler's own types for defence. 9 (the old ??? / Mystery): no Tera type set. */
+private const val TERA_STELLAR = 19
+private const val TERA_UNSET = 9
+
+/**
+ * [mon] with its Tera type as its only type once its party slot has terastallized ([NativeConfig.teraMaskOff]), so INFO's
+ * matchups and SUGGESTIONS weigh what it is now (a Ground Tera BARBARACLE took a Thunderbolt marked 2x). Its own types stay
+ * for a Stellar Tera, an unknown Tera type, a slot that hasn't terastallized or a read that fails. Quetzal Alpha 9 v1 (the
+ * offsets from Quetzal+'s developers' captures, checked against the game's own Tera routines).
+ */
+internal fun teraTyped(client: MemoryReader, cfg: NativeConfig, battler: Int, pos: Int, mon: BattleMon): BattleMon {
+    if (cfg.teraMaskOff < 0 || cfg.teraTypeOff < 0 || cfg.battleStructPtr == 0L || cfg.battlerPartyIndexes == 0L) return mon
+    if (mon.hp == 0) return mon
+    return runCatching {
+        val side = pos and 1
+        val struct = u32le(client.readCoreMemory(cfg.battleStructPtr, 4), 0)
+        if (struct !in 0x02000000L until 0x02040000L) return mon
+        val slot = u16le(client.readCoreMemory(cfg.battlerPartyIndexes + 2L * battler, 2), 0)
+        if (slot !in 0 until PARTY_SIZE) return mon
+        val mask = client.readCoreMemory(struct + cfg.teraMaskOff + side, 1)[0].toInt() and 0xFF
+        if (mask and (1 shl slot) == 0) return mon
+        val party = if (side == 0) cfg.playerParty else cfg.enemyParty
+        if (party == 0L) return mon
+        val tera = (client.readCoreMemory(party + slot.toLong() * cfg.monStride + cfg.teraTypeOff, 1)[0].toInt() and 0xFF) - 1
+        if (tera == TERA_STELLAR || tera == TERA_UNSET || tera !in activeTypeNames) mon else mon.copy(type1 = tera, type2 = tera, type3 = TYPE_NONE)
+    }.getOrDefault(mon)
+}
+
 fun readNativeTelemetry(client: MemoryReader, cfg: NativeConfig, moveWatch: MoveLearningWatch? = null): Telemetry {
     val frameCounter = runCatching { u32le(client.readCoreMemory(cfg.gMainVblankCtr, 4), 0) }.getOrDefault(0L)
 
@@ -561,7 +594,7 @@ fun readNativeTelemetry(client: MemoryReader, cfg: NativeConfig, moveWatch: Move
         val n = (nRaw?.get(0)?.toInt()?.and(0xFF)?.takeIf { it in 1..4 }) ?: 4
         for (battler in 0 until n) {
             val pos = (posRaw?.get(battler)?.toInt()?.and(0xFF)?.takeIf { it < 4 }) ?: battler
-            decodeBattleMon(monsRaw, battler * layout.size, layout, pidShiny)?.let { battleMons[pos] = it }
+            decodeBattleMon(monsRaw, battler * layout.size, layout, pidShiny)?.let { battleMons[pos] = teraTyped(client, cfg, battler, pos, it) }
             if (pos == BATTLE_POS_OPPONENT_LEFT) foeBattler = battler
             battlerAt[pos] = battler
         }

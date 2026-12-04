@@ -342,11 +342,6 @@ go to and press `A`. The DS game needs its National Dex and six free places in i
 before they change, as the save editor's are. The DS games' saves are the `.sav` files beside the `.nds` games in
 `saves`; the Gen 4 game's held items go back into its bag when its Pokémon leave for Gen 5.
 
-`SPRITE PACK` reads a pack `.zip` made from the games' own graphics (`make sprite-pack`), checks its manifest and every
-file's size and CRC32, and keeps the graphics in `rom-art/look`, where a scan of a ROM keeps the makeover's art. The
-desktop companion doesn't wear `PLAYER LOOK` yet, so the pack waits for a build that does; the file itself is checked
-and never put into a running game.
-
 `SEND A BUG REPORT` sends us the log of your last sessions, and after a crash
 the game list asks about it by itself: see [Bug reports](troubleshooting.md#on-steam-deck-linux-and-windows).
 
@@ -571,14 +566,8 @@ last load. The `SAVE STATE` and `LOAD STATE` rows and hotkeys always use `SLOT 0
 
 ### Hotkeys
 
-Hotkeys work while you hold SELECT, so their buttons stay the game's the rest of the time. `HOTKEYS` gives these a
-button each:
-
-- `FAST FORWARD`: the game runs fast while you hold SELECT and the button. R2 to start with.
-- `REWIND`: the game runs backwards while you hold SELECT and the button, with `REWIND` set to `ON`. L2 to start with.
-- `SAVE STATE` and `LOAD STATE`: one press each, with SELECT held. Off to start with.
-- `MODIFIER`: the button you hold for the hotkeys. SELECT to start with. Press START or a hotkey button to use that
-  instead, or press SELECT to turn it off; then each hotkey is its button alone, and that button never reaches the game.
+Hotkeys are buttons of their own to start with: pick a `MODIFIER` and they work only while you hold it, so their
+buttons stay the game's the rest of the time. `HOTKEYS` gives these a button each:
 
 - `FAST FORWARD`: the game runs fast while you hold the button. R2 to start with.
 - `REWIND`: the game runs backwards while you hold the button, with `REWIND` set to `ON`. L2 to start with.

@@ -5,6 +5,7 @@
 extern "C" {
 #include "pd_ds_save.h"
 }
+#include "map_art.h"
 #include <cstdio>
 #include <cstring>
 #include <algorithm>
@@ -341,7 +342,8 @@ bool ds_read_boxes(const uint8_t* ram,size_t size,DsGame game,DsCompanion& out){
   (void)shown;
   return true;
 }
-bool ds_box_move(const uint8_t* ram,size_t size,DsGame game,int action,int partySlot,int box,int slot,std::string& error){
+bool ds_box_move(const uint8_t* ram,size_t size,DsGame game,int action,int partySlot,int box,int slot,std::string& error,
+                 const DsDexArt* art){
   using namespace pd_ds_data;
   if(!ram || !size)return false;
   Ram memory{ram,size};
@@ -355,9 +357,20 @@ bool ds_box_move(const uint8_t* ram,size_t size,DsGame game,int action,int party
   if(!bytes)return false;
   pd_ds_save save{};
   if(pd_ds_live_attach(&save,kind,const_cast<uint8_t*>(bytes)))return false;
+  // A box Pokemon joining the party gets its level and stats worked out the game's way, from its species' base stats
+  // and growth rate on the cart; without them it stays in the box (never a made-up stat).
+  pd_ds_species_data data{};
+  bool known=false;
+  if(action!=0){
+    pd_ds_mon dm{};
+    if(pd_ds_box_mon(&save,box,slot,&dm) && !dm.empty && art && dm.species>0 && size_t(dm.species)<art->details.size()){
+      const auto& d=art->details[size_t(dm.species)];
+      if(d.growth>=0 && d.growth<=5 && d.stats[0]){for(int i=0;i<6;i++)data.base[i]=d.stats[size_t(i)];data.growth=d.growth;known=true;}
+    }
+  }
   const char* why=action==0?pd_ds_live_deposit(&save,partySlot,box):
-                  action==1?pd_ds_live_withdraw(&save,box,slot,nullptr):
-                  pd_ds_live_swap(&save,partySlot,box,slot,nullptr);
+                  action==1?pd_ds_live_withdraw(&save,box,slot,known?&data:nullptr):
+                  pd_ds_live_swap(&save,partySlot,box,slot,known?&data:nullptr);
   if(why){error=why;return false;}
   return true;
 }

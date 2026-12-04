@@ -1,4 +1,5 @@
 #include "companion_ui.h"
+#include "map_art.h"
 #include "data_gen.h"
 #include "companion_style.h"
 #include "party_view.h"
@@ -252,7 +253,9 @@ int main(int argc,char**argv) {
       assert(ds_box_move(work.data(),work.size(),expect.game,0,0,0,-1,why));
       DsCompanion moved=ds_read_companion(work.data(),work.size(),expect.game);assert(moved.party.size()==party-1);
       assert(ds_read_boxes(work.data(),work.size(),expect.game,moved));assert(moved.boxes[0].has[size_t(freeSlot)]);
-      assert(ds_box_move(work.data(),work.size(),expect.game,1,-1,0,freeSlot,why));
+      DsDexArt art;art.details.resize(700);
+      for(auto& d:art.details){d.stats={50,60,70,80,90,100};d.growth=0;}
+      assert(ds_box_move(work.data(),work.size(),expect.game,1,-1,0,freeSlot,why,&art));
       DsCompanion back=ds_read_companion(work.data(),work.size(),expect.game);assert(back.party.size()==party);
       assert(ds_read_boxes(work.data(),work.size(),expect.game,back));assert(!back.boxes[0].has[size_t(freeSlot)]);
     }

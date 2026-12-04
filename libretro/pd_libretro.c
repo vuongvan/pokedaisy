@@ -1081,7 +1081,7 @@ static void trade_evolve(void) {
   const struct pd_config *cfg = game.cfg;
   const int slot = ui.summarySlot;
   if (!tradeEvoOk || !settings.tradeEvos || !cfg || slot < 0 || slot >= snap.partyCount) return;
-  if (!trade_evo_field()) {
+  if (!trade_evo_field() || !pk_call_safe(core)) {
     notice("Not now: close the game's menus first");
     return;
   }
@@ -1377,6 +1377,11 @@ static void snapshot(void) { pd_snapshot_read(&snap, &game, pd_lr_read_memory, c
 // A box Pokémon dragged onto another slot: the game's own record moves, nothing goes through the party.
 static const char* box_move_to(void* ctx, int fromBox, int fromSlot, int toBox, int toSlot) {
   if (!boxMovesOk) return "Moving POKéMON isn't available for this game.";
+  // The PC's records are the game's while it runs them: not in a battle, under a script (its save writes them out over
+  // several frames with the controls locked) or on any screen but the field, as the WITHDRAW / DEPOSIT moves wait.
+  if (snap.inBattle || (fieldKnown && (fieldFlags & (PK_FIELD_LOCKED | PK_FIELD_BATTLE))) ||
+      (wideSupported && pk_wide_scene() != PK_WIDE_SCENE_FIELD))
+    return "Not now: move POKéMON on the field, out of battles and menus.";
   if (!pd_boxes_move(&game, pd_lr_read_memory, pd_lr_write_memory, ctx, fromBox, fromSlot, toBox, toSlot))
     return "The boxes have changed. Try again.";
   pd_boxes_read(&boxes, &game, pd_lr_read_memory, ctx, ui.boxShown);

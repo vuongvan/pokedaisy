@@ -1,5 +1,9 @@
 // Gen 4 / Gen 5 saves for COLLECTION, PAL PARK and POKé TRANSFER. The block layouts,
 // checksums and record codecs are the app's Gen4Save.kt / Gen5Save.kt, ported to C.
+// localtime_r: strict C11 on glibc declares it only for POSIX code.
+#if !defined(_WIN32) && !defined(_POSIX_C_SOURCE)
+#define _POSIX_C_SOURCE 200809L
+#endif
 #include "pd_ds_save.h"
 
 #include <stdio.h>
@@ -125,48 +129,85 @@ const char* pd_ds_save_species_name(int species) {
     return "?";
 }
 
-static void decode_name4(const uint8_t* b, int off, int chars, char* out, size_t len) {
-    size_t n = 0;
-    for (int i = 0; i < chars && n + 1 < len; i++) {
-        uint16_t code = u16(b + off + i * 2);
-        if (code == 0xFFFF || code == 0) break;
-        char ch = '?';
-        if (code >= 32 && code < 127) ch = (char) code;
-        else for (int a = 0; a < 128; a++) if (pd_ds_char_codes[a] == code) { ch = (char) a; break; }
-        if (ch == ' ' || (ch >= 32 && ch < 127)) out[n++] = ch;
+// A Gen 4 code's character (Gen4Text's charmap), as a UTF-16 unit; 0 when it isn't one.
+static unsigned gen4_char(unsigned code) {
+    int lo = 0, hi = pd_ds_gen4_chars_count - 1;
+    while (lo <= hi) {
+        int mid = (lo + hi) / 2;
+        if (pd_ds_gen4_chars[mid][0] == code) return pd_ds_gen4_chars[mid][1];
+        if (pd_ds_gen4_chars[mid][0] < code) lo = mid + 1;
+        else hi = mid - 1;
     }
-    out[n] = 0;
+    return 0;
+}
+
+static size_t put_utf8(char* out, size_t n, size_t len, unsigned u) {
+    if (u < 0x80) {
+        if (n + 2 > len) return n;
+        out[n++] = (char) u;
+    } else if (u < 0x800) {
+        if (n + 3 > len) return n;
+        out[n++] = (char) (0xC0 | u >> 6);
+        out[n++] = (char) (0x80 | (u & 0x3F));
+    } else {
+        if (n + 4 > len) return n;
+        out[n++] = (char) (0xE0 | u >> 12);
+        out[n++] = (char) (0x80 | ((u >> 6) & 0x3F));
+        out[n++] = (char) (0x80 | (u & 0x3F));
+    }
+    return n;
+}
+
+// A Gen 4 name's characters as UTF-16 units: up to [chars] codes, ending at 0xFFFF (or a 0), unknown codes left out.
+static int gen4_units(const uint8_t* b, int chars, uint16_t* units) {
+    int n = 0;
+    for (int i = 0; i < chars; i++) {
+        unsigned code = u16(b + i * 2);
+        if (code == 0xFFFF || code == 0) break;
+        unsigned u = gen4_char(code);
+        if (u) units[n++] = (uint16_t) u;
+    }
+    return n;
+}
+
+// A Gen 4 name as UTF-8 text, for the tools' lists.
+static void decode_name4(const uint8_t* b, int off, int chars, char* out, size_t len) {
+    uint16_t units[16];
+    int count = gen4_units(b + off, chars < 16 ? chars : 16, units);
+    size_t n = 0;
+    if (len) out[0] = 0;
+    for (int i = 0; i < count && len; i++) n = put_utf8(out, n, len, units[i]);
+    if (len) out[n] = 0;
 }
 
 static void decode_name5(const uint8_t* b, int off, int chars, char* out, size_t len) {
     size_t n = 0;
-    for (int i = 0; i < chars && n + 1 < len; i++) {
-        uint16_t code = u16(b + off + i * 2);
+    if (len) out[0] = 0;
+    for (int i = 0; i < chars && len; i++) {
+        unsigned code = u16(b + off + i * 2);
         if (code == 0xFFFF || code == 0) break;
-        if (code == 0x246D || code == 0x246E) out[n++] = code == 0x246D ? 'M' : 'F';
-        else if (code >= 32 && code < 127) out[n++] = (char) code;
+        n = put_utf8(out, n, len, code == 0x246D ? 0x2642 : code == 0x246E ? 0x2640 : code);
     }
-    out[n] = 0;
+    if (len) out[n] = 0;
 }
 
-static void encode_name4(const char* text, uint8_t* out, int chars) {
-    memset(out, 0, (size_t) chars * 2);
-    int i = 0;
-    for (; text[i] && i < chars - 1; i++) {
-        unsigned char c = (unsigned char) text[i];
-        put16(out, i * 2, pd_ds_char_codes[c < 128 ? c : '?']);
-    }
-    if (i < chars) put16(out, i * 2, 0xFFFF);
+static bool is_space(unsigned u) { return u == 0x20 || u == 0x3000 || (u >= 0x09 && u <= 0x0D) || u == 0xA0; }
+
+// POKé TRANSFER's names (PokeTransfer.writeName over gen4String): the Gen 4 name's text, trimmed, as Gen 5 keeps it -
+// UTF-16 with ♂ / ♀ as 0x246D / 0x246E, at most [chars] - 1 of them, the 0xFFFF end, zeroes after.
+static void gen4_name_to_gen5(uint8_t* b, int chars) {
+    uint16_t units[16];
+    int n = gen4_units(b, chars < 16 ? chars : 16, units), start = 0;
+    while (start < n && is_space(units[start])) start++;
+    while (n > start && is_space(units[n - 1])) n--;
+    memset(b, 0, (size_t) chars * 2);
+    int k = 0;
+    for (int i = start; i < n && k < chars - 1; i++, k++)
+        put16(b, k * 2, units[i] == 0x2642 ? 0x246D : units[i] == 0x2640 ? 0x246E : units[i]);
+    put16(b, k * 2, 0xFFFF);
 }
 
-static void encode_name5(const char* text, uint8_t* out, int chars) {
-    memset(out, 0, (size_t) chars * 2);
-    int i = 0;
-    for (; text[i] && i < chars - 1; i++) put16(out, i * 2, (unsigned char) text[i]);
-    if (i < chars) put16(out, i * 2, 0xFFFF);
-}
-
-void pd_ds_read_record(const uint8_t raw[136], bool party, const uint8_t* partyBytes, struct pd_ds_mon* out) {
+static void read_record(const uint8_t raw[136], bool party, const uint8_t* partyBytes, bool gen5, struct pd_ds_mon* out) {
     memset(out, 0, sizeof *out);
     memcpy(out->raw, raw, DS_RECORD);
     bool ok = false;
@@ -202,7 +243,8 @@ void pd_ds_read_record(const uint8_t raw[136], bool party, const uint8_t* partyB
     uint32_t ivw = u32(b + 0x10);
     for (int i = 0; i < 6; i++) out->ivs[i] = (ivw >> (i * 5)) & 0x1F;
     out->egg = (ivw >> 30) & 1;
-    out->nature = b[0x19];
+    // Gen 5 keeps the nature in its own byte (it can differ from the personality's); Gen 4 has only the personality's.
+    out->nature = gen5 ? b[0x19] : (int) (out->pid % 25);
     out->gender = (b[0x18] >> 1) & 3;
     out->form = b[0x18] >> 3;
     out->pokerus = d[0x1A];
@@ -210,13 +252,22 @@ void pd_ds_read_record(const uint8_t raw[136], bool party, const uint8_t* partyB
     out->metLocation = u16(d + 0x18);
     out->ball = d[0x1B];
     if (out->ball == 0) out->ball = d[0x1E];
-    decode_name4(c, 0, 11, out->nickname, sizeof out->nickname);
-    decode_name4(d, 0, 8, out->otName, sizeof out->otName);
+    if (gen5) {
+        decode_name5(c, 0, 11, out->nickname, sizeof out->nickname);
+        decode_name5(d, 0, 8, out->otName, sizeof out->otName);
+    } else {
+        decode_name4(c, 0, 11, out->nickname, sizeof out->nickname);
+        decode_name4(d, 0, 8, out->otName, sizeof out->otName);
+    }
     if (out->language == 0) out->language = 2;
     out->level = party && partyBytes ? partyBytes[4] : level_for(out->species, out->exp);
     if (out->level < 1 || out->level > 100) out->level = level_for(out->species, out->exp);
     if (out->level < 1) out->level = 1;
     if (out->level > 100) out->level = 100;
+}
+
+void pd_ds_read_record(const uint8_t raw[136], bool party, const uint8_t* partyBytes, struct pd_ds_mon* out) {
+    read_record(raw, party, partyBytes, false, out);
 }
 
 bool pd_ds_shiny(const struct pd_ds_mon* m) { return pd_save_is_shiny(m->pid, m->otId); }
@@ -480,13 +531,13 @@ bool pd_ds_party_mon(const struct pd_ds_save* s, int i, struct pd_ds_mon* out) {
     uint8_t ext[DS_PARTY_MAX - DS_RECORD] = {0};
     memcpy(ext, s->general + off + DS_RECORD, size - DS_RECORD);
     crypt(ext, size - DS_RECORD, u32(s->general + off));
-    pd_ds_read_record(s->general + off, true, ext, out);
+    read_record(s->general + off, true, ext, s->l.gen5, out);
     return !out->empty;
 }
 
 bool pd_ds_box_mon(const struct pd_ds_save* s, int box, int slot, struct pd_ds_mon* out) {
     if (box < 0 || box >= s->l.boxes || slot < 0 || slot >= 30) return false;
-    pd_ds_read_record(pc_data(s) + box_off(s, box, slot), false, NULL, out);
+    read_record(pc_data(s) + box_off(s, box, slot), false, NULL, s->l.gen5, out);
     return !out->empty;
 }
 
@@ -501,9 +552,18 @@ int pd_ds_box_count(const struct pd_ds_save* s, int box) {
     return n;
 }
 
+// HG / SS save only the PC boxes flagged changed (boxModifiedFlag, a bit a box): a box written without its bit would
+// lose the edit at the game's next save. Sinnoh and Unova save the whole PC.
+static void mark_box(struct pd_ds_save* s, int box) {
+    if (s->l.gen5 || s->l.modifiedFlags < 0 || !s->pc || box < 0 || box >= 32) return;
+    uint8_t* flags = s->pc + s->l.modifiedFlags;
+    put32(flags, 0, u32(flags) | 1u << box);
+}
+
 const char* pd_ds_put_record(struct pd_ds_save* s, int box, int slot, const uint8_t record[136]) {
     if (box < 0 || box >= s->l.boxes || slot < 0 || slot >= 30) return "no such box slot";
     memcpy(pc_data(s) + box_off(s, box, slot), record, DS_RECORD);
+    mark_box(s, box);
     s->dirty = true;
     return NULL;
 }
@@ -513,6 +573,7 @@ const char* pd_ds_take_out(struct pd_ds_save* s, int box, int slot) {
     uint8_t empty[DS_RECORD] = {0};
     encode_record(0, 0, (const uint8_t[128]){0}, empty);
     memcpy(pc_data(s) + box_off(s, box, slot), empty, DS_RECORD);
+    mark_box(s, box);
     s->dirty = true;
     return NULL;
 }
@@ -533,10 +594,78 @@ const char* pd_ds_live_attach(struct pd_ds_save* s, enum pd_ds_kind kind, uint8_
     return NULL;
 }
 
+static bool mail_item(int item) { return item >= 137 && item <= 148; } // the Mail items, the same ids in Gen 4 and 5
+
+// A party slot's current HP (its encrypted party fields), and whether it can fight: not an egg, HP left.
+static bool party_fighter(const struct pd_ds_save* s, int i) {
+    struct pd_ds_mon m;
+    if (!pd_ds_party_mon(s, i, &m) || m.empty || m.badEgg || m.egg) return false;
+    const int size = party_size(s);
+    const uint8_t* rec = s->general + s->l.partyMons + i * size;
+    uint8_t ext[DS_PARTY_MAX - DS_RECORD];
+    memcpy(ext, rec + DS_RECORD, size - DS_RECORD);
+    crypt(ext, size - DS_RECORD, u32(rec));
+    return u16(ext + 6) > 0;
+}
+
+static bool others_fight(const struct pd_ds_save* s, int except) {
+    const int count = pd_ds_party_count(s);
+    for (int i = 0; i < count; i++) if (i != except && party_fighter(s, i)) return true;
+    return false;
+}
+
+int pd_ds_level_for(int growth, uint32_t exp) {
+    if (growth < 0 || growth > 5) return 0;
+    int level = 1;
+    while (level < 100 && exp >= pd_experience_tables[growth][level + 1]) level++;
+    return level;
+}
+
+void pd_ds_calc_stats(const struct pd_ds_mon* m, const uint8_t base[6], int level, int out[6]) {
+    // CalculateMonStats (the same in Gen 3, 4 and 5): base, IV and a quarter of the EVs, the nature's tenth on the
+    // stat it raises (nature / 5) and off the one it lowers (nature % 5), over Attack, Defense, Speed, Sp. Atk, Sp. Def.
+    out[0] = m->species == 292 ? 1 : (2 * base[0] + m->ivs[0] + m->evs[0] / 4) * level / 100 + level + 10;
+    const int up = m->nature / 5, down = m->nature % 5;
+    for (int i = 1; i < 6; i++) {
+        int v = (2 * base[i] + m->ivs[i] + m->evs[i] / 4) * level / 100 + 5;
+        if (up != down && i - 1 == up) v = v * 110 / 100;
+        if (up != down && i - 1 == down) v = v * 90 / 100;
+        out[i] = v;
+    }
+}
+
+// The party fields a box Pokémon gets on joining the party, as the PC writes them: no status, its level, full HP and
+// the stats worked out from [data] (encrypted with the personality, as the game keeps them).
+static const char* party_fields(const struct pd_ds_mon* m, const struct pd_ds_species_data* data, uint8_t* tail, int len) {
+    if (!data) return "Its stats can't be worked out here, so it stays in the box";
+    int level = pd_ds_level_for(data->growth, m->exp);
+    if (level < 1) return "Its stats can't be worked out here, so it stays in the box";
+    int stats[6];
+    pd_ds_calc_stats(m, data->base, level, stats);
+    memset(tail, 0, len);
+    tail[4] = (uint8_t) level;
+    put16(tail, 6, (unsigned) stats[0]);
+    put16(tail, 8, (unsigned) stats[0]);
+    for (int i = 1; i < 6; i++) put16(tail, 10 + (i - 1) * 2, (unsigned) stats[i]);
+    crypt(tail, len, m->pid);
+    return NULL;
+}
+
+static const char* box_mon_ready(const struct pd_ds_save* s, int box, int slot, struct pd_ds_mon* mon) {
+    if (box < 0 || box >= s->l.boxes || slot < 0 || slot >= 30) return "no such box slot";
+    if (!pd_ds_box_mon(s, box, slot, mon) || mon->empty) return "There's no POKéMON there";
+    if (mon->badEgg || !mon->checksumOk) return "That POKéMON's data doesn't check out";
+    return NULL;
+}
+
 const char* pd_ds_live_deposit(struct pd_ds_save* s, int partySlot, int box) {
     const int count = pd_ds_party_count(s);
     if (partySlot < 0 || partySlot >= count) return "no such party slot";
     if (box < 0 || box >= s->l.boxes) return "no such box";
+    struct pd_ds_mon going;
+    if (!pd_ds_party_mon(s, partySlot, &going) || going.empty) return "no such party slot";
+    if (mail_item(going.heldItem)) return "Take the Mail off first.";
+    if (!others_fight(s, partySlot)) return "That's your last POKéMON that can fight.";
     int target = -1;
     for (int i = 0; i < 30; i++) if (pd_ds_slot_empty(s, box, i)) { target = i; break; }
     if (target < 0) return "the box is full";
@@ -554,30 +683,24 @@ const char* pd_ds_live_deposit(struct pd_ds_save* s, int partySlot, int box) {
     return NULL;
 }
 
-static void party_tail(uint8_t* tail, int len, int level, const int stats[6], uint32_t pid) {
-    memset(tail, 0, len);
-    level = level < 1 ? 1 : level > 100 ? 100 : level;
-    const int hp = stats && stats[0] > 0 ? stats[0] : level * 2 + 10;
-    tail[4] = (uint8_t) level;
-    put16(tail, 6, (unsigned) hp);
-    put16(tail, 8, (unsigned) hp);
-    for (int i = 0; i < 6; i++) put16(tail, 10 + i * 2, (unsigned) (stats && stats[i] > 0 ? stats[i] : hp));
-    crypt(tail, len, pid);
-}
-
-const char* pd_ds_live_swap(struct pd_ds_save* s, int partySlot, int box, int slot, const int stats[6]) {
+const char* pd_ds_live_swap(struct pd_ds_save* s, int partySlot, int box, int slot, const struct pd_ds_species_data* data) {
     const int count = pd_ds_party_count(s);
     if (partySlot < 0 || partySlot >= count) return "no such party slot";
-    if (box < 0 || box >= s->l.boxes || slot < 0 || slot >= 30) return "no such box slot";
-    struct pd_ds_mon mon;
-    if (!pd_ds_box_mon(s, box, slot, &mon) || mon.empty) return "nothing there";
+    struct pd_ds_mon mon, going;
+    const char* why = box_mon_ready(s, box, slot, &mon);
+    if (why) return why;
+    if (!pd_ds_party_mon(s, partySlot, &going) || going.empty) return "no such party slot";
+    if (mail_item(going.heldItem)) return "Take the Mail off first.";
+    // The box one comes in at full HP: it can fight unless it's an egg.
+    if (mon.egg && !others_fight(s, partySlot)) return "That's your last POKéMON that can fight.";
     const int size = party_size(s), ext = size - DS_RECORD;
     uint8_t boxRecord[DS_RECORD], partyRecord[DS_RECORD], tail[DS_PARTY_MAX - DS_RECORD];
+    why = party_fields(&mon, data, tail, ext);
+    if (why) return why;
     uint8_t* party = s->general + s->l.partyMons + partySlot * size;
     memcpy(partyRecord, party, DS_RECORD);
-    memcpy(boxRecord, s->pc + box_off(s, box, slot), DS_RECORD);
-    party_tail(tail, ext, mon.level, stats, mon.pid);
-    const char* why = pd_ds_put_record(s, box, slot, partyRecord);
+    memcpy(boxRecord, pc_data(s) + box_off(s, box, slot), DS_RECORD);
+    why = pd_ds_put_record(s, box, slot, partyRecord);
     if (why) return why;
     memcpy(party, boxRecord, DS_RECORD);
     memcpy(party + DS_RECORD, tail, ext);
@@ -597,27 +720,27 @@ const char* pd_ds_live_move(struct pd_ds_save* s, int fromBox, int fromSlot, int
     memcpy(b, to, DS_RECORD);
     memcpy(to, a, DS_RECORD);
     memcpy(from, b, DS_RECORD);
+    mark_box(s, fromBox);
+    mark_box(s, toBox);
     s->dirty = true;
     return NULL;
 }
 
-const char* pd_ds_live_withdraw(struct pd_ds_save* s, int box, int slot, const int stats[6]) {
+const char* pd_ds_live_withdraw(struct pd_ds_save* s, int box, int slot, const struct pd_ds_species_data* data) {
     const int count = pd_ds_party_count(s);
     if (count >= 6) return "the party is full";
-    if (box < 0 || box >= s->l.boxes || slot < 0 || slot >= 30) return "no such box slot";
     struct pd_ds_mon mon;
-    if (!pd_ds_box_mon(s, box, slot, &mon) || mon.empty) return "nothing there";
-    uint8_t record[DS_RECORD];
-    memcpy(record, s->pc + box_off(s, box, slot), DS_RECORD);
+    const char* why = box_mon_ready(s, box, slot, &mon);
+    if (why) return why;
     const int size = party_size(s), ext = size - DS_RECORD;
+    uint8_t tail[DS_PARTY_MAX - DS_RECORD];
+    why = party_fields(&mon, data, tail, ext);
+    if (why) return why;
     uint8_t* dest = s->general + s->l.partyMons + count * size;
     memset(dest, 0, size);
-    memcpy(dest, record, DS_RECORD);
-    // The party fields: status, level, HP and the six battle stats, encrypted as the game keeps them.
-    uint8_t tail[DS_PARTY_MAX - DS_RECORD];
-    party_tail(tail, ext, mon.level, stats, mon.pid);
+    memcpy(dest, pc_data(s) + box_off(s, box, slot), DS_RECORD);
     memcpy(dest + DS_RECORD, tail, ext);
-    const char* why = pd_ds_take_out(s, box, slot);
+    why = pd_ds_take_out(s, box, slot);
     if (why) return why;
     put32(s->general + s->l.party, 4, (uint32_t) (count + 1));
     s->dirty = true;
@@ -650,15 +773,61 @@ static int gen3_gender(int species, uint32_t pid) {
     }
 }
 
-const char* pd_ds_palpark_record(const struct pd_box_mon* m, int gbaVersion, int language, uint8_t out[136]) {
+int pd_ds_palpark_version(const char* gameCode) {
+    if (!gameCode) return 2;
+    if (!strncmp(gameCode, "AXV", 3)) return 2;
+    if (!strncmp(gameCode, "AXP", 3)) return 1;
+    if (!strncmp(gameCode, "BPE", 3)) return 3;
+    if (!strncmp(gameCode, "BPR", 3)) return 4;
+    if (!strncmp(gameCode, "BPG", 3)) return 5;
+    return 2;
+}
+
+// GBA_ConvertStringToDS (PalPark.convertName): [max] GBA bytes (up to 0xFF) as DS codes, the space and double quotes as
+// [language] writes them; a byte past the table makes the name ten question marks. [slots] codes are written: the
+// characters, the end code after them, zeroes after it. The characters alone go to [codes] / [count].
+static void palpark_name(const uint8_t* bytes, int max, int language, uint8_t* out, int slots, uint16_t* codes, int* count) {
+    const uint16_t* table = language == 1 ? pd_ds_palpark_chars_jp : pd_ds_palpark_chars_intl;
+    int n = 0;
+    for (int i = 0; i < max; i++) {
+        unsigned byte = bytes[i];
+        if (byte == 0xFF) break;
+        if ((int) byte >= pd_ds_palpark_chars_count) {
+            n = 0;
+            for (int k = 0; k < (max < 10 ? max : 10); k++) codes[n++] = 0x1AC; // '?'
+            break;
+        }
+        unsigned ch = table[byte];
+        if (ch == 0x1) ch = language == 1 ? 0x1 : 0x1DE; // the wide space, or the space
+        else if (ch == 0xEA) ch = language == 2 || language == 4 || language == 7 ? 0x1B4 : language == 3 ? 0x1B7 : language == 5 ? 0x1B6 : 0xEA;
+        else if (ch == 0xEB) ch = language == 2 || language == 4 || language == 7 ? 0x1B5 : language == 3 ? 0x1B8 : language == 5 ? 0x1B4 : 0xEB;
+        codes[n++] = (uint16_t) ch;
+    }
+    memset(out, 0, (size_t) slots * 2);
+    for (int i = 0; i < n && i < slots; i++) put16(out, i * 2, codes[i]);
+    if (n < slots) put16(out, n * 2, 0xFFFF);
+    *count = n;
+}
+
+// The GBA record's fields (Gen3BoxMon): header 0x00 personality, 0x08 nickname (10), 0x12 language, 0x14 OT name (7),
+// 0x1B markings; the data in logical order: Growth 0 (species, item, EXP, PP Ups 8), Attacks 12 (moves, PP 20),
+// EVs / condition 24 (EVs 24..29, contest 30..35), Misc 36 (Pokérus 36, met location 37, origins 38: met level 0-6,
+// game 7-10, ball 11-14, OT gender 15; the IV word 40; ribbons 44, fateful encounter its top bit).
+const char* pd_ds_palpark_record_for(const struct pd_ds_save* dst, const struct pd_box_mon* m, int gbaVersion, uint8_t out[136]) {
     memset(out, 0, 136);
+    if (!dst || dst->l.gen5) return "Pal Park needs HeartGold, SoulSilver, Platinum, Diamond or Pearl";
+    if (pd_box_mon_empty(m) || pd_box_mon_bad_egg(m) || pd_box_mon_egg(m)) return "This Pokémon can't go to Pal Park";
     int internal = pd_box_mon_species(m);
     int species = internal > 0 && internal < PD_SAVE_SPECIES ? pd_species_national[internal] : 0;
     if (species < 1) return "This Pokémon can't go to Pal Park";
+    const enum pd_ds_kind kind = dst->l.kind;
+    const int gameLanguage = pd_ds_trainer_language(dst);
     uint32_t pid = pd_box_mon_personality(m);
     uint8_t d[128] = {0};
     const uint8_t* h = m->header;
     const uint8_t* s = m->data;
+    const int monLanguage = h[0x12];
+    const unsigned origins = u16(s + 38);
     // Block A
     put16(d, 0, (unsigned) species);
     int item = pd_box_mon_item(m);
@@ -667,15 +836,16 @@ const char* pd_ds_palpark_record(const struct pd_box_mon* m, int gbaVersion, int
     put32(d, 4, pd_box_mon_ot_id(m));
     put32(d, 8, pd_box_mon_exp(m));
     d[0x0C] = 70;
+    // ConvertBoxMonGBAtoDSAbility: the species' first ability, or its second by the Gen 3 ability bit; a species that
+    // got its second in Gen 4 keeps the first.
     int abilityNum = pd_box_mon_ability_num(m);
-    int ability = pd_save_ability(internal, abilityNum);
-    if (pd_save_ability_count(internal) >= 2 && in_set(pd_ds_palpark_new_ability, pd_ds_palpark_new_ability_count, species)) ability = pd_save_ability(internal, 0);
-    d[0x0D] = (uint8_t) ability;
-    d[0x0E] = h[27];
-    d[0x0F] = h[18];
+    if (in_set(pd_ds_palpark_new_ability, pd_ds_palpark_new_ability_count, species)) abilityNum = 0;
+    d[0x0D] = (uint8_t) pd_save_ability(internal, abilityNum);
+    d[0x0E] = h[0x1B];
+    d[0x0F] = (uint8_t) monLanguage;
     for (int i = 0; i < 6; i++) d[0x10 + i] = s[24 + i];
     for (int i = 0; i < 6; i++) d[0x16 + i] = s[30 + i];
-    // Block B: the moves, PP Ups and full PP.
+    // Block B: the moves at full PP with their PP Ups (each Up a fifth more).
     int ppBonus = s[8];
     for (int i = 0; i < 4; i++) {
         int move = pd_box_mon_move(m, i);
@@ -683,11 +853,23 @@ const char* pd_ds_palpark_record(const struct pd_box_mon* m, int gbaVersion, int
         put16(d, 32 + i * 2, (unsigned) move);
         d[32 + 0x0C + i] = (uint8_t) ups;
         int pp = move > 0 ? pd_move_max_pp(NULL, move) : 0;
-        if (pp <= 0) pp = s[20 + i];
-        d[32 + 8 + i] = (uint8_t) (pp <= 0 ? 0 : pp + pp * ups / 2);
+        d[32 + 8 + i] = (uint8_t) (pp <= 0 ? 0 : pp + pp * 20 * ups / 100);
     }
     uint32_t ivWord = u32(s + 40) & 0x3FFFFFFF;
-    if (h[18] != language) ivWord |= 1u << 31;
+    uint16_t nameCodes[16];
+    int nameCount = 0;
+    palpark_name(h + 8, 10, monLanguage, d + 64, 11, nameCodes, &nameCount);
+    // MON_DATA_NICKNAME_AND_FLAG: a nickname unless it's the species' own name in the DS game's text; one from a GBA game
+    // in another language counts as one whatever it says. The names here are the English games': a Pokémon in another
+    // language keeps its flag set (its name is kept as it is either way).
+    bool nicknamed = monLanguage != gameLanguage || gameLanguage != 2 || species >= pd_ds_gen4_species_codes_count;
+    if (!nicknamed) {
+        const uint16_t* own = pd_ds_gen4_species_codes[species];
+        int ownCount = 0;
+        while (ownCount < 11 && own[ownCount]) ownCount++;
+        nicknamed = !ownCount || ownCount != nameCount || memcmp(own, nameCodes, (size_t) ownCount * 2);
+    }
+    if (nicknamed) ivWord |= 1u << 31;
     put32(d, 32 + 0x10, ivWord);
     uint32_t ribbons = u32(s + 44);
     uint32_t dsRibbons = 0;
@@ -699,18 +881,18 @@ const char* pd_ds_palpark_record(const struct pd_box_mon* m, int gbaVersion, int
     put32(d, 32 + 0x14, dsRibbons);
     int gender = gen3_gender(internal, pid);
     int form = 0;
-    if (species == 201) form = (int) (pid % 28);
+    if (species == 201) // Gen3Personality.unownLetter
+        form = (int) ((((pid & 0x3000000) >> 18) | ((pid & 0x30000) >> 12) | ((pid & 0x300) >> 6) | (pid & 0x3)) % 28);
     else if (species == 386) form = gbaVersion == 4 ? 1 : gbaVersion == 5 ? 2 : gbaVersion == 3 ? 3 : 0;
     d[32 + 0x18] = (uint8_t) ((pd_box_mon_fateful(m) ? 1 : 0) | (gender << 1) | (form << 3));
-    put16(d, 32 + 0x1E, 55);
+    // MetLocation_PtHGSS (egg location: none); Diamond / Pearl have only block D's.
+    if (kind != PD_DS_DP) put16(d, 32 + 0x1E, 55);
     // Block C
-    char name[24], ot[24];
-    pd_gen3_text(h + 8, 10, name, sizeof name);
-    encode_name4(name, d + 64, 11);
-    d[64 + 0x17] = (uint8_t) (((u16(s + 34) >> 7) & 0xF) ? ((u16(s + 34) >> 7) & 0xF) : 3);
+    d[64 + 0x17] = (uint8_t) ((origins >> 7) & 0xF); // the GBA game it was met in
     // Block D
-    pd_gen3_text(h + 20, 7, ot, sizeof ot);
-    encode_name4(ot, d + 96, 8);
+    uint16_t otCodes[16];
+    int otCount = 0;
+    palpark_name(h + 20, 7, monLanguage, d + 96, 8, otCodes, &otCount);
     time_t now = time(NULL);
     struct tm tmv;
 #ifdef _WIN32
@@ -721,14 +903,27 @@ const char* pd_ds_palpark_record(const struct pd_box_mon* m, int gbaVersion, int
     d[96 + 0x13] = (uint8_t) (tmv.tm_year + 1900 - 2000);
     d[96 + 0x14] = (uint8_t) (tmv.tm_mon + 1);
     d[96 + 0x15] = (uint8_t) tmv.tm_mday;
-    put16(d, 96 + 0x18, 55);
-    d[96 + 0x1A] = s[0];
-    int ball = (u16(s + 34) >> 11) & 0xF;
+    put16(d, 96 + 0x18, 55); // MetLocation_DP
+    d[96 + 0x1A] = s[36];    // Pokérus
+    const int ball = (origins >> 11) & 0xF;
     d[96 + 0x1B] = (uint8_t) ball;
-    d[96 + 0x1C] = (uint8_t) ((level_for(species, pd_box_mon_exp(m)) & 0x7F) | ((u16(s + 34) >> 15) << 7));
-    d[96 + 0x1E] = (uint8_t) ball;
+    d[96 + 0x1C] = (uint8_t) ((level_for(species, pd_box_mon_exp(m)) & 0x7F) | ((origins >> 15) << 7));
+    // HeartGold / SoulSilver keep the ball a second time (MON_DATA_POKEBALL sets HGSS_Pokeball too).
+    if (kind == PD_DS_HGSS) d[96 + 0x1E] = (uint8_t) ball;
     encode_record(pid, 0, d, out);
     return NULL;
+}
+
+const char* pd_ds_palpark_record(const struct pd_box_mon* m, int gbaVersion, int language, uint8_t out[136]) {
+    // The old form: a HeartGold / SoulSilver save in [language]. pd_ds_palpark_record_for knows the save.
+    struct pd_ds_save hgss;
+    uint8_t general[0x100] = {0};
+    memset(&hgss, 0, sizeof hgss);
+    hgss.l = GEN4[0];
+    hgss.l.trainer = 0;
+    general[0x1E] = (uint8_t) language;
+    hgss.general = general;
+    return pd_ds_palpark_record_for(&hgss, m, gbaVersion, out);
 }
 
 const char* pd_ds_transfer_blocker(const struct pd_ds_mon* m, bool johto) {
@@ -752,17 +947,17 @@ const char* pd_ds_transfer_record(const uint8_t in[136], uint8_t out[136]) {
     decode_record(in, d, &ok);
     if (!ok) return "an unreadable record";
     uint32_t pid = u32(in);
-    put16(d, 0x0C, 70);
-    put16(d, 2, 0);
+    d[0x0C] = 70; // friendship; the ability beside it (0x0D) stays
+    put16(d, 2, 0); // its item went back to the bag
     if (u16(d) == 493 || u16(d) == 487) d[32 + 0x18] &= 0x07;
     if (u16(d) == 292) d[32 + 0x18] = (uint8_t) ((d[32 + 0x18] & 0xF9) | (2 << 1));
     for (int i = 0; i < 4; i++) {
         int move = u16(d + 32 + i * 2);
         int pp = move > 0 ? pd_move_max_pp(NULL, move) : 0;
-        if (pp > 0) {
-            int ups = d[32 + 0x0C + i] & 3;
-            d[32 + 8 + i] = (uint8_t) (pp + pp * ups / 2);
-        }
+        int ups = d[32 + 0x0C + i] & 3;
+        // A move past Gen 3's table (no PP known here) keeps the PP it had.
+        if (move == 0) d[32 + 8 + i] = 0;
+        else if (pp > 0) d[32 + 8 + i] = (uint8_t) (pp + pp * 20 * ups / 100);
     }
     d[32 + 0x19] = (uint8_t) (pid % 25);
     for (int i = 0x1A; i <= 0x1F; i++) d[32 + i] = 0;
@@ -783,11 +978,8 @@ const char* pd_ds_transfer_record(const uint8_t in[136], uint8_t out[136]) {
     if (d[96 + 0x1E] > ball) ball = d[96 + 0x1E];
     d[96 + 0x1B] = (uint8_t) ball;
     d[96 + 0x1E] = d[96 + 0x1F] = 0;
-    char name[24];
-    decode_name4(d + 64, 0, 11, name, sizeof name);
-    encode_name5(name, d + 64, 11);
-    decode_name4(d + 96, 0, 8, name, sizeof name);
-    encode_name5(name, d + 96, 8);
-    encode_record(pid, u16(in + 4) & ~7, d, out);
+    gen4_name_to_gen5(d + 64, 11);
+    gen4_name_to_gen5(d + 96, 8);
+    encode_record(pid, 0, d, out);
     return NULL;
 }

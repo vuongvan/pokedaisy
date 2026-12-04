@@ -216,10 +216,10 @@ static const char PAGE[] =
 "var ffBtn=document.querySelector('[data-action=ff]');\n"
 "function mask(){var m=0,k;for(k in held)m|=1<<held[k];return m;}\n"
 "function paint(){var m=mask();pads.forEach(function(b){b.classList.toggle('on',!!(m&(1<<(+b.dataset.bit))));});}\n"
-"function send(){var m=mask();if(m===sent)return;sent=m;fetch('input?b='+m,{cache:'no-store',keepalive:true}).catch(function(){});}\n"
+"function send(){var m=mask();if(m===sent)return;sent=m;fetch('input?b='+m,{method:'POST',cache:'no-store',keepalive:true}).catch(function(){});}\n"
 "function setFf(v,fromPoll){if(fromPoll&&Date.now()-ffAt<1500)return;ffOn=!!v;if(ffBtn)ffBtn.classList.toggle('on',ffOn);}\n"
 "function flash(b){b.classList.add('on');setTimeout(function(){if(b!==ffBtn||!ffOn)b.classList.remove('on');},140);}\n"
-"function action(name,b){if(name==='ff'){setFf(!ffOn);ffAt=Date.now();fetch('action?a=ff&on='+(ffOn?1:0),{cache:'no-store',keepalive:true}).catch(function(){});return;}flash(b);fetch('action?a='+name,{cache:'no-store',keepalive:true}).catch(function(){});}\n"
+"function action(name,b){if(name==='ff'){setFf(!ffOn);ffAt=Date.now();fetch('action?a=ff&on='+(ffOn?1:0),{method:'POST',cache:'no-store',keepalive:true}).catch(function(){});return;}flash(b);fetch('action?a='+name,{method:'POST',cache:'no-store',keepalive:true}).catch(function(){});}\n"
 "function down(e){if(e.pointerType==='mouse'&&e.button!==0)return;e.preventDefault();held[e.pointerId]=+this.dataset.bit;if(this.setPointerCapture)try{this.setPointerCapture(e.pointerId);}catch(_){ }paint();send();}\n"
 "function up(e){if(e.pointerId in held){delete held[e.pointerId];paint();send();}}\n"
 "pads.forEach(function(b){b.addEventListener('pointerdown',down);b.addEventListener('pointerup',up);b.addEventListener('pointercancel',up);b.addEventListener('lostpointercapture',up);b.addEventListener('contextmenu',function(e){e.preventDefault();});});\n"
@@ -229,9 +229,9 @@ static const char PAGE[] =
 "document.addEventListener('selectstart',function(e){e.preventDefault();});\n"
 "document.addEventListener('dragstart',function(e){e.preventDefault();});\n"
 "document.addEventListener('contextmenu',function(e){e.preventDefault();});\n"
-"function release(){held=Object.create(null);paint();send();if(tapHeld){tapHeld=false;fetch('tap?d=0',{method:'POST',{cache:'no-store',keepalive:true}).catch(function(){});}}\n"
+"function release(){held=Object.create(null);paint();send();if(tapHeld){tapHeld=false;fetch('tap?d=0',{method:'POST',cache:'no-store',keepalive:true}).catch(function(){});}}\n"
 "window.addEventListener('blur',release);\n"
-"window.addEventListener('pagehide',function(){release();if(ffOn){ffOn=false;fetch('action?a=ff&on=0',{cache:'no-store',keepalive:true}).catch(function(){});}});\n"
+"window.addEventListener('pagehide',function(){release();if(ffOn){ffOn=false;fetch('action?a=ff&on=0',{method:'POST',cache:'no-store',keepalive:true}).catch(function(){});}});\n"
 "document.addEventListener('visibilitychange',function(){if(document.hidden)release();});\n"
 "setInterval(function(){if(mask()){sent=-1;send();}},1200);\n"
 "var ds=false;\n"
@@ -471,7 +471,10 @@ static void handle_request(pd_sock c) {
     return;
   }
   memmove(path, path + 1 + CODE_LEN, strlen(path + 1 + CODE_LEN) + 1);
-  if (post != !strcmp(path, "/tap")) { // a tap is a POST, nothing else is
+  // Whatever drives the game (a tap, the buttons, FF / MENU / ZOOM) is a POST, nothing else is: a prefetch or a page
+  // from history can't press anything.
+  const bool drives = !strcmp(path, "/tap") || !strcmp(path, "/input") || !strcmp(path, "/action");
+  if (post != drives) {
     static const char denied[] = "Wrong method\n";
     reply(c, 405, "text/plain", denied, sizeof denied - 1);
     return;
@@ -506,8 +509,10 @@ static void handle_request(pd_sock c) {
   }
   if (!strcmp(path, "/tap")) {
     char buf[32];
+    SDL_LockMutex(web_lock());
     double x = tapX, y = tapY;
     int d = tapDown ? 1 : 0;
+    SDL_UnlockMutex(lock);
     if (query_value(query ? query : "", "x", buf, sizeof buf))
       x = atof(buf);
     if (query_value(query ? query : "", "y", buf, sizeof buf))

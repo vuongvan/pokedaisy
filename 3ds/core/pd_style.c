@@ -1,3 +1,7 @@
+// localtime_r: strict C11 on glibc declares it only for POSIX code.
+#if !defined(_WIN32) && !defined(_POSIX_C_SOURCE)
+#define _POSIX_C_SOURCE 200809L
+#endif
 #include "pd_style.h"
 
 #include <math.h>

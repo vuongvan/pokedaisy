@@ -116,7 +116,8 @@ test-stats: $(BUILD)/pd_stats_test
 
 $(BUILD)/pd_preview: $(CORE_SRC) $(wildcard core/*.h) desktop/pd_preview.c desktop/pd_png.c desktop/pd_png.h
 	@mkdir -p $(BUILD)
-	$(CC) $(CFLAGS) -o $@ $(CORE_SRC) desktop/pd_preview.c desktop/pd_png.c -lm
+	# -Icore: linux/pd_env.h (the host contract the preview draws against) includes core/pd_achievements.h.
+	$(CC) $(CFLAGS) -Icore -o $@ $(CORE_SRC) desktop/pd_preview.c desktop/pd_png.c -lm
 
 # The library on real files (both screens a PNG per page): ROMs and saves are read where they are, never written - the
 # save tools' writes land in build/library-shots/. LIBRARY_ROMS / LIBRARY_SAVES move them.
@@ -363,6 +364,24 @@ $(BUILD)/pd_ds_art_test: core/pd_ds_art.c core/pd_ds_art.h core/pd_ds_art_tables
 .PHONY: test-ds-art
 test-ds-art: $(BUILD)/pd_ds_art_test
 	$(BUILD)/pd_ds_art_test
+
+# PATCH A ROM's BPS reader (pd_bps.c) on hand-built patches: every action, the CRCs, damaged patches refused.
+$(BUILD)/pd_bps_test: core/pd_bps.c core/pd_bps.h test/bps_test.c
+	@mkdir -p $(BUILD)
+	$(CC) $(CFLAGS) -o $@ core/pd_bps.c test/bps_test.c
+
+.PHONY: test-bps
+test-bps: $(BUILD)/pd_bps_test
+	$(BUILD)/pd_bps_test
+
+# PAL PARK / POKé TRANSFER's records and the DS companion's live PC moves (pd_ds_save.c), on a save image the test builds.
+$(BUILD)/pd_ds_tools_test: $(CORE_SRC) $(wildcard core/*.h) test/ds_tools_test.c
+	@mkdir -p $(BUILD)
+	$(CC) $(CFLAGS) -o $@ $(CORE_SRC) test/ds_tools_test.c -lm
+
+.PHONY: test-ds-tools
+test-ds-tools: $(BUILD)/pd_ds_tools_test
+	$(BUILD)/pd_ds_tools_test
 
 $(BUILD)/pd_host_display_test: $(CORE_SRC) $(wildcard core/*.h) test/host_display_test.c
 	@mkdir -p $(BUILD)

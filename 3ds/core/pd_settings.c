@@ -272,7 +272,6 @@ bool pd_settings_save(const struct pd_settings* s, const char* path) {
     fprintf(f, "quickbtn=%d\ncompanionbtn=%d\nhudbtn=%d\nquickbtnrev=1\n", s->quickBtn, s->companionBtn, s->hudBtn);
     fprintf(f, "dark=%d\ntheme=%d\nthemebefore=%d\nffnormal=%d\ncheats=%d\n", s->darkMode, s->theme, s->themeBefore,
             s->ffNormal, s->cheats);
-    fprintf(f, "dark=%d\ntheme=%d\nffnormal=%d\ncheats=%d\n", s->darkMode, s->theme, s->ffNormal, s->cheats);
     fprintf(f, "fontpixel=%d\nffmusic=%d\n", s->fontPixel ? 1 : 0, s->ffMusicOff ? 0 : 1);
     fprintf(f, "librarygrid=%d\nlibraryrecent=%d\n", s->libraryGrid, s->libraryRecent);
     fprintf(f, "speed=%d\nvolume=%d\nnohints=%d\nonetap=%d\nmute=%d\nautorun=%d\nperf=%d\n", s->gameSpeed,

@@ -10,8 +10,16 @@
 #include "pd_canvas.h"
 #include "pd_menu.h"
 #include "pd_style.h"
+#include "pd_settings.h"
 #include "pd_tr.h"
 #include "status_bar.h"
+#ifdef POCKET_PC_GAMES
+#include "hw_gl.h"
+#include "pc_companion.h"
+#include "pc_mailbox.h"
+#include "pc_state.h"
+#include "pc_preloads.h"
+#endif
 #include "web.h"
 #include <SDL.h>
 #include <dirent.h>
@@ -33,11 +41,47 @@
 #include <time.h>
 #include <unistd.h>
 #include "pd_fs.h"
+
+/* Pixel art stays pixel art: every texture scales nearest. SDL_SetTextureScaleMode came in SDL 2.0.12 and older firmware
+   SDL lacks it (ArkOS's: a game start died on the missing symbol), so it's looked up at run time. Without it the texture keeps
+   what SDL_HINT_RENDER_SCALE_QUALITY said when it was made, which is nearest ("0") everywhere but the library's covers. */
+static void texture_nearest(SDL_Texture *t) {
+#ifdef _WIN32
+  SDL_SetTextureScaleMode(t, SDL_ScaleModeNearest); // the SDL2 shipped beside the Windows build
+#else
+  static int (*setScaleMode)(SDL_Texture *, int);
+  static bool looked;
+  if (!looked) {
+    looked = true;
+    *(void **)&setScaleMode = dlsym(RTLD_DEFAULT, "SDL_SetTextureScaleMode");
+  }
+  if (setScaleMode && t)
+    setScaleMode(t, 0); // SDL_ScaleModeNearest
+#endif
+}
+/* A link the companion opens (PD_ENV_OPEN_URL) in the desktop's browser. SDL_OpenURL came in SDL 2.0.14, past the
+   oldest firmware SDL (2.0.10, linux/test_sdl_symbols.py), so it's looked up at run time too: without it, no link. */
+static bool open_url(const char *url) {
+#ifdef _WIN32
+  return SDL_OpenURL(url) == 0;
+#else
+  static int (*openUrl)(const char *);
+  static bool looked;
+  if (!looked) {
+    looked = true;
+    *(void **)&openUrl = dlsym(RTLD_DEFAULT, "SDL_OpenURL");
+  }
+  return openUrl && openUrl(url) == 0;
+#endif
+}
 #include "pd_env.h"
 #include "pd_version.h"
 
+#include "bug_report.h"
 #include "library.h"
 #include "rom_zip.h"
+#include "zlib.h" // crc32: the GBA core names a ROM's cheat file by it
+#include "shared_save.h"
 
 // Names and paths are cut to their buffers on purpose.
 #pragma GCC diagnostic ignored "-Wformat-truncation"
@@ -77,8 +121,6 @@
 
 static SDL_Window *window;
 static SDL_Renderer *renderer;
-static bool windowFullscreen;           // the window is fullscreen now (the menu's FULLSCREEN row)
-static int windowedW = W, windowedH = H; // the size it goes back to
 static SDL_AudioDeviceID audio;
 static volatile sig_atomic_t running = 1;
 static int appError;
@@ -112,7 +154,7 @@ static void stop(int sig) {
   running = 0;
 }
 static void notice(const char *s) {
-  snprintf(message, sizeof message, "%s", s);
+  snprintf(message, sizeof message, "%s", pd_tr(s));
   messageUntil = SDL_GetTicks() + 2500;
   fprintf(stderr, "%s\n", s);
 }
@@ -188,6 +230,50 @@ static int kbKeys[KB_COUNT] = {SDLK_z,   SDLK_x,       SDLK_TAB,  SDLK_f,     SD
                                SDLK_2,   SDLK_RETURN,  SDLK_BACKSPACE, SDLK_UP, SDLK_DOWN, SDLK_LEFT, SDLK_RIGHT,
                                SDLK_ESCAPE, SDLK_SPACE, SDLK_r,   SDLK_F2,    SDLK_F4,  SDLK_F11};
 static int kbCapture = -1; // the KEYBOARD page's row waiting for a key, -1 none
+static const int kbDefaults[KB_COUNT] = {SDLK_z,   SDLK_x,       SDLK_TAB,  SDLK_f,     SDLK_q,     SDLK_e,   SDLK_1,
+                                         SDLK_2,   SDLK_RETURN,  SDLK_BACKSPACE, SDLK_UP, SDLK_DOWN, SDLK_LEFT, SDLK_RIGHT,
+                                         SDLK_ESCAPE, SDLK_SPACE, SDLK_r,   SDLK_F2,    SDLK_F4,  SDLK_F11};
+/* A and B always have a key (without them a keyboard player can't press anything on a page): never OFF, and a key one of
+ * them has goes to another row only by swapping - A or B takes that row's old key. Returns NULL, or why it was refused. */
+static bool kb_protected(int row) { return row == KB_A || row == KB_B; }
+static const char *kb_assign(int row, int key) {
+  if (row < 0 || row >= KB_COUNT)
+    return NULL;
+  if (!key && kb_protected(row))
+    return row == KB_A ? "A always needs a key" : "B always needs a key";
+  const int old = kbKeys[row];
+  for (int i = 0; key && i < KB_COUNT; i++)
+    if (i != row && kbKeys[i] == key && kb_protected(i) && !old)
+      return i == KB_A ? "That key is A's: give this one another" : "That key is B's: give this one another";
+  for (int i = 0; key && i < KB_COUNT; i++)
+    if (i != row && kbKeys[i] == key)
+      kbKeys[i] = kb_protected(i) ? old : SDLK_UNKNOWN; // A / B swap; any other row lets the key go
+  kbKeys[row] = key;
+  return NULL;
+}
+/* After host.ini: A and B with a key each (a file from before they were kept, or edited by hand). */
+static void kb_keep_ab(void) {
+  for (int row = KB_A; row <= KB_B; row++) {
+    if (kbKeys[row])
+      continue;
+    int want = kbDefaults[row];
+    for (int i = 0; i < KB_COUNT; i++)
+      if (kbKeys[i] == want) {
+        want = 0;
+        break;
+      }
+    if (!want) { // its usual key is another row's: the first letter no row has
+      for (int k = SDLK_a; k <= SDLK_z && !want; k++) {
+        bool used = false;
+        for (int i = 0; i < KB_COUNT; i++)
+          used |= kbKeys[i] == k;
+        if (!used)
+          want = k;
+      }
+    }
+    kbKeys[row] = want;
+  }
+}
 static int lastKey;        // the key that went down this frame (that page reads it)
 #ifdef PD_RETROACHIEVEMENTS
 static bool raPromptInput; // the RetroAchievements prompt is taking text
@@ -309,6 +395,9 @@ static int ctl_key_for_input(int input) {
   for (int i = 0; i < CTL_COUNT; i++)
     if (ctlButtons[i] == input)
       return ctlTargets[i];
+  // The back paddles no action took stay the host's own P1..P4, which HOTKEYS can bind (the Steam Deck's L4 / R4 / L5 / R5).
+  if (input >= SDL_CONTROLLER_BUTTON_PADDLE1 && input <= SDL_CONTROLLER_BUTTON_PADDLE4)
+    return P1 + input - SDL_CONTROLLER_BUTTON_PADDLE1;
   return -1;
 }
 static void ctl_menu_build(void) {
@@ -447,7 +536,19 @@ static int pointerPulse;
 static int wheelSteps;     // the wheel's notches this frame (+ up), for RETRO_DEVICE_MOUSE
 static bool mouseRightHeld; // the right button, for LOOK AROUND (a click script or the real mouse)
 static int mouseWindowX, mouseWindowY; // the pointer over the window, for the library (the cores get it normalised)
+/* A core's companion window (PD_ENV_SET_COMPANION): its picture in the middle of the window at a whole scale. */
+static struct pd_companion compMsg;
+static bool compPending, compActive, compHave;
+static SDL_Texture *compTexture;
+static int compTexW, compTexH;
+/* The host's rows in the companion's SETTINGS (PD_ENV_FRONT_ROWS): the core asked (so the menu is the short one), the row
+ * it pressed (acted on in run_game, after the frame), and SETTINGS picked in the menu (handed to the core once). */
+enum { FRONT_SWAP, FRONT_FFSPEED, FRONT_REWIND, FRONT_LCD, FRONT_KEYBOARD, FRONT_HOTKEYS, FRONT_FULLSCREEN, FRONT_COUNT };
+static bool frontRowsCore;
+static int frontPress = -1;
+static bool frontOpenSettings;
 static bool libraryClick;              // a left press this frame
+static bool libraryMenuClick;          // a right press this frame: the game under it opens its menu
 static int libraryWheel;               // wheel notches this frame (+ up)
 static bool menuMouseDown, menuMouseUp; // the host menu's left click edges this frame
 static int menuWheel;                   // wheel notches this frame (+ up), the host menu's
@@ -575,6 +676,12 @@ static bool prompt_paste_key(const SDL_KeyboardEvent *key) {
 }
 
 static void fullscreen_toggle(void);
+static bool window_hotkey(const SDL_KeyboardEvent *k);
+static void window_follow(const SDL_WindowEvent *w);
+/* The game list's SEARCH field is open (library_searching): text input is on, and the keyboard types into it instead of
+ * pressing the game's buttons; its Backspace, Enter and Escape edit, finish and clear it. */
+static bool libraryText;
+static bool libraryUp; // the game list is in front (its loop), not a game: / opens its SEARCH
 static void events(void) {
   pressed = 0;
   lastKey = 0;
@@ -601,12 +708,28 @@ static void events(void) {
       paste_prompt();
       continue;
     }
-    // F11 (or the FULLSCREEN row's key): the window switches between fullscreen and its old size, in a game and in
-    // the game list. While the KEYBOARD page waits for a key it is that key instead.
-    if (e.type == SDL_KEYDOWN && !e.key.repeat && kbCapture < 0 && !promptOpen && kbKeys[KB_FULLSCREEN] &&
-        (int)e.key.keysym.sym == kbKeys[KB_FULLSCREEN]) {
-      fullscreen_toggle();
+    // F11 / Alt+Enter (or the FULLSCREEN row's key): the window's, never the game's. While the KEYBOARD page waits for a
+    // key, or a text prompt has the keyboard, it is that key instead.
+    if ((e.type == SDL_KEYDOWN || e.type == SDL_KEYUP) && kbCapture < 0 && !promptOpen && window_hotkey(&e.key))
       continue;
+    if (libraryText && !promptOpen) {
+      if (e.type == SDL_TEXTINPUT) {
+        library_text(e.text.text);
+        continue;
+      }
+      if (e.type == SDL_KEYDOWN || e.type == SDL_KEYUP) {
+        const SDL_Keycode k = e.key.keysym.sym;
+        // Shift+Enter is a cheat code's next line, Tab / Up / Down the cheat form's other field (library.h).
+        const bool enter = k == SDLK_RETURN || k == SDLK_KP_ENTER;
+        if (e.type == SDL_KEYDOWN)
+          library_search_key(k == SDLK_BACKSPACE                     ? LIB_SEARCH_BACKSPACE
+                             : k == SDLK_ESCAPE                      ? LIB_SEARCH_CANCEL
+                             : enter && (e.key.keysym.mod & KMOD_SHIFT) ? LIB_SEARCH_NEWLINE
+                             : enter                                 ? LIB_SEARCH_DONE
+                             : k == SDLK_TAB || k == SDLK_UP || k == SDLK_DOWN ? LIB_SEARCH_FIELD
+                                                                     : -1);
+        continue;
+      }
     }
     if (e.type == SDL_KEYDOWN && (kbCapture >= 0 || promptOpen))
       lastKey = (int)e.key.keysym.sym; // the KEYBOARD page's / prompt's next key
@@ -617,10 +740,9 @@ static void events(void) {
       else
 #endif
         library_ra_text(e.text.text);
-    } else if (e.type == SDL_KEYDOWN && !promptOpen && e.key.keysym.sym == SDLK_BACKSPACE && library_search_active()) {
-      library_search_backspace();
-    } else if (e.type == SDL_KEYDOWN && !e.key.repeat && !promptOpen && library_search_key(e.key.keysym.sym, e.key.keysym.mod)) {
-      // a letter typed into the game list's search, not the game's A / B
+    } else if (e.type == SDL_KEYDOWN && !e.key.repeat && !promptOpen && libraryUp && kbCapture < 0 &&
+               library_search_shortcut((int)e.key.keysym.sym)) {
+      // / opened the game list's SEARCH: the list sees no key for it
     } else if ((e.type == SDL_KEYDOWN || e.type == SDL_KEYUP) && !e.key.repeat && kbCapture < 0 &&
                !(promptOpen && e.type == SDL_KEYDOWN))
       // The game sees nothing while a key is being bound, nor a typed letter while a text prompt has it ('x' / 'z' are
@@ -688,6 +810,8 @@ static void events(void) {
         else
           menuMouseUp = true;
       }
+      if (e.type == SDL_MOUSEBUTTONDOWN && e.button.button == SDL_BUTTON_RIGHT)
+        libraryMenuClick = true;
     }
 #ifndef _WIN32
     // The cursor shows while a real mouse is used (not a touch screen's mouse events) and goes at the next key / button.
@@ -718,6 +842,8 @@ static void events(void) {
     }
     if (e.type == SDL_WINDOWEVENT && e.window.event == SDL_WINDOWEVENT_SIZE_CHANGED)
       outputChanged = true;
+    if (e.type == SDL_WINDOWEVENT)
+      window_follow(&e.window);
   }
   script_mouse();
   script_resize();
@@ -726,8 +852,9 @@ static void events(void) {
   paste_poll();
 #endif
 }
-/* POCKET_MOUSE="TICK:X:Y[:c],...": where the cursor is (window pixels) from that tick on, ',c' clicking then, for
- * tests; the same tick numbering as POCKET_KEYS. */
+/* POCKET_MOUSE="TICK:X:Y[:c],...": where the cursor is (window pixels) from that tick on, ':c' clicking then, ':r' a
+ * right click (the game list's menu) that holds the right button until the next move (LOOK AROUND's drag), ':u' / ':d'
+ * a wheel notch, for tests; the same tick numbering as POCKET_KEYS. */
 static struct {
   unsigned at;
   int x, y, wheel;
@@ -760,6 +887,8 @@ static void script_mouse(void) {
       pointer_at(mscript[i].x, mscript[i].y);
       // 'r' holds the right button from this tick on (LOOK AROUND's drag); any other scripted move lets it go.
       mouseRightHeld = mscript[i].right;
+      if (mscript[i].right)
+        libraryMenuClick = true;
       if (mscript[i].click) {
         pointerPulse = 1;
         libraryClick = true;
@@ -827,7 +956,8 @@ static const struct {
                 {"r1", R},      {"l2", L2},       {"r2", R2},       {"up", UP},         {"down", DOWN},
                 {"left", LEFT}, {"right", RIGHT}, {"menu", MENU},   {"select", SELECT}, {"start", START}, {"l3", L3},
                 {"sup", SUP},   {"sdown", SDOWN}, {"sleft", SLEFT}, {"sright", SRIGHT}, {"r3", R3},
-                {"p1", P1},     {"p2", P2},       {"p3", P3},       {"p4", P4}};
+                {"p1", P1},     {"p2", P2},       {"p3", P3},       {"p4", P4},
+                {"save", SAVEKEY}, {"load", LOADKEY}};
 static int key_named(const char *s) {
   for (size_t i = 0; i < sizeof keyNames / sizeof keyNames[0]; i++)
     if (!strcmp(s, keyNames[i].name))
@@ -850,18 +980,31 @@ static struct {
   int hotkey[HK_ACTIONS]; // the HOTKEYS page's button per action, -1 none
   int dsHotkey[HK_ACTIONS];
   int modifier;
-  bool fullscreen; // the WINDOW setting
+  bool fullscreen; // the FULLSCREEN setting (F11 / Alt+Enter on a desktop)
   int panel;       // the PANEL setting: 0 = the window's size, else a preset the core lays out for
+  bool sharedSaves;
+  // The desktop window as it was left (windowedHost only): its size, its place (winPlaced), and whether it was maximized.
+  int winW, winH, winX, winY;
+  bool winPlaced, maximized;
   bool web;        // WEB COMPANION: the core's picture in a browser on the local network
   int volume;      // GAME VOLUME: 20..100, the core's samples scaled on their way to the device
   bool muted;      // MUTE GAME
   bool dsMelon;    // DS CORE: the second DS core (melonDS with real EXPAND) rather than the package's default one
-  char romDir[PATH_MAX], saveDir[PATH_MAX]; // a folder outside LocalState, from SETTINGS > FOLDERS
+  char romDir[PATH_MAX], saveDir[PATH_MAX]; // a folder of the player's, from SETTINGS > FOLDERS
   bool resume; // RESUME GAMES: save a state when a game closes, load it when it opens
   bool tips;   // TIPS: a short tip a few seconds into a game
   int tipNext; // the tip TIPS shows next
   int gameSpeed; // GAME SPEED: an index into PD_GAME_SPEEDS (the DS companion's row)
-} hostSet = {0, false, false, false, true, 2, {R2, L2, -1, -1}, {R2, L2, -1, -1}, -1, false, 0, false, 100, false, false, {0}, {0}, true, true, 0, 0};
+} hostSet = {
+  .hotkey = {R2, L2, -1, -1},
+  .dsHotkey = {R2, L2, -1, -1},
+  .modifier = -1, // no modifier: FAST FORWARD is R2 alone (an old SELECT default moves once, host_load)
+  .gcAspect = true, // 16:9, the manual's default (a 4:3 picked in host.ini stays)
+  .gcScale = 2,
+  .volume = 100,
+  .resume = true,
+  .tips = true,
+};
 static char hostIni[PATH_MAX];
 static void host_save(void);
 static void sound_request(int kind); // the companion's CLICK SOUND / LOW HP BEEP (PD_ENV_PLAY_SOUND)
@@ -905,9 +1048,21 @@ static void path_normalize(char *p) {
   if (n == 2 && p[1] == ':')
     p[n++] = '/', p[n] = 0;
 }
-static void path_child(char *out, size_t size, const char *dir, const char *name) {
-  size_t n = strlen(dir);
-  snprintf(out, size, "%s%s%s", dir, n && dir[n - 1] == '/' ? "" : "/", name);
+// DIR/NAME into OUT; false (OUT cut short) when it doesn't fit.
+static bool path_child(char *out, size_t size, const char *dir, const char *name) {
+  // Lengths checked by hand, no snprintf: a caller's fixed folder names would be -Wformat-truncation's guesses.
+  const size_t n = strlen(dir), m = strlen(name), slash = n && dir[n - 1] == '/' ? 0 : 1;
+  if (!size)
+    return false;
+  if (n + slash + m >= size) {
+    out[0] = 0;
+    return false;
+  }
+  memmove(out, dir, n); // (dir may be out itself)
+  if (slash)
+    out[n] = '/';
+  memcpy(out + n + slash, name, m + 1);
+  return true;
 }
 /* A folder beside DIR: the cores put their states at the save folder's parent (pd_libretro's pdStateRoot), so a save
  * folder on another drive keeps its states on that drive too. */
@@ -956,8 +1111,17 @@ static void host_load(void) {
       hostSet.gcScale = v;
     if (sscanf(line, "fullscreen=%d", &v) == 1)
       hostSet.fullscreen = v != 0;
+    if (sscanf(line, "shared_saves=%d", &v) == 1)
+      hostSet.sharedSaves = v != 0;
     if (sscanf(line, "panel=%d", &v) == 1 && v >= 0 && v < PD_PANEL_PRESETS)
       hostSet.panel = v;
+    int a, b;
+    if (sscanf(line, "window=%dx%d", &a, &b) == 2 && a >= 320 && b >= 240 && a <= 16384 && b <= 16384)
+      hostSet.winW = a, hostSet.winH = b;
+    if (sscanf(line, "window_pos=%d,%d", &a, &b) == 2)
+      hostSet.winX = a, hostSet.winY = b, hostSet.winPlaced = true;
+    if (sscanf(line, "maximized=%d", &v) == 1)
+      hostSet.maximized = v != 0;
     if (sscanf(line, "web=%d", &v) == 1)
       hostSet.web = v != 0;
     if (sscanf(line, "volume=%d", &v) == 1 && v >= 20 && v <= 100)
@@ -1016,12 +1180,14 @@ static void host_load(void) {
   }
   if (f)
     fclose(f);
+  kb_keep_ab();
   // An older host.ini has A/B BUTTONS but no ctl_* lines: its swap goes into the controller map once. From then on the
   // map is the truth and the page shows what each button does, swaps included. Do it before the hotkey migration below
   // saves, or that save would write the map without the swap and the next run would load it as it is.
   if (!ctlSaved && hostSet.swapAB)
     ctl_swap_faces();
   swapFace = hostSet.swapAB;
+  shared_saves_use(hostSet.sharedSaves);
   // Before 1.0.0.7 SELECT was the default MODIFIER, so every hotkey was a chord and R2 on its own did nothing.
   // Move that old default (and only the old default bindings) to no modifier once, so FAST FORWARD is R2 alone.
   const bool oldDefaultHotkeys = hostSet.hotkey[HK_FF] == R2 && hostSet.hotkey[HK_REWIND] == L2 &&
@@ -1046,8 +1212,13 @@ static void host_save(void) {
     return;
   fprintf(f, "ff_speed=%d\nrewind=%d\nlcd=%d\nswap_ab=%d\ngc_aspect=%d\ngc_scale=%d\n", hostSet.ffSpeed, hostSet.rewind, hostSet.lcd,
           hostSet.swapAB, hostSet.gcAspect ? 1 : 0, hostSet.gcScale);
-  fprintf(f, "fullscreen=%d\npanel=%d\nweb=%d\nvolume=%d\nmute=%d\n", hostSet.fullscreen, hostSet.panel,
-          hostSet.web ? 1 : 0, hostSet.volume, hostSet.muted ? 1 : 0);
+  fprintf(f, "fullscreen=%d\npanel=%d\nshared_saves=%d\nweb=%d\nvolume=%d\nmute=%d\n", hostSet.fullscreen, hostSet.panel,
+          hostSet.sharedSaves, hostSet.web ? 1 : 0, hostSet.volume, hostSet.muted ? 1 : 0);
+  if (hostSet.winW > 0)
+    fprintf(f, "window=%dx%d\n", hostSet.winW, hostSet.winH);
+  if (hostSet.winPlaced)
+    fprintf(f, "window_pos=%d,%d\n", hostSet.winX, hostSet.winY);
+  fprintf(f, "maximized=%d\n", hostSet.maximized);
   fprintf(f, "ds_core=%s\n", hostSet.dsMelon ? "melon" : "dsperate");
   fprintf(f, "resume=%d\ntips=%d\ntip_next=%d\ngame_speed=%d\n", hostSet.resume ? 1 : 0, hostSet.tips ? 1 : 0, hostSet.tipNext, hostSet.gameSpeed);
   fprintf(f, "rom_dir=%s\nsave_dir=%s\n", hostSet.romDir, hostSet.saveDir);
@@ -1062,32 +1233,144 @@ static void host_save(void) {
     fprintf(f, "ctl_%s=%s\n", ctlIds[i], ctl_input_id_name(ctlButtons[i]));
   fclose(f);
 }
-/* The window's FULLSCREEN setting and F11: SDL_WINDOW_FULLSCREEN_DESKTOP fills the screen without changing its mode,
- * and going back puts the window at the size it had (or the size it opened at, if it started fullscreen). */
-static void fullscreen_toggle(void) {
-  if (!window)
+/* The companion window's X (the app's: beside its top right corner): a key in the look's button colours, at the window's
+ * scale, where the window leaves room for it on the right. A click on it lands outside the window, which closes it (the
+ * core's rule), so it needs no handling of its own. A square handheld's screen has no room: none there. */
+#define CLOSE_KEY 16
+static SDL_Texture *closeTex;
+static uint32_t closeTexKey;
+static void companion_close_key(int ow, SDL_Rect win, int k) {
+  const int x = win.x + win.w + 3 * k, size = CLOSE_KEY * k;
+  if (x + size > ow - 2 * k)
     return;
-  if (!windowFullscreen) {
-    int w = windowedW, h = windowedH;
-    SDL_GetWindowSize(window, &windowedW, &windowedH);
-    if (SDL_SetWindowFullscreen(window, SDL_WINDOW_FULLSCREEN_DESKTOP)) {
-      windowedW = w, windowedH = h;
-      notice("Fullscreen did not switch");
-      return;
+  const struct pd_key plain = {pd_cur->title[0].color, pd_cur->titleFill, pd_two_tone_low(pd_cur->titleFill),
+                               pd_cur->title[0].color, pd_cur->titleText, PD_NO_SHADOW, PD_NO_SHADOW, false};
+  const struct pd_key *key = pd_style ? &pd_style->button : &plain;
+  const uint32_t want = key->face ^ (key->outline << 1) ^ (key->text << 2) ^ key->depth;
+  if (!closeTex || closeTexKey != want) {
+    static uint32_t px[CLOSE_KEY * CLOSE_KEY];
+    const uint32_t clear = 0x00FF00FF;
+    for (int i = 0; i < CLOSE_KEY * CLOSE_KEY; i++)
+      px[i] = clear;
+    struct pd_canvas c;
+    pd_canvas_init(&c, CLOSE_KEY, CLOSE_KEY, px);
+    pd_key(&c, 0, 0, CLOSE_KEY, CLOSE_KEY, key);
+    // The X: two 2-pixel diagonals, 8 wide, in the face's middle (over the depth edge).
+    for (int i = 0; i < 7; i++) {
+      pd_fill(&c, 4 + i, 3 + i, 2, 1, key->text);
+      pd_fill(&c, 10 - i, 3 + i, 2, 1, key->text);
     }
-  } else {
-    if (SDL_SetWindowFullscreen(window, 0)) {
-      notice("Windowed mode did not switch");
+    for (int i = 0; i < CLOSE_KEY * CLOSE_KEY; i++)
+      px[i] = px[i] == clear ? 0 : (px[i] | 0xFF000000u);
+    if (closeTex)
+      SDL_DestroyTexture(closeTex);
+    closeTex = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STATIC, CLOSE_KEY, CLOSE_KEY);
+    if (!closeTex)
       return;
-    }
-    SDL_SetWindowSize(window, windowedW, windowedH);
-    SDL_SetWindowPosition(window, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
+    SDL_SetTextureBlendMode(closeTex, SDL_BLENDMODE_BLEND);
+    texture_nearest(closeTex);
+    SDL_UpdateTexture(closeTex, NULL, px, CLOSE_KEY * 4);
+    closeTexKey = want;
   }
-  windowFullscreen = !windowFullscreen;
-  hostSet.fullscreen = windowFullscreen;
+  SDL_Rect dst = {x, win.y, size, size};
+  SDL_RenderCopy(renderer, closeTex, NULL, &dst);
+}
+
+/* ---- the desktop window (Windows, a Linux desktop, the Steam Deck's Desktop Mode) ----
+ * windowedHost: the video driver has a window manager (not KMSDRM / a handheld's framebuffer, not gamescope, which
+ * fills the screen itself, not the tests' dummy / offscreen drivers) - only there does FULLSCREEN mean anything, and
+ * only there is the window's size and place kept. */
+static bool windowedHost;
+static bool window_is_fullscreen(void) {
+  return window && (SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN) != 0;
+}
+static void window_set_fullscreen(bool on) {
+  if (!windowedHost || !window || on == window_is_fullscreen())
+    return;
+  // The desktop's own mode: no mode switch, Alt+Tab stays quick, the picture is laid out again for the new size.
+  SDL_SetWindowFullscreen(window, on ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0);
+  hostSet.fullscreen = on;
   outputChanged = true;
   host_save();
-  notice(windowFullscreen ? "Fullscreen on" : "Windowed");
+}
+/* F11, or Alt+Enter: fullscreen on / off. True when the key was this (its release too, so the game never sees half of
+ * it: Enter is START). */
+static bool window_hotkey(const SDL_KeyboardEvent *k) {
+  // The KEYBOARD page's FULLSCREEN row picks the key (F11 to start with; OFF leaves Alt+Enter).
+  const bool f11 = kbKeys[KB_FULLSCREEN] && (int)k->keysym.sym == kbKeys[KB_FULLSCREEN];
+  const bool altEnter = (k->keysym.sym == SDLK_RETURN || k->keysym.sym == SDLK_KP_ENTER) && (k->keysym.mod & KMOD_ALT);
+  if (!windowedHost || !(f11 || altEnter))
+    return false;
+  if (k->type == SDL_KEYDOWN && !k->repeat)
+    window_set_fullscreen(!window_is_fullscreen());
+  return true;
+}
+/* The menus' FULLSCREEN rows: the same switch, said on screen. */
+static void fullscreen_toggle(void) {
+  if (!windowedHost || !window)
+    return;
+  window_set_fullscreen(!window_is_fullscreen());
+  notice(window_is_fullscreen() ? "Fullscreen on" : "Windowed");
+}
+/* The window as the player leaves it: its size and place while it's a normal window, and whether it's maximized
+ * (written to host.ini on quit, host_save). */
+static void window_follow(const SDL_WindowEvent *w) {
+  if (!windowedHost || !window || window_is_fullscreen())
+    return;
+  const Uint32 flags = SDL_GetWindowFlags(window);
+  if (w->event == SDL_WINDOWEVENT_MAXIMIZED)
+    hostSet.maximized = true;
+  else if (w->event == SDL_WINDOWEVENT_RESTORED)
+    hostSet.maximized = (flags & SDL_WINDOW_MAXIMIZED) != 0;
+  if (flags & (SDL_WINDOW_MAXIMIZED | SDL_WINDOW_MINIMIZED))
+    return;
+  if (w->event == SDL_WINDOWEVENT_SIZE_CHANGED || w->event == SDL_WINDOWEVENT_RESIZED)
+    SDL_GetWindowSize(window, &hostSet.winW, &hostSet.winH);
+  if (w->event == SDL_WINDOWEVENT_MOVED) {
+    SDL_GetWindowPosition(window, &hostSet.winX, &hostSet.winY);
+    hostSet.winPlaced = true;
+  }
+}
+/* The window's first size: the one it was left at, else the largest whole multiple of the GBA's 240x160 that fits 85%
+ * of the desktop's usable area (1200x800 on a 1080p monitor, 960x640 on a Deck's Desktop Mode), never the old fixed
+ * 512x384, which opened tiny on every monitor. */
+static void window_first_size(int *w, int *h) {
+  SDL_Rect usable;
+  if (hostSet.winW > 0 && !SDL_GetDisplayUsableBounds(0, &usable) && hostSet.winW <= usable.w &&
+      hostSet.winH <= usable.h) {
+    *w = hostSet.winW;
+    *h = hostSet.winH;
+    return;
+  }
+  if (SDL_GetDisplayUsableBounds(0, &usable))
+    return;
+  int k = usable.w * 85 / 100 / 240, kh = usable.h * 85 / 100 / 160;
+  if (kh < k)
+    k = kh;
+  if (k >= 2) {
+    *w = 240 * k;
+    *h = 160 * k;
+  }
+}
+/* Where it opens: where it was left, when that place is still on one of the screens (a monitor unplugged since puts
+ * it back in the middle). */
+static bool window_first_place(int w, int h, int *x, int *y) {
+  if (!hostSet.winPlaced)
+    return false;
+  for (int i = 0; i < SDL_GetNumVideoDisplays(); i++) {
+    SDL_Rect b;
+    if (SDL_GetDisplayUsableBounds(i, &b))
+      continue;
+    // Its title bar's middle has to be on that screen.
+    const int cx = hostSet.winX + w / 2, cy = hostSet.winY + 8;
+    if (cx >= b.x && cx < b.x + b.w && cy >= b.y && cy < b.y + b.h - 32) {
+      *x = hostSet.winX;
+      *y = hostSet.winY;
+      (void)h;
+      return true;
+    }
+  }
+  return false;
 }
 /* The folders this run uses: LocalState's roms / saves / states unless host.ini picked others. A save folder on a drive
  * keeps its states in a states folder beside it, where the cores look for them. */
@@ -1188,7 +1471,7 @@ static bool write_file(const char *path, const void *d, size_t n, bool sync) {
  * DS path's, and the hosts' before this one): DIR/STEM.backup-YYYYmmdd-HHMMSS.EXT, a new one only when the save data
  * differs from the newest backup's, the newest 10 kept. Every save chip is a multiple of 512 bytes, so what is past the
  * last whole 512 is mGBA's clock footer, which moves every session: a save where only the clock moved is the same save.
- * A save that can't be backed up keeps the game closed. */
+ * A save that can't be backed up keeps the game closed. [name]: STEM, when it isn't the save's. */
 static bool same_save(const unsigned char *a, size_t an, const unsigned char *b, size_t bn) {
   size_t n = an - an % 512;
   if (!n || n != bn - bn % 512)
@@ -1196,16 +1479,7 @@ static bool same_save(const unsigned char *a, size_t an, const unsigned char *b,
   return !memcmp(a, b, n);
 }
 static int newest_first(const void *a, const void *b) { return -strcmp(*(char *const *)a, *(char *const *)b); }
-static bool save_backup(const char *sav, const char *dir) {
-  // A core whose game has no save chip still leaves an empty file: nothing to keep, and not a failure.
-  FILE *empty = fopen(sav, "rb");
-  if (empty) {
-    fseek(empty, 0, SEEK_END);
-    long size = ftell(empty);
-    fclose(empty);
-    if (size == 0)
-      return true;
-  }
+static bool save_backup_as(const char *sav, const char *name, const char *dir, bool exact) {
   size_t n;
   unsigned char *d = read_file(sav, &n, 64u << 20);
   if (!d)
@@ -1220,6 +1494,8 @@ static bool save_backup(const char *sav, const char *dir) {
   const char *dot = strrchr(file, '.');
   char stem[512], ext[32] = "sav";
   snprintf(stem, sizeof stem, "%.*s.backup-", dot && dot != file ? (int)(dot - file) : (int)strlen(file), file);
+  if (name)
+    snprintf(stem, sizeof stem, "%.255s.backup-", name);
   if (dot && dot != file)
     snprintf(ext, sizeof ext, "%s", dot + 1);
   char *list[256];
@@ -1237,7 +1513,7 @@ static bool save_backup(const char *sav, const char *dir) {
     size_t m;
     snprintf(path, sizeof path, "%s/%s", dir, list[0]);
     unsigned char *last = read_file(path, &m, 64u << 20);
-    write = !last || !same_save(last, m, d, n);
+    write = !last || (exact ? m != n || memcmp(last, d, n) : !same_save(last, m, d, n));
     free(last);
   }
   if (write) {
@@ -1256,6 +1532,252 @@ static bool save_backup(const char *sav, const char *dir) {
     free(list[i]);
   free(d);
   return ok;
+}
+static bool save_backup(const char *sav, const char *name, const char *dir) { return save_backup_as(sav, name, dir, false); }
+/* LINK PLAY's saves. A pair file (.gba2) isn't a battery save: armGBA keeps each linked console's own, and finds them
+ * the way third_party/armgba/libretro does (games.c pairFileGames / pairFileSaveDirectory, savefiles.c saveFolders /
+ * playerSaveFilePath, saves.c readSave / readPlayerSave). link_save_files lists the ones that exist now: each game's
+ * <name>.srm in the first of the five folders RetroArch may keep it in, and player 1's game's armGBA/Player N save
+ * (or its older "<name> (Player N).srm"), each with the name its backups go under. */
+#define LINK_SAVES_MAX 12
+struct link_save {
+  char path[PATH_MAX * 2];
+  char label[300];
+};
+static void link_strip(const char *path, char *out, size_t size) { // armGBA's filePart: a '#' ends the path
+  snprintf(out, size, "%s", path);
+  char *hash = strchr(out, '#');
+  if (hash)
+    *hash = 0;
+}
+static void link_folder(const char *path, char *out, size_t size) {
+  link_strip(path, out, size);
+  char *slash = strrchr(out, '/');
+  if (slash)
+    *slash = 0;
+  else
+    snprintf(out, size, ".");
+}
+static void link_name(const char *path, char *out, size_t size) {
+  char file[PATH_MAX * 2];
+  link_strip(path, file, sizeof file);
+  const char *slash = strrchr(file, '/');
+  snprintf(out, size, "%s", slash ? slash + 1 : file);
+  char *dot = strrchr(out, '.');
+  if (dot && dot != out)
+    *dot = 0;
+}
+/* The first of a game's save folders holding <name><suffix>.srm, into out; false when none does. */
+static bool link_find(const char *game, const char *name, const char *suffix, const char *dir, char *out, size_t size) {
+  char folder[PATH_MAX * 2], folders[5][PATH_MAX * 2];
+  link_folder(game, folder, sizeof folder);
+  const char *last = strrchr(folder, '/');
+  const char *folderName = last ? last + 1 : folder;
+  int count = 0;
+  snprintf(folders[count++], sizeof folders[0], "%s", folder);
+  if (*dir) {
+    snprintf(folders[count++], sizeof folders[0], "%s/armGBA", dir);
+    snprintf(folders[count++], sizeof folders[0], "%s/%s/armGBA", dir, folderName);
+    snprintf(folders[count++], sizeof folders[0], "%s/%s", dir, folderName);
+    snprintf(folders[count++], sizeof folders[0], "%s", dir);
+  }
+  for (int i = 0; i < count; i++)
+    if (snprintf(out, size, "%s/%s%s.srm", folders[i], name, suffix) < (int)size && exists(out))
+      return true;
+  return false;
+}
+static int link_save_files(const char *pair, struct link_save *out, int max) {
+  size_t n;
+  char *text = (char *)read_file(pair, &n, 64u << 10);
+  if (!text)
+    return 0;
+  char folder[PATH_MAX * 2], roms[PATH_MAX * 2], games[4][PATH_MAX * 2];
+  link_folder(pair, folder, sizeof folder);
+  link_folder(folder, roms, sizeof roms);
+  int count = 0;
+  for (char *line = text, *end = text + n; line < end && count < 4;) {
+    char *next = memchr(line, '\n', (size_t)(end - line));
+    char one[PATH_MAX];
+    snprintf(one, sizeof one, "%.*s", (int)((next ? next : end) - line), line);
+    line = next ? next + 1 : end;
+    one[strcspn(one, "\r")] = 0;
+    char *start = one + strspn(one, " \t");
+    if (!*start || *start == '#')
+      continue;
+    const char *colon = strchr(start, ':'), *slash = strchr(start, '/');
+    if (*start == '/')
+      snprintf(games[count++], sizeof games[0], "%s", start);
+    else if (colon && colon > start && (!slash || slash > colon))
+      snprintf(games[count++], sizeof games[0], "%s/%.*s/%s", roms, (int)(colon - start), start, colon + 1);
+    else
+      snprintf(games[count++], sizeof games[0], "%s/%s", folder, start);
+  }
+  free(text);
+  // The save directory armGBA is given with a pair file: the saves folder's parent when it is named for the pair
+  // file's folder (RetroArch's saves sorted by content folder).
+  char dir[PATH_MAX * 2];
+  const char *folderName = strrchr(folder, '/');
+  folderName = folderName ? folderName + 1 : folder;
+  const char *last = strrchr(savesDir, '/');
+  if (last && *folderName && !strcmp(last + 1, folderName))
+    snprintf(dir, sizeof dir, "%.*s", (int)(last - savesDir), savesDir);
+  else
+    snprintf(dir, sizeof dir, "%s", savesDir);
+  int found = 0;
+  char name[256];
+  for (int g = 0; g < count && found < max; g++) {
+    link_name(games[g], name, sizeof name);
+    if (link_find(games[g], name, "", dir, out[found].path, sizeof out[found].path))
+      snprintf(out[found++].label, sizeof out[0].label, "%s", name);
+  }
+  if (count) {
+    link_name(games[0], name, sizeof name);
+    for (int p = 1; p <= 4 && found < max; p++) {
+      char suffix[24];
+      snprintf(suffix, sizeof suffix, " (Player %d)", p);
+      if ((snprintf(out[found].path, sizeof out[found].path, "%s/armGBA/Player %d/%s.srm", dir, p, name) <
+               (int)sizeof out[found].path &&
+           exists(out[found].path)) ||
+          link_find(games[0], name, suffix, dir, out[found].path, sizeof out[found].path))
+        snprintf(out[found++].label, sizeof out[0].label, "%s%s", name, suffix);
+    }
+  }
+  return found;
+}
+/* Every linked console's save before the pair file opens, as a battery save is: a backup that fails keeps the game
+ * closed. */
+static bool link_saves_backup(const char *pair, const char *backups) {
+  struct link_save *saves = calloc(LINK_SAVES_MAX, sizeof *saves);
+  if (!saves)
+    return false;
+  const int n = link_save_files(pair, saves, LINK_SAVES_MAX);
+  bool ok = true;
+  for (int i = 0; i < n && ok; i++) {
+    ok = save_backup(saves[i].path, saves[i].label, backups);
+    if (!ok)
+      fprintf(stderr, "LINK PLAY: could not back up %s\n", saves[i].path);
+  }
+  free(saves);
+  return ok;
+}
+
+/* RESUME GAMES never loads over newer progress: a state carries the save as it was, and the save memory it brings
+ * back is written to the save file a moment later. So beside the resume state goes a stamp of the save file(s) as the
+ * game left them (<state>.save: their sizes and a hash of their bytes), and a state whose stamp no longer matches (the
+ * save was played elsewhere, imported, synced, or the stamp is missing) is set aside as <ss>.resume.replaced and the
+ * game boots from its save, as the app does (pkStateMatchesSave). */
+static unsigned long long save_stamp_hash(const char *sav, const char *pair, int *files) {
+  unsigned long long h = 1469598103934665603ULL; // FNV-1a over each file's name, size and bytes
+  struct link_save *list = calloc(LINK_SAVES_MAX, sizeof *list);
+  int n = 0;
+  if (list && pair)
+    n = link_save_files(pair, list, LINK_SAVES_MAX);
+  else if (list)
+    snprintf(list[n++].path, sizeof list[0].path, "%s", sav);
+  *files = 0;
+  for (int i = 0; i < n; i++) {
+    size_t size = 0;
+    unsigned char *d = read_file(list[i].path, &size, 512u << 20);
+    if (!d)
+      continue; // no save yet: the stamp says so by leaving it out
+    (*files)++;
+    for (const char *c = list[i].path; *c; c++)
+      h = (h ^ (unsigned char)*c) * 1099511628211ULL;
+    for (int b = 0; b < 8; b++)
+      h = (h ^ (unsigned char)(size >> (8 * b))) * 1099511628211ULL;
+    for (size_t j = 0; j < size; j++)
+      h = (h ^ d[j]) * 1099511628211ULL;
+    free(d);
+  }
+  free(list);
+  return h;
+}
+static void resume_stamp_path(const char *resume, char *out, size_t size) {
+  if (snprintf(out, size, "%s.save", resume) >= (int)size)
+    out[0] = 0;
+}
+static void resume_stamp_write(const char *resume, const char *sav, const char *pair) {
+  char stamp[PATH_MAX * 2 + 16], line[64];
+  resume_stamp_path(resume, stamp, sizeof stamp);
+  if (!stamp[0])
+    return;
+  int files;
+  const unsigned long long h = save_stamp_hash(sav, pair, &files);
+  const int len = snprintf(line, sizeof line, "%d %016llx\n", files, h);
+  if (!write_file(stamp, line, (size_t)len, true))
+    unlink(stamp); // no stamp: the state is set aside next time rather than trusted
+}
+static bool resume_matches_save(const char *resume, const char *sav, const char *pair) {
+  char stamp[PATH_MAX * 2 + 16], want[64];
+  resume_stamp_path(resume, stamp, sizeof stamp);
+  size_t n;
+  char *had = stamp[0] ? (char *)read_file(stamp, &n, 256) : NULL;
+  if (!had)
+    return false;
+  int files;
+  const unsigned long long h = save_stamp_hash(sav, pair, &files);
+  snprintf(want, sizeof want, "%d %016llx\n", files, h);
+  const bool same = n == strlen(want) && !memcmp(had, want, n);
+  free(had);
+  return same;
+}
+static void resume_set_aside(const char *resume) {
+  char aside[PATH_MAX * 2 + 24], stamp[PATH_MAX * 2 + 16];
+  if (snprintf(aside, sizeof aside, "%s.replaced", resume) < (int)sizeof aside) {
+    unlink(aside); // rename doesn't replace a file on Windows
+    if (rename(resume, aside))
+      unlink(resume);
+  } else {
+    unlink(resume);
+  }
+  resume_stamp_path(resume, stamp, sizeof stamp);
+  if (stamp[0])
+    unlink(stamp);
+  fprintf(stderr, "RESUME: the save changed since the resume state was made: set aside, booting from the save\n");
+}
+/* The GameCube memory cards before a disc opens, as the battery saves are: Dolphin keeps them under the saves folder's
+ * User/GC (a card file, or a folder of .gci saves per card), and each file there gets save_backup's copy into the same
+ * place under DIR/GC, the newest 10 distinct, compared byte for byte (a card has no clock footer). A card that can't be
+ * backed up keeps the game closed, as a battery save does. */
+static bool gc_cards_backup_in(const char *from, const char *into, int depth) {
+  DIR *d = opendir(from);
+  if (!d)
+    return true; // no cards yet
+  bool ok = true;
+  for (struct dirent *e; ok && (e = readdir(d));) {
+    if (e->d_name[0] == '.')
+      continue;
+    char src[PATH_MAX * 2], dest[PATH_MAX * 2];
+    if (snprintf(src, sizeof src, "%s/%s", from, e->d_name) >= (int)sizeof src ||
+        snprintf(dest, sizeof dest, "%s/%s", into, e->d_name) >= (int)sizeof dest) {
+      ok = false;
+      break;
+    }
+    DIR *sub = opendir(src);
+    if (sub) { // a region's folder, or a card's folder of .gci saves
+      closedir(sub);
+      ok = depth < 3 && (exists(dest) || pd_mkdir(dest) == 0) ? gc_cards_backup_in(src, dest, depth + 1) : depth >= 3;
+    } else {
+      ok = save_backup_as(src, NULL, into, true);
+    }
+  }
+  closedir(d);
+  return ok;
+}
+static bool gc_cards_backup(const char *saves, const char *backups) {
+  char gc[PATH_MAX * 2], into[PATH_MAX * 2];
+  if (snprintf(gc, sizeof gc, "%s/User/GC", saves) >= (int)sizeof gc ||
+      snprintf(into, sizeof into, "%s/GC", backups) >= (int)sizeof into)
+    return false;
+  DIR *d = opendir(gc);
+  if (!d)
+    return true;
+  closedir(d);
+  if (!exists(backups) && pd_mkdir(backups) != 0)
+    return false;
+  if (!exists(into) && pd_mkdir(into) != 0)
+    return false;
+  return gc_cards_backup_in(gc, into, 0);
 }
 
 /* ---- the core ---- */
@@ -1357,6 +1879,117 @@ static bool core_open(const char *path) {
 #undef SYM
   return true;
 }
+#ifdef POCKET_PC_GAMES
+/* A hardware-rendered core (mkxp-z) runs in its own GL context (hw_gl.c): every call into it is bracketed so the
+ * SDL renderer's context is current again afterwards, and the frame it read back goes into the frame texture. */
+static void frame_upload(const void *data, unsigned w, unsigned h, size_t pitch);
+static struct {
+  void (*run)(void);
+  bool (*serialize)(void *, size_t);
+  bool (*unserialize)(const void *, size_t);
+  size_t (*serialize_size)(void);
+  void (*unload_game)(void);
+  void (*deinit)(void);
+} glReal;
+static void pc_companion_poll(void);
+static void gl_run(void) {
+  hwgl_begin();
+  glReal.run();
+  hwgl_end();
+  unsigned w, h;
+  size_t pitch;
+  const uint32_t *px = hwgl_frame(&w, &h, &pitch);
+  if (px)
+    frame_upload(px, w, h, pitch);
+  pc_companion_poll();
+}
+/* The companion's snapshot from the game (pc_mailbox.c), handed to the companion (pc_companion.c) whenever it
+ * changes; with POCKET_PC_LOG also written to DATA/pc-companion.json, at most once a second. */
+static void pc_companion_poll(void) {
+  static uint64_t lastWrite;
+  const uint8_t *mem = core.get_memory_data(RETRO_MEMORY_SYSTEM_RAM);
+  size_t size = core.get_memory_size(RETRO_MEMORY_SYSTEM_RAM), len = 0;
+  uint32_t seq = 0;
+  const char *json = pc_mailbox_read(mem, size, &len, &seq);
+  if (!json)
+    return;
+  pc_companion_update(json, len);
+  uint64_t now = SDL_GetTicks64();
+  if (!getenv("POCKET_PC_LOG") || now - lastWrite < 1000)
+    return;
+  lastWrite = now;
+  char path[PATH_MAX * 2], tmp[PATH_MAX * 2 + 8];
+  snprintf(path, sizeof path, "%s/pc-companion.json", root);
+  snprintf(tmp, sizeof tmp, "%s.tmp", path);
+  FILE *f = fopen(tmp, "wb");
+  if (!f)
+    return;
+  bool ok = fwrite(json, 1, len, f) == len;
+  if (fclose(f) == 0 && ok)
+    rename(tmp, path);
+  fprintf(stderr, "pc companion: snapshot %u, %zu bytes\n", seq, len);
+}
+// The companion over a PC game: a lone tap of the MODIFIER (SELECT) opens and closes it; while it's up the game runs
+// on without input and the buttons are the companion's.
+static bool pcGame, pcOpen;
+/* POCKET_PC_CHEAT="FRAME:ruby": for tests, a line of Ruby run in the game at that frame through the core's cheats
+ * (retro_cheat_set: mkxp-z runs a cheat as Ruby), e.g. giving a party to look at. */
+static void pc_test_cheat(int frame) {
+  const char *spec = getenv("POCKET_PC_CHEAT"), *colon = spec ? strchr(spec, ':') : NULL;
+  if (!colon || atoi(spec) != frame)
+    return;
+  void (*cheat_set)(unsigned, bool, const char *) = NULL;
+  *(void **)&cheat_set = dlsym(core.dl, "retro_cheat_set");
+  if (cheat_set) {
+    cheat_set(0, true, colon + 1);
+    fprintf(stderr, "pc companion: test cheat at frame %d\n", frame);
+  }
+}
+static bool gl_serialize(void *d, size_t n) {
+  hwgl_begin();
+  bool ok = glReal.serialize(d, n);
+  hwgl_end();
+  return ok;
+}
+static bool gl_unserialize(const void *d, size_t n) {
+  hwgl_begin();
+  bool ok = glReal.unserialize(d, n);
+  hwgl_end();
+  return ok;
+}
+static size_t gl_serialize_size(void) {
+  hwgl_begin();
+  size_t n = glReal.serialize_size();
+  hwgl_end();
+  return n;
+}
+static void gl_unload_game(void) {
+  hwgl_context_destroy();
+  hwgl_begin();
+  glReal.unload_game();
+  hwgl_end();
+}
+static void gl_deinit(void) {
+  hwgl_begin();
+  glReal.deinit();
+  hwgl_end();
+  hwgl_stop();
+}
+static void core_wrap_gl(void) {
+  glReal.run = core.run;
+  glReal.serialize = core.serialize;
+  glReal.unserialize = core.unserialize;
+  glReal.serialize_size = core.serialize_size;
+  glReal.unload_game = core.unload_game;
+  glReal.deinit = core.deinit;
+  core.run = gl_run;
+  core.serialize = gl_serialize;
+  core.unserialize = gl_unserialize;
+  core.serialize_size = gl_serialize_size;
+  core.unload_game = gl_unload_game;
+  core.deinit = gl_deinit;
+}
+#endif
 
 /* The core's options: their defaults as it declares them, and the panel this host has. */
 static struct {
@@ -1779,7 +2412,7 @@ static void frame_texture(void) {
     SDL_SetTextureBlendMode(frameTexture, SDL_BLENDMODE_NONE);
     // Pixel art stays pixel art: the picture and the core's touch panel both scale nearest, so a fractional window size
     // never blurs them. The hint covers backends that ignore the per-texture mode; the mode covers the rest.
-    SDL_SetTextureScaleMode(frameTexture, SDL_ScaleModeNearest);
+    texture_nearest(frameTexture);
   } else
     fprintf(stderr, "Texture: %s\n", SDL_GetError());
 }
@@ -1797,6 +2430,16 @@ static bool environment(unsigned cmd, void *data) {
     // ASPECT is the companion's own (the app's SETTINGS > SCREEN): auto leaves its file's setting be.
     if (!strcmp(v->key, "pokedaisy_aspect"))
       v->value = "auto";
+#ifdef POCKET_PC_GAMES
+    // mkxp-z: our preload scripts on (their option is "mkxp-z_preload-" + the file name in hex; "pokedaisy_" is
+    // 706f6b6564616973795f), threaded audio off (save states and rewind need it off), states up to 512 MB.
+    if (!strncmp(v->key, "mkxp-z_preload-706f6b6564616973795f", 35))
+      v->value = "enabled";
+    if (!strcmp(v->key, "mkxp-z_threadedAudio"))
+      v->value = "disabled";
+    if (!strcmp(v->key, "mkxp-z_saveStateSize"))
+      v->value = "512";
+#endif
     // The DOLPHIN CORE page can change these while the game runs: answer with the current choice, not the one read at load.
     if (coreIsDolphin && !strcmp(v->key, "dolphin_widescreen_hack"))
       v->value = gcActiveAspect && !gcGameIsXD ? "enabled" : "disabled";
@@ -1899,6 +2542,10 @@ static bool environment(unsigned cmd, void *data) {
   case RETRO_ENVIRONMENT_GET_CAN_DUPE:
     *(bool *)data = true;
     return true;
+#ifdef POCKET_PC_GAMES
+  case RETRO_ENVIRONMENT_SET_HW_RENDER:
+    return hwgl_set_hw_render(data);
+#endif
   case RETRO_ENVIRONMENT_GET_INPUT_BITMASKS:
     return true;
   case RETRO_ENVIRONMENT_GET_LOG_INTERFACE:
@@ -1976,7 +2623,7 @@ static bool environment(unsigned cmd, void *data) {
   case PD_ENV_OPEN_URL:
     if (!data)
       return true; // a core's capability probe: this host opens links
-    if (SDL_OpenURL((const char *)data) == 0)
+    if (open_url((const char *)data))
       return true;
     notice("Couldn't open the link");
     return false;
@@ -2050,6 +2697,64 @@ static bool environment(unsigned cmd, void *data) {
       web_panel(p->pixels, p->w, p->h);
     return true;
   }
+  case PD_ENV_SET_COMPANION: {
+    struct pd_companion *p = data;
+    if (!p)
+      return true;
+    if (p->active == PD_ENV_PROBE) { // the core asks whether we draw it: yes
+      p->active = 1;
+      return true;
+    }
+    compPending = p->active && p->pixels && p->src_w > 0 && p->src_h > 0;
+    compHave = true;
+    if (compPending) {
+      compMsg = *p;
+      // The mouse over the picture, where this frame will draw it (the same rule as present_game's).
+      int ow = W, oh = H, x, y, w, h;
+      SDL_GetRendererOutputSize(renderer, &ow, &oh);
+      int k = pd_companion_place(ow, oh, p->src_w, p->src_h, &x, &y, &w, &h);
+      int mx = mouseWindowX - x, my = mouseWindowY - y;
+      p->ptr_inside = mx >= 0 && my >= 0 && mx < w && my < h;
+      p->ptr_x = mx < 0 ? 0 : mx >= w ? p->src_w - 1 : mx / k;
+      p->ptr_y = my < 0 ? 0 : my >= h ? p->src_h - 1 : my / k;
+      p->ptr_down = pointerDown;
+      p->ptr_valid = 1;
+    }
+    return true;
+  }
+  case PD_ENV_FRONT_ROWS: {
+    struct pd_front_rows *f = data;
+    if (!f)
+      return true;
+    frontRowsCore = true;
+    if (f->press >= 0 && f->press < FRONT_COUNT)
+      frontPress = f->press;
+    static const char *const labels[FRONT_COUNT] = {"A/B BUTTONS", "FF SPEED", "REWIND", "LCD FILTER", "KEYBOARD",
+                                                    "HOTKEYS",     "FULLSCREEN"};
+    // Their places in the app's SETTINGS: GAME BUTTONS / HOTKEYS are CONTROLS, FF SPEED / REWIND FF / SPEED, the LCD
+    // look SCREEN (its DISPLAY OPTIONS).
+    static const char *const groups[FRONT_COUNT] = {"CONTROLS", "FF / SPEED", "FF / SPEED", "SCREEN", "CONTROLS",
+                                                    "CONTROLS", "SCREEN"};
+    // FULLSCREEN (last) only on a desktop: a handheld and gamescope always fill the screen.
+    f->count = windowedHost ? FRONT_COUNT : FRONT_FULLSCREEN;
+    for (int i = 0; i < f->count; i++) {
+      snprintf(f->label[i], sizeof f->label[i], "%s", labels[i]);
+      snprintf(f->group[i], sizeof f->group[i], "%s", groups[i]);
+      f->value[i][0] = 0;
+    }
+    snprintf(f->value[FRONT_SWAP], 24, "%s", hostSet.swapAB ? "SWAPPED" : "NORMAL");
+    if (hostSet.ffSpeed)
+      snprintf(f->value[FRONT_FFSPEED], 24, "%dx", hostSet.ffSpeed);
+    else
+      snprintf(f->value[FRONT_FFSPEED], 24, "MAX");
+    snprintf(f->value[FRONT_REWIND], 24, "%s", hostSet.rewind ? "ON" : "OFF");
+    snprintf(f->value[FRONT_LCD], 24, "%s", hostSet.lcd ? "ON" : "OFF");
+    if (windowedHost)
+      snprintf(f->value[FRONT_FULLSCREEN], 24, "%s", window_is_fullscreen() ? "ON" : "OFF");
+    f->open_settings = frontOpenSettings;
+    frontOpenSettings = false;
+    return true;
+  }
   case PD_ENV_SET_STATUS_BAR: {
     const struct pd_status_bar *s = data;
     snprintf(gameStatus.title, sizeof gameStatus.title, "%s", s && s->title ? s->title : "");
@@ -2076,20 +2781,33 @@ static bool environment(unsigned cmd, void *data) {
 static void video_refresh(const void *data, unsigned w, unsigned h, size_t pitch) {
   panelActive = panelPending;
   panelPending = false;
+  if (compHave) // a frame the core only repeats keeps the window as it was
+    compActive = compPending;
+  compPending = compHave = false;
   if (hudHave) // a frame the core only repeats keeps the HUD where it was
     hudActive = hudPending;
   hudPending = hudHave = false;
-  if (hwOn && data == RETRO_HW_FRAME_BUFFER_VALID) { // a hardware core's frame, in this host's own framebuffer
-    (void)pitch;
-    static unsigned shownW, shownH;
-    if (w != shownW || h != shownH) { // the core's frame at its internal resolution (1x, 2x or 3x native)
-      fprintf(stderr, "GameCube: frame %ux%u\n", w, h);
-      shownW = w, shownH = h;
+  if (data == RETRO_HW_FRAME_BUFFER_VALID) {
+#ifdef POCKET_PC_GAMES
+    if (hwgl_active()) { // read back now (our context is current); uploaded after the run
+      hwgl_capture(w, h);
+      return;
     }
-    hw_frame((int)w, (int)h);
-    frameW = (int)w;
-    frameH = (int)h;
-    return;
+#endif
+    if (hwOn) { // a hardware core's frame, in this host's own framebuffer
+      (void)pitch;
+      static unsigned shownW, shownH;
+      if (w != shownW || h != shownH) { // the core's frame at its internal resolution (1x, 2x or 3x native)
+        fprintf(stderr, "GameCube: frame %ux%u\n", w, h);
+        shownW = w, shownH = h;
+      }
+#if PD_HW_RENDER // the GameCube core's frame: every build that can run it, PC games or not
+      hw_frame((int)w, (int)h);
+#endif
+      frameW = (int)w;
+      frameH = (int)h;
+      return;
+    }
   }
   if (!data || !frameTexture) // a dupe: the last frame stays
     return;
@@ -2117,6 +2835,9 @@ static void video_refresh(const void *data, unsigned w, unsigned h, size_t pitch
   frameW = (int)w;
   frameH = (int)h;
 }
+#ifdef POCKET_PC_GAMES
+static void frame_upload(const void *data, unsigned w, unsigned h, size_t pitch) { video_refresh(data, w, h, pitch); }
+#endif
 /* The frame centred, at the largest scale the screen holds. The core sizes its canvas to the panel, so this is a whole
  * scale normally; where a whole one would leave the picture short of the screen (a canvas whose aspect isn't the
  * window's, or an odd panel) it fits instead, so the picture fills the screen rather than sitting in bars. The status
@@ -2138,12 +2859,14 @@ static SDL_Rect frame_place(int ow, int oh) {
   double s = whole >= 1 && whole / fit >= 0.98 ? whole : fit; // whole pixels only when they fill the screen
   r.w = (int)(picW * s + 0.5);
   r.h = (int)(frameH * s + 0.5);
-  // A pixel or three short of the screen (a core's canvas rounded to another shape) would show as a thin bar down one
-  // side: cover it instead (the stretch is a fraction of a pixel in a texel, invisible next to the bar).
-  if (r.w < ow && ow - r.w <= 4)
-    r.w = ow;
-  if (r.h < oh && oh - r.h <= 4)
-    r.h = oh;
+  if (s == whole) {
+    // A whole scale a pixel or three short of the screen would show as a thin bar down one side: cover it instead (the
+    // stretch is a fraction of a pixel in a texel, invisible next to the bar).
+    if (r.w < ow && ow - r.w <= 4)
+      r.w = ow;
+    if (r.h < oh && oh - r.h <= 4)
+      r.h = oh;
+  }
   r.x = (ow - r.w) / 2;
   r.y = (oh - r.h) / 2;
   return r;
@@ -2257,7 +2980,7 @@ static void status_present(const SDL_Rect *frame, int scale, int y) {
       statusTexture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, w, STATUS_BAR_H);
       if (statusTexture) {
         SDL_SetTextureBlendMode(statusTexture, SDL_BLENDMODE_NONE);
-        SDL_SetTextureScaleMode(statusTexture, SDL_ScaleModeNearest);
+        texture_nearest(statusTexture);
       }
     }
     statusTextureW = w;
@@ -2473,7 +3196,7 @@ static void present_game(const struct pd_menu *menu) {
         filterTexH = frameRect.h;
         if (filterTexture) {
           SDL_SetTextureBlendMode(filterTexture, SDL_BLENDMODE_NONE);
-          SDL_SetTextureScaleMode(filterTexture, SDL_ScaleModeNearest);
+          texture_nearest(filterTexture);
         }
       }
       if (filterTexture && SDL_UpdateTexture(filterTexture, NULL, filteredPixels, frameRect.w * 4) == 0) {
@@ -2508,7 +3231,7 @@ static void present_game(const struct pd_menu *menu) {
       hudTexH = hudMsg.src_h;
       if (hudTexture) {
         SDL_SetTextureBlendMode(hudTexture, SDL_BLENDMODE_BLEND);
-        SDL_SetTextureScaleMode(hudTexture, SDL_ScaleModeNearest);
+        texture_nearest(hudTexture);
       }
     }
     if (hudTexture) {
@@ -2546,7 +3269,7 @@ static void present_game(const struct pd_menu *menu) {
       panelTexH = panelMsg.src_h;
       if (panelTexture) {
         SDL_SetTextureBlendMode(panelTexture, SDL_BLENDMODE_NONE);
-        SDL_SetTextureScaleMode(panelTexture, SDL_ScaleModeNearest);
+        texture_nearest(panelTexture);
       }
     }
     if (panelTexture) {
@@ -2573,8 +3296,49 @@ static void present_game(const struct pd_menu *menu) {
   render_lcd();
   if (statusScale)
     status_present(&frameRect, statusScale, 0);
+  // The core's companion window, after the LCD mask (which is the game's look, not the window's): its own picture over the
+  // dimmed game, at the window's pixels.
+  if (compActive && compMsg.pixels) {
+    if (!compTexture || compTexW != compMsg.src_w || compTexH != compMsg.src_h) {
+      if (compTexture)
+        SDL_DestroyTexture(compTexture);
+      compTexture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, compMsg.src_w,
+                                      compMsg.src_h);
+      compTexW = compMsg.src_w;
+      compTexH = compMsg.src_h;
+      if (compTexture) {
+        SDL_SetTextureBlendMode(compTexture, SDL_BLENDMODE_BLEND); // its corners are see-through
+        texture_nearest(compTexture);
+      }
+    }
+    if (compTexture) {
+      SDL_UpdateTexture(compTexture, NULL, compMsg.pixels, compMsg.src_w * 4);
+      SDL_Rect dst;
+      const int k = pd_companion_place(ow, oh, compMsg.src_w, compMsg.src_h, &dst.x, &dst.y, &dst.w, &dst.h);
+      // The app's window shadow: black at 35%, three of its pixels down, under the rounded corners (inset by them).
+      SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
+      SDL_SetRenderDrawColor(renderer, 0, 0, 0, 89);
+      SDL_Rect shadow[2] = {{dst.x + 2 * k, dst.y + 3 * k, dst.w - 4 * k, dst.h}, {dst.x, dst.y + 5 * k, dst.w, dst.h - 4 * k}};
+      SDL_RenderFillRects(renderer, shadow, 2);
+      SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
+      SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_NONE);
+      SDL_RenderCopy(renderer, compTexture, NULL, &dst);
+      companion_close_key(ow, dst, k);
+    }
+  }
   bool any = false;
   overlay_begin();
+#ifdef POCKET_PC_GAMES
+  if (pcOpen && !menu) {
+    pc_companion_draw(&overlay);
+    overlay_notice();
+    overlay_draw(true);
+    uint64_t t0 = SDL_GetPerformanceCounter();
+    SDL_RenderPresent(renderer);
+    presentMs += (double)(SDL_GetPerformanceCounter() - t0) * 1000.0 / SDL_GetPerformanceFrequency();
+    return;
+  }
+#endif
   if (menu) {
     pd_menu_draw((struct pd_menu *)menu, &overlay);
     any = true;
@@ -3053,21 +3817,55 @@ static void panel_follow(void) {
   }
 }
 static bool state_file(const char *ss, bool save) {
+#ifdef POCKET_PC_GAMES
+  // A PC game's state is the whole Ruby heap (512 MB): compressed, and taken that big (pc_state.c).
+  const bool big = pcGame;
+#else
+  const bool big = false;
+#endif
   if (save) {
     size_t n = core.serialize_size();
     void *d = n ? malloc(n) : NULL;
-    bool ok = d && core.serialize(d, n) && write_file(ss, d, n, false);
+    Uint64 t0 = SDL_GetPerformanceCounter();
+    bool ok = d && core.serialize(d, n);
+    Uint64 t1 = SDL_GetPerformanceCounter();
+#ifdef POCKET_PC_GAMES
+    if (big)
+      ok = ok && pc_state_write(ss, d, n);
+    else
+#endif
+      ok = ok && write_file(ss, d, n, false);
     free(d);
+    if (big) {
+      double f = (double)SDL_GetPerformanceFrequency() / 1000.0;
+      struct stat st;
+      fprintf(stderr, "state: saved %zu MB in %.0f ms (core %.0f ms), file %lld MB\n", n >> 20,
+              (double)(SDL_GetPerformanceCounter() - t0) / f, (double)(t1 - t0) / f,
+              stat(ss, &st) == 0 ? (long long)st.st_size >> 20 : -1LL);
+    }
 #ifdef PD_RETROACHIEVEMENTS
     if (ok)
       pd_ra_save_progress(ss);
 #endif
     return ok;
   }
+  Uint64 t0 = SDL_GetPerformanceCounter();
   size_t n;
-  unsigned char *d = read_file(ss, &n, 512u << 20); // a GameCube state runs past 64 MB
+  unsigned char *d;
+#ifdef POCKET_PC_GAMES
+  if (big)
+    d = pc_state_read(ss, &n, (size_t)1 << 30);
+  else
+#endif
+    d = read_file(ss, &n, 512u << 20); // a GameCube state runs past 64 MB
+  Uint64 t1 = SDL_GetPerformanceCounter();
   bool ok = d && core.unserialize(d, n);
   free(d);
+  if (big) {
+    double f = (double)SDL_GetPerformanceFrequency() / 1000.0;
+    fprintf(stderr, "state: loaded %zu MB in %.0f ms (read %.0f ms)%s\n", n >> 20,
+            (double)(SDL_GetPerformanceCounter() - t0) / f, (double)(t1 - t0) / f, ok ? "" : ", failed");
+  }
   if (ok) {
     rewind_clear(); // its differences lead back from another history
 #ifdef PD_RETROACHIEVEMENTS
@@ -3102,6 +3900,56 @@ struct save_baseline {
   unsigned char *data;
   size_t size;
 };
+// A save shared with the firmware's emulators keeps what its file holds past the core's save memory, and no clock after
+// it. Its clock is the emulators' file when they have one, or else ownClock.
+static bool sharedSave;
+static char ownClock[PATH_MAX * 2];
+static unsigned char *sharedFile;
+static size_t sharedFileSize;
+static void shared_load(const char *sav) {
+  void *rtc = core.get_memory_data(RETRO_MEMORY_RTC);
+  size_t n = core.get_memory_size(RETRO_MEMORY_SAVE_RAM), rn = rtc ? core.get_memory_size(RETRO_MEMORY_RTC) : 0, cn;
+  free(sharedFile);
+  sharedFile = read_file(sav, &sharedFileSize, 64u << 20);
+  if (sharedFile)
+    save_load(sharedFile, sharedFileSize < n ? sharedFileSize : n);
+  else
+    sharedFileSize = 0;
+  if (!rn || shared_clock_load(sav, rtc, rn, time(NULL)))
+    return;
+  unsigned char *clock = read_file(ownClock, &cn, 4096);
+  if (clock)
+    memcpy(rtc, clock, cn < rn ? cn : rn);
+  else if (sharedFileSize >= n + rn) // mGBA's .sav has it behind the save
+    memcpy(rtc, sharedFile + n, rn);
+  free(clock);
+}
+static bool write_linked(const char *path, const void *d, size_t n, bool sync) {
+  char real[PATH_MAX]; // a link's file, not the link
+  return write_file(realpath(path, real) ? real : path, d, n, sync);
+}
+static bool shared_write(const char *sav, const unsigned char *now, size_t n, const struct save_baseline *copy, bool sync) {
+  size_t mem = core.get_memory_size(RETRO_MEMORY_SAVE_RAM), rn = n - mem;
+  bool ok = true;
+  if (copy->size != n || memcmp(now, copy->data, mem)) {
+    size_t size = mem > sharedFileSize ? mem : sharedFileSize;
+    unsigned char *image = malloc(size);
+    if (!image)
+      return false;
+    if (sharedFileSize)
+      memcpy(image, sharedFile, sharedFileSize);
+    memcpy(image, now, mem);
+    ok = write_linked(sav, image, size, sync);
+    free(image);
+  }
+  if (rn && (copy->size != n || memcmp(now + mem, copy->data + mem, rn))) {
+    unsigned char clock[256];
+    char path[PATH_MAX * 2];
+    size_t size = rn <= sizeof clock ? shared_clock_image(sav, now + mem, rn, clock, path, sizeof path) : 0;
+    ok = (!size || write_linked(path, clock, size, sync)) && write_file(ownClock, now + mem, rn, sync) && ok;
+  }
+  return ok;
+}
 static void sram_write(const char *sav, struct save_baseline *copy, bool sync) {
   static unsigned char *now;
   static size_t nowSize;
@@ -3118,7 +3966,7 @@ static void sram_write(const char *sav, struct save_baseline *copy, bool sync) {
   save_image(now);
   if (n == copy->size && !memcmp(now, copy->data, n))
     return;
-  if (!write_file(sav, now, n, sync)) {
+  if (!(sharedSave ? shared_write(sav, now, n, copy, sync) : write_file(sav, now, n, sync))) {
     notice("Save write failed");
     return;
   }
@@ -3171,6 +4019,13 @@ static const char *core_for(const char *path) {
       return DS_CORE_MELON;
     return "pokedaisy_ds_libretro" PD_CORE_EXT;
   }
+#ifdef POCKET_PC_GAMES
+  // A PC fan game (Pokemon Essentials on RPG Maker XP): its Game.ini / mkxp.json, or the game folder zipped as .mkxpz.
+  const char *base = strrchr(path, '/');
+  base = base ? base + 1 : path;
+  if (!strcasecmp(base, "Game.ini") || !strcasecmp(base, "mkxp.json") || (ext && !strcasecmp(ext, ".mkxpz")))
+    return "mkxp-z_libretro" PD_CORE_EXT;
+#endif
   // GameCube discs (Dolphin): a plain dump, or one of Dolphin's compressed forms.
   if (ext && (!strcasecmp(ext, ".iso") || !strcasecmp(ext, ".gcm") || !strcasecmp(ext, ".ciso") || !strcasecmp(ext, ".rvz") ||
               !strcasecmp(ext, ".gcz") || !strcasecmp(ext, ".wbfs") || !strcasecmp(ext, ".wia") || !strcasecmp(ext, ".tgc")))
@@ -3182,13 +4037,10 @@ static const char *core_for(const char *path) {
  * a Game Boy title of Red / Blue / Green / Yellow / Gold / Silver / Crystal and their hacks (not Pinball, the card
  * games or Puzzle Challenge), a DS game code of Diamond / Pearl / Platinum / HeartGold / SoulSilver / Black / White /
  * their sequels. */
-static bool pokemon_rom(const char *path) {
+static bool pokemon_rom(const char *path, const char *name) {
   unsigned char h[0x150];
-  FILE *f = fopen(path, "rb");
-  size_t n = f ? fread(h, 1, sizeof h, f) : 0;
-  if (f)
-    fclose(f);
-  const char *ext = strrchr(path, '.');
+  size_t n = rom_head(path, h, sizeof h);
+  const char *ext = strrchr(name, '.');
   if (!ext)
     return false;
   if (!strcasecmp(ext, ".gba")) {
@@ -3266,10 +4118,43 @@ static int ra_console_for(const char *coreName, const char *path, const unsigned
   }
   return 0;
 }
+/* RetroAchievements idle while any cheat is loaded (the app's rule: RaSession.kt's achievementsIdle). The GBA core
+ * loads the ROM's own <save folder>/pokedaisy/cheats/<CRC32>.cheats while the companion's CHEATS switch is on
+ * (settings.ini's cheats, libretro/pd_libretro.c's cheats_load / cheats_apply), and the host itself sets Dolphin's XD
+ * widescreen code: run_game looks at both once a second. A file whose sets are all switched off still counts. */
+static uint32_t cheatRomCrc;
+static bool cheatRomKnown;
+static bool cheats_loaded_now(bool gcCode) {
+  if (gcCode)
+    return true;
+  if (!cheatRomKnown)
+    return false;
+  char dir[PATH_MAX * 2], file[PATH_MAX * 2 + 32], ini[PATH_MAX * 2 + 32];
+  struct stat st;
+  if (!path_child(dir, sizeof dir, savesDir, "pokedaisy"))
+    return false;
+  snprintf(file, sizeof file, "%s/cheats/%08x.cheats", dir, (unsigned)cheatRomCrc);
+  if (stat(file, &st) || st.st_size <= 0)
+    return false;
+  struct pd_settings set;
+  pd_settings_defaults(&set);
+  snprintf(ini, sizeof ini, "%s/settings.ini", dir);
+  return pd_settings_load(&set, ini) && set.cheats;
+}
 #endif
 // The host menu's rows, top to bottom (fast-forward is the FAST FORWARD hotkey's, held).
 enum { M_RESUME, M_SAVE, M_LOAD, M_HOTKEYS, M_KEYBOARD, M_CONTROLLER, M_DOLPHIN, M_DSCORE, M_REWIND, M_FFSPEED,
-       M_VOLUME, M_MUTE, M_LCD, M_FULLSCREEN, M_SWAP, M_RETROACHIEVEMENTS, M_WEB, M_QUIT, M_COUNT };
+       M_VOLUME, M_MUTE, M_LCD, M_FULLSCREEN, M_SWAP, M_RETROACHIEVEMENTS, M_WEB, M_QUIT,
+       M_SETTINGS, // a core with the host's rows in its SETTINGS: the short menu's way there
+       M_COUNT };
+/* The menu's rows by place: every row, or, for a core that shows the host's rows in its own SETTINGS
+ * (PD_ENV_FRONT_ROWS), RESUME / SAVE / LOAD / SETTINGS / QUIT and the pages its SETTINGS has no row for (CONTROLLER,
+ * RETROACHIEVEMENTS). DOLPHIN CORE only shows for a GameCube game, DS CORE for a DS game with both DS cores beside it. */
+static const int MENU_FULL[] = {M_RESUME, M_SAVE, M_LOAD, M_HOTKEYS, M_KEYBOARD, M_CONTROLLER, M_DOLPHIN, M_DSCORE,
+                                M_REWIND, M_FFSPEED, M_VOLUME, M_MUTE, M_LCD, M_FULLSCREEN, M_SWAP, M_RETROACHIEVEMENTS,
+                                M_WEB, M_QUIT};
+static const int MENU_SHORT[] = {M_RESUME, M_SAVE, M_LOAD, M_SETTINGS, M_CONTROLLER, M_DSCORE, M_RETROACHIEVEMENTS,
+                                 M_QUIT};
 // TIPS: one short tip a few seconds into a game, then the next one next time (host.ini's tip_next). Only the host's
 // notices, never the game's: the core has its own tips on Android.
 static const char *const hostTips[] = {
@@ -3339,6 +4224,7 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
       SDL_CloseAudioDevice(audio);
       audio = 0;
     }
+    pd_bug_note_game(path, "dsperate");
     appError = pd_ds_run(path, root, maxFrames, shot, renderer, ds_running);
     // The DS backend owns its device while running; the GB / GBA games get theirs back.
     audio_open();
@@ -3348,6 +4234,7 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
   }
 #endif
   const char *coreName = core_for(path);
+  pd_bug_note_game(path, coreName);
   char corePath[PATH_MAX * 2];
   core_path(corePath, sizeof corePath, coreName ? coreName : "");
   if (!coreName || !core_open(corePath)) {
@@ -3390,6 +4277,17 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
     name = back;
 #endif
   name = name ? name + 1 : path;
+#ifdef POCKET_PC_GAMES
+  // Every PC game is a Game.ini: its states and saves are named after its folder instead.
+  char folderName[256];
+  if (!strcasecmp(name, "Game.ini") || !strcasecmp(name, "mkxp.json")) {
+    const char *end = name > path ? name - 1 : path, *start = end; // end: the '/' before the file name
+    while (start > path && start[-1] != '/')
+      start--;
+    snprintf(folderName, sizeof folderName, "%.*s", (int)(end - start), start);
+    name = *folderName ? folderName : "pc-game";
+  }
+#endif
   memset(&gameStatus, 0, sizeof gameStatus);
   gameStatus.money = -1;
   snprintf(statusFallbackTitle, sizeof statusFallbackTitle, "%s", name);
@@ -3405,6 +4303,28 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
     pd_save_path(savesDir, path, sav, sizeof sav);
     snprintf(backups, sizeof backups, "%s/pokedaisy-backups", savesDir);
   }
+  char ownSave[PATH_MAX * 2], shared[PATH_MAX * 2];
+  int share = saveFile || exists(sav) ? 0 : shared_save_path(romPath, name, shared, sizeof shared);
+  char *folder = share > 0 ? strrchr(shared, '/') : NULL;
+  if (folder) {
+    *folder = 0;
+    if (!exists(shared) && pd_mkdir(shared))
+      share = -1;
+    *folder = '/';
+  }
+  if (share < 0) {
+    free(rom);
+    dlclose(core.dl);
+    appError = 1;
+    notice("Shared save can't be used; game not opened");
+    return;
+  }
+  sharedSave = share;
+  if (sharedSave) {
+    snprintf(ownSave, sizeof ownSave, "%s", sav);
+    snprintf(sav, sizeof sav, "%s", shared);
+    snprintf(ownClock, sizeof ownClock, "%s/%s.rtc", savesDir, name);
+  }
   // DS uses L2 for the Companion and R2 for screen switching. Keep the host's DS bindings separate.
   const bool dsGame = strstr(coreName, "_ds_") != NULL;
   coreIsDs = dsGame;
@@ -3412,8 +4332,19 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
   const bool dsMelonCore = !strcmp(coreName, DS_CORE_MELON);
   int *hotkeys = dsGame ? hostSet.dsHotkey : hostSet.hotkey;
   // Each core's states are its own format: armGBA, the handheld's melonDS and DSperate each get their own file.
-  snprintf(ss, sizeof ss, "%s/%s%s.ss", statesDir, name,
-           strstr(coreName, "_gba_") ? ".armgba" : dsMelonCore ? ".melon" : "");
+  {
+    // The state's file name, then joined by path_child (lengths checked by hand): a states folder the player picks is
+    // as long as a path can be, which -Wformat-truncation counts against ss.
+    char file[PATH_MAX];
+    const char *suffix = strstr(coreName, "_gba_") ? ".armgba.ss" : dsMelonCore ? ".melon.ss" : ".ss";
+    const size_t n = strlen(name), m = strlen(suffix);
+    file[0] = 0;
+    if (n + m < sizeof file) {
+      memcpy(file, name, n);
+      memcpy(file + n, suffix, m + 1);
+    }
+    path_child(ss, sizeof ss, statesDir, file);
+  }
   // RESUME GAMES: a state of its own, saved when the game closes and loaded the next time it opens.
   char resumeState[PATH_MAX * 2 + 8];
   snprintf(resumeState, sizeof resumeState, "%s.resume", ss);
@@ -3425,8 +4356,26 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
     if (exists(old) && !exists(ss))
       notice("Your older save state doesn't load in this version");
   }
-  // A pair file isn't a battery save: armGBA keeps each linked console's own save.
-  if (!pairFile && !save_backup(sav, backups)) {
+#ifdef POCKET_PC_GAMES
+  // A PC game keeps its saves in the core's folder under the saves folder, not in a .sav.
+  if (!strcmp(coreName, "mkxp-z_libretro" PD_CORE_EXT) && !pc_saves_backup(savesDir, backups)) {
+    free(rom);
+    dlclose(core.dl);
+    appError = 1;
+    notice("Save backup failed; game not opened");
+    return;
+  }
+#endif
+  if (coreIsDolphin && !gc_cards_backup(savesDir, backups)) {
+    free(rom);
+    dlclose(core.dl);
+    appError = 1;
+    notice("Memory card backup failed; game not opened");
+    return;
+  }
+  // A pair file isn't a battery save: armGBA keeps each linked console's own save, and every one it may use is
+  // backed up the same way first.
+  if (pairFile ? !link_saves_backup(path, backups) : !save_backup(sav, sharedSave ? name : NULL, backups)) {
     free(rom);
     dlclose(core.dl);
     appError = 1;
@@ -3446,11 +4395,30 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
   core.set_audio_sample_batch(audio_batch);
   core.set_input_poll(input_poll);
   core.set_input_state(input_state);
+#ifdef POCKET_PC_GAMES
+  if (!strcmp(coreName, "mkxp-z_libretro" PD_CORE_EXT)) {
+    // The core reads preload scripts from <system dir>/mkxp-z/Scripts/Preload: put ours there (rewritten each launch).
+    char dir[PATH_MAX * 2], file[PATH_MAX * 3];
+    snprintf(dir, sizeof dir, "%s/mkxp-z", root);
+    mkdir(dir, 0755);
+    snprintf(dir, sizeof dir, "%s/mkxp-z/Scripts", root);
+    mkdir(dir, 0755);
+    snprintf(dir, sizeof dir, "%s/mkxp-z/Scripts/Preload", root);
+    mkdir(dir, 0755);
+    for (size_t i = 0; i < sizeof pcPreloads / sizeof pcPreloads[0]; i++) {
+      snprintf(file, sizeof file, "%s/%s", dir, pcPreloads[i].name);
+      write_file(file, pcPreloads[i].data, pcPreloads[i].size, false);
+    }
+  }
+#endif
   struct retro_game_info info = {path, rom, romSize, NULL};
   ra_memory_forget(); // a map from the last game must not outlive it
   if (!core.load_game(&info)) {
     hw_close(); // a hardware core may have made its context before the disc failed
     core.deinit();
+#ifdef POCKET_PC_GAMES
+    hwgl_stop();
+#endif
     dlclose(core.dl);
     coreIsDolphin = false;
     free(rom);
@@ -3473,6 +4441,33 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
   }
 #endif
   core.get_system_av_info(&av);
+#ifdef POCKET_PC_GAMES
+  if (hwgl_active()) {
+    if (!hwgl_start(av.geometry.max_width, av.geometry.max_height)) {
+      core.unload_game();
+      core.deinit();
+      hwgl_stop();
+      dlclose(core.dl);
+      free(rom);
+      appError = 1;
+      notice("OpenGL setup failed");
+      return;
+    }
+    core_wrap_gl();
+    pc_mailbox_reset();
+  }
+  pcGame = !strcmp(coreName, "mkxp-z_libretro" PD_CORE_EXT);
+  pcOpen = false;
+  if (pcGame) {
+    // Icons are read from the game's folder: a Game.ini's (a zipped .mkxpz game has none to read).
+    char dir[PATH_MAX];
+    const char *slash = strrchr(path, '/');
+    snprintf(dir, sizeof dir, "%.*s", slash ? (int)(slash - path) : 1, slash ? path : ".");
+    pc_companion_start(strstr(path, ".mkxpz") ? "" : dir);
+    // POCKET_PC_COMPANION=1 opens it from the start (headless shots: --frames N --shot).
+    pcOpen = getenv("POCKET_PC_COMPANION") != NULL;
+  }
+#endif
   coreAspect = coreIsDolphin ? gc_aspect_value() : av.geometry.aspect_ratio;
   hw_resize((int)av.geometry.max_width, (int)av.geometry.max_height);
 #ifdef PD_RETROACHIEVEMENTS
@@ -3480,8 +4475,22 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
     int console = ra_console_for(coreName, path, rom, romSize);
     ra_memory_init(console);
     pd_ra_game_start(console, path);
+    // The ROM's CRC32 for its cheat file, as the GBA core works it out (a pair file's games keep none).
+    cheatRomKnown = false;
+    if (strstr(coreName, "_gba_") && !pairFile) {
+      size_t n = romSize;
+      unsigned char *bytes = rom ? NULL : read_file(path, &n, 64u << 20);
+      const unsigned char *data = rom ? rom : bytes;
+      if (data && n) {
+        cheatRomCrc = (uint32_t)crc32(crc32(0L, Z_NULL, 0), data, (uInt)n);
+        cheatRomKnown = true;
+      }
+      free(bytes);
+    }
   }
+  bool raCheats = cheats_loaded_now(false);
 #endif
+  bool gcCheatApplied = false;
   srcRate = av.timing.sample_rate > 0 ? av.timing.sample_rate : 32768;
   double hz = av.timing.fps > 0 ? av.timing.fps : 59.7275;
   frameW = frameH = 0;
@@ -3490,18 +4499,35 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
   struct save_baseline sramCopy = {0};
   {
     size_t n = save_image(NULL), fn;
-    unsigned char *d = n ? read_file(sav, &fn, 64u << 20) : NULL;
+    if (sharedSave && !n) { // a size not known yet: the file can't be read, so it mustn't be replaced
+      sharedSave = false;
+      snprintf(sav, sizeof sav, "%s", ownSave);
+    }
+    unsigned char *d = n && !sharedSave ? read_file(sav, &fn, 64u << 20) : NULL;
     if (d)
       save_load(d, fn);
     free(d);
+    if (n && sharedSave)
+      shared_load(sav);
     sramCopy.data = n ? malloc(n) : NULL;
     if (sramCopy.data)
       sramCopy.size = save_image(sramCopy.data);
   }
-  const bool resumePending = hostSet.resume && !maxFrames && exists(resumeState);
+  bool resumePending = hostSet.resume && !maxFrames && exists(resumeState);
+  if (resumePending && !resume_matches_save(resumeState, sav, pairFile ? path : NULL)) {
+    resume_set_aside(resumeState); // never the state's older save over newer progress
+    resumePending = false;
+    notice("Your save changed since you last played: starting from it");
+  }
   int rewindMB = getenv("POCKET_REWIND_MB") ? atoi(getenv("POCKET_REWIND_MB")) : 32;
   rewindBudget = (size_t)(rewindMB > 0 ? rewindMB : 32) << 20; // a bad value (negative, 0) is the default
   rewindTick = 0;
+  // A PC game's state is 512 MB: a step back every other frame can't be kept.
+#ifdef POCKET_PC_GAMES
+  const bool noRewind = pcGame;
+#else
+  const bool noRewind = false;
+#endif
   bool menuOpen = false, leave = false;
   struct pd_menu menu = {0}, hkMenu = {0};
   static char rows[M_COUNT][40], hkRows[HK_ACTIONS + 1][40];
@@ -3513,10 +4539,13 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
 #endif
   static const char *const hkNames[HK_ACTIONS] = {"FAST FORWARD", "REWIND", "SAVE STATE", "LOAD STATE"};
   bool hkPage = false, kbPage = false, ctPage = false, gcPage = false, dsPage = false;
+  bool frontPage = false; // KEYBOARD / HOTKEYS opened from the companion's SETTINGS: leaving it goes back there
   struct pd_menu gcMenu, dsMenu;
   static const char *gcPtrs[5] = {"ASPECT  4:3", "ASPECT  16:9", "RESOLUTION  1x", "RESOLUTION  2x", "RESOLUTION  3x"};
   static const char *dsPtrs[2] = {"DSPERATE  FAST", "MELONDS  WIDE"};
   int menuMap[M_COUNT], menuCount = 0;
+  frontPress = -1;
+  frontOpenSettings = frontRowsCore = false;
   unsigned latched = 0, menuConsumed = 0;
   bool modifierPending = false, modifierUsed = false;
   int pulseLeft = 0; // frames the modifier's own tap still reaches the game
@@ -3551,17 +4580,18 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
     snprintf(rows[M_RESUME], 40, "RESUME");
     snprintf(rows[M_SAVE], 40, "SAVE STATE");
     snprintf(rows[M_LOAD], 40, "LOAD STATE");
+    // A label and its value, each in the player's language (pd_menu translates whole rows only).
     if (hostSet.ffSpeed)
-      snprintf(rows[M_FFSPEED], 40, "FF SPEED  %dx", hostSet.ffSpeed);
+      snprintf(rows[M_FFSPEED], 40, "%s  %dx", pd_tr("FF SPEED"), hostSet.ffSpeed);
     else
-      snprintf(rows[M_FFSPEED], 40, "FF SPEED  MAX");
-    snprintf(rows[M_REWIND], 40, "REWIND  %s", hostSet.rewind ? "ON" : "OFF");
-    snprintf(rows[M_VOLUME], 40, "GAME VOLUME  %d%%", hostSet.volume);
-    snprintf(rows[M_MUTE], 40, "MUTE GAME  %s", hostSet.muted ? "ON" : "OFF");
-    snprintf(rows[M_LCD], 40, "LCD FILTER  %s", hostSet.lcd ? "ON" : "OFF");
-    snprintf(rows[M_FULLSCREEN], 40, "FULLSCREEN  %s", hostSet.fullscreen ? "ON" : "OFF");
-    snprintf(rows[M_SWAP], 40, "A/B BUTTONS  %s", hostSet.swapAB ? "SWAPPED" : "NORMAL");
-    snprintf(rows[M_DSCORE], 40, "DS CORE  %s", hostSet.dsMelon ? "MELONDS" : "DSPERATE");
+      snprintf(rows[M_FFSPEED], 40, "%s  %s", pd_tr("FF SPEED"), pd_tr("MAX"));
+    snprintf(rows[M_REWIND], 40, "%s  %s", pd_tr("REWIND"), pd_tr(hostSet.rewind ? "ON" : "OFF"));
+    snprintf(rows[M_VOLUME], 40, "%s  %d%%", pd_tr("GAME VOLUME"), hostSet.volume);
+    snprintf(rows[M_MUTE], 40, "%s  %s", pd_tr("MUTE GAME"), pd_tr(hostSet.muted ? "ON" : "OFF"));
+    snprintf(rows[M_LCD], 40, "%s  %s", pd_tr("LCD FILTER"), pd_tr(hostSet.lcd ? "ON" : "OFF"));
+    snprintf(rows[M_FULLSCREEN], 40, "%s  %s", pd_tr("FULLSCREEN"), pd_tr(hostSet.fullscreen ? "ON" : "OFF"));
+    snprintf(rows[M_SWAP], 40, "%s  %s", pd_tr("A/B BUTTONS"), pd_tr(hostSet.swapAB ? "SWAPPED" : "NORMAL"));
+    snprintf(rows[M_DSCORE], 40, "%s  %s", pd_tr("DS CORE"), hostSet.dsMelon ? "MELONDS" : "DSPERATE");
     snprintf(rows[M_HOTKEYS], 40, "HOTKEYS");
     snprintf(rows[M_KEYBOARD], 40, "KEYBOARD");
     snprintf(rows[M_CONTROLLER], 40, "CONTROLLER");
@@ -3569,20 +4599,23 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
     snprintf(rows[M_RETROACHIEVEMENTS], 40, "RETROACHIEVEMENTS");
     snprintf(rows[M_WEB], 40, "WEB COMPANION  %s", hostSet.web ? "ON" : "OFF");
     snprintf(rows[M_QUIT], 40, fromList ? "QUIT TO GAME LIST" : "QUIT");
+    snprintf(rows[M_SETTINGS], 40, "SETTINGS");
     // DOLPHIN CORE is a GameCube game's row and DS CORE the one both DS cores are there for; the others keep their
     // order.
     const bool dsChoice = dsGame && core_beside(DS_CORE_MELON);
     menuCount = 0;
-    for (int i = 0; i < M_COUNT; i++)
-      if ((i != M_DOLPHIN || coreIsDolphin) && (i != M_DSCORE || dsChoice))
-        menuMap[menuCount++] = i;
+    const int *menuBase = frontRowsCore ? MENU_SHORT : MENU_FULL;
+    const int menuBaseN = frontRowsCore ? (int)(sizeof MENU_SHORT / sizeof *MENU_SHORT) : (int)(sizeof MENU_FULL / sizeof *MENU_FULL);
+    for (int i = 0; i < menuBaseN; i++)
+      if ((menuBase[i] != M_DOLPHIN || coreIsDolphin) && (menuBase[i] != M_DSCORE || dsChoice))
+        menuMap[menuCount++] = menuBase[i];
     for (int i = 0; i < menuCount; i++)
       rowPtrs[i] = rows[menuMap[i]];
     for (int i = 0; i < HK_ACTIONS; i++) {
-      snprintf(hkRows[i], 40, "%s  %s", hkNames[i], capturing == i ? "..." : hotkey_label(hotkeys[i]));
+      snprintf(hkRows[i], 40, "%s  %s", pd_tr(hkNames[i]), capturing == i ? "..." : hotkey_label(hotkeys[i]));
       hkPtrs[i] = hkRows[i];
     }
-    snprintf(hkRows[HK_ACTIONS], 40, "MODIFIER  %s",
+    snprintf(hkRows[HK_ACTIONS], 40, "%s  %s", pd_tr("MODIFIER"),
              capturing == HK_ACTIONS ? "..." : hotkey_label(hostSet.modifier));
     hkPtrs[HK_ACTIONS] = hkRows[HK_ACTIONS];
     for (int i = 0; i < KB_COUNT; i++) {
@@ -3602,7 +4635,7 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
     }
     if (menuKey) {
       menuOpen = !menuOpen;
-      hkPage = false, kbPage = false, ctPage = false, dsPage = false;
+      hkPage = false, kbPage = false, ctPage = false, dsPage = false, frontPage = false;
       confirming = 0;
       capturing = -1;
       kbCapture = -1;
@@ -3678,8 +4711,14 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
                       && (held & stylus & ~latched & ~menuConsumed) && !(latched & hotkeyMask);
       modifierUsed |= !!(latched & hotkeyMask) || dsStylus;
       if (!(held & modifier)) {
-        if (modifierPending && !modifierUsed)
-          pulseLeft = MODIFIER_TAP_FRAMES;
+        if (modifierPending && !modifierUsed) {
+#ifdef POCKET_PC_GAMES
+          if (pcGame)
+            pcOpen = !pcOpen; // the tap is the companion's, not the game's (Essentials maps nothing to SELECT)
+          else
+#endif
+            pulseLeft = MODIFIER_TAP_FRAMES;
+        }
         modifierPending = modifierUsed = false;
       } else
         pulseLeft = 0; // held again: it's the modifier now, not a tap
@@ -3699,7 +4738,7 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
     // The host menu's mouse: a click picks the row under it, the wheel moves the cursor. A press and release may come
     // in one frame (a tap): the menu's touch state keeps the row between them.
     int menuClicked = -1;
-    if (menuOpen && capturing < 0 && kbCapture < 0
+    if (menuOpen && capturing < 0 && kbCapture < 0 && ctlCapture < 0
 #ifdef PD_RETROACHIEVEMENTS
         && !raPrompt
 #endif
@@ -3709,6 +4748,7 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
                              : gcPage ? &gcMenu
                              : hkPage ? &hkMenu
                              : kbPage ? &kbMenu
+                             : ctPage ? &ctlMenu
 #ifdef PD_RETROACHIEVEMENTS
                              : raPage ? &raMenu
 #endif
@@ -3786,8 +4826,12 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
         pd_menu_move(&hkMenu, -1);
       if (down(DOWN))
         pd_menu_move(&hkMenu, 1);
-      if (down(B))
+      if (down(B)) {
         hkPage = false;
+        // Opened from the companion's SETTINGS: back there, not to the host menu (never set up then: B crashed).
+        if (frontPage)
+          menuOpen = frontPage = false;
+      }
       if (menuClicked >= 0)
         hkMenu.selected = menuClicked;
       if (down(A) || menuClicked >= 0) {
@@ -3803,19 +4847,22 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
       else if (lastKey == SDLK_BACKSPACE || lastKey == SDLK_DELETE)
         lastKey = 0, pressed |= 1u << SELECT;
       if (lastKey) {
-        for (int i = 0; i < KB_COUNT; i++)
-          if (kbKeys[i] == lastKey)
-            kbKeys[i] = SDLK_UNKNOWN;
-        kbKeys[kbCapture] = lastKey;
-        host_save();
+        const char *why = kb_assign(kbCapture, lastKey);
+        if (why)
+          notice(why);
+        else
+          host_save();
         kbCapture = -1;
         kbMenu.title = "KEYBOARD";
       } else if (down(B)) {
         kbCapture = -1;
         kbMenu.title = "KEYBOARD";
       } else if (down(SELECT)) {
-        kbKeys[kbCapture] = SDLK_UNKNOWN;
-        host_save();
+        const char *why = kb_assign(kbCapture, SDLK_UNKNOWN);
+        if (why)
+          notice(why);
+        else
+          host_save();
         kbCapture = -1;
         kbMenu.title = "KEYBOARD";
       }
@@ -3824,8 +4871,11 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
         pd_menu_move(&kbMenu, -1);
       if (down(DOWN))
         pd_menu_move(&kbMenu, 1);
-      if (down(B))
+      if (down(B)) {
         kbPage = false;
+        if (frontPage)
+          menuOpen = frontPage = false;
+      }
       if (menuClicked >= 0)
         kbMenu.selected = menuClicked;
       if (down(A) || menuClicked >= 0) {
@@ -4001,6 +5051,10 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
       if (down(A) || menuClicked >= 0) {
         switch (menuMap[menu.selected]) {
         case M_RESUME:
+          menuOpen = false;
+          break;
+        case M_SETTINGS: // the companion opens on its SETTINGS, at the host's rows
+          frontOpenSettings = true;
           menuOpen = false;
           break;
         case M_SAVE:
@@ -4181,7 +5235,7 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
       continue;
     }
     muted = false;
-    bool rewinding = (hkOn & (1u << HK_REWIND)) && hostSet.rewind;
+    bool rewinding = (hkOn & (1u << HK_REWIND)) && hostSet.rewind && !noRewind;
     bool ff = !rewinding && ((hkOn & (1u << HK_FF)) || ffQuick || (web_running() && web_ff_on()));
     int runs = 1;
     // GAME SPEED: 1.5x..4x run more than one frame a turn; 0.5x / 0.25x run one every 2 / 4 turns and repeat the
@@ -4220,11 +5274,28 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
     pointerDown = pointerHeld || pointerPulse > 0;
     if (pointerPulse > 0)
       pointerPulse--;
-    gameKeys = joypad((held & ~hotkeyMask & ~((1u << MENU) | (1u << FFKEY) | (1u << RWKEY))) | modifierPulse) |
-                (web_running() ? web_game_buttons() : 0);
+#ifdef POCKET_PC_GAMES
+    if (pcOpen) {
+      static const struct {
+        int key;
+        enum pc_key pc;
+      } pcKeys[] = {{UP, PC_KEY_UP},       {DOWN, PC_KEY_DOWN}, {LEFT, PC_KEY_LEFT}, {RIGHT, PC_KEY_RIGHT}, {A, PC_KEY_A},
+                    {B, PC_KEY_B},         {X, PC_KEY_X},       {L, PC_KEY_L},       {R, PC_KEY_R}};
+      for (size_t i = 0; i < sizeof pcKeys / sizeof pcKeys[0] && pcOpen; i++)
+        if (down(pcKeys[i].key) && !(hotkeyMask & (1u << pcKeys[i].key)) && !pc_companion_key(pcKeys[i].pc))
+          pcOpen = false;
+      if (down(START))
+        pcOpen = false;
+      if (!pcOpen)
+        menuConsumed |= held; // the button that closed it stays away from the game until let go
+      gameKeys = 0;
+    } else
+#endif
+      gameKeys = joypad((held & ~hotkeyMask & ~((1u << MENU) | (1u << FFKEY) | (1u << RWKEY))) | modifierPulse) |
+                 (web_running() ? web_game_buttons() : 0);
     // The core's memory only exists once its emulation thread has started, so switch XD's code on at the first frame
-    // that can take it (the local game INI holds it; retro_cheat_set finds it by its lines).
-    static bool gcCheatApplied;
+    // that can take it (the local game INI holds it; retro_cheat_set finds it by its lines). Once a game: gcCheatApplied
+    // starts false in each run_game (a static kept it set, and the next XD opened without its code).
     if (gcGameIsXD && !gcCheatApplied && core.get_memory_data &&
         core.get_memory_data(RETRO_MEMORY_SYSTEM_RAM) != NULL) {
       gcCheatApplied = true;
@@ -4245,17 +5316,25 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
       pd_ra_frame(true); // no checks while the game runs its history backwards
 #endif
     } else {
+#ifdef PD_RETROACHIEVEMENTS
+      if (frames % 60 == 59) {
+        const bool now = cheats_loaded_now(gcCheatApplied && gcActiveAspect);
+        if (now != raCheats && pd_ra_game_loaded())
+          notice(now ? "Achievements paused: cheats are on" : "Achievements back on");
+        raCheats = now;
+      }
+#endif
       for (int i = 0; i < runs && running; i++) {
         core.run();
 #ifdef PD_RETROACHIEVEMENTS
-        pd_ra_frame(false);
+        pd_ra_frame(raCheats); // idle while a cheat is loaded: no unlocks with one in
 #endif
         wheelSteps = 0; // the core has read this frame's notches
         if (modifierPulse && --pulseLeft <= 0) {
           gameKeys &= ~joypad(modifierPulse);
           modifierPulse = 0;
         }
-        if (hostSet.rewind && ++rewindTick >= rewindEvery) {
+        if (hostSet.rewind && !noRewind && ++rewindTick >= rewindEvery) { // rewind_push sets the spacing from its cost
           rewindTick = 0;
           rewind_push();
         }
@@ -4269,6 +5348,49 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
         notice(raPopup);
     }
 #endif
+    // A host row pressed in the companion's SETTINGS (PD_ENV_FRONT_ROWS), as the menu's own row does.
+    if (frontPress >= 0) {
+      const int row = frontPress;
+      frontPress = -1;
+      switch (row) {
+      case FRONT_SWAP:
+        hostSet.swapAB = swapFace = !hostSet.swapAB;
+        ctl_swap_faces();
+        held = 0;
+        host_save();
+        break;
+      case FRONT_FFSPEED:
+        hostSet.ffSpeed = hostSet.ffSpeed == 0 ? 2 : hostSet.ffSpeed >= 8 ? 0 : hostSet.ffSpeed + 1;
+        host_save();
+        break;
+      case FRONT_REWIND:
+        hostSet.rewind = !hostSet.rewind;
+        if (!hostSet.rewind)
+          rewind_clear();
+        host_save();
+        break;
+      case FRONT_LCD:
+        hostSet.lcd = !hostSet.lcd;
+        host_save();
+        break;
+      case FRONT_KEYBOARD:
+        menuOpen = frontPage = kbPage = true;
+        hkPage = false;
+        kb_menu_open();
+        held = pressed = 0; // the A that chose it isn't the page's
+        break;
+      case FRONT_FULLSCREEN:
+        window_set_fullscreen(!window_is_fullscreen());
+        break;
+      case FRONT_HOTKEYS:
+        menuOpen = frontPage = hkPage = true;
+        kbPage = false;
+        pd_menu_init(&hkMenu, "HOTKEYS", hkPtrs, HK_ACTIONS + 1);
+        hkMenu.overlay = true;
+        held = pressed = 0;
+        break;
+      }
+    }
     if (++frames % 120 == 0)
       sram_write(sav, &sramCopy, true);
     if (resumePending && frames == 1 && state_file(resumeState, false))
@@ -4277,6 +5399,10 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
       host_tip();
     if (!runs)
       audio_repeat_last(); // a slow GAME SPEED turn: no new frame, so its sound plays again
+#ifdef POCKET_PC_GAMES
+    if (pcGame)
+      pc_test_cheat(frames);
+#endif
     present_game(NULL);
     if (maxFrames && frames >= maxFrames) {
       if (shot && !capture(shot))
@@ -4297,8 +5423,7 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
     perf_frame(frameStart, hz);
   }
   sram_write(sav, &sramCopy, true);
-  if (hostSet.resume && !maxFrames && frames > 0)
-    state_file(resumeState, true);
+  const bool resumeSaved = hostSet.resume && !maxFrames && frames > 0 && state_file(resumeState, true);
   free(sramCopy.data);
   rewind_clear();
 #ifdef PD_RETROACHIEVEMENTS
@@ -4307,9 +5432,14 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
   web_clear_frame(); // no companion of this game's stays on the page after it closes
   core.unload_game();
   hw_close();
+  compActive = compPending = compHave = false;
   core.deinit();
   dlclose(core.dl);
   memset(&core, 0, sizeof core);
+  // The resume state's stamp of the save as the game left it, once the core has written its last (armGBA writes a
+  // pair file's saves itself as it closes): resume_matches_save.
+  if (resumeSaved)
+    resume_stamp_write(resumeState, sav, pairFile ? path : NULL);
   coreIsDolphin = false;
   coreIsDs = false;
   free(rom);
@@ -4326,11 +5456,25 @@ static const char *base_name(const char *p) {
 }
 /* ---- the library (library.c): the host's own SETTINGS rows, and its canvases and covers on the screen ---- */
 static bool libraryKeyboard; // the game list's KEYBOARD row was picked: its loop opens the page
+/* The host's own SETTINGS rows: the ones every host has, SHARED SAVES only with folders to share with (sharedFound),
+ * FULLSCREEN on a desktop (windowedHost), then the two folder rows. libRows maps the library's row number to the row it
+ * is. */
+enum { HR_LCD, HR_FF, HR_REWIND, HR_SHARED, HR_AB, HR_VOLUME, HR_MUTE, HR_WEB, HR_KEYBOARD, HR_CONTROLLER, HR_FULLSCREEN, HR_ROMS_FOLDER, HR_SAVES_FOLDER, HR_COUNT };
+static bool sharedFound;
+static int libRows[HR_COUNT], libRowCount;
+static int lib_rows_build(void) {
+  libRowCount = 0;
+  for (int r = HR_LCD; r <= HR_CONTROLLER; r++)
+    if (r != HR_SHARED || sharedFound)
+      libRows[libRowCount++] = r;
+  if (windowedHost)
+    libRows[libRowCount++] = HR_FULLSCREEN;
+  libRows[libRowCount++] = HR_ROMS_FOLDER;
+  libRows[libRowCount++] = HR_SAVES_FOLDER;
+  return libRowCount;
+}
+static int lib_row(int row) { return row >= 0 && row < libRowCount ? libRows[row] : row; }
 static bool libraryController; // its CONTROLLER row was picked: the loop opens that page
-static bool libraryReload;   // a folder changed: the loop rescans and opens the list again
-#define LIB_ROMS_ROW 7   // the library's host row for the ROM folder
-#define LIB_SAVES_ROW 8  // and for the save folder
-
 #ifdef _WIN32
 /* The library's IMPORT SAVE: Windows' own open dialog, filtered to save files. */
 static const char *pick_save_file(const char *title) {
@@ -4376,22 +5520,22 @@ static const char *pick_save_file(const char *title) {
   return NULL;
 }
 #endif
-static int libraryFolderPick; // the SETTINGS row picked, 0 = none
+static bool libraryReload;   // a folder changed: the loop rescans and opens the list again
+static int libraryFolderPick; // the SETTINGS row picked (HR_ROMS_FOLDER / HR_SAVES_FOLDER), 0 = none
 static bool folderPage;       // the folder browser over the game list
-static int folderTarget;      // LIB_ROMS_ROW or LIB_SAVES_ROW
+static int folderTarget;      // HR_ROMS_FOLDER or HR_SAVES_FOLDER
 static char folderCwd[PATH_MAX];
 static bool folderDrivesPage; // the list of drives, opened by .. at a drive's top
-#define FOLDER_ROWS 64
-static char folderRows[FOLDER_ROWS][PATH_MAX + 8];
+/* The folder browser's rows: USE THIS FOLDER, DEFAULT and .., the folders (a name is at most 255 bytes on every file
+ * system the host reads), then the drives. A folder with more subfolders than there are rows lists as many as fit. */
+#define FOLDER_ROWS 1024
+#define FOLDER_NAME 264
+static char folderRows[FOLDER_ROWS][FOLDER_NAME];
 static const char *folderPtrs[FOLDER_ROWS];
 static unsigned char folderKinds[FOLDER_ROWS]; // 0 USE, 1 up, 2 folder, 3 drive, 4 unreadable, 5 default
 static char folderDrives[FOLDER_ROWS];
 static struct pd_menu folderMenu;
 
-static void path_join(char *out, size_t size, const char *dir, const char *name) {
-  size_t n = strlen(dir);
-  snprintf(out, size, "%s%s%s", dir, n && dir[n - 1] == '/' ? "" : "/", name);
-}
 static bool path_parent(const char *path, char *out) {
   char tmp[PATH_MAX];
   snprintf(tmp, sizeof tmp, "%s", path);
@@ -4432,8 +5576,8 @@ static void folder_add_drives(int *count) {
   DWORD drives = GetLogicalDrives();
   for (int i = 0; i < 26; i++)
     if (drives & (1u << i)) {
-      char label[16];
-      snprintf(label, sizeof label, "DRIVE %c:", 'A' + i);
+      char label[32];
+      snprintf(label, sizeof label, "%.24s %c:", pd_tr("DRIVE"), 'A' + i); // a row pd_menu shows as it is
       folder_row(count, label, 3, (char)('A' + i));
     }
 #else
@@ -4445,7 +5589,7 @@ static void folder_page_list(void) {
   if (folderDrivesPage) {
     folder_row(&count, "DEFAULT", 5, 0);
     folder_add_drives(&count);
-    pd_menu_init(&folderMenu, folderTarget == 5 ? "ROMS FOLDER" : "SAVES FOLDER", folderPtrs, count);
+    pd_menu_init(&folderMenu, folderTarget == HR_ROMS_FOLDER ? "ROMS FOLDER" : "SAVES FOLDER", folderPtrs, count);
     folderMenu.fixed = 1;
     folderMenu.overlay = true;
     return;
@@ -4453,37 +5597,35 @@ static void folder_page_list(void) {
   folder_row(&count, "USE THIS FOLDER", 0, 0);
   folder_row(&count, "DEFAULT", 5, 0);
   folder_row(&count, "..", 1, 0); // every folder, a drive's top included: it opens the drive list there
-  char names[FOLDER_ROWS][PATH_MAX];
-  int dirs = 0;
   DIR *d = opendir(folderCwd);
   if (d) {
+    // Every subfolder (as many as there are rows, keeping room for the drives), sorted by name once all are read.
+    const int first = count, last = FOLDER_ROWS - 26;
     struct dirent *e;
-    while ((e = readdir(d)) && dirs < FOLDER_ROWS - 29) { // room for the use / default / up rows and every drive
+    while ((e = readdir(d)) && count < last) {
       if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, ".."))
         continue;
       char child[PATH_MAX];
       struct stat st;
-      path_join(child, sizeof child, folderCwd, e->d_name);
-      if (stat(child, &st) || !S_ISDIR(st.st_mode)) // d_type is missing in MinGW's dirent
-        continue;
-      snprintf(names[dirs++], sizeof names[0], "%s", e->d_name);
+      if (!path_child(child, sizeof child, folderCwd, e->d_name) || stat(child, &st) || !S_ISDIR(st.st_mode))
+        continue; // (d_type is missing in MinGW's dirent)
+      folder_row(&count, e->d_name, 2, 0);
     }
     closedir(d);
-    qsort(names, dirs, sizeof names[0], folder_name_cmp);
-    for (int i = 0; i < dirs; i++)
-      folder_row(&count, names[i], 2, 0);
+    // Only the names move: every row here is a folder, and each pointer still names its own row.
+    qsort(folderRows[first], (size_t)(count - first), sizeof folderRows[0], folder_name_cmp);
   } else {
     folder_row(&count, "(cannot open this folder)", 4, 0);
   }
   folder_add_drives(&count);
-  pd_menu_init(&folderMenu, folderTarget == 5 ? "ROMS FOLDER" : "SAVES FOLDER", folderPtrs, count);
+  pd_menu_init(&folderMenu, folderTarget == HR_ROMS_FOLDER ? "ROMS FOLDER" : "SAVES FOLDER", folderPtrs, count);
   folderMenu.fixed = 3; // USE THIS FOLDER, DEFAULT and .. stay above the scrolling folders
   folderMenu.overlay = true;
 }
 static void folder_page_open(int row) {
   folderTarget = row;
   folderDrivesPage = false;
-  const char *current = row == LIB_ROMS_ROW ? romsDir : savesDir;
+  const char *current = row == HR_ROMS_FOLDER ? romsDir : savesDir;
   snprintf(folderCwd, sizeof folderCwd, "%s", current);
   path_normalize(folderCwd);
   DIR *d = opendir(folderCwd);
@@ -4510,11 +5652,41 @@ static void folder_page_up(void) {
   snprintf(folderCwd, sizeof folderCwd, "%s", parent);
   folder_page_list();
 }
+/* The companion's settings (settings.ini, FLIGHT AREA's maps) live in <save folder>/pokedaisy, where the cores read
+ * them: a new save folder without one gets a copy of the old folder's, so a move doesn't start every setting over.
+ * A folder that has its own keeps it (the player kept saves there before). */
+static void carry_settings(const char *fromSaves, const char *toSaves) {
+  char from[PATH_MAX + 16], to[PATH_MAX + 16];
+  if (!path_child(from, sizeof from, fromSaves, "pokedaisy") || !path_child(to, sizeof to, toSaves, "pokedaisy") ||
+      !strcmp(from, to) || exists(to))
+    return;
+  DIR *d = opendir(from);
+  if (!d)
+    return;
+  pd_mkdir(to);
+  struct dirent *e;
+  int copied = 0;
+  while ((e = readdir(d))) {
+    char src[PATH_MAX + 16], dst[PATH_MAX + 16];
+    struct stat st;
+    if (e->d_name[0] == '.' || !path_child(src, sizeof src, from, e->d_name) ||
+        !path_child(dst, sizeof dst, to, e->d_name) || stat(src, &st) || !S_ISREG(st.st_mode))
+      continue;
+    size_t n;
+    unsigned char *data = read_file(src, &n, 16u << 20);
+    if (data && write_file(dst, data, n, true))
+      copied++;
+    free(data);
+  }
+  closedir(d);
+  fprintf(stderr, "Settings: %d file(s) copied from %s to %s\n", copied, from, to);
+}
 static void folder_page_choose(void) {
-  if (folderTarget == LIB_ROMS_ROW) {
+  if (folderTarget == HR_ROMS_FOLDER) {
     snprintf(romsDir, sizeof romsDir, "%s", folderCwd);
     snprintf(hostSet.romDir, sizeof hostSet.romDir, "%s", folderCwd);
   } else {
+    carry_settings(savesDir, folderCwd);
     snprintf(savesDir, sizeof savesDir, "%s", folderCwd);
     snprintf(hostSet.saveDir, sizeof hostSet.saveDir, "%s", folderCwd);
     path_beside(statesDir, sizeof statesDir, savesDir, "states");
@@ -4526,17 +5698,22 @@ static void folder_page_choose(void) {
   host_save();
   folderPage = false;
   libraryReload = true;
-  notice(folderTarget == LIB_ROMS_ROW ? "ROM folder changed" : "Save folder changed");
+  notice(folderTarget == HR_ROMS_FOLDER ? "ROM folder changed" : "Save folder changed");
 }
 static void folder_page_default(void) {
-  if (folderTarget == LIB_ROMS_ROW) {
+  if (folderTarget == HR_ROMS_FOLDER) {
     hostSet.romDir[0] = 0;
     path_child(romsDir, sizeof romsDir, root, "roms");
     path_normalize(romsDir);
     pd_mkdir(romsDir);
   } else {
     hostSet.saveDir[0] = 0;
+    char old[PATH_MAX];
+    snprintf(old, sizeof old, "%s", savesDir);
     path_child(savesDir, sizeof savesDir, root, "saves");
+    path_normalize(savesDir);
+    pd_mkdir(savesDir);
+    carry_settings(old, savesDir);
     path_child(statesDir, sizeof statesDir, root, "states");
     path_normalize(savesDir);
     path_normalize(statesDir);
@@ -4546,7 +5723,7 @@ static void folder_page_default(void) {
   host_save();
   folderPage = false;
   libraryReload = true;
-  notice(folderTarget == LIB_ROMS_ROW ? "ROM folder set to default" : "Save folder set to default");
+  notice(folderTarget == HR_ROMS_FOLDER ? "ROM folder set to default" : "Save folder set to default");
 }
 static void folder_page_enter(void) {
   int row = folderMenu.selected;
@@ -4560,7 +5737,8 @@ static void folder_page_enter(void) {
     folder_page_up();
   else if (folderKinds[row] == 2) {
     char next[PATH_MAX];
-    path_join(next, sizeof next, folderCwd, folderRows[row]);
+    if (!path_child(next, sizeof next, folderCwd, folderRows[row]))
+      return; // past PATH_MAX: not a folder the host could open
     path_normalize(next);
     snprintf(folderCwd, sizeof folderCwd, "%s", next);
     folderDrivesPage = false;
@@ -4598,102 +5776,111 @@ static void folder_page_keys(void) {
     folderPage = false;
 }
 
-#define LIB_HOST_ROWS 12
-#define LIB_FULLSCREEN_ROW 0
-#define LIB_LCD_ROW 1
-#define LIB_FF_ROW 2
-#define LIB_REWIND_ROW 3
-#define LIB_SWAP_ROW 4
-#define LIB_KEYBOARD_ROW 5
-#define LIB_CONTROLLER_ROW 6
-#define LIB_WEB_ROW 9
-#define LIB_VOLUME_ROW 10
-#define LIB_MUTE_ROW 11
 static const char *lib_label(int row) {
-  static const char *const LABELS[LIB_HOST_ROWS] = {"FULLSCREEN", "LCD FILTER", "FF SPEED", "REWIND", "A/B BUTTONS",
-                                                    "KEYBOARD", "CONTROLLER", "ROMS FOLDER", "SAVES FOLDER",
-                                                    "WEB COMPANION", "GAME VOLUME", "MUTE GAME"};
-  return LABELS[row];
+  static const char *const LABELS[] = {[HR_LCD] = "LCD FILTER",       [HR_FF] = "FF SPEED",
+                                       [HR_REWIND] = "REWIND",        [HR_SHARED] = "SHARED SAVES",
+                                       [HR_AB] = "A/B BUTTONS",       [HR_VOLUME] = "GAME VOLUME",
+                                       [HR_MUTE] = "MUTE GAME",       [HR_WEB] = "WEB COMPANION",
+                                       [HR_KEYBOARD] = "KEYBOARD",    [HR_CONTROLLER] = "CONTROLLER",
+                                       [HR_FULLSCREEN] = "FULLSCREEN",
+                                       [HR_ROMS_FOLDER] = "ROMS FOLDER", [HR_SAVES_FOLDER] = "SAVES FOLDER"};
+  return LABELS[lib_row(row)];
 }
 static const char *lib_group(int row) {
-  if (row == LIB_ROMS_ROW || row == LIB_SAVES_ROW)
+  row = lib_row(row);
+  if (row == HR_ROMS_FOLDER || row == HR_SAVES_FOLDER)
     return "FOLDERS";
-  if (row == LIB_WEB_ROW)
-    return "APP";
-  if (row == LIB_VOLUME_ROW || row == LIB_MUTE_ROW)
+  if (row == HR_VOLUME || row == HR_MUTE)
     return "SOUND";
-  if (row == LIB_FULLSCREEN_ROW || row == LIB_LCD_ROW)
-    return "SCREEN";
-  return row <= LIB_REWIND_ROW ? "FF / SPEED" : "CONTROLS";
+  if (row == HR_WEB)
+    return "APP";
+  return row == HR_LCD || row == HR_FULLSCREEN ? "SCREEN" : row < HR_SHARED ? "FF / SPEED" : row == HR_SHARED ? "SAVES" : "CONTROLS";
 }
 static void lib_value(int row, char *out, int len) {
-  if (row == LIB_FULLSCREEN_ROW)
-    snprintf(out, (size_t)len, "%s", hostSet.fullscreen ? "ON" : "OFF");
-  else if (row == LIB_LCD_ROW)
+  row = lib_row(row);
+  if (row == HR_LCD)
     snprintf(out, (size_t)len, "%s", hostSet.lcd ? "ON" : "OFF");
-  else if (row == LIB_FF_ROW && hostSet.ffSpeed)
-    snprintf(out, (size_t)len, "%dx", hostSet.ffSpeed);
-  else if (row == LIB_FF_ROW)
-    snprintf(out, (size_t)len, "MAX");
-  else if (row == LIB_REWIND_ROW)
-    snprintf(out, (size_t)len, "%s", hostSet.rewind ? "ON" : "OFF");
-  else if (row == LIB_SWAP_ROW)
-    snprintf(out, (size_t)len, "%s", hostSet.swapAB ? "SWAPPED" : "NORMAL");
-  else if (row == LIB_WEB_ROW)
-    snprintf(out, (size_t)len, "%s", hostSet.web ? web_address() : "OFF");
-  else if (row == LIB_VOLUME_ROW)
+  else if (row == HR_VOLUME)
     snprintf(out, (size_t)len, "%d%%", hostSet.volume);
-  else if (row == LIB_MUTE_ROW)
+  else if (row == HR_MUTE)
     snprintf(out, (size_t)len, "%s", hostSet.muted ? "ON" : "OFF");
-  else if (row == LIB_ROMS_ROW || row == LIB_SAVES_ROW) {
-    const char *custom = row == LIB_ROMS_ROW ? hostSet.romDir : hostSet.saveDir;
+  else if (row == HR_WEB)
+    snprintf(out, (size_t)len, "%s", hostSet.web ? web_address() : "OFF");
+  else if (row == HR_FF && hostSet.ffSpeed)
+    snprintf(out, (size_t)len, "%dx", hostSet.ffSpeed);
+  else if (row == HR_FF)
+    snprintf(out, (size_t)len, "MAX");
+  else if (row == HR_REWIND)
+    snprintf(out, (size_t)len, "%s", hostSet.rewind ? "ON" : "OFF");
+  else if (row == HR_SHARED)
+    snprintf(out, (size_t)len, "%s", hostSet.sharedSaves ? "ON" : "OFF");
+  else if (row == HR_AB)
+    snprintf(out, (size_t)len, "%s", hostSet.swapAB ? "SWAPPED" : "NORMAL");
+  else if (row == HR_FULLSCREEN)
+    snprintf(out, (size_t)len, "%s", window_is_fullscreen() ? "ON" : "OFF");
+  else if (row == HR_ROMS_FOLDER || row == HR_SAVES_FOLDER) {
+    const char *custom = row == HR_ROMS_FOLDER ? hostSet.romDir : hostSet.saveDir;
     if (!custom[0]) {
       snprintf(out, (size_t)len, "DEFAULT");
       return;
     }
-    const char *path = row == LIB_ROMS_ROW ? romsDir : savesDir;
+    const char *path = row == HR_ROMS_FOLDER ? romsDir : savesDir;
     const char *tail = strrchr(path, '/');
     tail = tail ? tail + 1 : path;
     if (!*tail)
       tail = path;
     snprintf(out, (size_t)len, "%.18s", tail);
-  } else
+  }
+  else
     snprintf(out, (size_t)len, "EDIT");
 }
 static void lib_step(int row, int dir) {
-  if (row == LIB_FULLSCREEN_ROW) {
-    fullscreen_toggle();
-    return;
-  } else if (row == LIB_LCD_ROW)
+  row = lib_row(row);
+  if (row == HR_LCD)
     hostSet.lcd = !hostSet.lcd;
-  else if (row == LIB_FF_ROW) {
+  else if (row == HR_VOLUME) {
+    // 20% ... 100%, the companion's GAME VOLUME steps, either way round.
+    int idx = hostSet.volume / 20 - 1; // 0..4
+    idx = ((idx < 0 ? 0 : idx > 4 ? 4 : idx) + dir + 5) % 5;
+    hostSet.volume = (idx + 1) * 20;
+  }
+  else if (row == HR_MUTE)
+    hostSet.muted = !hostSet.muted;
+  else if (row == HR_WEB) {
+    hostSet.web = !hostSet.web;
+    if (hostSet.web) {
+      if (web_start())
+        notice(web_url());
+      else {
+        hostSet.web = false;
+        notice("Web companion: the port is busy");
+      }
+    } else {
+      web_stop();
+      notice("Web companion off");
+    }
+  } else if (row == HR_FF) {
     // MAX, 2x ... 8x, round.
     int v = hostSet.ffSpeed >= 8 ? 7 : hostSet.ffSpeed ? hostSet.ffSpeed - 1 : 0; // 0 MAX, 1..7 = 2x..8x
     v = (v + dir + 8) % 8;
     hostSet.ffSpeed = v ? v + 1 : 0;
-  } else if (row == LIB_REWIND_ROW)
+  } else if (row == HR_REWIND)
     hostSet.rewind = !hostSet.rewind;
-  else if (row == LIB_SWAP_ROW) {
+  else if (row == HR_SHARED) {
+    hostSet.sharedSaves = !hostSet.sharedSaves;
+    shared_saves_use(hostSet.sharedSaves);
+    library_saves();
+  } else if (row == HR_AB) {
     hostSet.swapAB = swapFace = !hostSet.swapAB;
     ctl_swap_faces();
-  } else if (row == LIB_WEB_ROW) {
-    hostSet.web = !hostSet.web;
-    if (hostSet.web) {
-      if (!web_start())
-        hostSet.web = false; // another program has the port: the row goes back to OFF
-    } else
-      web_stop();
-  } else if (row == LIB_VOLUME_ROW) {
-    // 20% ... 100%, the companion's GAME VOLUME steps.
-    int idx = hostSet.volume / 20 - 1; // 0..4
-    idx = (idx + dir + 5) % 5;
-    hostSet.volume = (idx + 1) * 20;
-  } else if (row == LIB_MUTE_ROW)
-    hostSet.muted = !hostSet.muted;
-  else if (row == LIB_ROMS_ROW || row == LIB_SAVES_ROW) {
+  }
+  else if (row == HR_FULLSCREEN) {
+    window_set_fullscreen(!window_is_fullscreen()); // saves it
+    return;
+  } else if (row == HR_ROMS_FOLDER || row == HR_SAVES_FOLDER) {
     libraryFolderPick = row;
     return;
-  } else if (row == LIB_CONTROLLER_ROW) {
+  } else if (row == HR_CONTROLLER) {
     libraryController = true; // the loop opens the page over the list
     return;
   } else {
@@ -4702,7 +5889,15 @@ static void lib_step(int row, int dir) {
   }
   host_save();
 }
-static const struct lib_host libraryHost = {LIB_HOST_ROWS, lib_label, lib_group, lib_value, lib_step, pick_save_file, PD_DESKTOP_VERSION};
+#ifndef POCKET_VERSION
+#define POCKET_VERSION "dev"
+#endif
+#ifndef POCKET_BUILD
+#define POCKET_BUILD 0
+#endif
+// SHARED SAVES only with folders to share, FULLSCREEN only on a desktop (windowedHost): lib_rows_build counts them.
+static struct lib_host libraryHost = {HR_CONTROLLER + 1, lib_label, lib_group, lib_value, lib_step, pick_save_file,
+                                      PD_DESKTOP_VERSION};
 
 /* The game list's source: the ROM folder (or LocalState's roms), then POCKET_ROM_DIRS. */
 static int cmp(const void *a, const void *b);
@@ -4725,11 +5920,12 @@ static int scan_roms(void) {
     DIR *d = opendir(dir);
     struct dirent *e;
     while (d && (e = readdir(d)) && count < 1024) {
-      if (core_for(e->d_name)) {
-        snprintf(path, sizeof path, "%s/%s", dir, e->d_name);
-        if (!firmware || pokemon_rom(path))
-          libPaths[count++] = strdup(path);
-      }
+      if (!core_for(e->d_name) && !rom_zipped(e->d_name))
+        continue;
+      char name[256];
+      snprintf(path, sizeof path, "%s/%s", dir, e->d_name);
+      if (rom_name(path, name, sizeof name) && core_for(name) && (!firmware || pokemon_rom(path, name)))
+        libPaths[count++] = strdup(path);
     }
     if (d)
       closedir(d);
@@ -4742,6 +5938,8 @@ static void library_reopen(void) {
   libCount = scan_roms();
   qsort(libPaths, libCount, sizeof *libPaths, cmp);
   settings_migrate(); // before the library writes its first settings: an old DATA/settings.ini wins
+  sharedFound = shared_saves_find() || hostSet.sharedSaves;
+  libraryHost.settings = lib_rows_build();
   library_open(libPaths, libCount, root, savesDir, &libraryHost);
   for (int i = 0; i < libCount; i++)
     free(libPaths[i]);
@@ -4842,10 +6040,6 @@ static void library_present(struct pd_menu *page) {
           overlay.px[dy * overlay.w + dx] = 0xFF000000u | p;
       }
   }
-  if (libraryBusy) { // the host's notice, along the list's bottom
-    pd_fill(&overlay, 4, overlay.h - 30, overlay.w - 8, 24, 0x181818);
-    pd_text_fit(&overlay, 10, overlay.h - 26, overlay.w - 20, pd_tr(libraryBusy), 0xffffff, PD_NO_SHADOW);
-  }
   overlay_draw(true);
   if (page) { // no legend or rail over the page
     SDL_RenderPresent(renderer);
@@ -4887,6 +6081,10 @@ static void library_present(struct pd_menu *page) {
   struct pd_canvas top;
   pd_canvas_init(&top, w, h, libraryTopPx);
   library_draw_top(&top, KEY_COLOR);
+  if (libraryBusy) { // the host's notice, along the list's bottom
+    pd_fill(&top, 4, h - 30, w - 8, 24, 0x181818);
+    pd_text_fit(&top, 10, h - 26, w - 20, pd_tr(libraryBusy), 0xffffff, PD_NO_SHADOW);
+  }
   if (!libraryTopTexture || libraryTopW != w || libraryTopH != h) {
     if (libraryTopTexture)
       SDL_DestroyTexture(libraryTopTexture);
@@ -4933,6 +6131,8 @@ static void exe_dir(const char *argv0) {
     if (*c == '\\')
       *c = '/';
   snprintf(exeDir, sizeof exeDir, "%s", p);
+  (void)argv0;
+  return; // the folder itself: nothing to cut off
 #elif defined(_WIN32)
   long n = pd_exe_path(p, sizeof p); // GetModuleFileNameA: Windows has no /proc/self/exe
 #else
@@ -4942,6 +6142,10 @@ static void exe_dir(const char *argv0) {
     p[n] = 0;
   else
     snprintf(p, sizeof p, "%s", argv0);
+#if !defined(_WIN32) && !defined(PD_SWITCH)
+  // ADD TO DESKTOP starts this program: an AppImage's own file (its mount point goes when it closes), else this one.
+  library_set_exe(getenv("APPIMAGE") && *getenv("APPIMAGE") ? getenv("APPIMAGE") : p);
+#endif
   char *slash = strrchr(p, '/');
   if (slash)
     *slash = 0;
@@ -5004,6 +6208,25 @@ int main(int argc, char **argv) {
   pd_mkdir(romsDir);
   pd_mkdir(savesDir);
   pd_mkdir(statesDir);
+  // The session's log (DATA/logs/), the crash note, SEND A BUG REPORT (bug_report.h); nothing is sent by itself.
+  pd_bug_init(root, savesDir, POCKET_VERSION, POCKET_BUILD);
+  if (getenv("POCKET_TEST_CRASH") && !strcmp(getenv("POCKET_TEST_CRASH"), "1")) { // linux/test_bug_report.py
+    fprintf(stderr, "POCKET_TEST_CRASH: crashing on purpose\n");
+    volatile int *nowhere = NULL;
+    *nowhere = 1;
+  }
+  // The app's RETRO look for the host's own windows (its menu, HOTKEYS, KEYBOARD, the game list), as the cores draw
+  // the companion: the game list applies the player's THEME and DARK MODE over it (library.c's pd_look_apply).
+  pd_style_enable(true);
+  {
+    // The player's THEME, DARK MODE and LANGUAGE (the companion's settings.ini) for the host's own windows from the
+    // start, a game opened straight from the command line too; the game list applies them again when it opens.
+    struct pd_settings look;
+    char lookPath[PATH_MAX * 2];
+    snprintf(lookPath, sizeof lookPath, "%s/pokedaisy/settings.ini", savesDir);
+    pd_settings_defaults(&look);
+    pd_look_apply(NULL, pd_settings_load(&look, lookPath) ? &look : NULL);
+  }
   comboMenu = !(getenv("POCKET_MENU_COMBO") && !strcmp(getenv("POCKET_MENU_COMBO"), "off"));
   // A window manager can give another window the focus over the game (plorpOS's in-game menu on the GKD): the
   // controller has to keep reaching the host then.
@@ -5017,6 +6240,18 @@ int main(int argc, char **argv) {
     fprintf(stderr, "SDL: %s\n", SDL_GetError());
     return 1;
   }
+  if (getenv("POCKET_TEST_BUG_SEND") && !strcmp(getenv("POCKET_TEST_BUG_SEND"), "1")) {
+    // linux/test_bug_report.py: SEND A BUG REPORT as the game list's YES would (a crash's when the last session had
+    // one), to the test's POCKET_BUG_URL, and its outcome on stdout.
+    pd_bug_send(pd_bug_crash_pending());
+    while (pd_bug_sending())
+      SDL_Delay(20);
+    char code[16];
+    enum pd_bug_state sent = pd_bug_take(code, sizeof code);
+    printf("bug report: %d %s\n", (int)sent, code);
+    SDL_Quit();
+    return sent == PD_BUG_SENT ? 0 : 1;
+  }
   // The web companion follows host.ini; POCKET_WEB=1 tries it without saving the setting (a headless test).
   if (getenv("POCKET_WEB") && !strcmp(getenv("POCKET_WEB"), "1"))
     hostSet.web = true;
@@ -5029,7 +6264,12 @@ int main(int argc, char **argv) {
   // Fullscreen with POCKET_FULLSCREEN, and under gamescope (the Steam Deck's Game Mode): it scales a window to the
   // screen keeping its shape, so a window there was letterboxed and EXPAND couldn't reach the edges.
   const char *desktop = getenv("XDG_CURRENT_DESKTOP");
-  bool fullscreen = hostSet.fullscreen || getenv("POCKET_FULLSCREEN") != NULL || (desktop && strstr(desktop, "gamescope"));
+  const bool gamescope = desktop && strstr(desktop, "gamescope");
+  const char *driver = SDL_GetCurrentVideoDriver();
+  windowedHost = !gamescope && driver &&
+                 (!strcmp(driver, "windows") || !strcmp(driver, "x11") || !strcmp(driver, "wayland") ||
+                  !strcmp(driver, "cocoa"));
+  bool fullscreen = hostSet.fullscreen || getenv("POCKET_FULLSCREEN") != NULL || gamescope;
   if (fullscreen && SDL_GetCurrentDisplayMode(0, &display))
     fullscreen = false;
   // POCKET_WINDOW=WxH: a window the size of a device's panel, for trying a layout on a desktop.
@@ -5038,13 +6278,21 @@ int main(int argc, char **argv) {
   if (size &&
       (sscanf(size, "%dx%d", &winW, &winH) != 2 || winW < 160 || winH < 144 || winW > 8192 || winH > 8192))
     winW = W, winH = H;
-  windowedW = winW, windowedH = winH;
-  // The menu shows what the screen does, POCKET_FULLSCREEN and gamescope included; a toggle is what writes host.ini.
-  windowFullscreen = fullscreen;
-  hostSet.fullscreen = fullscreen;
-  window = SDL_CreateWindow(PD_HOST_NAME, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
-                            fullscreen ? display.w : winW, fullscreen ? display.h : winH,
-                            fullscreen ? SDL_WINDOW_FULLSCREEN : SDL_WINDOW_RESIZABLE);
+  if (!size && windowedHost)
+    window_first_size(&winW, &winH);
+  int winX = SDL_WINDOWPOS_CENTERED, winY = SDL_WINDOWPOS_CENTERED;
+  if (!size && windowedHost && !fullscreen)
+    window_first_place(winW, winH, &winX, &winY);
+  // On a desktop the fullscreen setting is the desktop's own mode (F11 switches it back and forth); a handheld's
+  // framebuffer and gamescope keep the display mode they always had.
+  const Uint32 fullFlag = windowedHost ? SDL_WINDOW_FULLSCREEN_DESKTOP : SDL_WINDOW_FULLSCREEN;
+  window = SDL_CreateWindow(PD_HOST_NAME, winX, winY, fullscreen ? display.w : winW, fullscreen ? display.h : winH,
+                            fullscreen ? (windowedHost ? fullFlag | SDL_WINDOW_RESIZABLE : fullFlag) : SDL_WINDOW_RESIZABLE);
+  if (window && windowedHost && !fullscreen && !size && hostSet.maximized)
+    SDL_MaximizeWindow(window);
+  // The companion and the game list lay out from 320x240 up: a window dragged smaller stops there.
+  if (window && windowedHost)
+    SDL_SetWindowMinimumSize(window, 320, 240);
 #if defined(_WIN32) && !defined(PD_UWP)
   set_window_icon(window);
 #endif
@@ -5096,7 +6344,25 @@ int main(int argc, char **argv) {
     int ticks = 0;
     bool keyPage = false; // the KEYBOARD page over the game list
     bool ctlPage = false; // the CONTROLLER page over it
+    const char *typeAt = getenv("POCKET_TEXT"); // "TICK:text": typed into an open SEARCH field at that tick, for tests
     while (running && !library_quit()) {
+      // SEARCH and CHEATS' form (library_searching) and the RetroAchievements sign-in (library_ra_prompt) take text.
+      if ((library_searching() || library_ra_prompt()) != libraryText) {
+        libraryText = library_searching() || library_ra_prompt();
+        if (libraryText)
+          SDL_StartTextInput(); // Steam's on-screen keyboard comes up in Game Mode
+        else
+          SDL_StopTextInput();
+      }
+      if (typeAt) {
+        unsigned at = 0;
+        const char *colon = strchr(typeAt, ':');
+        if (colon && sscanf(typeAt, "%u", &at) == 1 && tick >= at) {
+          library_text(colon + 1);
+          typeAt = NULL;
+        }
+      }
+      libraryUp = true;
       events();
       repeat_directions();
       if (libraryReload) {
@@ -5202,7 +6468,7 @@ int main(int argc, char **argv) {
           ctlPage = false; // a click beside the page closes it
         }
         ctl_menu_build();
-        libraryClick = false;
+        libraryClick = libraryMenuClick = false;
         libraryWheel = 0;
       } else if (keyPage) {
         int px = 0, py = 0;
@@ -5214,20 +6480,22 @@ int main(int argc, char **argv) {
           else if (lastKey == SDLK_BACKSPACE || lastKey == SDLK_DELETE)
             lastKey = 0, pressed |= 1u << SELECT;
           if (lastKey) {
-            for (int i = 0; i < KB_COUNT; i++)
-              if (kbKeys[i] == lastKey)
-                kbKeys[i] = SDLK_UNKNOWN;
-            kbKeys[kbCapture] = lastKey;
-            host_save();
+            const char *why = kb_assign(kbCapture, lastKey);
+            if (why)
+              notice(why);
+            else
+              host_save();
             kbCapture = -1;
             kbMenu.title = "KEYBOARD";
-            held = pressed = 0; // the key that assigned doesn't start another capture
           } else if (down(B)) { // a controller's B cancels; a keyboard's keys are the binding
             kbCapture = -1;
             kbMenu.title = "KEYBOARD";
           } else if (down(SELECT)) {
-            kbKeys[kbCapture] = SDLK_UNKNOWN;
-            host_save();
+            const char *why = kb_assign(kbCapture, SDLK_UNKNOWN);
+            if (why)
+              notice(why);
+            else
+              host_save();
             kbCapture = -1;
             kbMenu.title = "KEYBOARD";
           } else if (libraryClick && !onPage) { // a click beside the page closes it, as the app's floating touch screen does
@@ -5274,29 +6542,38 @@ int main(int argc, char **argv) {
         } else if (libraryClick) {
           folderPage = false; // a click beside the page closes it
         }
-        libraryClick = false;
+        libraryClick = libraryMenuClick = false;
         libraryWheel = 0;
       } else if (library_ra_prompt()) {
         int px = 0, py = 0;
         if (libraryClick && key_page_pointer(&px, &py))
           library_ra_pointer(px, py, true);
-        libraryClick = false;
+        libraryClick = libraryMenuClick = false;
         libraryWheel = 0;
-      } else if (libraryClick || libraryWheel) {
+      } else if (libraryClick || libraryWheel || libraryMenuClick) {
         int ow, oh, s, w, h, x0, y0;
         library_viewport(&ow, &oh, &s, &w, &h, &x0, &y0);
         int mx = (mouseWindowX - x0) / s, my = (mouseWindowY - y0) / s;
-        if (mx >= 0 && my >= 0 && mx < w && my < h)
-          library_pointer(mx, my, libraryClick, libraryWheel);
-        libraryClick = false;
+        if (mx >= 0 && my >= 0 && mx < w && my < h) {
+          if (libraryMenuClick)
+            library_menu_at(mx, my); // a right click: the game's menu, as the app's long press
+          else
+            library_pointer(mx, my, libraryClick, libraryWheel);
+        }
+        libraryClick = libraryMenuClick = false;
         libraryWheel = 0;
       }
       const char *game = library_picked();
       if (game) {
+        if (libraryText) { // the game's keys are the keyboard's again
+          libraryText = false;
+          SDL_StopTextInput();
+        }
         char picked[PATH_MAX];
         snprintf(picked, sizeof picked, "%s", game);
         appError = 0;
         library_pause(true); // no hashing or cover downloads while a game plays
+        libraryUp = false;
         run_game(picked, 0, NULL, true); // the last game's result is the exit status
         library_pause(false);
         libraryClick = false; // a click in the game is not one in the library
@@ -5329,6 +6606,8 @@ int main(int argc, char **argv) {
 #ifdef PD_RETROACHIEVEMENTS
   pd_ra_shutdown();
 #endif
+  if (windowedHost)
+    host_save(); // the window's size, place and maximized state, as the player left them
   web_stop();
   SDL_DestroyRenderer(renderer);
   SDL_DestroyWindow(window);

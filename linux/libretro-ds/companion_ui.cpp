@@ -1155,10 +1155,12 @@ void DsCompanionUi::draw(pd_canvas* c,const DsCompanion& s,bool match,const DsMa
   settings.darkMode=darkMode;
   // FONT: the pixel font's two sizes, and POKéMON PICTURES: the game's icons, or none.
   const int oldFont=pd_font_size_small();
-  pd_font_size_set(!settings.fontPixel);
   static const std::vector<std::vector<uint32_t>> noIcons;
   icons=settings.pokemonPictures?&monIcons:&noIcons;
+  // The app's RETRO look and FONT TYPE, as the GB / GBA cores draw their companion.
+  pd_style_enable(true);
   pd_look_apply(nullptr,&settings);
+  pd_font_size_set(!settings.fontPixel);
   battleSource={
     this,
     [](void* ctx,int id){return ds_species(id,static_cast<DsCompanionUi*>(ctx)->game);},
@@ -1219,6 +1221,7 @@ void DsCompanionUi::draw(pd_canvas* c,const DsCompanion& s,bool match,const DsMa
     pd_fill(c,4,c->h-41,c->w-8,16,0x602020);
     pd_text_fit(c,8,c->h-43,c->w-16,error.c_str(),0xffffff,PD_NO_SHADOW);
   }
+  pd_font_size_set(0);
   pd_look_apply(nullptr,nullptr);
   pd_font_size_set(oldFont);
 }
@@ -1570,7 +1573,7 @@ void DsCompanionUi::tap_act(int id){
   }else if(id>=HIT_SETTINGS_GROUP && id<HIT_SETTINGS_GROUP+(int)GROUPS){
     const int group=id-HIT_SETTINGS_GROUP;
     for(const int row:order)if((row>=Rows?front_group(frontGroup[row-Rows]):group_of(row))==group){setting=static_cast<Row>(row);jumpGroup=group;break;}
-  }else if(id>=HIT_OPTION && id<HIT_OPTION+(int)Rows){
+  }else if(id>=HIT_OPTION && id<HIT_OPTION+(int)Rows+FrontMax){ // room for SETTINGS' longest list (its rows and the host's)
     const int row=id-HIT_OPTION;
     if(picker>=0){
       const int which=picker;picker=-1;choice=std::clamp(row,0,count(which)-1);apply(which,choice);

@@ -68,10 +68,16 @@ target_include_directories(pd_rcheevos PUBLIC
 target_compile_definitions(pd_rcheevos PUBLIC
   RC_CLIENT_SUPPORTS_HASH RC_HASH_NO_DISC RC_HASH_NO_ENCRYPTED RC_HASH_NO_ZIP)
 
+# SETTINGS > VERSION: the app's versionName.
+file(STRINGS ${CMAKE_CURRENT_SOURCE_DIR}/../app/build.gradle.kts POCKET_VERSION_LINE REGEX "versionName = ")
+string(REGEX MATCH "\"[^\"]+\"" POCKET_VERSION "${POCKET_VERSION_LINE}")
 # Bug reports' build number: the app's versionCode.
 file(STRINGS ${CMAKE_CURRENT_SOURCE_DIR}/../app/build.gradle.kts POCKET_BUILD_LINE REGEX "versionCode = [0-9]+")
 string(REGEX MATCH "[0-9]+" POCKET_BUILD "${POCKET_BUILD_LINE}")
-add_executable(pokedaisy-linux main.c library.c cover_png.c status_bar.c web.c ra.c sprite_pack.c bug_report.c rom_zip.c shared_save.c)
+add_executable(pokedaisy-linux main.c library.c bug_report.c cover_png.c rom_zip.c shared_save.c status_bar.c web.c ra.c)
+if(POCKET_VERSION)
+  target_compile_definitions(pokedaisy-linux PRIVATE POCKET_VERSION=${POCKET_VERSION})
+endif()
 if(POCKET_BUILD)
   target_compile_definitions(pokedaisy-linux PRIVATE POCKET_BUILD=${POCKET_BUILD})
 endif()

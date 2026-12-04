@@ -28,6 +28,10 @@
 #include <string.h>
 
 #ifdef _WIN32
+#include <fcntl.h>
+#include <io.h>
+#include <limits.h>
+#include <sys/stat.h>
 #include <wchar.h>
 
 #include <windows.h>
@@ -80,6 +84,12 @@ static void *ra_read_ctx;
 static char ra_data_dir[1024];
 static char ra_user_agent[128];
 static char ra_ini[1200];
+// A state's progress file: the state's path (the host's are PATH_MAX * 2 + a suffix) and ".ra".
+#ifdef PATH_MAX
+#define RA_STATE_PATH (PATH_MAX * 2 + 64)
+#else
+#define RA_STATE_PATH 8256
+#endif
 
 static bool ra_ready;
 static bool ra_signing_in;
@@ -184,18 +194,32 @@ const char *pd_ra_popup(void) {
 
 // --- settings (ra.ini) ------------------------------------------------------
 
+// The token is a credential: the file is made owner-only from the start (never readable by others for a moment, as a
+// chmod after writing left it), written whole beside the old one and moved over it, so a crash leaves one or the other.
 static void ra_settings_save(void) {
     if (!ra_ini[0])
         return;
-    FILE *f = fopen(ra_ini, "w");
-    if (!f)
+    char text[700], tmp[sizeof ra_ini + 8];
+    const int len = snprintf(text, sizeof text, "user=%s\ntoken=%s\nnotify=%d\nprogress=%d\n", ra_user, ra_token,
+                             ra_notify ? 1 : 0, ra_progress ? 1 : 0);
+    if (len < 0 || len >= (int)sizeof text || snprintf(tmp, sizeof tmp, "%s.tmp", ra_ini) >= (int)sizeof tmp)
         return;
-    fprintf(f, "user=%s\ntoken=%s\nnotify=%d\nprogress=%d\n", ra_user, ra_token, ra_notify ? 1 : 0,
-            ra_progress ? 1 : 0);
-    fclose(f);
-#ifndef _WIN32
-    chmod(ra_ini, 0600); // the token is a credential
+#ifdef _WIN32
+    int fd = _open(tmp, _O_CREAT | _O_TRUNC | _O_WRONLY | _O_BINARY, _S_IREAD | _S_IWRITE);
+    bool ok = fd >= 0 && _write(fd, text, (unsigned)len) == len;
+    if (fd >= 0 && _close(fd))
+        ok = false;
+    // MoveFileEx replaces the old file, which rename doesn't on Windows.
+    ok = ok && MoveFileExA(tmp, ra_ini, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH);
+#else
+    int fd = open(tmp, O_CREAT | O_TRUNC | O_WRONLY, 0600);
+    bool ok = fd >= 0 && fchmod(fd, 0600) == 0 && write(fd, text, (size_t)len) == (ssize_t)len && fsync(fd) == 0;
+    if (fd >= 0 && close(fd))
+        ok = false;
+    ok = ok && rename(tmp, ra_ini) == 0;
 #endif
+    if (!ok)
+        remove(tmp);
 }
 
 static void ra_settings_load(void) {
@@ -632,8 +656,8 @@ static void ra_server_call(const rc_api_request_t *request, rc_client_server_cal
     (void)client;
     if (!callback)
         return;
-    if (!ra_calls_lock) {
-        rc_api_server_response_t response = {NULL, 0, RC_API_SERVER_RESPONSE_RETRYABLE_CLIENT_ERROR};
+    if (!ra_calls_lock) { // no worker thread (pd_ra_init couldn't start one): nothing will ever answer, so say so now
+        rc_api_server_response_t response = {NULL, 0, RC_API_SERVER_RESPONSE_CLIENT_ERROR};
         callback(&response, callback_data);
         return;
     }
@@ -1123,12 +1147,20 @@ void pd_ra_init(const char *dataDir, const char *version, pd_ra_read_memory_fn r
     ra_calls_lock = SDL_CreateMutex();
     ra_pump_lock = SDL_CreateMutex();
     ra_calls_cond = SDL_CreateCond();
-    if (ra_calls_lock && ra_pump_lock && ra_calls_cond) {
+    if (ra_calls_lock && ra_pump_lock && ra_calls_cond)
         ra_http_thread = SDL_CreateThread(ra_http_thread_fn, "pokedaisy-ra-http", NULL);
-        if (!ra_http_thread) {
+    if (!ra_http_thread) {
+        // Without the worker every request would wait in a slot forever (a sign-in that never finishes): no locks
+        // means ra_server_call answers each one at once with an error, and the sign-in fails cleanly.
+        fprintf(stderr, "RetroAchievements: no request thread (%s): offline\n", SDL_GetError());
+        if (ra_calls_cond)
             SDL_DestroyCond(ra_calls_cond);
-            ra_calls_cond = NULL;
-        }
+        if (ra_calls_lock)
+            SDL_DestroyMutex(ra_calls_lock);
+        if (ra_pump_lock)
+            SDL_DestroyMutex(ra_pump_lock);
+        ra_calls_cond = NULL;
+        ra_calls_lock = ra_pump_lock = NULL;
     }
 
     ra_ready = true;
@@ -1230,6 +1262,8 @@ void pd_ra_frame(bool paused) {
         rc_client_do_frame(ra_client);
 }
 
+bool pd_ra_game_loaded(void) { return ra_client && rc_client_is_game_loaded(ra_client); }
+
 void pd_ra_pump(void) {
     if (ra_client)
         ra_pump();
@@ -1244,13 +1278,19 @@ void pd_ra_save_progress(const char *statePath) {
     uint8_t *data = (uint8_t *)malloc(size);
     if (!data)
         return;
-    char path[1400];
-    snprintf(path, sizeof path, "%s.ra", statePath);
+    // The state's own name + .ra: a states folder can be as long as a path gets, so a name that doesn't fit isn't
+    // written at all (cut short, it would be another file's).
+    char path[RA_STATE_PATH];
+    if (snprintf(path, sizeof path, "%s.ra", statePath) >= (int)sizeof path) {
+        free(data);
+        return;
+    }
     if (rc_client_serialize_progress_sized(ra_client, data, size) == RC_OK) {
         FILE *f = fopen(path, "wb");
         if (f) {
-            fwrite(data, 1, size, f);
-            fclose(f);
+            const bool ok = fwrite(data, 1, size, f) == size;
+            if (fclose(f) || !ok)
+                remove(path); // half a file would load as another progress
         }
     }
     free(data);
@@ -1259,9 +1299,8 @@ void pd_ra_save_progress(const char *statePath) {
 void pd_ra_load_progress(const char *statePath) {
     if (!ra_client || !statePath || !rc_client_is_game_loaded(ra_client))
         return;
-    char path[1400];
-    snprintf(path, sizeof path, "%s.ra", statePath);
-    FILE *f = fopen(path, "rb");
+    char path[RA_STATE_PATH];
+    FILE *f = snprintf(path, sizeof path, "%s.ra", statePath) < (int)sizeof path ? fopen(path, "rb") : NULL;
     if (!f) {
         rc_client_deserialize_progress_sized(ra_client, NULL, 0);
         ra_menu_dirty = true;

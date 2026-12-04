@@ -83,6 +83,7 @@ bool padCombo = false;
 bool wideEnabled = false;
 bool haveFrame = false;
 bool hudHost = false;   // the frontend draws the field HUD itself (PD_ENV_SET_HUD), at the window's pixels
+bool companionHost = false;   // the frontend shows the companion as a window over the game (PD_ENV_SET_COMPANION)
 bool webOn = false;     // the host's web companion is on: it takes a companion panel every frame (PD_ENV_WEB_COMPANION)
 // The page's press while the PC companion has the picture: update_touch feeds it through the same overlay path as the
 // PC's mouse, so a drag stays down from one frame to the next (a separate call here was released by the mouse path).
@@ -595,7 +596,15 @@ void compose()
     int outW = layout.w, outH = layout.h;
     if (layout.mode == Layout::Arrange) overlay_view(arrangement.top.x, arrangement.top.y, arrangement.top.w > 0);
     else overlay_view(layout.x, layout.y, true);
+    overlay_companion_window(companionHost, panelW, panelH);
     overlay_compose(canvas, outW, outH);
+    // The companion window's picture for the host, and its answer (the mouse over it) for the next frame's pointer.
+    if (companionHost && env_cb) {
+        pd_companion msg {};
+        overlay_companion_native(&msg);
+        env_cb(PD_ENV_SET_COMPANION, &msg);
+        overlay_companion_reply(msg);
+    }
     // The HUD at the window's own pixels, for a host that draws it: the canvas above is scaled to the window, and at a
     // ZOOM step (1.25x, 1.5x) a HUD blended into it would be resampled with the picture.
     if (hudHost && env_cb) {
@@ -908,6 +917,16 @@ RETRO_API void retro_run(void)
     }
     compose_layout();
     if (poll_cb) poll_cb();
+    // The frontend's settings in the companion's SETTINGS, the row pressed last frame handed to it.
+    if (env_cb) {
+        pd_front_rows front {};
+        front.press = overlay_front_press();
+        if (env_cb(PD_ENV_FRONT_ROWS, &front)) {
+            overlay_front_rows(front);
+            // The A that picked the host menu's SETTINGS is still down: not a press on the row the companion opens at.
+            if (front.open_settings) lastInputMask = read_input_mask();
+        }
+    }
     // The overlay first: L2 opens the companion (a tap toggles it, held for a moment it opens the quick menu), and while
     // it shows it takes the pad, so the game doesn't walk away underneath it.
     const uint32_t heldInput = read_input_mask();
@@ -1090,9 +1109,14 @@ RETRO_API bool retro_load_game(const struct retro_game_info* game)
     overlay_load(game->path, saveDir.c_str());
     // Whether this frontend draws the HUD itself: it takes the HUD's own 256x192 picture (PD_ENV_SET_HUD) and scales it
     // to the window, so a ZOOM step's smaller canvas doesn't soften it.
+    // Only a host that says it draws them (PD_ENV_PROBE): a frontend answering every private command true kept nothing.
     pd_hud probe {};
-    hudHost = env_cb && env_cb(PD_ENV_SET_HUD, &probe);
+    probe.active = PD_ENV_PROBE;
+    hudHost = env_cb && env_cb(PD_ENV_SET_HUD, &probe) && probe.active == 1;
     overlay_hud_host(hudHost);
+    pd_companion ask {};
+    ask.active = PD_ENV_PROBE;
+    companionHost = env_cb && env_cb(PD_ENV_SET_COMPANION, &ask) && ask.active == 1;
     quickFf = false;
     if (env_cb) env_cb(PD_ENV_SET_FAST_FORWARD, &quickFf);
     compose_layout();
@@ -1112,6 +1136,10 @@ RETRO_API void retro_unload_game(void)
     if (env_cb) {
         pd_status_bar off {};
         env_cb(PD_ENV_SET_STATUS_BAR, &off);
+    }
+    if (companionHost && env_cb) { // and the companion window's
+        pd_companion none {};
+        env_cb(PD_ENV_SET_COMPANION, &none);
     }
     webOn = false;
     overlay_web(false);

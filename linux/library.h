@@ -51,14 +51,16 @@ void library_open(char *const *paths, int count, const char *dataDir, const char
 void library_keys(unsigned down);
 /* A pointer press or wheel notch on the canvas library_draw gets: (x, y) canvas pixels, click = a left press, wheel > 0 = up. */
 void library_pointer(int x, int y, bool click, int wheel);
-/* Type to narrow the games (case-insensitive title / file); / or the header's search button opens it, Backspace
- * deletes, B / Esc clears. */
-bool library_search_active(void);
+/* SEARCH (the header's magnifier, SELECT, or / on a keyboard: library_search_shortcut): while its field is open the host
+ * turns text input on (Steam's on-screen keyboard in Game Mode), gives it what's typed, and its Backspace / Enter (done,
+ * the list stays filtered) / Escape (cleared). CHEATS' ADD / EDIT form takes the keyboard the same way: library_searching
+ * says so too, Tab / Up / Down are LIB_SEARCH_FIELD (name <-> code) and Shift+Enter LIB_SEARCH_NEWLINE (a code's next line). */
 bool library_searching(void);
-void library_search_text(const char *utf8);
 void library_text(const char *utf8);
-void library_search_backspace(void);
-bool library_search_key(int sym, int mod);
+enum { LIB_SEARCH_BACKSPACE, LIB_SEARCH_DONE, LIB_SEARCH_CANCEL, LIB_SEARCH_NEWLINE, LIB_SEARCH_FIELD };
+void library_search_key(int key);
+/* A key pressed while nothing takes text: / opens SEARCH on the game list. true = it did (the game list sees no key). */
+bool library_search_shortcut(int sym);
 /* A right click at (x, y): the game under it is picked and its menu opens (the app's long press). */
 void library_menu_at(int x, int y);
 /* This program's own path, for ADD TO DESKTOP's shortcuts (a Linux desktop only). */
@@ -92,6 +94,8 @@ bool library_quit(void);
 void library_pause(bool paused);
 /* Back from a game: it's the last played, the cursor on it, its save looked for again. */
 void library_played(const char *path);
+/* SHARED SAVES changed: every game's save is looked for again. */
+void library_saves(void);
 void library_close(void);
 
 #endif

@@ -6,6 +6,10 @@
 #include <string.h>
 #include <limits.h>
 
+#ifndef PATH_MAX // strict C11 on glibc leaves it out
+#define PATH_MAX 4096
+#endif
+
 #define BPS_MAX_FILE (64u * 1024u * 1024u)
 
 static uint32_t crc32(const uint8_t* p, size_t n) {
@@ -21,9 +25,11 @@ static uint32_t le32(const uint8_t* p) {
     return (uint32_t) p[0] | (uint32_t) p[1] << 8 | (uint32_t) p[2] << 16 | (uint32_t) p[3] << 24;
 }
 
-static bool number(const uint8_t* p, size_t n, size_t* at, uint64_t* out) {
+// The format's numbers: 7 bits a byte, low bits first, the last byte's top bit set, and each byte past the first adding
+// one more step (so every number has one encoding). Never reads at or past [end]; false on a cut-off or too-long number.
+static bool number(const uint8_t* p, size_t end, size_t* at, uint64_t* out) {
     uint64_t data = 0, shift = 1;
-    while (*at < n) {
+    while (*at < end) {
         uint8_t x = p[(*at)++];
         data += (uint64_t) (x & 0x7F) * shift;
         if (x & 0x80) {
@@ -32,25 +38,17 @@ static bool number(const uint8_t* p, size_t n, size_t* at, uint64_t* out) {
         }
         shift <<= 7;
         data += shift;
-        if (shift > (1ull << 56)) break;
+        if (shift > (1ull << 56)) return false;
     }
     return false;
 }
 
-static bool offset(const uint8_t* p, size_t n, size_t* at, int64_t* out) {
-    uint64_t data = 0, shift = 1;
-    while (*at < n) {
-        uint8_t x = p[(*at)++];
-        data += (uint64_t) (x & 0x7F) * shift;
-        if (x & 0x80) {
-            *out = (data & 1) ? -(int64_t) (data >> 1) : (int64_t) (data >> 1);
-            return true;
-        }
-        shift <<= 7;
-        data += shift;
-        if (shift > (1ull << 56)) break;
-    }
-    return false;
+// A relative offset: a number whose low bit is the sign.
+static bool offset(const uint8_t* p, size_t end, size_t* at, int64_t* out) {
+    uint64_t data;
+    if (!number(p, end, at, &data) || (data >> 1) > (uint64_t) INT64_MAX) return false;
+    *out = (data & 1) ? -(int64_t) (data >> 1) : (int64_t) (data >> 1);
+    return true;
 }
 
 static uint8_t* read_file(const char* path, size_t* len, char* err, size_t errLen) {
@@ -131,6 +129,98 @@ static void free_name(const char* wanted, char* out, size_t outLen) {
     snprintf(out, outLen, "%s", wanted);
 }
 
+uint8_t* pd_bps_apply_buffer(const uint8_t* rom, size_t romLen, const uint8_t* patch, size_t patchLen, size_t* outLen,
+                             char* err, size_t errLen) {
+    if (errLen) err[0] = 0;
+    *outLen = 0;
+    // "BPS1", three numbers (one byte each at the least), the actions, then the source, target and patch CRC32s.
+    if (patchLen < 4 || memcmp(patch, "BPS1", 4)) {
+        snprintf(err, errLen, "That file isn't a BPS patch");
+        return NULL;
+    }
+    if (patchLen < 4 + 3 + 12 || crc32(patch, patchLen - 4) != le32(patch + patchLen - 4)) {
+        snprintf(err, errLen, "The patch is damaged");
+        return NULL;
+    }
+    const size_t end = patchLen - 12;
+    size_t at = 4;
+    uint64_t sourceSize = 0, targetSize = 0, metadataSize = 0;
+    if (!number(patch, end, &at, &sourceSize) || !number(patch, end, &at, &targetSize) ||
+        !number(patch, end, &at, &metadataSize) || metadataSize > end - at) {
+        snprintf(err, errLen, "The patch is damaged");
+        return NULL;
+    }
+    at += (size_t) metadataSize;
+    if (sourceSize != romLen || crc32(rom, romLen) != le32(patch + end)) {
+        snprintf(err, errLen, "This patch is for another ROM");
+        return NULL;
+    }
+    if (targetSize > BPS_MAX_FILE) {
+        snprintf(err, errLen, "The patched ROM would be too big");
+        return NULL;
+    }
+    const size_t size = (size_t) targetSize;
+    uint8_t* target = calloc(size ? size : 1, 1);
+    if (!target) {
+        snprintf(err, errLen, "Not enough memory for the patched ROM");
+        return NULL;
+    }
+    // Each action: a number, its low 2 bits the kind, the rest the length - 1. SourceCopy / TargetCopy then carry a
+    // signed offset that moves their own cursor (each starts at 0 and goes on past what it copied).
+    size_t out = 0;
+    int64_t sourceRel = 0, targetRel = 0;
+    while (at < end) {
+        uint64_t data;
+        if (!number(patch, end, &at, &data)) goto damaged;
+        const uint64_t length = (data >> 2) + 1;
+        if (length > size - out) goto damaged;
+        const size_t n = (size_t) length;
+        switch (data & 3) {
+        case 0: // SourceRead: the source's bytes at the same place
+            if (out > romLen || n > romLen - out) goto damaged;
+            memcpy(target + out, rom + out, n);
+            break;
+        case 1: // TargetRead: bytes from the patch
+            if (n > end - at) goto damaged;
+            memcpy(target + out, patch + at, n);
+            at += n;
+            break;
+        case 2: { // SourceCopy
+            int64_t d;
+            if (!offset(patch, end, &at, &d)) goto damaged;
+            if ((d < 0 && sourceRel < -d) || (d > 0 && (uint64_t) d > (uint64_t) romLen)) goto damaged;
+            sourceRel += d;
+            if ((uint64_t) sourceRel > romLen || n > romLen - (size_t) sourceRel) goto damaged;
+            memcpy(target + out, rom + sourceRel, n);
+            sourceRel += (int64_t) n;
+            break;
+        }
+        default: { // TargetCopy: may overlap what it writes (a run), so byte by byte
+            int64_t d;
+            if (!offset(patch, end, &at, &d)) goto damaged;
+            if ((d < 0 && targetRel < -d) || (d > 0 && (uint64_t) d > (uint64_t) size)) goto damaged;
+            targetRel += d;
+            if ((uint64_t) targetRel >= out) goto damaged;
+            for (size_t i = 0; i < n; i++) target[out + i] = target[(size_t) targetRel + i];
+            targetRel += (int64_t) n;
+            break;
+        }
+        }
+        out += n;
+    }
+    if (out != size || crc32(target, size) != le32(patch + end + 4)) {
+        snprintf(err, errLen, "The patched ROM didn't check out");
+        free(target);
+        return NULL;
+    }
+    *outLen = size;
+    return target;
+damaged:
+    snprintf(err, errLen, "The patch is damaged");
+    free(target);
+    return NULL;
+}
+
 bool pd_bps_apply_to(const char* romPath, const char* patchPath, const char* outDir, char* outPath, size_t outLen,
                      char* err, size_t errLen) {
     if (errLen) err[0] = 0;
@@ -144,87 +234,13 @@ bool pd_bps_apply_to(const char* romPath, const char* patchPath, const char* out
         return false;
     }
     bool ok = false;
-    uint8_t* target = NULL;
-    if (patchLen < 19 || memcmp(patch, "BPS1", 4)) {
-        snprintf(err, errLen, "%s isn't a BPS patch", patchPath);
-        goto done;
-    }
-    size_t at = 4;
-    uint64_t sourceSize = 0, targetSize = 0, metadataSize = 0;
-    if (!number(patch, patchLen - 12, &at, &sourceSize) || !number(patch, patchLen - 12, &at, &targetSize) ||
-        !number(patch, patchLen - 12, &at, &metadataSize) || metadataSize > patchLen - 12 - at ||
-        sourceSize != romLen || targetSize > BPS_MAX_FILE) {
-        snprintf(err, errLen, "The patch doesn't fit this ROM");
-        goto done;
-    }
-    at += (size_t) metadataSize;
-    const uint32_t wantSource = le32(patch + patchLen - 12);
-    const uint32_t wantTarget = le32(patch + patchLen - 8);
-    const uint32_t wantPatch = le32(patch + patchLen - 4);
-    if (crc32(rom, romLen) != wantSource) {
-        snprintf(err, errLen, "This patch is for another ROM");
-        goto done;
-    }
-    if (crc32(patch, patchLen - 12) != wantPatch) {
-        snprintf(err, errLen, "The patch is damaged");
-        goto done;
-    }
-    target = calloc((size_t) targetSize ? (size_t) targetSize : 1, 1);
-    if (!target) {
-        snprintf(err, errLen, "Not enough memory for the patched ROM");
-        goto done;
-    }
-    size_t out = 0, sourceAt = 0;
-    while (at + 2 <= patchLen - 12) {
-        uint16_t tag = (uint16_t) (patch[at] | patch[at + 1] << 8);
-        at += 2;
-        size_t len = tag >> 3;
-        int type = tag & 7;
-        if (len > (size_t) targetSize - out) {
-            snprintf(err, errLen, "The patch is damaged");
-            goto done;
-        }
-        if (type == 0) { // SourceRead
-            if (len > romLen - sourceAt) goto damaged;
-            memcpy(target + out, rom + sourceAt, len);
-            out += len;
-            sourceAt += len;
-        } else if (type == 1) { // TargetRead
-            if (len > (size_t) (patchLen - 12 - at)) goto damaged;
-            memcpy(target + out, patch + at, len);
-            at += len;
-            out += len;
-        } else if (type == 2) { // SourceCopy
-            int64_t off;
-            if (!offset(patch, patchLen - 12, &at, &off)) goto damaged;
-            int64_t from = (int64_t) sourceAt + off;
-            if (from < 0 || (uint64_t) from + len > romLen) goto damaged;
-            memcpy(target + out, rom + from, len);
-            sourceAt = (size_t) from + len;
-            out += len;
-        } else if (type == 3) { // TargetCopy
-            int64_t off;
-            if (!offset(patch, patchLen - 12, &at, &off)) goto damaged;
-            int64_t from = (int64_t) out + off;
-            if (from < 0 || (uint64_t) from >= out) goto damaged;
-            for (size_t i = 0; i < len; i++) target[out + i] = target[from + (int64_t) i];
-            out += len;
-        } else {
-            goto damaged;
-        }
-        continue;
-    damaged:
-        snprintf(err, errLen, "The patch is damaged");
-        goto done;
-    }
-    if (out != targetSize || crc32(target, (size_t) targetSize) != wantTarget) {
-        snprintf(err, errLen, "The patched ROM didn't check out");
-        goto done;
-    }
+    size_t targetLen = 0;
+    uint8_t* target = pd_bps_apply_buffer(rom, romLen, patch, patchLen, &targetLen, err, errLen);
+    if (!target) goto done;
     char wanted[PATH_MAX + 16];
     patched_name(romPath, patchPath, outDir, wanted, sizeof wanted);
     free_name(wanted, outPath, outLen);
-    if (!write_file(outPath, target, (size_t) targetSize, err, errLen)) {
+    if (!write_file(outPath, target, targetLen, err, errLen)) {
         outPath[0] = 0;
         goto done;
     }

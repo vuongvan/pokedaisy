@@ -76,17 +76,30 @@ const char* pd_ds_take_out(struct pd_ds_save* s, int box, int slot);
 // (the DS companion's reader knows where), [kind] picks the block layout. No copy is made and nothing
 // is freed by pd_ds_close. The PC block follows the general one at its layout's offset.
 const char* pd_ds_live_attach(struct pd_ds_save* s, enum pd_ds_kind kind, uint8_t* general);
-// A party slot into [box]'s first free slot, and a box slot into the party's end. [stats] is the box
-// Pokémon's six battle stats (HP first), worked out by the caller; NULL leaves it at its level's HP.
-// Both edit the live save in place, as the game's PC would, and return NULL on success.
+// What the PC needs to put a box Pokémon in the party: its species' base stats (HP, Attack, Defense, Speed, Sp. Atk,
+// Sp. Def) and growth rate (0-5), from the running cart.
+struct pd_ds_species_data {
+    uint8_t base[6];
+    int growth;
+};
+// Its level from [exp] on growth rate [growth] (0 when the rate isn't one), and its six battle stats at [level].
+int pd_ds_level_for(int growth, uint32_t exp);
+void pd_ds_calc_stats(const struct pd_ds_mon* m, const uint8_t base[6], int level, int out[6]);
+// A party slot into [box]'s first free slot, and a box slot into the party's end, as the game's PC does: refused for
+// a Pokémon holding Mail and for the last one that can fight. [data] is the box Pokémon's species' (NULL refuses:
+// its party stats can't be worked out). Both edit the live save in place and return NULL on success.
 const char* pd_ds_live_deposit(struct pd_ds_save* s, int partySlot, int box);
-const char* pd_ds_live_withdraw(struct pd_ds_save* s, int box, int slot, const int stats[6]);
-// The party is full: the party's [partySlot] and the box's [box] / [slot] trade places, HP and status aside.
-const char* pd_ds_live_swap(struct pd_ds_save* s, int partySlot, int box, int slot, const int stats[6]);
+const char* pd_ds_live_withdraw(struct pd_ds_save* s, int box, int slot, const struct pd_ds_species_data* data);
+// The party is full: the party's [partySlot] and the box's [box] / [slot] trade places, the box one at full HP.
+const char* pd_ds_live_swap(struct pd_ds_save* s, int partySlot, int box, int slot, const struct pd_ds_species_data* data);
 // Two box slots (empty ones included) trade their records, as a drag from one slot to another does.
 const char* pd_ds_live_move(struct pd_ds_save* s, int fromBox, int fromSlot, int toBox, int toSlot);
 
-// PAL PARK: a Gen 3 box record's 136-byte Gen 4 record.
+// PAL PARK: a Gen 3 box record's 136-byte Gen 4 record for [dst]'s game (PalPark.convert), from a [gbaVersion] cart
+// (pd_ds_palpark_version: Deoxys' form follows it).
+const char* pd_ds_palpark_record_for(const struct pd_ds_save* dst, const struct pd_box_mon* m, int gbaVersion, uint8_t out[136]);
+int pd_ds_palpark_version(const char* gameCode);
+// The same for a HeartGold / SoulSilver save in [language] (kept for older callers).
 const char* pd_ds_palpark_record(const struct pd_box_mon* m, int gbaVersion, int language, uint8_t out[136]);
 // Why [m] can't migrate, or NULL.
 const char* pd_ds_palpark_blocker(const struct pd_box_mon* m);

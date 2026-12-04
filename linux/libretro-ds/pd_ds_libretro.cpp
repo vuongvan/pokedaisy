@@ -42,6 +42,25 @@
 #include <stdexcept>
 extern "C" {
 bool ds_unserialize(const void*, size_t); // DSperate's state loader (the included libretro.cpp's retro_unserialize)
+}
+// Every state this core loads (the frontend's, BOSS RETRY's) goes through here. A DSperate state carries the cart's
+// save memory: loading one would put the state's (maybe older) save over the battery save the frontend then writes to
+// its .srm. States never carry the save here, as the Linux host's (load_state_keeping_save) and the GB / GBA core's
+// don't: the save the console held is put back, in the same buffer the frontend was given (retro_get_memory_data),
+// still dirty if it was.
+static bool ds_load_state_keeping_save(const void* data,size_t n){
+  std::vector<uint8_t> battery;bool dirty=false;uint8_t* frontendSave=nullptr;
+  if(nds&&nds->cart){battery=nds->cart->sram();dirty=nds->cart->sram_dirty();frontendSave=nds->cart->sram().data();}
+  const bool ok=ds_unserialize(data,n);
+  if(ok&&nds&&nds->cart&&!battery.empty()){
+    auto& sram=nds->cart->sram();
+    if(sram.size()==battery.size())std::memcpy(sram.data(),battery.data(),battery.size());else sram=battery;
+    if(!dirty)nds->cart->clear_sram_dirty();
+    if(sram.data()!=frontendSave)log(RETRO_LOG_WARN,"PokeDaisy DS: the save buffer moved on a state load\n");
+  }
+  return ok;
+}
+extern "C" {
 #include "pd_style.h"
 #include "pd_ui.h"
 #include "../hud.h"
@@ -887,6 +906,27 @@ bool field_free(int bits){
   return (bits&PK_NDS_FIELD_SCREEN)&&!(bits&(PK_NDS_FIELD_LOCKED|PK_NDS_FIELD_BATTLE|PK_NDS_FIELD_MENU|PK_NDS_FIELD_TEXT));
 }
 bool field_free(){return field_free(pk_nds_field_state(game,read32,nullptr,0));}
+// The BOXES tab's moves write the running game's save image in RAM, as the app's PC moves do: only on a free field (no
+// battle, menu, text or script, where the game holds the party or the box itself), never Mail (a letter in the box
+// is lost) and never the party's last Pokemon that can fight. Null = allowed, else the reason shown.
+const char* box_move_refused(int action,int partySlot,int box,int slot){
+  if(!field_free())return "Move POKéMON on the field, out of battles and menus.";
+  if(!snapshot.valid)return "That move didn't work.";
+  const auto& party=snapshot.party;
+  auto mail=[](const DsMon& m){return m.heldItem>=137 && m.heldItem<=148;};
+  auto fighter=[](const DsMon& m){return !m.egg && m.hp>0;};
+  if(action==0 || action==2){
+    if(partySlot<0 || partySlot>=int(party.size()))return "That move didn't work.";
+    if(mail(party[size_t(partySlot)]))return "Take the Mail off first.";
+    bool other=false;
+    for(int i=0;i<int(party.size());++i)if(i!=partySlot && fighter(party[size_t(i)]))other=true;
+    // A swap brings a box Pokemon in: it counts when it can fight.
+    if(!other && action==2 && box>=0 && box<int(snapshot.boxes.size()) && slot>=0 && slot<30 &&
+       snapshot.boxes[size_t(box)].has[size_t(slot)] && !snapshot.boxes[size_t(box)].mons[size_t(slot)].egg)other=true;
+    if(!other)return "That's your last POKéMON that can fight.";
+  }
+  return nullptr;
+}
 // A quick-menu action's answer ("No one in your party knows Fly."), shown by the core itself for two seconds. A frontend
 // message (RETRO_ENVIRONMENT_SET_MESSAGE) is only logged by NXRedux, so a refused action looked like a dropped press.
 std::string notice;
@@ -1274,7 +1314,8 @@ void present(const void* data,unsigned,unsigned,size_t) {
 void present_frame(const void* data) {
   if(bossRestore){
     bossRestore=false;
-    if(!bossRestoreState.empty())ds_unserialize(bossRestoreState.data(),bossRestoreState.size());
+    // The battery save stays the game's: a retry rewinds the battle, never the save file.
+    if(!bossRestoreState.empty())ds_load_state_keeping_save(bossRestoreState.data(),bossRestoreState.size());
     bossRestoreState.clear();clear_battle();snapshot={};stageReady=false;return;
   }
   if(companion){hudHits.n=0;draw_companion();return;}
@@ -1784,9 +1825,11 @@ RETRO_API bool retro_load_game(const retro_game_info* info){
   const auto old_layout=opt("pokedaisy_ds_layout");
   pd_ds::shell.hasOneTap = false; // ONE-TAP MOVES needs the app's battle touch controls; the desktop strip has none
   pd_ds::shell.boxMoveFn=[](int action,int party,int box,int slot,std::string& why){
-    return ds_box_move(nds->bus.main_ram.get(),nds->bus.main_ram_size(),pd_ds::companionGame,action,party,box,slot,why);
+    if(const char* refused=pd_ds::box_move_refused(action,party,box,slot)){why=refused;return false;}
+    return ds_box_move(nds->bus.main_ram.get(),nds->bus.main_ram_size(),pd_ds::companionGame,action,party,box,slot,why,&pd_ds::shell.dexArt);
   };
   pd_ds::shell.boxMoveToFn=[](int fromBox,int fromSlot,int toBox,int toSlot,std::string& why){
+    if(const char* refused=pd_ds::box_move_refused(-1,-1,-1,-1)){why=refused;return false;}
     return ds_box_move_to(nds->bus.main_ram.get(),nds->bus.main_ram_size(),pd_ds::companionGame,
                           fromBox,fromSlot,toBox,toSlot,why);
   };
@@ -1818,19 +1861,7 @@ RETRO_API void retro_reset(){
 RETRO_API bool retro_unserialize(const void* data,size_t n){
   pd_ds::bossState.clear();pd_ds::bossRestoreState.clear();pd_ds::bossArmed=pd_ds::bossLost=pd_ds::bossRestore=false;
   pd_ds::clear_battle();
-  // A DSperate state carries the cart's save memory: loading one would put the state's (maybe older) save over the
-  // battery save the frontend then writes to its .srm. States never carry the save here, as the Linux host's
-  // (load_state_keeping_save) and the GB / GBA core's don't: the save the console held is put back, in the same buffer
-  // the frontend was given (retro_get_memory_data), still dirty if it was.
-  std::vector<uint8_t> battery;bool dirty=false;uint8_t* frontendSave=nullptr;
-  if(nds&&nds->cart){battery=nds->cart->sram();dirty=nds->cart->sram_dirty();frontendSave=nds->cart->sram().data();}
-  bool ok=ds_unserialize(data,n);
-  if(ok&&nds&&nds->cart&&!battery.empty()){
-    auto& sram=nds->cart->sram();
-    if(sram.size()==battery.size())std::memcpy(sram.data(),battery.data(),battery.size());else sram=battery;
-    if(!dirty)nds->cart->clear_sram_dirty();
-    if(sram.data()!=frontendSave)log(RETRO_LOG_WARN,"PokeDaisy DS: the save buffer moved on a state load\n");
-  }
+  const bool ok=ds_load_state_keeping_save(data,n); // never the state's save over the battery save
   if(ok){pd_ds::reset_skip();pd_ds::noticeFrames=0;pd_ds::shell.battle={};pd_ds::shell.update_battle();pd_ds::stageReady=false;pd_ds::restoreGrace=4;pd_ds::set_wild_rates();}
   if(ok){pd_ds::clear_hud_focus();pd_ds::clear_field_actions();pd_ds::flyJob={};pd_ds::flyPicker=pd_ds::heldQuickConfirm=false;pd_ds::companion=pd_ds::quickOpen=false;pd_ds::shell.picker=-1;pd_ds::shell.summary=false;pd_ds::shell.details=false;pd_ds::shell.dexEntry=0;pd_ds::shell.guideLoadedPage=-1;pd_ui_guide_reset(&pd_ds::shell.frame);pd_ds::shell.placeRow=pd_ds::shell.mapAction=-1;pd_ds::screen_override=0;pd_ds::snapshot={};pd_ds::repelFull=0;pd_ds::tick=0;pd_ds::scene.reset();pd_ds::arrangement={};pd_ds::manualTouch=pd_ds::fieldValid=pd_ds::fieldMenuFlow=false;pd_ds::companionHold=0;}
   return ok;

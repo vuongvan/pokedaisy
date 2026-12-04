@@ -13,4 +13,11 @@ extern const uint16_t pd_ds_palpark_hms[];
 extern const int pd_ds_palpark_hms_count;
 extern const uint16_t pd_ds_palpark_new_ability[];
 extern const int pd_ds_palpark_new_ability_count;
+extern const uint16_t pd_ds_palpark_chars_intl[];
+extern const uint16_t pd_ds_palpark_chars_jp[];
+extern const int pd_ds_palpark_chars_count;
+extern const uint16_t pd_ds_gen4_chars[][2];
+extern const int pd_ds_gen4_chars_count;
+extern const uint16_t pd_ds_gen4_species_codes[][11];
+extern const int pd_ds_gen4_species_codes_count;
 #endif

@@ -1,5 +1,7 @@
 // Settings changes go through real controller navigation and shared rendering.
 #include "companion_ui.h"
+#include "map_art.h"
+#include "data_gen.h"
 #include "pd_ui_internal.h"
 #include "libretro.h"
 extern "C" {
@@ -52,8 +54,23 @@ int main(int argc,char** argv){
     std::vector<uint8_t> work=ram;DsCompanion boxes=ds_read_companion(work.data(),work.size(),DsGame::Platinum);
     assert(ds_read_boxes(work.data(),work.size(),DsGame::Platinum,boxes));
     assert(!boxes.boxes.empty());assert(boxes.boxes[0].name=="BOX 1");   // the PC block's own offset: the box name sits past the records
-    const int partyCount=int(boxes.party.size());assert(partyCount>0);
-    std::string why;assert(ds_box_move(work.data(),work.size(),DsGame::Platinum,0,0,0,-1,why));
+    std::string why;
+    // The fixture's party is its one TURTWIG: the PC keeps the last POKéMON that can fight in the party.
+    assert(boxes.party.size()==1);
+    assert(!ds_box_move(work.data(),work.size(),DsGame::Platinum,0,0,0,-1,why) && !why.empty());
+    {
+      // A second copy of it in the party (Platinum's save: the party count at +0x9C, the 236-byte records from +0xA0).
+      const auto at=[&](uint32_t a){return work.data()+(a-0x02000000u);};
+      uint32_t save=0;std::memcpy(&save,at(pd_ds_data::saveDataPtr),4);
+      uint8_t* general=at(save+pd_ds_data::bodyOff);
+      std::memcpy(general+0xA0+236,general+0xA0,236);
+      const uint32_t two=2;std::memcpy(general+0x9C,&two,4);
+    }
+    boxes=ds_read_companion(work.data(),work.size(),DsGame::Platinum);
+    assert(ds_read_boxes(work.data(),work.size(),DsGame::Platinum,boxes));
+    const int partyCount=int(boxes.party.size());assert(partyCount==2);
+    why.clear();
+    assert(ds_box_move(work.data(),work.size(),DsGame::Platinum,0,0,0,-1,why));
     DsCompanion deposited=ds_read_companion(work.data(),work.size(),DsGame::Platinum);
     assert(ds_read_boxes(work.data(),work.size(),DsGame::Platinum,deposited));
     assert(int(deposited.party.size())==partyCount-1);assert(deposited.boxes[0].has[0]);
@@ -63,11 +80,20 @@ int main(int argc,char** argv){
     assert(ds_read_boxes(work.data(),work.size(),DsGame::Platinum,moved));
     assert(!moved.boxes[0].has[0] && moved.boxes[1].has[0]);
     assert(ds_box_move_to(work.data(),work.size(),DsGame::Platinum,1,0,0,0,why));
-    assert(ds_box_move(work.data(),work.size(),DsGame::Platinum,1,-1,0,0,why));
+    // A withdraw needs the cart's base stats and growth rates: without them it's refused and nothing moves.
+    why.clear();assert(!ds_box_move(work.data(),work.size(),DsGame::Platinum,1,-1,0,0,why) && !why.empty());
+    DsDexArt art;art.details.resize(700);
+    for(auto& d:art.details){d.stats={50,60,70,80,90,100};d.growth=0;}
+    assert(ds_box_move(work.data(),work.size(),DsGame::Platinum,1,-1,0,0,why,&art));
     DsCompanion withdrawn=ds_read_companion(work.data(),work.size(),DsGame::Platinum);
     assert(ds_read_boxes(work.data(),work.size(),DsGame::Platinum,withdrawn));
     assert(int(withdrawn.party.size())==partyCount);assert(!withdrawn.boxes[0].has[0]);
     assert(withdrawn.party[partyCount-1].species==deposited.boxes[0].mons[0].species);
+    {
+      // Its party fields are the game's: full HP and stats from base stats, IVs, EVs, nature and its level.
+      const DsMon& m=withdrawn.party[partyCount-1];
+      assert(m.hp==m.maxHp && m.maxHp==(2*50+m.ivs[0]+m.evs[0]/4)*m.level/100+m.level+10);
+    }
   }
   std::vector<uint32_t> px(341*256);pd_canvas c;pd_canvas_init(&c,341,256,px.data());
   auto draw=[&](){ui.draw(&c,s,true,{},{});};draw();
@@ -578,7 +604,7 @@ int main(int argc,char** argv){
     melon.setting=DsCompanionUi::Overlay;press(melon,RETRO_DEVICE_ID_JOYPAD_A);
     press(melon,RETRO_DEVICE_ID_JOYPAD_DOWN);press(melon,RETRO_DEVICE_ID_JOYPAD_A);assert(melon.settings.overlay==1);
     melon.setting=DsCompanionUi::FontType;press(melon,RETRO_DEVICE_ID_JOYPAD_A);
-    press(melon,RETRO_DEVICE_ID_JOYPAD_DOWN);press(melon,RETRO_DEVICE_ID_JOYPAD_A);assert(melon.settings.font==1);
+    press(melon,RETRO_DEVICE_ID_JOYPAD_DOWN);press(melon,RETRO_DEVICE_ID_JOYPAD_A);assert(melon.settings.fontPixel); // FONT TYPE: PIXEL SMALL, then PIXEL
     if(!std::getenv("PD_KEEP_SHOTS"))std::filesystem::remove_all(melonPath);
   }
   if(!std::getenv("PD_KEEP_SHOTS"))std::filesystem::remove_all(path);

@@ -29,7 +29,6 @@
 
 #include "cover_png.h"
 #include "pd_bps.h"
-#include "sprite_pack.h"
 #include "pd_ds_save.h"
 #include "pd_fs.h"
 #include "pd_games.h"
@@ -71,6 +70,7 @@ enum page {
   P_COUNT
 };
 enum focus { F_RAIL, F_HEADER, F_PILLS, F_GAMES };
+#define TOOL_COUNT 7 // TOOLS' cards: SAVE EDITOR, TRADE SAVES, PATCH A ROM, COLLECTION, PAL PARK, POKé TRANSFER, LINK PLAY
 enum sort { S_NAME, S_RECENT, S_ADDED, S_COUNT }; // the app's NAME / LAST PLAYED / DATE ADDED
 enum { CS_NONE, CS_PATH, CS_READY, CS_FAILED };
 
@@ -98,8 +98,6 @@ struct game {
 static struct game *games;
 static int gameCount;
 static int shown[MAX_GAMES], shownCount, counts[V_COUNT];
-static char searchQuery[64];
-static bool searchOpen;
 static char dataDir[PATH_MAX], savesDir[PATH_MAX], stateFile[PATH_MAX], titlesFile[PATH_MAX], settingsFile[PATH_MAX];
 static const struct lib_host *host;
 static struct pd_settings settings;
@@ -114,6 +112,8 @@ static int importGame;
 /* SEND A BUG REPORT's question (bug_report.h): asked from SETTINGS, or by itself after a crash ([bugAskCrash]). */
 static bool bugAsk, bugAskCrash;
 static bool infoOpen;   // a game's INFO window (its menu's INFO)
+static bool searchOpen; // SEARCH's field in the header takes the keyboard (or Steam's on-screen keyboard)
+static char query[64];  // what SEARCH filters the list by (kept after the field closes, until cleared)
 static bool sortOpen;   // the header's sort button opened its pick-list (NAME / LAST PLAYED / DATE ADDED)
 static bool addedStore; // the state file has dates already: a game seen now for the first time is new
 // BUTTON COLORS: 0 the app's (red A, yellow B, blue X, green Y), 1 the Xbox pad's (green A, red B, blue X, yellow Y).
@@ -139,7 +139,7 @@ static void hit_add(int x, int y, int w, int h, int action, int arg);
 
 /* PATCH A ROM: a small file browser of its own, in the page. A .bps first, then the ROM it fits, then the folder the
  * patched copy goes in. */
-enum { PS_NONE, PS_PATCH, PS_ROM, PS_DIR, PS_DONE, PS_SPRITE_PICK, PS_SPRITE_DONE };
+enum { PS_NONE, PS_PATCH, PS_ROM, PS_DIR, PS_DONE };
 static int patchStage, patchCursor, patchScroll, patchCount;
 static char patchCwd[PATH_MAX], patchBps[PATH_MAX], patchRom[PATH_MAX], patchOut[PATH_MAX], patchNote[256];
 static char patchNames[200][PATH_MAX];
@@ -147,7 +147,6 @@ static unsigned char patchKind[200]; // 0 use-this-folder, 1 folder, 2 file, 3 p
 static int hit_under(int x, int y);
 static void patch_list(void);
 static void patch_start(void);
-static void sprite_start(void);
 static void patch_keys(unsigned down);
 static void patch_pointer(int x, int y, bool click, int wheel);
 static void patch_draw(struct pd_canvas *c);
@@ -525,16 +524,21 @@ static long tool_read_rom(void *ctx, const char *file, long offset, void *buf, l
   return n;
 }
 
+static void tool_save_path(const char *romPath, char *out, size_t size);
+static void save_seen(const char *path);
+
 static long tool_read_save(void *ctx, const char *file, uint8_t *buf, long max) {
   (void)ctx;
   char path[PATH_MAX];
-  pd_save_path(savesDir, file, path, sizeof path);
+  tool_save_path(file, path, sizeof path);
+  save_seen(path); // what a write later checks the file against (or that there's still none)
   FILE *f = fopen(path, "rb");
   if (!f)
     return -1;
   long n = (long)fread(buf, 1, (size_t)max, f);
+  bool bad = ferror(f) != 0;
   fclose(f);
-  return n;
+  return bad ? -1 : n;
 }
 
 static bool tool_same_file(const char *path, const uint8_t *bytes, long len) {
@@ -559,57 +563,336 @@ static bool tool_same_file(const char *path, const uint8_t *bytes, long len) {
   return same && eof && at == len;
 }
 
-static void tool_backup(const char *path) {
-  char dir[PATH_MAX], dst[PATH_MAX];
-  snprintf(dir, sizeof dir, "%s/pokedaisy-backups", savesDir);
-  pd_mkdir(dir);
-  snprintf(dst, sizeof dst, "%s/%s.%ld.sav", dir, file_name_of(path), (long)time(NULL));
-  FILE *in = fopen(path, "rb");
-  if (!in)
-    return;
-  FILE *out = fopen(dst, "wb");
-  if (out) {
-    char chunk[8192];
-    size_t got;
-    while ((got = fread(chunk, 1, sizeof chunk, in)) > 0)
-      if (fwrite(chunk, 1, got, out) != got)
-        break;
-    fclose(out);
-  }
-  fclose(in);
+/* ---- writing saves (TOOLS, PAL PARK, POKé TRANSFER, IMPORT SAVE): the only way this file writes one ----
+ * The app's rules: never a write without a backup first, never over a save that changed since it was read (another
+ * emulator, a sync, a copy put in by hand: its newer progress would be lost), never while a game is open (the core
+ * writes its battery save on its own), and saves that go together (a trade, PAL PARK, POKé TRANSFER) all written or none. */
+static bool gamePlaying; // library_pause: a core has a game open, so no save is written from here
+
+// What the tools read of each save, by its path's hash: its length and a hash of its bytes ("absent" when there was
+// none), to tell at write time that the file is still what they read. Room for every game's save (MISSING and COLLECTION
+// read them all), the one read longest ago giving its place past that.
+#define SEEN_SAVES (2 * MAX_GAMES)
+static struct seen_save {
+  uint64_t key; // 0 = free
+  bool absent;
+  long long size;
+  uint64_t hash;
+  unsigned age;
+} seenSaves[SEEN_SAVES];
+static unsigned seenClock;
+
+static uint64_t path_key(const char *path) {
+  uint64_t h = 0xCBF29CE484222325ull;
+  for (const unsigned char *p = (const unsigned char *)path; *p; p++)
+    h = (h ^ *p) * 0x100000001B3ull;
+  return h ? h : 1;
 }
 
-// The 3DS host's write (lib_write_saves): every file backed up, written beside itself and read back before any is put in
-// place. A failed write leaves every original untouched.
+/* The file's length and FNV-1a hash. false = no file (errno ENOENT: [absent]) or it couldn't be read through. */
+static bool save_fingerprint(const char *path, bool *absent, long long *size, uint64_t *hash) {
+  *absent = false;
+  *size = 0;
+  *hash = 0xCBF29CE484222325ull;
+  FILE *f = fopen(path, "rb");
+  if (!f) {
+    *absent = errno == ENOENT;
+    return false;
+  }
+  unsigned char chunk[8192];
+  size_t got;
+  while ((got = fread(chunk, 1, sizeof chunk, f)) > 0) {
+    for (size_t i = 0; i < got; i++)
+      *hash = (*hash ^ chunk[i]) * 0x100000001B3ull;
+    *size += (long long)got;
+  }
+  bool ok = !ferror(f);
+  fclose(f);
+  return ok;
+}
+
+/* The save at [path] as it is now is the one the tools have read (or none, when there's no file). */
+static void save_seen(const char *path) {
+  const uint64_t key = path_key(path);
+  struct seen_save *slot = NULL;
+  for (int i = 0; i < SEEN_SAVES && !slot; i++)
+    if (seenSaves[i].key == key)
+      slot = &seenSaves[i];
+  for (int i = 0; i < SEEN_SAVES && !slot; i++)
+    if (!seenSaves[i].key)
+      slot = &seenSaves[i];
+  if (!slot) { // the one read longest ago gives its place
+    slot = &seenSaves[0];
+    for (int i = 1; i < SEEN_SAVES; i++)
+      if (seenSaves[i].age < slot->age)
+        slot = &seenSaves[i];
+  }
+  slot->key = key;
+  bool absent;
+  if (!save_fingerprint(path, &absent, &slot->size, &slot->hash) && !absent)
+    slot->key = 0; // unreadable: nothing may be written over it
+  slot->absent = absent;
+  slot->age = ++seenClock;
+}
+
+/* The save is still what was read: same bytes, or still no file. false when it was never read or can't be read now. */
+static bool save_unchanged(const char *path) {
+  const uint64_t key = path_key(path);
+  for (int i = 0; i < SEEN_SAVES; i++) {
+    const struct seen_save *s = &seenSaves[i];
+    if (s->key != key)
+      continue;
+    bool absent;
+    long long size;
+    uint64_t hash;
+    if (!save_fingerprint(path, &absent, &size, &hash))
+      return absent && s->absent;
+    return !s->absent && size == s->size && hash == s->hash;
+  }
+  return false;
+}
+
+static int newest_backup_first(const void *a, const void *b) { return -strcmp(*(char *const *)a, *(char *const *)b); }
+
+/* [path]'s copy in SAVES/pokedaisy-backups before it's written, the way the host backs a save up before a game opens
+ * (main.c's save_backup, Android's SaveBackups): STEM.backup-YYYYmmdd-HHMMSS.EXT, a new copy only when the bytes differ
+ * from the newest one's, the newest 10 kept. No file yet = nothing to keep. false = the copy couldn't be made: then the
+ * save isn't written. */
+static bool save_backup_before_write(const char *path) {
+  FILE *in = fopen(path, "rb");
+  if (!in)
+    return errno == ENOENT;
+  unsigned char *data = NULL;
+  size_t len = 0, cap = 0;
+  bool ok = true;
+  for (;;) {
+    if (len == cap) {
+      unsigned char *more = cap < (64u << 20) ? realloc(data, cap ? cap * 2 : 1u << 16) : NULL;
+      if (!more) {
+        ok = false;
+        break;
+      }
+      data = more;
+      cap = cap ? cap * 2 : 1u << 16;
+    }
+    size_t got = fread(data + len, 1, cap - len, in);
+    len += got;
+    if (got == 0)
+      break;
+  }
+  ok = ok && !ferror(in);
+  fclose(in);
+  if (!ok || !len) {
+    free(data);
+    return ok; // an empty file holds no progress to keep
+  }
+  char dir[PATH_MAX];
+  snprintf(dir, sizeof dir, "%s/pokedaisy-backups", savesDir);
+  struct stat st;
+  if (stat(dir, &st) && pd_mkdir(dir) && stat(dir, &st)) {
+    free(data);
+    return false;
+  }
+  const char *file = file_name_of(path), *dot = strrchr(file, '.');
+  char stem[300], ext[32] = "sav";
+  snprintf(stem, sizeof stem, "%.*s.backup-", dot && dot != file ? (int)(dot - file) : (int)strlen(file), file);
+  if (dot && dot != file)
+    snprintf(ext, sizeof ext, "%s", dot + 1);
+  char *names[256];
+  int count = 0;
+  DIR *d = opendir(dir);
+  for (struct dirent *e; d && (e = readdir(d)) && count < 256;)
+    if (!strncmp(e->d_name, stem, strlen(stem)) && !strstr(e->d_name, ".tmp") && (names[count] = strdup(e->d_name)))
+      count++;
+  if (d)
+    closedir(d);
+  qsort(names, (size_t)count, sizeof *names, newest_backup_first);
+  bool write = true;
+  char dst[PATH_MAX + 320], tmp[PATH_MAX + 330];
+  if (count) { // the newest copy already holds these bytes: nothing new to keep
+    snprintf(dst, sizeof dst, "%s/%s", dir, names[0]);
+    FILE *last = fopen(dst, "rb");
+    if (last) {
+      size_t at = 0, got;
+      unsigned char chunk[8192];
+      bool same = true;
+      while (same && (got = fread(chunk, 1, sizeof chunk, last)) > 0) {
+        same = at + got <= len && !memcmp(chunk, data + at, got);
+        at += got;
+      }
+      write = !(same && !ferror(last) && at == len);
+      fclose(last);
+    }
+  }
+  if (write) {
+    char stamp[40];
+    time_t now = time(NULL);
+    struct tm *t = localtime(&now);
+    if (!t || !strftime(stamp, sizeof stamp, "%Y%m%d-%H%M%S", t))
+      snprintf(stamp, sizeof stamp, "%lld", (long long)now);
+    // A second write in the same second gets a letter: it sorts after the plain name, so it stays the newest.
+    size_t base = strlen(stamp);
+    for (char c = 'a'; c <= 'z'; c++) {
+      snprintf(dst, sizeof dst, "%s/%s%s.%s", dir, stem, stamp, ext);
+      if (stat(dst, &st))
+        break;
+      stamp[base] = c;
+      stamp[base + 1] = 0;
+    }
+    snprintf(tmp, sizeof tmp, "%s.tmp", dst);
+    FILE *out = fopen(tmp, "wb");
+    ok = out && fwrite(data, 1, len, out) == len && fflush(out) == 0 && fsync(fileno(out)) == 0;
+    if (out && fclose(out))
+      ok = false;
+    ok = ok && !stat(tmp, &st) && st.st_size == (off_t)len && pd_rename(tmp, dst) == 0;
+    if (!ok)
+      remove(tmp);
+  }
+  // The newest 10 stay (a new copy counts as the newest).
+  for (int i = ok && write ? 9 : 10; ok && i < count; i++) {
+    snprintf(dst, sizeof dst, "%s/%s", dir, names[i]);
+    remove(dst);
+  }
+  for (int i = 0; i < count; i++)
+    free(names[i]);
+  free(data);
+  return ok;
+}
+
+/* [len] bytes into [path], flushed to the disk and read back. false = not all there (the file is removed). */
+static bool write_synced(const char *path, const uint8_t *bytes, size_t len) {
+  FILE *f = fopen(path, "wb");
+  bool ok = f && fwrite(bytes, 1, len, f) == len && fflush(f) == 0 && fsync(fileno(f)) == 0;
+  if (f && fclose(f))
+    ok = false;
+  ok = ok && tool_same_file(path, bytes, (long)len);
+  if (!ok)
+    remove(path);
+  return ok;
+}
+
+/* [n] saves written together: each still what was read, backed up, its new bytes written beside it and read back,
+ * then put in place. Any failure before the first is in place leaves every save as it was; if a later one can't be put
+ * in place, the ones already replaced get their old bytes back. false = refused, with why. */
+static bool saves_write_all(int n, const char *const *paths, const uint8_t *const *bytes, const size_t *lens, char *why,
+                            size_t whyLen) {
+  enum { MAX = 2 };
+  if (n < 1 || n > MAX) {
+    snprintf(why, whyLen, "Couldn't write the saves");
+    return false;
+  }
+  if (gamePlaying) {
+    snprintf(why, whyLen, "Close the game first");
+    return false;
+  }
+  if (n == 2 && !strcmp(paths[0], paths[1])) {
+    snprintf(why, whyLen, "Pick two different saves");
+    return false;
+  }
+  for (int i = 0; i < n; i++)
+    if (!save_unchanged(paths[i])) {
+      snprintf(why, whyLen, "%s changed since it was read: open it again", file_name_of(paths[i]));
+      return false;
+    }
+  char temps[MAX][PATH_MAX + 8], undo[MAX][PATH_MAX + 8];
+  bool hadOld[MAX] = {false};
+  for (int i = 0; i < n; i++) {
+    snprintf(temps[i], sizeof temps[i], "%s.new", paths[i]);
+    snprintf(undo[i], sizeof undo[i], "%s.old", paths[i]);
+  }
+  for (int i = 0; i < n; i++)
+    if (!save_backup_before_write(paths[i])) {
+      snprintf(why, whyLen, "Couldn't back up %s: nothing was written", file_name_of(paths[i]));
+      return false;
+    }
+  for (int i = 0; i < n; i++)
+    if (!write_synced(temps[i], bytes[i], lens[i])) {
+      for (int k = 0; k < i; k++)
+        remove(temps[k]);
+      snprintf(why, whyLen, "Couldn't write %s: nothing was written", file_name_of(paths[i]));
+      return false;
+    }
+  // Each old save's bytes beside it, so a save already replaced can be put back if a later one can't be.
+  for (int i = 0; n > 1 && i < n; i++) {
+    FILE *in = fopen(paths[i], "rb");
+    if (!in)
+      continue; // a new save: nothing to put back
+    FILE *out = fopen(undo[i], "wb");
+    bool ok = out != NULL;
+    unsigned char chunk[8192];
+    size_t got;
+    while (ok && (got = fread(chunk, 1, sizeof chunk, in)) > 0)
+      ok = fwrite(chunk, 1, got, out) == got;
+    ok = ok && !ferror(in) && out && fflush(out) == 0 && fsync(fileno(out)) == 0;
+    fclose(in);
+    if (out && fclose(out))
+      ok = false;
+    if (!ok) {
+      for (int k = 0; k <= i; k++)
+        remove(undo[k]);
+      for (int k = 0; k < n; k++)
+        remove(temps[k]);
+      snprintf(why, whyLen, "Couldn't write %s: nothing was written", file_name_of(paths[i]));
+      return false;
+    }
+    hadOld[i] = true;
+  }
+  for (int i = 0; i < n; i++) {
+    if (pd_rename(temps[i], paths[i]) == 0)
+      continue;
+    bool restored = true;
+    for (int k = 0; k < i; k++) // put back what was already replaced (a save that wasn't there goes again)
+      restored = (hadOld[k] ? pd_rename(undo[k], paths[k]) == 0 : remove(paths[k]) == 0) && restored;
+    for (int k = i; k < n; k++) {
+      remove(temps[k]);
+      if (hadOld[k])
+        remove(undo[k]);
+    }
+    snprintf(why, whyLen, restored ? "Couldn't put %s in place: nothing was written"
+                                   : "Couldn't put %s in place: the backups are in pokedaisy-backups",
+             file_name_of(paths[i]));
+    return false;
+  }
+  for (int i = 0; i < n; i++) {
+    if (hadOld[i])
+      remove(undo[i]);
+    save_seen(paths[i]); // what's there now is what the tools hold
+  }
+  return true;
+}
+
+/* The save the game itself plays with (library.c's save_path): PokeDaisy's own, a zip's by its ROM's name, else a shared
+ * one; with none yet, the name the host would make. */
+static void tool_save_path(const char *romPath, char *out, size_t size) {
+  char name[256];
+  if (!rom_save_name(romPath, savesDir, name, sizeof name))
+    snprintf(name, sizeof name, "%s", file_name_of(romPath));
+  pd_save_path_named(savesDir, romPath, name, out, size);
+  struct stat st;
+  char shared[PATH_MAX];
+  if (stat(out, &st) && shared_save_path(romPath, name, shared, sizeof shared) >= 1 && !stat(shared, &st))
+    snprintf(out, size, "%s", shared);
+}
+
+// The 3DS host's write (lib_write_saves): saves_write_all's rules, so a failed write leaves every original untouched.
 static bool tool_write_saves(void *ctx, int n, const char *const *files, const uint8_t *const *bytes, const long *lens,
                              char *why, size_t whyLen) {
   (void)ctx;
   if (n < 1 || n > 2)
     return false;
-  char paths[2][PATH_MAX], temps[2][PATH_MAX];
+  char paths[2][PATH_MAX];
+  const char *names[2];
+  size_t sizes[2];
   for (int i = 0; i < n; i++) {
-    pd_save_path(savesDir, files[i], paths[i], sizeof paths[i]);
-    snprintf(temps[i], sizeof temps[i], "%s.new", paths[i]);
-    FILE *f = fopen(temps[i], "wb");
-    bool ok = f && fwrite(bytes[i], 1, (size_t)lens[i], f) == (size_t)lens[i];
-    if (f && fclose(f))
-      ok = false;
-    if (!ok || !tool_same_file(temps[i], bytes[i], lens[i])) {
-      for (int k = 0; k <= i; k++)
-        remove(temps[k]);
+    if (lens[i] <= 0) {
       snprintf(why, whyLen, "Couldn't write %s", file_name_of(files[i]));
       return false;
     }
+    tool_save_path(files[i], paths[i], sizeof paths[i]);
+    names[i] = paths[i];
+    sizes[i] = (size_t)lens[i];
   }
-  for (int i = 0; i < n; i++) {
-    tool_backup(paths[i]);
-    remove(paths[i]);
-    if (rename(temps[i], paths[i])) {
-      snprintf(why, whyLen, "Couldn't put %s in place", file_name_of(files[i]));
-      return false;
-    }
-  }
-  return true;
+  return saves_write_all(n, names, bytes, sizes, why, whyLen);
 }
 
 static const uint8_t *tool_load_rom(void *ctx, const char *file, size_t *size) {
@@ -617,12 +900,8 @@ static const uint8_t *tool_load_rom(void *ctx, const char *file, size_t *size) {
   FILE *f = fopen(file, "rb");
   if (!f)
     return NULL;
-  if (fseek(f, 0, SEEK_END) || fseek(f, 0, SEEK_SET)) {
-    fclose(f);
-    return NULL;
-  }
-  long len = ftell(f);
-  if (len <= 0) {
+  long len = fseek(f, 0, SEEK_END) ? -1 : ftell(f); // its length before going back: after SEEK_SET ftell said 0
+  if (len <= 0 || fseek(f, 0, SEEK_SET)) {
     fclose(f);
     return NULL;
   }
@@ -818,7 +1097,24 @@ static void ds_start(bool transfer) {
   dsStage = transfer ? DS_TR_GAME : DS_PAL_GAME;
 }
 
+static char dsGbaCode[5]; // the GBA cart's game code: its version (Deoxys' form) and language for Pal Park
+
+static int gba_language(const char *code) { // LANGUAGE_* from the game code's last letter (PalPark.languageOf)
+  switch (code[3]) {
+  case 'J': return 1;
+  case 'F': return 3;
+  case 'I': return 4;
+  case 'D': return 5;
+  case 'S': return 7;
+  default: return 2;
+  }
+}
+
 static bool ds_load_gba(int gi) {
+  if (games[gi].hack) { // a ROM hack's Pokémon are its own species and moves: Pal Park knows the five GBA games'
+    snprintf(dsNote, sizeof dsNote, "Pal Park only takes Pokémon from FireRed, LeafGreen, Ruby, Sapphire and Emerald");
+    return false;
+  }
   char code[5] = {0};
   FILE *rf = fopen(games[gi].path, "rb");
   if (rf) {
@@ -831,7 +1127,8 @@ static bool ds_load_gba(int gi) {
     snprintf(dsNote, sizeof dsNote, "This GBA game's save layout isn't known");
     return false;
   }
-  pd_save_path(savesDir, games[gi].path, dsGbaPath, sizeof dsGbaPath);
+  tool_save_path(games[gi].path, dsGbaPath, sizeof dsGbaPath);
+  save_seen(dsGbaPath); // what the write checks it against
   FILE *f = fopen(dsGbaPath, "rb");
   if (!f) {
     snprintf(dsNote, sizeof dsNote, "This game has no save yet");
@@ -839,18 +1136,21 @@ static bool ds_load_gba(int gi) {
   }
   uint8_t bytes[PD_SAVE_MAX_SIZE];
   size_t n = fread(bytes, 1, sizeof bytes, f);
+  bool bad = ferror(f) != 0;
   fclose(f);
-  const char *why = n ? pd_save_parse(&dsGba, bytes, n, layout) : "It's empty";
+  const char *why = bad ? "Couldn't read its save" : n ? pd_save_parse(&dsGba, bytes, n, layout) : "It's empty";
   if (why) {
     snprintf(dsNote, sizeof dsNote, "%s", why);
     return false;
   }
   dsGbaOpen = true;
+  memcpy(dsGbaCode, code, sizeof dsGbaCode);
   ds_fill_mons(&dsGba, NULL);
   return true;
 }
 
 static bool ds_load_source(int which) {
+  save_seen(dsSaves[which].path);
   FILE *f = fopen(dsSaves[which].path, "rb");
   if (!f)
     return false;
@@ -871,6 +1171,7 @@ static bool ds_load_source(int which) {
 }
 
 static bool ds_load_dest(int which) {
+  save_seen(dsSaves[which].path);
   FILE *f = fopen(dsSaves[which].path, "rb");
   if (!f)
     return false;
@@ -889,35 +1190,26 @@ static bool ds_load_dest(int which) {
   return true;
 }
 
+/* PAL PARK / POKé TRANSFER's two saves: both written or neither (saves_write_all), each backed up first. */
 static bool ds_write_two(const char *path1, const uint8_t *b1, size_t n1, const char *path2, const uint8_t *b2, size_t n2) {
-  char tmp1[PATH_MAX], tmp2[PATH_MAX];
-  snprintf(tmp1, sizeof tmp1, "%s.new", path1);
-  snprintf(tmp2, sizeof tmp2, "%s.new", path2);
-  FILE *f = fopen(tmp1, "wb");
-  bool ok = f && fwrite(b1, 1, n1, f) == n1;
-  if (f && fclose(f)) ok = false;
-  if (ok) ok = tool_same_file(tmp1, b1, (long) n1);
-  if (!ok) { remove(tmp1); snprintf(dsNote, sizeof dsNote, "Couldn't write %s", file_name_of(path1)); return false; }
-  f = fopen(tmp2, "wb");
-  ok = f && fwrite(b2, 1, n2, f) == n2;
-  if (f && fclose(f)) ok = false;
-  if (ok) ok = tool_same_file(tmp2, b2, (long) n2);
-  if (!ok) { remove(tmp1); remove(tmp2); snprintf(dsNote, sizeof dsNote, "Couldn't write %s", file_name_of(path2)); return false; }
-  tool_backup(path1);
-  tool_backup(path2);
-  remove(path1);
-  remove(path2);
-  if (rename(tmp1, path1) || rename(tmp2, path2)) {
-    snprintf(dsNote, sizeof dsNote, "Couldn't put the saves in place");
-    return false;
-  }
-  return true;
+  const char *paths[2] = {path1, path2};
+  const uint8_t *bytes[2] = {b1, b2};
+  const size_t lens[2] = {n1, n2};
+  char why[160];
+  if (saves_write_all(2, paths, bytes, lens, why, sizeof why))
+    return true;
+  snprintf(dsNote, sizeof dsNote, "%s", why);
+  return false;
 }
 
 static void ds_apply_palpark(void) {
   if (dsPickCount != 6) { snprintf(dsNote, sizeof dsNote, "Pick six Pokémon"); return; }
   if (!dsGbaOpen || !dsDstOpen) return;
   if (!pd_ds_national_dex(&dsDst)) { snprintf(dsNote, sizeof dsNote, "The DS game needs its National Pokédex"); return; }
+  if (gba_language(dsGbaCode) != pd_ds_trainer_language(&dsDst)) {
+    snprintf(dsNote, sizeof dsNote, "Pal Park only takes a GBA game in the DS game's language");
+    return;
+  }
   int dest[6], n = 0, start = pd_ds_current_box(&dsDst);
   for (int k = 0; k < dsDst.l.boxes && n < 6; k++) {
     int box = (start + k) % dsDst.l.boxes;
@@ -925,13 +1217,14 @@ static void ds_apply_palpark(void) {
       if (pd_ds_slot_empty(&dsDst, box, slot)) dest[n++] = box * 30 + slot;
   }
   if (n < 6) { snprintf(dsNote, sizeof dsNote, "The DS PC has no room for six more"); return; }
+  int version = pd_ds_palpark_version(dsGbaCode);
   uint8_t records[6][136];
   for (int i = 0; i < 6; i++) {
     struct pd_box_mon rec;
     if (!pd_save_record_at(&dsGba, dsPick[i], &rec)) { snprintf(dsNote, sizeof dsNote, "There's no Pokémon there"); return; }
     const char *why = pd_ds_palpark_blocker(&rec);
     if (why) { snprintf(dsNote, sizeof dsNote, "%s", why); return; }
-    why = pd_ds_palpark_record(&rec, 3, pd_ds_trainer_language(&dsDst), records[i]);
+    why = pd_ds_palpark_record_for(&dsDst, &rec, version, records[i]);
     if (why) { snprintf(dsNote, sizeof dsNote, "%s", why); return; }
   }
   for (int i = 0; i < 6; i++) pd_ds_put_record(&dsDst, dest[i] / 30, dest[i] % 30, records[i]);
@@ -1293,8 +1586,6 @@ static bool patch_extension(const char *name, int stage) {
   const char *dot = strrchr(name, '.');
   if (!dot || dot == name)
     return false;
-  if (stage == PS_SPRITE_PICK)
-    return !strcasecmp(dot, ".zip");
   if (stage == PS_PATCH)
     return !strcasecmp(dot, ".bps");
   return !strcasecmp(dot, ".gba") || !strcasecmp(dot, ".gb") || !strcasecmp(dot, ".gbc") || !strcasecmp(dot, ".nds");
@@ -1359,16 +1650,8 @@ static void patch_start(void) {
   patch_list();
 }
 
-static void sprite_start(void) {
-  patchStage = PS_SPRITE_PICK;
-  patchBps[0] = patchRom[0] = patchOut[0] = 0;
-  patchNote[0] = 0;
-  snprintf(patchCwd, sizeof patchCwd, "%s", dataDir);
-  patch_list();
-}
-
 static void patch_enter(void) {
-  if (patchStage == PS_DONE || patchStage == PS_SPRITE_DONE) {
+  if (patchStage == PS_DONE) {
     patchStage = PS_NONE;
     return;
   }
@@ -1399,20 +1682,6 @@ static void patch_enter(void) {
     patch_list();
     return;
   }
-  if (patchStage == PS_SPRITE_PICK) {
-    struct sprite_pack_result r;
-    char dest[PATH_MAX];
-    snprintf(dest, sizeof dest, "%s/rom-art/look", dataDir);
-    if (sprite_pack_install(path, dest, &r) && r.ok) {
-      patchStage = PS_SPRITE_DONE;
-      snprintf(patchNote, sizeof patchNote, "%d new, %d already kept, %d refused%s%s%s", r.added, r.kept, r.refused,
-               r.made[0] ? "  made " : "", r.made, r.made[0] ? "" : "");
-    } else {
-      patchStage = PS_SPRITE_DONE;
-      snprintf(patchNote, sizeof patchNote, "%s", r.why[0] ? r.why : "That pack couldn't be read");
-    }
-    return;
-  }
   if (patchStage == PS_PATCH) {
     snprintf(patchBps, sizeof patchBps, "%s", path);
     patchStage = PS_ROM;
@@ -1425,7 +1694,7 @@ static void patch_enter(void) {
 }
 
 static void patch_keys(unsigned down) {
-  if (patchStage == PS_DONE || patchStage == PS_SPRITE_DONE) {
+  if (patchStage == PS_DONE) {
     if (down & (LIB_A | LIB_B | LIB_START | LIB_MENU))
       patchStage = PS_NONE;
     return;
@@ -1462,20 +1731,16 @@ static void patch_draw(struct pd_canvas *c) {
   const char *title = patchStage == PS_PATCH ? "PATCH A ROM: PICK THE .BPS"
                       : patchStage == PS_ROM ? "PATCH A ROM: PICK THE ROM"
                       : patchStage == PS_DIR ? "PATCH A ROM: PICK THE OUTPUT FOLDER"
-                      : patchStage == PS_SPRITE_PICK ? "SPRITE PACK: PICK THE .ZIP"
-                      : patchStage == PS_SPRITE_DONE ? "SPRITE PACK"
                                              : "PATCH A ROM";
   pd_text_fit(c, ix, iy, iw, title, PD_VALUE, PD_VALUE_SHADOW);
   iy += 26;
-  if (patchStage != PS_DONE && patchStage != PS_SPRITE_DONE) {
+  if (patchStage != PS_DONE) {
     pd_text_fit(c, ix, iy, iw, patchCwd, PD_MUTED, PD_MUTED_SHADOW);
     iy += 20;
   }
-  if (patchStage == PS_DONE || patchStage == PS_SPRITE_DONE) {
+  if (patchStage == PS_DONE) {
     pd_text_fit(c, ix, iy + 8, iw, patchNote, PD_LABEL, PD_LABEL_SHADOW);
-    pd_text_fit(c, ix, iy + 34, iw, patchStage == PS_SPRITE_DONE ? "A / B closes. Kept in rom-art/look for PLAYER LOOK."
-                                                                  : "A / B closes. Reopen GAMES to see a new ROM.",
-                PD_MUTED, PD_MUTED_SHADOW);
+    pd_text_fit(c, ix, iy + 34, iw, "A / B closes. Reopen GAMES to see a new ROM.", PD_MUTED, PD_MUTED_SHADOW);
     return;
   }
   int rows = (y + h - f - 40 - iy) / PATCH_ROW;
@@ -1746,6 +2011,8 @@ static void state_load(void) {
 // Once a season: the first time its window opens, offer its limited theme. The key is kept in library.txt so the notice is
 // not repeated until the next window (Android's seasonal announcement, desktop's own copy).
 static void seasonal_check(void) {
+  if (getenv("POCKET_NO_SEASONAL")) // the host test: its scripted keys are the game list's
+    return;
   const time_t now = time(NULL);
   for (int i = 0; i < pd_theme_count; i++) {
     const struct pd_theme *t = &pd_themes[i];
@@ -2481,22 +2748,21 @@ static int compare(const void *a, const void *b) {
   return byTitle ? byTitle : strcasecmp(x->file, y->file);
 }
 
-static bool contains_ci(const char *text, const char *needle) {
-  if (!needle[0])
-    return true;
-  size_t n = strlen(needle);
-  for (; *text; text++) {
+/* [needle] in [hay], letters of either case alike (ASCII; MinGW has no strcasestr). */
+static bool contains(const char *hay, const char *needle) {
+  for (; *hay; hay++) {
     size_t i = 0;
-    while (i < n && text[i] && tolower((unsigned char)text[i]) == tolower((unsigned char)needle[i]))
+    while (needle[i] && hay[i] && tolower((unsigned char)hay[i]) == tolower((unsigned char)needle[i]))
       i++;
-    if (i == n)
+    if (!needle[i])
       return true;
   }
-  return false;
+  return !*needle;
 }
 
+/* SEARCH's filter: the title or the file name holds what was typed. */
 static bool matches_search(const struct game *g) {
-  return !searchQuery[0] || contains_ci(g->title, searchQuery) || contains_ci(g->file, searchQuery);
+  return !*query || contains(g->title, query) || contains(g->file, query);
 }
 
 static void relist(void) {
@@ -2568,7 +2834,7 @@ void library_saves(void) {
 void library_open(char *const *paths, int count, const char *data, const char *saves, const struct lib_host *h) {
   library_close();
   searchOpen = false;
-  searchQuery[0] = 0;
+  query[0] = 0;
   host = h;
   snprintf(dataDir, sizeof dataDir, "%s", data);
   snprintf(savesDir, sizeof savesDir, "%s", saves);
@@ -2694,7 +2960,10 @@ void library_close(void) {
   gameCount = shownCount = 0;
 }
 
-void library_pause(bool paused) { SDL_AtomicSet(&pauseWorker, paused); }
+void library_pause(bool paused) {
+  SDL_AtomicSet(&pauseWorker, paused);
+  gamePlaying = paused; // a game is open: its core owns the save, so the tools write none
+}
 
 void library_tick(void) {
   char code[16], text[160];
@@ -2737,13 +3006,6 @@ void library_tick(void) {
 }
 
 /* ---- input ---- */
-
-// TOOLS' pages aren't in the desktop hosts yet: the notice names the one running (Windows builds this file too).
-#ifdef _WIN32
-#define TOOLS_SOON "Coming to the Windows version soon"
-#else
-#define TOOLS_SOON "Coming to the Linux version soon"
-#endif
 
 static void say(const char *text) {
   snprintf(notice, sizeof notice, "%s", pd_tr(text));
@@ -3023,37 +3285,41 @@ static void bug_answer(bool yes) {
 static void play(void) {
   if (selected >= 0 && selected < shownCount)
     picked = games[shown[selected]].path;
-  searchOpen = false;
-  searchQuery[0] = 0;
+  searchOpen = false; // the field closes; what it found stays, as when it's left
 }
 
+/* IMPORT SAVE: the picked file becomes the game's save (the one it plays with), the old one backed up first, only if it
+ * is still the save the player was asked about. A source that can't be read whole is refused, never written cut short. */
 static bool import_write(const char *src, int gi) {
-  char dst[PATH_MAX * 2], tmp[PATH_MAX * 2 + 8];
-  pd_save_path(savesDir, games[gi].path, dst, sizeof dst);
-  struct stat st;
-  bool existed = !stat(dst, &st);
-  if (existed)
-    tool_backup(dst);
-  snprintf(tmp, sizeof tmp, "%s.tmp", dst);
+  char dst[PATH_MAX];
+  tool_save_path(games[gi].path, dst, sizeof dst);
   FILE *in = fopen(src, "rb");
-  if (!in)
+  if (!in) {
+    say("Can't read that save");
     return false;
-  FILE *out = fopen(tmp, "wb");
-  bool ok = out != NULL;
-  char chunk[8192];
-  size_t got;
-  while (ok && (got = fread(chunk, 1, sizeof chunk, in)) > 0)
-    ok = fwrite(chunk, 1, got, out) == got;
-  fclose(in);
-  if (out && (fclose(out) != 0 || !ok || (existed && remove(dst) != 0) || rename(tmp, dst) != 0)) {
-    remove(tmp);
-    ok = false;
   }
+  struct stat st;
+  long size = fstat(fileno(in), &st) ? -1 : (long)st.st_size;
+  uint8_t *data = size > 0 && size <= 1024 * 1024 ? malloc((size_t)size) : NULL;
+  size_t got = data ? fread(data, 1, (size_t)size, in) : 0;
+  bool whole = data && got == (size_t)size && !ferror(in) && fgetc(in) == EOF;
+  fclose(in);
+  if (!whole) {
+    free(data);
+    say("Can't read that save");
+    return false;
+  }
+  const char *paths[1] = {dst};
+  const uint8_t *bytes[1] = {data};
+  const size_t lens[1] = {got};
+  char why[160];
+  bool ok = saves_write_all(1, paths, bytes, lens, why, sizeof why);
+  free(data);
   if (ok) {
     check_saves(&games[gi]);
     say("Save imported");
   } else
-    say("Couldn't write the save");
+    say_for(why, 5000);
   return ok;
 }
 
@@ -3174,7 +3440,7 @@ static bool cheats_save(void) {
     ok = fprintf(f, "# %s\n%s\n", e->name[0] ? e->name : "CHEAT", e->code) > 0 && ok;
   }
   ok = fclose(f) == 0 && ok;
-  if (!ok || rename(temp, cheatPath) != 0) {
+  if (!ok || pd_rename(temp, cheatPath) != 0) { // pd_rename: Windows' rename won't replace the file
     remove(temp);
     return false;
   }
@@ -3264,8 +3530,9 @@ static void import_pick(void) {
   }
   snprintf(importSrc, sizeof importSrc, "%s", src);
   importGame = shown[selected];
-  char dst[PATH_MAX * 2];
-  pd_save_path(savesDir, games[importGame].path, dst, sizeof dst);
+  char dst[PATH_MAX];
+  tool_save_path(games[importGame].path, dst, sizeof dst);
+  save_seen(dst); // the save the player is asked about (or that there's none): what import_write checks it's still
   if (!stat(dst, &st)) {
     menuCursor = 0;
     importAsk = true;
@@ -3436,8 +3703,6 @@ static void move_games(unsigned down) {
     selected++;
 }
 
-bool library_search_active(void) { return searchOpen || cheatFormOpen; }
-
 static void cheat_form_append(const char *utf8) {
   char *dst = cheatFormField == 0 ? cheatFormName : cheatFormCode;
   size_t cap = cheatFormField == 0 ? sizeof cheatFormName : sizeof cheatFormCode;
@@ -3450,113 +3715,9 @@ static void cheat_form_append(const char *utf8) {
   dst[n] = 0;
 }
 
-bool library_search_key(int sym, int mod) {
-  if (cheatFormOpen) {
-    if (sym == SDLK_RETURN || sym == SDLK_KP_ENTER) {
-      if ((mod & KMOD_SHIFT) && cheatFormField == 1) {
-        size_t n = strlen(cheatFormCode);
-        if (n + 2 < sizeof cheatFormCode) {
-          cheatFormCode[n] = '\n';
-          cheatFormCode[n + 1] = 0;
-        }
-      } else if (cheatFormField == 0 && !cheatFormCode[0])
-        cheatFormField = 1;
-      else
-        cheats_form_done();
-      return true;
-    }
-    if (sym == SDLK_TAB || sym == SDLK_UP || sym == SDLK_DOWN) {
-      cheatFormField ^= 1;
-      return true;
-    }
-    if (sym == SDLK_ESCAPE) {
-      cheatsFormCancel();
-      return true;
-    }
-    if (sym < 0x20 || sym > 0x7E)
-      return false;
-    char text[2] = {(char)sym, 0};
-    if (mod & KMOD_SHIFT) {
-      if (sym >= 'a' && sym <= 'z')
-        text[0] = (char)(sym - 'a' + 'A');
-      else if (sym == '=')
-        text[0] = '+';
-    }
-    cheat_form_append(text);
-    return true;
-  }
-  if (page != P_GAMES || patchStage != PS_NONE || linkStage || collectionOpen || dsStage || toolOpen || menuOpen || closeAsk || importAsk ||
-      bugAsk || sortOpen || infoOpen || seasonalAsk || cheatsOpen)
-    return false;
-  if (!searchOpen) {
-    if (sym == '/' || sym == SDLK_KP_DIVIDE) {
-      searchOpen = true;
-      searchQuery[0] = 0;
-      focus = F_GAMES;
-      relist();
-      return true;
-    }
-    return false;
-  }
-  if (sym < 0x20 || sym > 0x7E)
-    return false;
-  char text[2] = {(char)sym, 0};
-  if ((mod & KMOD_SHIFT) && sym >= 'a' && sym <= 'z')
-    text[0] = (char)(sym - 'a' + 'A');
-  library_search_text(text);
-  return true;
-}
-
-void library_search_text(const char *utf8) {
-  if (!utf8)
-    return;
-  if (cheatFormOpen) {
-    cheat_form_append(utf8);
-    return;
-  }
-  if (page != P_GAMES || patchStage != PS_NONE || linkStage || collectionOpen || dsStage || toolOpen || menuOpen || closeAsk || importAsk ||
-      bugAsk || sortOpen || infoOpen || seasonalAsk || cheatsOpen)
-    return;
-  if (!searchOpen) {
-    searchOpen = true;
-    searchQuery[0] = 0;
-  }
-  size_t n = strlen(searchQuery);
-  for (const unsigned char *p = (const unsigned char *)utf8; *p && n + 1 < sizeof searchQuery; p++) {
-    if (*p < 0x20 || *p == 0x7F)
-      continue;
-    searchQuery[n++] = (char)*p;
-  }
-  searchQuery[n] = 0;
-  focus = F_GAMES;
-  relist();
-}
-
-void library_search_backspace(void) {
-  if (cheatFormOpen) {
-    char *dst = cheatFormField == 0 ? cheatFormName : cheatFormCode;
-    size_t n = strlen(dst);
-    while (n && ((unsigned char)dst[n - 1] & 0xC0) == 0x80)
-      n--;
-    if (n)
-      n--;
-    dst[n] = 0;
-    return;
-  }
-  if (!searchOpen)
-    return;
-  size_t n = strlen(searchQuery);
-  while (n && ((unsigned char)searchQuery[n - 1] & 0xC0) == 0x80)
-    n--;
-  if (n)
-    n--;
-  searchQuery[n] = 0;
-  relist();
-}
-
 static void search_close(void) {
   searchOpen = false;
-  searchQuery[0] = 0;
+  query[0] = 0;
   relist();
 }
 
@@ -3659,7 +3820,14 @@ void library_keys(unsigned down) {
       importAsk = false;
     return;
   }
+  // The controller while SEARCH's field is open (a keyboard or Steam's on-screen one types): A is done (what it found
+  // stays), B clears it, START plays the game under the cursor, the D-pad still walks the games it found.
   if (searchOpen) {
+    if (down & (LIB_A | LIB_Y | LIB_L | LIB_R)) {
+      searchOpen = false;
+      focus = F_GAMES;
+      return;
+    }
     if (down & (LIB_B | LIB_MENU)) {
       search_close();
       return;
@@ -3669,15 +3837,9 @@ void library_keys(unsigned down) {
         play();
       return;
     }
-    if (down & (LIB_Y | LIB_L | LIB_R)) {
-      search_close();
-      return;
-    }
   } else if (page == P_GAMES && (down & LIB_SELECT)) {
-    searchOpen = true;
-    searchQuery[0] = 0;
+    searchOpen = true; // SELECT opens SEARCH (as its header button does)
     focus = F_GAMES;
-    relist();
     return;
   }
   if (seasonalAsk) {
@@ -3790,9 +3952,9 @@ void library_keys(unsigned down) {
   }
   if (page == P_TOOLS) {
     if (down & LIB_UP)
-      toolCursor = (toolCursor + 7) % 8;
+      toolCursor = (toolCursor + TOOL_COUNT - 1) % TOOL_COUNT;
     if (down & LIB_DOWN)
-      toolCursor = (toolCursor + 1) % 8;
+      toolCursor = (toolCursor + 1) % TOOL_COUNT;
     if (down & LIB_A) {
       if (toolCursor == 0)
         tools_open(PD_PAGE_EDITOR);
@@ -3808,8 +3970,6 @@ void library_keys(unsigned down) {
         ds_start(true);
       else if (toolCursor == 6)
         link_start();
-      else
-        sprite_start();
     }
     if (down & LIB_LEFT)
       focus = F_RAIL, railCursor = P_TOOLS;
@@ -3847,13 +4007,10 @@ void library_keys(unsigned down) {
         sortOpen = true; // three orders: a pick-list (the app's), never a cycle
         menuCursor = sortBy;
         relist();
-      } else if (headerCursor == 1) {
+      } else if (headerCursor == 1)
+        searchOpen = true; // SEARCH: what's typed narrows the list (Steam's keyboard in Game Mode)
+      else
         grid = !grid;
-      } else {
-        searchOpen = true;
-        searchQuery[0] = 0;
-        relist();
-      }
       state_save();
     }
     if (down & LIB_B)
@@ -4073,31 +4230,41 @@ static void draw_header(struct pd_canvas *c, int x, int w, const char *title, bo
   } else
     f = pd_title_box(c, x, M, w, HEADER_H, PD_TITLE_FILL);
   lib_draw_logo_24(c, x + f + 3, M + (HEADER_H - 24) / 2);
-  int icons = buttons ? 3 : 0;
-  int tx = x + f + 32, tw = w - f - 4 - icons * 30 - 4 - (tx - x);
-  if (searchOpen && !strcmp(title, "POKéDAISY")) {
-    char head[96];
-    snprintf(head, sizeof head, "SEARCH %s_", searchQuery);
-    pd_text_fit(c, tx, pd_text_y(M, HEADER_H), tw, head, PD_TITLE_TEXT, PD_TITLE_SHADOW);
-  } else {
-    pd_text(c, tx, pd_text_y(M, HEADER_H), title, PD_TITLE_TEXT, PD_TITLE_SHADOW);
-  }
+  pd_text(c, x + f + 32, pd_text_y(M, HEADER_H), pd_tr(title), PD_HEADER_TEXT, PD_HEADER_SHADOW);
   if (!buttons)
     return;
-  // SORT, GRID / LIST and SEARCH: the app's HeaderIcons, at the window's right end.
+  // SEARCH's field, between the title and the buttons, while it's open or a search is on (the app's header search).
+  if (searchOpen || *query) {
+    const int fx = x + f + 32 + pd_text_width(pd_tr(title)) + 12, fr = x + w - f - 4 - 3 * 30 - 6;
+    if (fr - fx > 60) {
+      int lf = pd_list_box(c, fx, M + f + 2, fr - fx, HEADER_H - 2 * f - 4);
+      int tx = fx + lf + 4, tw = fr - fx - 2 * lf - 8, ty = pd_text_y(M + f + 2, HEADER_H - 2 * f - 4);
+      if (*query)
+        pd_text_fit(c, tx, ty, tw - 6, query, PD_LABEL, PD_LABEL_SHADOW);
+      else
+        pd_text_fit(c, tx, ty, tw - 6, pd_tr("SEARCH"), PD_MUTED, PD_MUTED_SHADOW);
+      if (searchOpen && (SDL_GetTicks() / 500) % 2 == 0) { // the caret
+        int cx = tx + (*query ? pd_text_width(query) + 1 : 0);
+        if (cx < tx + tw - 2)
+          pd_fill(c, cx, ty + 3, 2, 12, PD_LABEL);
+      }
+      hit_add(fx, M + f + 2, fr - fx, HEADER_H - 2 * f - 4, LIB_HIT_SEARCH, 0);
+    }
+  }
+  // SORT, SEARCH and GRID / LIST: the app's HeaderIcons, at the window's right end.
   for (int i = 0; i < 3; i++) {
     int bw = 26, bh = HEADER_H - 2 * f - 4, bx = x + w - f - 4 - (3 - i) * (bw + 4), by = M + f + 2;
     if (pd_style)
       pd_key(c, bx, by, bw, bh, &pd_style->button);
     else
       pd_layered_two_tone(c, bx, by, bw, bh, 3, pd_cur->chip, pd_cur->chipCount, pd_cur->tabIdleFill, 0);
-    const struct pd_mono *icon = i == 0 ? &SORT_ICON : i == 1 ? (grid ? &LIST_ICON : &GRID_ICON) : &PD_ICON_SEARCH;
+    const struct pd_mono *icon = i == 0 ? &SORT_ICON : i == 1 ? &PD_ICON_SEARCH : grid ? &LIST_ICON : &GRID_ICON;
     const int sc = icon->w > 10 ? 1 : 2; // the 16-pixel search glass at 1x, the 7-pixel icons at 2x
     mono(c, icon, bx + (bw - icon->w * sc) / 2, by + (bh - icon->h * sc) / 2 - (pd_style ? 1 : 0), sc,
          pd_style ? pd_style->button.text : PD_LABEL);
-    if ((focus == F_HEADER && headerCursor == i) || (i == 2 && searchOpen))
+    if ((focus == F_HEADER && headerCursor == i) || (i == 1 && searchOpen))
       ring(c, bx, by, bw, bh);
-    hit_add(bx, by, bw, bh, i == 0 ? LIB_HIT_SORT : i == 1 ? LIB_HIT_GRID : LIB_HIT_SEARCH, 0);
+    hit_add(bx, by, bw, bh, i == 0 ? LIB_HIT_SORT : i == 1 ? LIB_HIT_SEARCH : LIB_HIT_GRID, 0);
   }
 }
 
@@ -4258,7 +4425,7 @@ static void draw_games(struct pd_canvas *c) {
   if (!shownCount) {
     int f = pd_list_box(c, contentX, contentY, contentW, 44);
     pd_text_fit(c, contentX + f + 8, contentY + 14, contentW - 2 * f - 16,
-                searchQuery[0] ? "No games match that search." : gameCount ? "No games in this view yet." : "No Pokemon games found. Put them in roms/ beside PokeDaisy.",
+                pd_tr(*query ? "No games found." : gameCount ? "No games in this view yet." : "No Pokemon games found. Put them in roms/ beside PokeDaisy."),
                 PD_LABEL, PD_LABEL_SHADOW);
     return;
   }
@@ -4427,16 +4594,16 @@ static void draw_retro(struct pd_canvas *c) { (void)c; }
 #endif
 
 static void draw_tools(struct pd_canvas *c) {
-  static const char *const NAMES[8] = {"SAVE EDITOR", "TRADE SAVES", "PATCH A ROM", "COLLECTION", "PAL PARK",
-                                        "POKé TRANSFER", "LINK PLAY", "SPRITE PACK"};
-  static const char *const BLURBS[8] = {
+  static const char *const NAMES[TOOL_COUNT] = {"SAVE EDITOR", "TRADE SAVES", "PATCH A ROM", "COLLECTION", "PAL PARK",
+                                                "POKé TRANSFER", "LINK PLAY"};
+  static const char *const BLURBS[TOOL_COUNT] = {
       "Party, PC boxes, bag, money and the Pokédex.", "Trade Pokémon between two of your saves.",
       "Pick a .bps, then its ROM, then where the patched copy goes.", "Every Pokémon across your GBA, Gen 4 and Gen 5 saves.",
       "Move GBA Pokémon into a Gen 4 save.", "Move Gen 4 Pokémon into a Gen 5 save.",
-      "Play two to four GBA games linked by a cable.", "Bring makeover graphics into your games."};
-  const struct pd_art *art[8] = {&LIB_ICON_EDIT, &LIB_ICON_TRADE, &LIB_ICON_GAMES, &LIB_ICON_SETTINGS,
-                                  &LIB_ICON_GAMES, &LIB_ICON_TRADE, &LIB_ICON_GAMES, &LIB_ICON_EDIT};
-  const int n = 8, h = 56, gap = 8, total = n * (h + gap) - gap;
+      "Play two to four GBA games linked by a cable."};
+  const struct pd_art *art[TOOL_COUNT] = {&LIB_ICON_EDIT, &LIB_ICON_TRADE, &LIB_ICON_GAMES, &LIB_ICON_SETTINGS,
+                                          &LIB_ICON_GAMES, &LIB_ICON_TRADE, &LIB_ICON_GAMES};
+  const int n = TOOL_COUNT, h = 56, gap = 8, total = n * (h + gap) - gap;
   if (toolCursor < 0)
     toolCursor = 0;
   if (toolCursor >= n)
@@ -4461,8 +4628,7 @@ static void draw_tools(struct pd_canvas *c) {
     int f = pd_style ? pd_layered_box(c, contentX, y, contentW, h, 3, pd_cur->list, pd_cur->listCount, cur ? PD_ROW_SELECTED : PD_LIST_FILL)
                      : pd_layered_box(c, contentX, y, contentW, h, 3, pd_cur->title, pd_cur->titleCount, cur ? PD_ROW_SELECTED : PD_TITLE_FILL);
     ui_art_at(c, art[i], contentX + f + 6, y + (h - 32) / 2, 2);
-    uint32_t label = PD_LABEL, shadow = PD_LABEL_SHADOW;
-    pd_text(c, contentX + f + 48, y + f + 6, pd_tr(NAMES[i]), label, shadow);
+    pd_text(c, contentX + f + 48, y + f + 6, pd_tr(NAMES[i]), PD_LABEL, PD_LABEL_SHADOW);
     pd_text_fit(c, contentX + f + 48, y + f + 24, contentW - f * 2 - 56, pd_tr(BLURBS[i]), PD_MUTED, PD_MUTED_SHADOW);
     if (cur)
       ring(c, contentX, y, contentW, h);
@@ -4584,7 +4750,7 @@ static void draw_info(struct pd_canvas *c, const struct game *g) {
   char *slash = strrchr(folder, '/');
   if (slash)
     *slash = 0;
-  static const char *const CONSOLES[] = {"GB", "GBC", "GBA", "DS"};
+  static const char *const CONSOLES[] = {"GB", "GBC", "GBA", "DS", "GC"}; // by enum console
   const char *labels[6] = {"FILE", "FOLDER", "SIZE", "CONSOLE", "SHA-1", "SAVE"};
   const char *values[6] = {g->file, folder, size, CONSOLES[g->console], g->sha1Known ? g->sha1 : "...",
                            infoSave[0] ? infoSave : pd_tr("none yet")};
@@ -4683,23 +4849,11 @@ void library_draw_top(struct pd_canvas *c, uint32_t clear) {
   }
   if (menuOpen && selected < shownCount) {
     const struct game *g = &games[shown[selected]];
-  if (menuOpen && selected < shownCount) {
-    const struct game *g = &games[shown[selected]];
     const int rowsN = menu_rows();
     const char *rows[8] = {"PLAY", g->fav ? "UNFAVORITE" : "FAVORITE", "CHEATS", "IMPORT SAVE", "INFO",
                            "HIDE", "ADD TO DESKTOP", "CANCEL"};
     if (rowsN == 7)
       rows[6] = "CANCEL";
-    int w = 240, h = 2 * 6 + 24 + rowsN * 24 + 4;
-    int x = (c->w - w) / 2, y = (c->h - h) / 2;
-    int f = window(c, x, y, w, h, g->title, rows, rowsN, menuCursor);
-    for (int i = 0; i < rowsN; i++)
-      hit_add(x + f + 2, y + f + 4 + 24 + i * 24, w - 2 * f - 4, 22, LIB_HIT_MENU, i);
-  }
-    const int rowsN = menu_rows();
-    const char *rows[6] = {"PLAY", g->fav ? "UNFAVORITE" : "FAVORITE", "INFO", "HIDE", "ADD TO DESKTOP", "CANCEL"};
-    if (rowsN == 5)
-      rows[4] = "CANCEL";
     int w = 240, h = 2 * 6 + 24 + rowsN * 24 + 4;
     int x = (c->w - w) / 2, y = (c->h - h) / 2;
     int f = window(c, x, y, w, h, g->title, rows, rowsN, menuCursor);
@@ -4798,9 +4952,75 @@ static void wheel_games(int dir) {
   focus = F_GAMES;
 }
 
-bool library_searching(void) { return searchOpen; }
+/* SEARCH's field or CHEATS' ADD / EDIT form takes the keyboard: the host turns text input on. */
+bool library_searching(void) { return searchOpen || cheatFormOpen; }
 
-void library_text(const char *utf8) { library_search_text(utf8); }
+void library_text(const char *utf8) {
+  if (!utf8)
+    return;
+  if (cheatFormOpen) { // CHEATS' ADD / EDIT: the name or the code
+    cheat_form_append(utf8);
+    return;
+  }
+  size_t n = strlen(query), add = strlen(utf8);
+  if (!searchOpen || n + add >= sizeof query)
+    return;
+  memcpy(query + n, utf8, add + 1);
+  relist();
+}
+
+void library_search_key(int key) {
+  if (cheatFormOpen) {
+    char *dst = cheatFormField == 0 ? cheatFormName : cheatFormCode;
+    if (key == LIB_SEARCH_BACKSPACE) {
+      size_t n = strlen(dst);
+      while (n && ((unsigned char)dst[n - 1] & 0xC0) == 0x80)
+        n--;
+      if (n)
+        n--;
+      dst[n] = 0;
+    } else if (key == LIB_SEARCH_NEWLINE && cheatFormField == 1) { // a code's next line
+      size_t n = strlen(cheatFormCode);
+      if (n + 2 < sizeof cheatFormCode) {
+        cheatFormCode[n] = '\n';
+        cheatFormCode[n + 1] = 0;
+      }
+    } else if (key == LIB_SEARCH_FIELD || (key == LIB_SEARCH_DONE && cheatFormField == 0 && !cheatFormCode[0]))
+      cheatFormField ^= 1; // Tab / Up / Down, or Enter on the name with no code yet: the other field
+    else if (key == LIB_SEARCH_DONE || key == LIB_SEARCH_NEWLINE)
+      cheats_form_done();
+    else if (key == LIB_SEARCH_CANCEL)
+      cheatsFormCancel();
+    return;
+  }
+  if (!searchOpen || key < 0)
+    return;
+  if (key == LIB_SEARCH_BACKSPACE) {
+    size_t n = strlen(query);
+    while (n > 0 && (query[n - 1] & 0xC0) == 0x80) // a whole UTF-8 character
+      n--;
+    if (n > 0)
+      n--;
+    query[n] = 0;
+    relist();
+  } else if (key == LIB_SEARCH_DONE || key == LIB_SEARCH_CANCEL || key == LIB_SEARCH_NEWLINE) {
+    searchOpen = false;
+    if (key == LIB_SEARCH_CANCEL) {
+      query[0] = 0;
+      relist();
+    }
+    focus = F_GAMES;
+  }
+}
+
+bool library_search_shortcut(int sym) {
+  if (sym != '/' || searchOpen || cheatFormOpen || page != P_GAMES || patchStage != PS_NONE || linkStage || collectionOpen ||
+      dsStage || toolOpen || menuOpen || closeAsk || importAsk || bugAsk || sortOpen || infoOpen || seasonalAsk || cheatsOpen)
+    return false;
+  searchOpen = true;
+  focus = F_GAMES;
+  return true;
+}
 
 void library_menu_at(int x, int y) {
   if (menuOpen || closeAsk || sortOpen || infoOpen || bugAsk || importAsk || seasonalAsk || cheatsOpen || cheatFormOpen || page != P_GAMES)
@@ -4967,25 +5187,10 @@ void library_pointer(int x, int y, bool click, int wheel) {
   if (click) {
     if (!h)
       return;
-    if (h->action == LIB_HIT_SEARCH) {
-      if (searchOpen)
-        search_close();
-      else {
-        searchOpen = true;
-        searchQuery[0] = 0;
-        focus = F_GAMES;
-        relist();
-      }
-      return;
-    }
     if (h->action == LIB_HIT_RAIL) {
-      if (searchOpen)
-        search_close();
       page = railCursor = h->arg;
       focus = F_GAMES;
     } else if (h->action == LIB_HIT_SORT) {
-      if (searchOpen)
-        search_close();
       sortOpen = true;
       menuCursor = sortBy;
       relist();
@@ -4993,8 +5198,6 @@ void library_pointer(int x, int y, bool click, int wheel) {
       focus = F_HEADER;
       headerCursor = 0;
     } else if (h->action == LIB_HIT_GRID) {
-      if (searchOpen)
-        search_close();
       grid = !grid;
       state_save();
       focus = F_HEADER;
@@ -5042,8 +5245,6 @@ void library_pointer(int x, int y, bool click, int wheel) {
         ds_start(true);
       else if (toolCursor == 6)
         link_start();
-      else
-        sprite_start();
     }
     return;
   }
@@ -5071,7 +5272,7 @@ void library_pointer(int x, int y, bool click, int wheel) {
       focus = F_GAMES;
     } else if (h->action == LIB_HIT_TOOL) {
       for (int i = 0; i < steps; i++)
-        toolCursor = (toolCursor + dir + 8) % 8;
+        toolCursor = (toolCursor + dir + TOOL_COUNT) % TOOL_COUNT;
       focus = F_GAMES;
 #ifdef PD_RETROACHIEVEMENTS
     } else if (h->action == LIB_HIT_RA_ROW) {
@@ -5097,7 +5298,7 @@ void library_pointer(int x, int y, bool click, int wheel) {
     focus = F_GAMES;
   } else if (page == P_TOOLS) {
     for (int i = 0; i < steps; i++)
-      toolCursor = (toolCursor + dir + 2) % 2;
+      toolCursor = (toolCursor + dir + TOOL_COUNT) % TOOL_COUNT;
     focus = F_GAMES;
   } else {
     for (int i = 0; i < steps; i++)

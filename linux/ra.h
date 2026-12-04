@@ -45,6 +45,8 @@ void pd_ra_game_stop(void);
 // Per emulated frame. paused = the game is not advancing (a rewind), so checks
 // are held back. Responses are always delivered.
 void pd_ra_frame(bool paused);
+// Whether a game's set is loaded (its notices only make sense then).
+bool pd_ra_game_loaded(void);
 // Delivers server answers while no frame runs (login, while a menu is open).
 void pd_ra_pump(void);
 

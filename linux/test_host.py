@@ -29,7 +29,8 @@ def png_pixels(path):
         rows.append(bytes(line));prev=line
     return w,h,bpp,rows
 
-env=dict(os.environ,POCKET_CORE_DIR=str(cores),SDL_AUDIODRIVER='dummy')
+# POCKET_NO_SEASONAL: a seasonal theme's window (December's, say) would take the game list's scripted keys.
+env=dict(os.environ,POCKET_CORE_DIR=str(cores),SDL_AUDIODRIVER='dummy',POCKET_NO_SEASONAL='1')
 env.setdefault('SDL_VIDEODRIVER','dummy');env.setdefault('SDL_RENDER_DRIVER','software')
 def run(data,*args):
     r=subprocess.run([str(binary),'--data',str(data),*args],env=env,capture_output=True,text=True,timeout=60)
@@ -46,6 +47,10 @@ with tempfile.TemporaryDirectory(prefix='pd-host-') as d:
     # Run again: the save is backed up first.
     run(d,str(d/'roms/diagnostic.gb'),'--frames','10')
     backups=list((d/'saves/pokedaisy-backups').glob('diagnostic.gb.backup-*.sav'));assert len(backups)==1,backups
+    # Hotkeys start with no modifier (FAST FORWARD is R2 alone); the checks below hold SELECT for them, so pick it.
+    ini=(d/'host.ini').read_text() if (d/'host.ini').exists() else ''
+    assert 'hk_modifier=select' not in ini,ini
+    (d/'host.ini').write_text(ini.replace('hk_modifier=off\n','')+'hk_modifier=select\nhk_modifier_set=1\n')
     # A save named after the ROM without its extension (another emulator's: pokeblack2.nds -> pokeblack2.sav) is used as it is,
     # for a ROM no other ROM beside it shares the name of.
     shutil.copy(diag/'diagnostic.gb',d/'roms'/'solo.gb')
@@ -179,9 +184,9 @@ with tempfile.TemporaryDirectory(prefix='pd-host-') as d:
     shutil.copy(cores/'pokedaisy_ds_libretro.so',melon)
     if (d/'states').is_dir():
         for ss in (d/'states').glob('diagnostic.nds*.ss'):ss.unlink()
-    # RESUME, SAVE STATE, LOAD STATE, HOTKEYS, KEYBOARD, CONTROLLER, then DS CORE: A opens its pick-list, one DOWN picks
-    # MELONDS and A applies it.
-    env['POCKET_KEYS']='20:menu,'+','.join(f'{30+10*i}:down' for i in range(6))+',90:a,100:down,110:a'
+    # The DS core has the host's rows in its SETTINGS (PD_ENV_FRONT_ROWS), so its menu is the short one: RESUME, SAVE
+    # STATE, LOAD STATE, SETTINGS, CONTROLLER, then DS CORE: A opens its pick-list, one DOWN picks MELONDS and A applies it.
+    env['POCKET_KEYS']='20:menu,'+','.join(f'{30+10*i}:down' for i in range(5))+',90:a,100:down,110:a'
     run(d,str(d/'roms/diagnostic.nds'),'--frames','130')
     del env['POCKET_KEYS']
     assert 'ds_core=melon' in (d/'host.ini').read_text(),(d/'host.ini').read_text()

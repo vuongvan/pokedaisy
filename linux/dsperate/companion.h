@@ -62,8 +62,12 @@ DsCompanion ds_read_companion(const uint8_t* ram, size_t size,DsGame game=DsGame
 // save isn't where the reader knows it; [out].boxes is left alone then.
 bool ds_read_boxes(const uint8_t* ram, size_t size, DsGame game, DsCompanion& out);
 // A companion BOXES move in the running game: action 0 = deposit [partySlot] into [box], 1 = withdraw
-// [box]'s [slot] into the party. Edits the live save in place; false and [error] when the game wouldn't.
-bool ds_box_move(const uint8_t* ram, size_t size, DsGame game, int action, int partySlot, int box, int slot, std::string& error);
+// [box]'s [slot] into the party, 2 = swap them. Edits the live save in place; false and [error] when the game wouldn't
+// (Mail held, the last POKéMON that can fight). A withdraw / swap needs [art] (the cart's base stats and growth rates)
+// to give the Pokemon its real level and stats; without it the move is refused. The host checks the field is free first.
+struct DsDexArt;
+bool ds_box_move(const uint8_t* ram, size_t size, DsGame game, int action, int partySlot, int box, int slot, std::string& error,
+                 const DsDexArt* art=nullptr);
 bool ds_box_move_to(const uint8_t* ram, size_t size, DsGame game, int fromBox, int fromSlot, int toBox, int toSlot,
                     std::string& error);
 const char* ds_species(int id,DsGame game=DsGame::Platinum);

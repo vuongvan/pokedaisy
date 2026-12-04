@@ -3,9 +3,10 @@
 `pokedaisy-linux` is an SDL2 frontend for the PokeDaisy libretro cores. It links no emulator: it loads the core for
 the ROM from its own folder. It uses `pokedaisy_gba_libretro.so` for `.gba` (armGBA, `libretro/armgba/`),
 `pokedaisy_gbc_libretro.so` for `.gb` / `.gbc` (mGBA, `libretro/`), or `pokedaisy_ds_libretro.so` for `.nds`
-(the app's melonDS engine, `linux/ds-core/`, on x86_64; DSperate, `linux/libretro-ds/`, on aarch64), and shows what the
-core draws. A package can put a second DS core beside it, `pokedaisy_ds_melonds_libretro.so`: the host's `DS CORE` row
-then picks between the two, and the plain one is the package's default (DSperate in the aarch64 packages). So the companion,
+(DSperate, `linux/libretro-ds/`, in the releases; `linux/ds-core/` builds the app's melonDS engine with EXPAND instead,
+on x86_64, for a build of your own), and shows what the core draws. A package can put a second DS core beside it,
+`pokedaisy_ds_melonds_libretro.so` (`package.py --core`): the host's `DS CORE` row then picks between the two, and the
+plain one is the package's default. So the companion,
 the HUD, the quick menu (PC, FLY, TAKE OFF, FLASH, REPEL, BIKE, WILD ENCOUNTERS), EXPAND, ZOOM and every companion setting are the cores'
 own, the same as on any other frontend, and a change to them reaches this executable with the next core build.
 
@@ -29,9 +30,8 @@ git submodule update --init third_party/mgba third_party/armgba third_party/zlib
 git submodule update --init --recursive third_party/dsperate-lr
 cmake -S libretro -B build/gbc -DCMAKE_BUILD_TYPE=Release && cmake --build build/gbc --target pokedaisy_gbc_libretro
 cmake -S libretro/armgba -B build/gba -DCMAKE_BUILD_TYPE=Release && cmake --build build/gba --target pokedaisy_gba_libretro
-# The app's DS engine, with EXPAND, is the x86_64 DS core; aarch64 builds linux/libretro-ds as its default, and this one
-# as the second DS core it can pick (see below).
-cmake -S linux/ds-core -B build/ds -DCMAKE_BUILD_TYPE=Release && cmake --build build/ds --target pokedaisy_ds_libretro
+# The releases' DS core (DSperate); on x86_64, linux/ds-core builds the app's melonDS engine with EXPAND instead.
+cmake -S linux/libretro-ds -B build/ds -DCMAKE_BUILD_TYPE=Release && cmake --build build/ds --target pokedaisy_ds_libretro
 mkdir -p build/cores
 cp build/gbc/pokedaisy_gbc_libretro.so build/gba/pokedaisy_gba_libretro.so build/ds/pokedaisy_ds_libretro.so build/cores/
 cmake -S linux -B linux/build -DCMAKE_BUILD_TYPE=Release -DPOCKET_TEST_CORES=$PWD/build/cores
@@ -49,6 +49,10 @@ without its extension, the way other emulators make them (`pokeblack2.nds` reads
 the firmware's emulators' (`shared_save.h`), the raw battery
 save, read into the core when the game
 opens and written back (to a temporary file, then renamed) within two seconds of the game changing it and on quit.
+The game list's TOOLS (SAVE EDITOR, TRADE SAVES, PAL PARK, POKé TRANSFER) and a game's IMPORT SAVE write saves only
+with no game open, only over a save that is still what they read (else they ask you to open it again), each backed up
+into the same pokedaisy-backups folder first (no backup, no write), and two saves that go together (a trade) are both
+written or neither.
 States are DATA/states/ROM.ss on the GB/GBC and DS cores and ROM.armgba.ss on the armGBA core: the two can't read each
 other's. A DS game played on the second DS core keeps ROM.melon.ss instead, since neither DS core reads the other's. The companion's STATES tab (the shared UI, on the GB and GBA cores) reads slot 0 from that file and slots 1-9
 from ROM[.armgba].N.ss beside it, and writes a 120x80 `<state>.thumb` picture from the game's own frame for each save from the tab;
@@ -206,10 +210,10 @@ python3 linux/package.py linux/build-arm/pokedaisy-linux /new/package-output --d
 ```
 
 The aarch64 cores target glibc 2.33 (the Brick) and newer; the armGBA one on any aarch64 glibc from 2.17
-(`libretro/armgba/glibc_compat.*`). CI fails an aarch64 core that needs more than 2.33, the melonDS one aside: glibc 2.34
-folded libpthread into libc, it can't be built for 2.33, and a firmware without it plays on DSperate (the host falls back
-and says so). The x86_64 program and its cores need glibc 2.35; its DS core is the app's melonDS engine with EXPAND,
-while the aarch64 package's default is DSperate and its second core is melonDS.
+(`libretro/armgba/glibc_compat.*`). CI fails an aarch64 core that needs more than 2.33. A melonDS DS core built for
+aarch64 (a package of your own) can't be: glibc 2.34 folded libpthread into libc, so on a firmware with an older one the
+host opens the game on DSperate and says so. The x86_64 program and its cores need glibc 2.35. Both packages' DS core is
+DSperate (`linux/ds-core` is the x86_64 melonDS one, not shipped yet).
 
 The package uses firmware-provided SDL2 and C libraries, with no replacement
 system libraries or root operations. The optional launch.sh sets fullscreen
@@ -232,8 +236,8 @@ the game list, saves a state, and checks that L2 opens the Companion. Unsupporte
 and EXPAND are the cores' and are tested there (`libretro/test/`, `libretro/armgba/README.md`).
 
 The workflow builds and tests x86_64 (Ubuntu 22.04, so the package needs glibc 2.35 at most) and AArch64 (the host
-under QEMU). The x86_64 DS core is the app's melonDS engine and its package also gets Dolphin's pinned core; aarch64
-carries DSperate as its default and melonDS beside it. It uploads the packages with the cores, license notices and source revisions. No private ROM, save, capture or extracted artwork is included in commits or install artifacts.
+under QEMU). Neither package carries Dolphin's GameCube core (players add it; `linux/fetch-dolphin.sh`
+fetches the pinned build for a package of your own: `package.py --core .../dolphin_libretro.so`). It uploads the packages with the cores, license notices and source revisions. No private ROM, save, capture or extracted artwork is included in commits or install artifacts.
 
 GPL-3.0, preserving Lidor Itzhari's attribution. Existing dependency/font notices
 are in NOTICE and the packaged licenses (mGBA, and armGBA and zlib for the GBA core). DS builds additionally use DSperate.

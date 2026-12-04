@@ -166,6 +166,34 @@ class N3dsGamesCompanionScreenshotTest {
         androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) { XyBackdrop(); content() }
     }
 
+    /** The summary's LEARN page: the next level-up moves from the X cart, beside the moves it knows. */
+    @Test fun xLearn() {
+        val cart = java.io.File(java.io.File(com.pokedaisy.app.companion.data.RETAIL_ROM_DIR).parentFile, "3ds/Pokemon X (USA) (En,Ja,Fr,De,Es,It,Ko).3ds")
+        org.junit.Assume.assumeTrue(cart.isFile)
+        val layout = com.pokedaisy.app.n3ds.N3dsLayout.XY
+        val text = com.pokedaisy.app.n3ds.Gen6Text.load(cart, 2, layout)
+        val zones = com.pokedaisy.app.n3ds.Gen6Zones.load(cart, layout)
+        XyDexNow.detail = { species: Int ->
+            com.pokedaisy.app.n3ds.N3dsCompanionData.dexDetail(
+                species, text, com.pokedaisy.app.n3ds.Gen6Personal.info(cart, layout), com.pokedaisy.app.n3ds.Gen6Moves.load(cart, layout),
+                com.pokedaisy.app.n3ds.Gen6Dex.levelUp(cart, layout), com.pokedaisy.app.n3ds.Gen6Dex.evolutions(cart, layout),
+                com.pokedaisy.app.n3ds.Gen6Wild.load(cart, layout), { com.pokedaisy.app.n3ds.Gen6Zones.placeName(zones, text, it) }, false,
+            )
+        }
+        XyDexNow.load(1)
+        val mon = SampleCompanion.snapshot.party.first().copy(
+            species = 1, name = "Bulbasaur", level = 7, types = listOf("GRASS", "POISON"),
+            moves = listOf(
+                com.pokedaisy.app.companion.data.MoveView(name = "Tackle", type = "NORMAL", pp = 35, power = 50, id = 33),
+                com.pokedaisy.app.companion.data.MoveView(name = "Growl", type = "NORMAL", pp = 40, power = 0, id = 45),
+            ),
+        )
+        paparazzi.snapshot {
+            activeGame = GameKind.POKEMON_X
+            XyBackdropped { MonDetailScreen(listOf(mon), 0, {}, {}, initialLearnPick = 0) }
+        }
+    }
+
     @Test fun xDex() = dex(null)
     @Test fun xDexEntry() = dex(25)
     /** GUIDE > HERE on Route 2 (zone 259). */

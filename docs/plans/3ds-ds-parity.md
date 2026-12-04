@@ -42,7 +42,7 @@ the free camera, states, FF at 300%, texture packs. Everything else below is mis
 | 17 | GUIDE: ~~HERE's wild Pokémon with caught marks~~ done 2026-12-04 (`XyGuideTab`). Left: NEXT BOSS (trainer data from the cart + badges), items on the map, hand-written pages | M | 9, 11; trainer GARCs |
 | 18 | ~~CARD tab, HOME's TRAINER card~~ done 2026-12-04: a plain card in the menus' windows (`GlanceCardScreen`), not a drawing of the game's own | M | 8 (drawn in our pieces, the 3DS games' smooth look) |
 | 19 | ~~BOXES tab~~ done 2026-12-04 (view only) | M | 10 |
-| 20 | LEARN page, TM learners in the bag, move advice | S | 3, 4 |
+| 20 | LEARN page: ~~the next level-up moves~~ done 2026-12-04 (`XyLearnSection`, the list alone). Left: TMs in the bag, move advice (verdicts) | S | 3, 4 |
 | 21 | HUNT, NUZLOCKE, SPOILERS, SHINY ALERT, BOSS RETRY | M | 7, 9; a foe's shiny bit |
 | 22 | ACHIEVEMENTS | n/a | RetroAchievements has no 3DS sets |
 

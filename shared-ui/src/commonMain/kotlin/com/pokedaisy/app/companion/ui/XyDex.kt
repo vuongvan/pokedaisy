@@ -239,3 +239,33 @@ fun XyGuideTab(place: String, modifier: Modifier = Modifier, onOpenDex: (Int) ->
         }
     }
 }
+
+/**
+ * The summary's LEARN page on a 3DS game: the next few level-up moves the Pokémon doesn't know yet (its own level's
+ * too), from the cart's level-up list ([XyDexNow.load]). The list alone: no verdicts, no TMs (their list isn't read).
+ */
+@Composable
+internal fun XyLearnSection(species: Int, level: Int, known: List<String>, m: GbaTextMetrics, small: GbaTextMetrics, modifier: Modifier = Modifier) {
+    val u = m.u
+    val detail by produceState(XyDexNow.cached(species), species) {
+        if (value == null) value = withContext(Dispatchers.Default) { XyDexNow.load(species) }
+    }
+    Column(modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(u * 3)) {
+        val d = detail
+        if (d == null) { GbaText(tr("LOADING"), optionLook.muted, optionLook.mutedShadow, small); return@Column }
+        val next = xyUpcomingMoves(d.moves, level, known)
+        if (next.isEmpty()) { GbaText(tr("NOTHING TO LEARN FOR NOW"), optionLook.muted, optionLook.mutedShadow, small, maxLines = 2); return@Column }
+        GbaText(tr("NEXT LEVELS"), optionLook.value, optionLook.valueShadow, small)
+        next.forEach { mv ->
+            Row(Modifier.fillMaxWidth().height(m.rowHeight), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(u * 3)) {
+                GbaText(tr("LV {0}", mv.level), optionLook.value, optionLook.valueShadow, small, Modifier.width(u * 32))
+                GbaText(mv.name, optionLook.label, optionLook.labelShadow, m, Modifier.weight(1f))
+                TypeBadge(mv.type)
+            }
+        }
+    }
+}
+
+/** The level-up moves still to come at [level] (its own too) that aren't among [known], each once, four at most. */
+fun xyUpcomingMoves(moves: List<XyDexMove>, level: Int, known: List<String>): List<XyDexMove> =
+    moves.filter { it.level >= level && it.name !in known }.distinctBy { it.name }.take(4)

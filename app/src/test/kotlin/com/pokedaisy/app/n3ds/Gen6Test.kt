@@ -232,6 +232,10 @@ class Gen6Test {
         assertEquals(8, eevee.evolutions.size)
         assertTrue(eevee.evolutions.any { it.to == "Sylveon" && "FAIRY" in it.how })
         assertEquals("LV 16", detail(1).evolutions[0].how)
+        // The summary's LEARN list: a Lv 7 Bulbasaur knowing Tackle and Growl has Leech Seed now, then the next three.
+        val next = com.pokedaisy.app.companion.ui.xyUpcomingMoves(detail(1).moves, 7, listOf("Tackle", "Growl"))
+        assertEquals(listOf(7 to "Leech Seed", 9 to "Vine Whip", 13 to "Poison Powder", 13 to "Sleep Powder"), next.map { it.level to it.name })
+        assertTrue(com.pokedaisy.app.companion.ui.xyUpcomingMoves(detail(1).moves, 100, emptyList()).isEmpty())
         // The list: every species with the save's marks.
         val trainer = Gen6Reader.Trainer("A", 1, false, 0, 0, 0, 0, 1, 2, BooleanArray(722).also { it[25] = true }, BooleanArray(722).also { it[25] = true; it[1] = true })
         val rows = N3dsCompanionData.dexRows(trainer, text, Gen6Personal.load(cart), N3dsLayout.XY)

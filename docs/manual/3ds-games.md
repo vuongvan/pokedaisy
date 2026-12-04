@@ -106,7 +106,8 @@ The companion has `HOME`, `PARTY`, `DEX`, `MAP`, `GUIDE`, `BAG`, `BOXES`, `CARD`
   have none) and how many Pokémon your Pokédex has caught and seen. Your money is on the status bar.
 
 - `PARTY`: your team with each Pokémon's summary, its types, moves and what it's weak to, with names, icons and text
-  read from your cart. The summary's `STATS` page shows its nature, stats, IVs and EVs.
+  read from your cart. The summary's `STATS` page shows its nature, stats, IVs and EVs, and `LEARN` lists the next
+  moves it learns by level.
 - `DEX`: every Pokémon by its National number, with a mark on the ones you caught. As in the games, one you never saw
   is only a number. Tap one you have seen for its abilities, base stats, how its family evolves, where it lives in the
   wild and the moves it learns by level, all read from your cart.

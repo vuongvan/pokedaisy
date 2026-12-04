@@ -1331,7 +1331,10 @@ internal fun Gen5ActionButton(
 @Composable
 internal fun Gen5MoveRow(
     mv: MoveView?, u: Dp, edge: Dp, enabled: Boolean, pressesGame: Boolean, cursor: Boolean, showHints: Boolean,
-    modifier: Modifier, onClick: () -> Unit,
+    modifier: Modifier,
+    /** BATTLE HINTS' numbers: the share of the foe's HP in PWR's place, and the BEST tag before PP. */
+    damage: com.pokedaisy.app.companion.data.DamageRange? = null, best: Boolean = false,
+    onClick: () -> Unit,
 ) {
     val d = hudD(u)
     val g = hudG5(d)
@@ -1364,11 +1367,13 @@ internal fun Gen5MoveRow(
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f)) { FitText(g, mv.name, PlateText, PlateTextShadow, 1f) }
+                if (best) { Gen5Tag(tr("BEST"), SuggestGold, small, d); Spacer(Modifier.width(u * 3)) }
                 GbaText(tr("PP {0}", mv.pp), PlateText, PlateTextShadow, small)
             }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(u * 3)) {
                 TypeTag(mv.type, small, d)
-                GbaText(tr("PWR {0}", powerLabel(mv.power)), PlateMuted, PlateTextShadow, small, Modifier.weight(1f))
+                if (damage != null) GbaText(damageWords(damage), PlateText, PlateTextShadow, small, Modifier.weight(1f), maxLines = 1)
+                else GbaText(tr("PWR {0}", powerLabel(mv.power)), PlateMuted, PlateTextShadow, small, Modifier.weight(1f))
                 val v = mv.vs.firstOrNull()
                 if (showHints && v != null) {
                     val words = when {

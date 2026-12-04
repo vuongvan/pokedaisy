@@ -839,6 +839,8 @@ open class CompanionScreenshotTest {
             val team = listOf(foe(74, 12, 0, 33), foe(95, 14, 21, 40), foe(74, 12, 33, 33))
             val me = SampleCompanion.snapshot.party[0].withMovesVs(team[1])
                 .let { it.copy(moves = it.moves.mapIndexed { i, mv -> if (i == 1) mv.copy(pp = 0) else mv }) }
+                // The battle's stats: damage ranges, hits to faint the Onix, BEST and who moves first.
+                .copy(battleStats = listOf(24, 20, 30, 26, 22), statStages = List(7) { 0 })
             if (focus) BattleFocusScreen(
                 team[1], party = SampleCompanion.snapshot.party, battlePlayer = listOf(me), playerBattlers = listOf(0),
                 showHints = true, onBack = {}, foeTeam = team, seenFoes = setOf(0, 1), shownFoe = 1,

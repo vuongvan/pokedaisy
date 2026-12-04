@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -58,9 +59,19 @@ internal fun BattleMoveList(
     selected: Int = -1,
     /** BATTLE STYLE GEN 5: the rows in the move plates' look. */
     gen5: Boolean = false,
+    /** A single battle's two battlers, for the numbers (BATTLE HINTS on): each move's damage and hits to faint the foe,
+     *  the BEST one, and [order] - who moves first - over the rows (a [TURN_ORDER_ROW] tall row more). */
+    you: MonView? = null, foe: MonView? = null,
+    order: com.pokedaisy.app.companion.data.TurnOrder? = null,
 ) {
     CompanionBackHandler(enabled = (battleInput != null || onPick != null) && !busy, onBack = onCancel)
+    val numbers = showHints && you != null && foe != null
+    val damage = remember(moves, you, foe, numbers) {
+        moves.map { mv -> if (numbers) com.pokedaisy.app.companion.data.damageRange(you!!, foe!!, mv) else null }
+    }
+    val best = remember(you, foe, numbers) { if (numbers) com.pokedaisy.app.companion.data.bestMoveIndex(you!!, foe!!) else null }
     Column(Modifier.width(width), verticalArrangement = Arrangement.spacedBy(gap)) {
+        if (order != null && foe != null) TurnOrderRow(foe, order, rowH * TURN_ORDER_ROW, edge, gen5)
         for (i in 0 until 4) {
             val rowMod = Modifier.focusStart(i == 0).fillMaxWidth().height(rowH)
             if (gen5) {
@@ -68,8 +79,10 @@ internal fun BattleMoveList(
                 Gen5MoveRow(
                     mv, rememberGbaTextMetrics(1f).u, edge, enabled = mv != null && mv.pp > 0 && (battleInput != null || onPick != null) && !busy,
                     pressesGame = onPick == null, cursor = i == selected, showHints = showHints, modifier = rowMod,
+                    damage = damage.getOrNull(i), best = i == best,
                 ) { if (onPick != null) onPick(i) else battleInput?.selectMove(i) }
-            } else MoveListRow(moves.getOrNull(i), i, battleInput, busy, showHints, edge, rowMod, onPick, i == selected)
+            } else MoveListRow(moves.getOrNull(i), i, battleInput, busy, showHints, edge, rowMod, onPick, i == selected,
+                damage = damage.getOrNull(i), best = i == best)
         }
         ListCancel((battleInput != null || onPick != null) && !busy, rowH * 0.7f, edge, gen5, onCancel)
     }
@@ -84,6 +97,7 @@ internal fun BattleMoveList(
 private fun MoveListRow(
     mv: MoveView?, index: Int, battleInput: BattleInput?, busy: Boolean, showHints: Boolean, edge: Dp, modifier: Modifier,
     onPick: ((Int) -> Unit)? = null, cursor: Boolean = false,
+    damage: com.pokedaisy.app.companion.data.DamageRange? = null, best: Boolean = false,
 ) {
     val m = rememberGbaTextMetrics(1f)
     val small = rememberGbaTextMetrics(0.75f)
@@ -105,11 +119,14 @@ private fun MoveListRow(
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceEvenly) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 GbaText(mv.name, AppColors.text, MoveTextShadow, m, Modifier.weight(1f), bold = true)
+                if (best) { ListPill(tr("BEST"), SuggestGold, small); Spacer(Modifier.width(u * 3)) }
                 GbaText(tr("PP {0}", mv.pp), AppColors.text, MoveTextShadow, small)
             }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(u * 3)) {
                 ListPill(com.pokedaisy.app.companion.data.typeLabel(mv.type), AppColors.typeColors[mv.type] ?: AppColors.muted, small)
-                GbaText(tr("PWR {0}", powerLabel(mv.power)), AppColors.muted, Color.Transparent, small, Modifier.weight(1f))
+                // With a damage range, the share of the foe's HP (and the hits to faint it) says more than the power.
+                if (damage != null) GbaText(damageWords(damage), AppColors.text, Color.Transparent, small, Modifier.weight(1f), maxLines = 1)
+                else GbaText(tr("PWR {0}", powerLabel(mv.power)), AppColors.muted, Color.Transparent, small, Modifier.weight(1f))
                 val v = mv.vs.firstOrNull()
                 if (showHints && v != null) {
                     val words = when {
@@ -124,6 +141,36 @@ private fun MoveListRow(
         }
     }
 }
+
+/** A move list's damage words: "41-49% 2HKO", "KO", "KO?". */
+internal fun damageWords(d: com.pokedaisy.app.companion.data.DamageRange): String =
+    d.hitsLabel?.let { "${d.label} $it" } ?: d.label
+
+/** The move list's first row, [TURN_ORDER_ROW] of a move row: the foe and who moves first (FASTER / SLOWER / SPEED TIE). */
+@Composable
+private fun TurnOrderRow(foe: MonView, order: com.pokedaisy.app.companion.data.TurnOrder, h: Dp, edge: Dp, gen5: Boolean) {
+    val m = rememberGbaTextMetrics(1f)
+    val small = rememberGbaTextMetrics(0.75f)
+    val u = m.u
+    Row(
+        // GEN 5: dark like its move plates; else the move cards' pale card.
+        Modifier.fillMaxWidth().height(h).background(if (gen5) Gen5RowFill else MoveCardFill, NotchedShape(u)).padding(start = u * 6, end = u * 4 + edge),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        GbaText(foe.shownName, if (gen5) Color.White else AppColors.text, if (gen5) Gen5RowShadow else MoveTextShadow, small, Modifier.weight(1f), maxLines = 1)
+        when (order) {
+            com.pokedaisy.app.companion.data.TurnOrder.FOE_FIRST -> ListPill(tr("FASTER"), verdictColor(50), small)
+            com.pokedaisy.app.companion.data.TurnOrder.YOU_FIRST -> ListPill(tr("SLOWER"), verdictColor(200), small)
+            com.pokedaisy.app.companion.data.TurnOrder.TIE -> ListPill(tr("SPEED TIE"), VerdictGrey, small)
+        }
+    }
+}
+
+private val Gen5RowFill = Color(0xFF2C2C30)
+private val Gen5RowShadow = Color(0xFF101010)
+
+/** [TurnOrderRow]'s height, as a share of a move row. */
+internal const val TURN_ORDER_ROW = 0.55f
 
 /** A small white-on-[color] tag in the HUD's pixel units (a type, a verdict). */
 @Composable

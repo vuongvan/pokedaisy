@@ -267,7 +267,10 @@ void ui_map_tab(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g, 
     lastGame = g;
     const struct pd_map_art* art = pd_map_art(g);
     if (!art) {
-        ui_notice(c, "NO MAP", "The region map's art wasn't found", "in this ROM.");
+        // Retail FireRed / Emerald (and the Game Boy games it draws) have their art in the ROM; a hack whose map this
+        // port doesn't draw yet (SoulGold, Monomyth...) isn't the ROM's fault (Steam Deck players read it that way).
+        if (g->retail || g->kind == PD_GAME_GB) ui_notice(c, "NO MAP", "The region map's art wasn't found", "in this ROM.");
+        else ui_notice(c, "NO MAP", "This game's map isn't drawn", "here yet.");
         return;
     }
     int playerPage = -1, ptx = 0, pty = 0;

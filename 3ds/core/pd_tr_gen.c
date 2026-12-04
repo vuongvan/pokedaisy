@@ -2,7 +2,7 @@
 // hand: change those and run `make -C 3ds tables`. The keys the 3DS / Linux code uses, in strcmp order (pd_tr.h).
 #include "pd_tr.h"
 
-const struct pd_tr_entry pd_tr_table[947] = {
+const struct pd_tr_entry pd_tr_table[949] = {
     { "  HACK", { "  HACK", NULL, NULL, NULL, NULL, NULL, NULL } },
     { "  NONE", { "  NONE", "  AUCUN", "  KEINS", "  NESSUNO", "  NINGUNO", "  NENHUM", "  NENHUM" } },
     { "  SHINY", { "  SHINY", "  CHROMATIQUE", "  SCHILLERND", "  CROMATICO", "  VARIOCOLOR", "  BRILHANTE", "  BRILHANTE" } },
@@ -859,6 +859,7 @@ const struct pd_tr_entry pd_tr_table[947] = {
     { "This Pokémon can't go to Pal Park", { "This Pokémon can't go to Pal Park", "Ce Pokémon ne peut pas aller au Parc des Amis", "Dieses Pokémon kann nicht in den Park der Freunde", "Questo Pokémon non può andare al Parco Amici", "Este Pokémon no puede ir al Parque Compi", "Este Pokémon não pode ir ao Pal Park", "Este Pokémon não pode ir ao Pal Park" } },
     { "This build of PokeDaisy.", { "This build of PokeDaisy.", "Cette version de PokeDaisy.", "Diese Version von PokeDaisy.", "Questa versione di PokeDaisy.", "Esta versión de PokeDaisy.", "Esta versão do PokeDaisy.", "Esta versão do PokeDaisy." } },
     { "This game has no save yet.", { "This game has no save yet.", "Ce jeu n'a pas encore de sauvegarde.", "Dieses Spiel hat noch keinen Spielstand.", "Questo gioco non ha ancora un salvataggio.", "Este juego aún no tiene partida.", "Este jogo ainda não tem save.", "Este jogo ainda não tem jogo guardado." } },
+    { "This game's map isn't drawn", { "This game's map isn't drawn", "La carte de ce jeu", "Die Karte dieses Spiels", "La mappa di questo gioco", "El mapa de este juego", "O mapa deste jogo", "O mapa deste jogo" } },
     { "This guide was written with the help of AI, from the game's own data. It can still get details wrong or leave things out: double-check anything that matters before relying on it.%s", { "This guide was written with the help of AI, from the game's own data. It can still get details wrong or leave things out: double-check anything that matters before relying on it.%s", "Ce guide a été écrit avec l'aide d'une IA, à partir des données du jeu. Il peut se tromper ou oublier des choses : vérifiez ce qui compte avant de vous y fier.%s", "Dieser Guide wurde mit Hilfe einer KI aus den Daten des Spiels geschrieben. Er kann Details falsch haben oder etwas auslassen: prüf alles Wichtige, bevor du dich darauf verlässt.%s", "Questa guida è scritta con l'aiuto di un'IA, dai dati del gioco. Può sbagliare dettagli o tralasciare cose: controlla ciò che conta prima di fidarti.%s", "Esta guía se escribió con ayuda de una IA, a partir de los datos del juego. Puede fallar en detalles u omitir cosas: comprueba lo importante antes de fiarte.%s", "Este guia foi escrito com ajuda de IA, a partir dos dados do jogo. Pode errar detalhes ou deixar coisas de fora: confira o que importa antes de confiar.%s", "Este guia foi escrito com ajuda de IA, a partir dos dados do jogo. Pode errar detalhes ou deixar coisas de fora: confirma o que importa antes de confiar.%s" } },
     { "This place is lit already.", { "This place is lit already.", "Cet endroit est déjà éclairé.", "Hier ist es schon hell.", "Questo posto è già illuminato.", "Este lugar ya está iluminado.", "Este lugar já está iluminado.", "Este lugar já está iluminado." } },
     { "This pocket holds every item the game", { "This pocket holds every item the game", "Cette poche a déjà tous les objets", "Diese Tasche hat schon jedes Item,", "Questa tasca ha già ogni strumento", "Este bolsillo tiene ya todos los objetos", "Este bolso já tem todos os itens", "Este bolso já tem todos os itens" } },
@@ -935,6 +936,7 @@ const struct pd_tr_entry pd_tr_table[947] = {
     { "first.", { "first.", "ou le dresseur.", "oder den Trainer.", "o l'allenatore.", "o el entrenador.", "ou o treinador.", "ou o treinador." } },
     { "give, then SAVE. A backup of the old save is kept.", { "give, then SAVE. A backup of the old save is kept.", "pourrait donner, puis SAUVER. L'ancienne est copiée.", "geben könnte, dann SICHERN. Eine Kopie bleibt.", "potrebbe dare, poi SALVA. Resta una copia.", "podría dar, luego GUARDAR. Se guarda una copia.", "poderia dar, depois SALVAR. Fica uma cópia.", "poderia dar, depois GUARDAR. Fica uma cópia." } },
     { "has loaded a save.", { "has loaded a save.", "a chargé une sauvegarde.", "einen Spielstand geladen hat.", "ha caricato un salvataggio.", "ha cargado una partida.", "carregou um save.", "carregou um jogo guardado." } },
+    { "here yet.", { "here yet.", "n'est pas encore affichée ici.", "gibt es hier noch nicht.", "qui non c'è ancora.", "aún no se muestra aquí.", "ainda não aparece aqui.", "ainda não aparece aqui." } },
     { "in FireRed, LeafGreen and Emerald.", { "in FireRed, LeafGreen and Emerald.", "dans Rouge Feu, Vert Feuille et Émeraude.", "in Feuerrot, Blattgrün und Smaragd.", "in Rosso Fuoco, Verde Foglia e Smeraldo.", "en Rojo Fuego, Verde Hoja y Esmeralda.", "no FireRed, LeafGreen e Emerald.", "no FireRed, LeafGreen e Emerald." } },
     { "in the %s", { "in the %s", "dans le %s", "im %s", "nel %s", "en el %s", "no %s", "no %s" } },
     { "in this ROM.", { "in this ROM.", "est introuvable dans cette ROM.", "in diesem ROM.", "non è in questa ROM.", "en esta ROM.", "não foi achada nesta ROM.", "não foi encontrada nesta ROM." } },
@@ -951,4 +953,4 @@ const struct pd_tr_entry pd_tr_table[947] = {
     { "x%d  (a stack holds %d)", { "x%d  (a stack holds %d)", "x%d  (une pile en contient %d)", "x%d  (ein Stapel fasst %d)", "x%d  (una pila ne tiene %d)", "x%d  (un montón lleva %d)", "x%d  (uma pilha tem %d)", "x%d  (uma pilha tem %d)" } },
     { "{0}  {1}/6 in the party", { "{0}  {1}/6 in the party", "{0}  {1}/6 dans l'équipe", "{0}  {1}/6 im Team", "{0}  {1}/6 in squadra", "{0}  {1}/6 en el equipo", "{0}  {1}/6 na equipe", "{0}  {1}/6 na equipa" } },
 };
-const int pd_tr_table_count = 947;
+const int pd_tr_table_count = 949;

@@ -200,10 +200,12 @@ fun fieldHudRows(
     setStyle: (FieldHudStyle) -> Unit,
     /** EDIT LAYOUT over the game ([HudEditor]); null = no game here to place it on (the row says so). */
     onEdit: (() -> Unit)? = null,
+    /** The running game has no field read for the HUD to follow ([com.pokedaisy.app.companion.CompanionSettings.fieldHudNotHere]). */
+    notHere: Boolean = false,
 ): List<SettingRow> {
     fun onOff(b: Boolean) = if (b) tk("ON") else tk("OFF")
     return listOfNotNull(
-        SettingRow(tk("HUD"), onOff(on), subtitle = "Party, map and more on the field") { setOn(!on) },
+        SettingRow(tk("HUD"), onOff(on), subtitle = if (notHere) "Unavailable in this game" else "Party, map and more on the field") { setOn(!on) },
         // LAYOUT, LOOK and SIZE cycle on a tap, not a pick-list (the user's call, like SHADERS' FILTER): each one
         // shows on the HUD at once, over the game, while the next tap is a thumb away.
         // The compact HUD has one layout (FieldHudFit): no choice while the picture is too narrow for the others.

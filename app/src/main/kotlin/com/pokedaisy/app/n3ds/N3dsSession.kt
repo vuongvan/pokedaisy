@@ -142,6 +142,7 @@ class N3dsSession(
         wanted = false
         running = false
         OwnItemNames.lookup = null
+        com.pokedaisy.app.companion.data.itemIconLookup = null
         ui.post { com.pokedaisy.app.companion.ui.XyMapNow.spot = null; com.pokedaisy.app.companion.ui.XyMapNow.places = emptyList(); com.pokedaisy.app.companion.ui.XyDexNow.rows = emptyList(); com.pokedaisy.app.companion.ui.XyDexNow.detail = null; com.pokedaisy.app.companion.ui.XyGuideNow.ready = false; com.pokedaisy.app.companion.ui.XyGuideNow.wild = emptyList(); com.pokedaisy.app.companion.ui.XyGuideNow.bosses = emptyList() }
         val game = thread ?: run { after(); return }
         thread = null
@@ -725,6 +726,8 @@ class N3dsSession(
     }
     private val itemIcon: (Int) -> String? = { id -> codeTables?.itemIcons?.getOrNull(id)?.let(layout::itemIconAsset) }
     private var bagIds: Set<Int> = emptySet()
+    /** The same for anything that asks by item id (a held item in a summary): only what's already read, never a read. */
+    private val heldItemIcon: (Int) -> String? = { id -> codeRead?.itemIcons?.getOrNull(id)?.let(layout::itemIconAsset) }
     /** The retail games whose trainer numbers [Gen6Trainers] knows (X / Y Legacy edits its trainers; Sun / Moon not yet). */
     private val bossGame = when (titleId) {
         N3dsCart.POKEMON_X_USA, N3dsCart.POKEMON_Y_USA -> Gen6Trainers.XY
@@ -842,6 +845,7 @@ class N3dsSession(
                         Gen6Text.languageLetter(sample.language)?.let { l -> ui.post { com.pokedaisy.app.companion.i18n.L10n.applyGameLanguage(l) } }
                         val names = t.items
                         OwnItemNames.lookup = { id -> names.getOrNull(id) }
+                        com.pokedaisy.app.companion.data.itemIconLookup = heldItemIcon
                     }
                     // The MAP tab's places: every spot of the Town Map under its zone's name, once a language.
                     if (placesLanguage != textLanguage && townSpots.isNotEmpty()) {

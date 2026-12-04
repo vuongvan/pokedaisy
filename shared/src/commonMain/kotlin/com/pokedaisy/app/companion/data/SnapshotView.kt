@@ -388,8 +388,13 @@ fun lookupLocation(regionMapSectionId: Int): LocationView {
     )
 }
 
+/** An item's picture for a game that numbers its pictures apart from its items (a 3DS cart: the session sets it while
+ * its game runs, and takes it away after); null = by item id under [activeItemSpriteDir]. */
+@kotlin.concurrent.Volatile var itemIconLookup: ((Int) -> String?)? = null
+
 fun spriteAsset(kind: String, id: Int): String? {
     if (id == 0) return null
+    if (kind == "items") itemIconLookup?.let { return it(id) }
     val dir = if (kind == "items") activeItemSpriteDir else activeMonSpriteDir
     return if (dir == null) null else "$dir/$id.png"
 }

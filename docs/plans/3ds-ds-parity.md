@@ -85,6 +85,7 @@ the free camera, states, FF at 300%, texture packs. Everything else below is mis
 | 9 | ~~Pokedex seen / caught~~ read 2026-12-04, per species (HOME's counts, the DEX tab's marks) | DEX tab, GUIDE "N of M caught here", SPOILERS | M | Zukan block |
 | 10 | ~~PC boxes~~ read 2026-12-04 (31 boxes, Sun / Moon 32), BOXES tab on; drawn in the GBA PC's pixel look, the 3DS smooth look still to do | BOXES tab, DEX PARTY + PC, MISSING | M | Box block in RAM, PK6 box records |
 | 11 | Event flags / progress: the block's address is mapped (X / Y, OR / AS; Sun / Moon's unchecked), nothing reads it yet | GUIDE done marks, NEXT BOSS | M | EventWork block |
+| 11b | A trainer's beaten bit (X / Y): in the save file from 0x14D7F, a bit a trainer number (2026-12-04: all thirteen bosses' bits set in four post-League saves, none in six early ones). Not usable as NEXT BOSS's done mark: other post-League saves have League and gym bits clear again (the game resets some), so badges stay the signal and the League needs the game-clear flag, still to find | - | - | |
 | 12 | Repel steps, ball count | HUD REPEL / balls | M | Misc block; balls are in the Items pocket by id |
 | 13 | Player tile position (XY / ORAS) | exact map pin | M | Sun / Moon has it through the camera target |
 

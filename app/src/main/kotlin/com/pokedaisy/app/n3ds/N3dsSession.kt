@@ -115,6 +115,8 @@ class N3dsSession(
             N3dsNative.init(userDir)
             N3dsNative.setResolution(resolution)
             N3dsNative.setSpeed(speed)
+            applyVolume()
+            com.pokedaisy.app.GameVolume.addListener(volumeListener)
             // The game's own texture pack, when the player added one (the library's TEXTURE PACK).
             N3dsNative.setCustomTextures(N3dsTexturePack.installed(java.io.File(userDir), titleId) != null)
             val result = N3dsNative.run(rom.absolutePath, ONE_SURFACE_LAYOUT)
@@ -141,6 +143,7 @@ class N3dsSession(
         retired = true
         wanted = false
         running = false
+        com.pokedaisy.app.GameVolume.removeListener(volumeListener)
         OwnItemNames.lookup = null
         com.pokedaisy.app.companion.data.itemIconLookup = null
         ui.post { com.pokedaisy.app.companion.ui.XyMapNow.spot = null; com.pokedaisy.app.companion.ui.XyMapNow.places = emptyList(); com.pokedaisy.app.companion.ui.XyDexNow.rows = emptyList(); com.pokedaisy.app.companion.ui.XyDexNow.machineItems = emptySet(); com.pokedaisy.app.companion.ui.XyDexNow.bagItems = emptySet(); com.pokedaisy.app.companion.ui.XyDexNow.detail = null; com.pokedaisy.app.companion.ui.XyGuideNow.ready = false; com.pokedaisy.app.companion.ui.XyGuideNow.wild = emptyList(); com.pokedaisy.app.companion.ui.XyGuideNow.bosses = emptyList() }
@@ -262,6 +265,13 @@ class N3dsSession(
         resolution = scale
         if (started) N3dsNative.setResolution(scale)
     }
+
+    /** SOUND > GAME VOLUME / MUTE GAME reach Azahar's own output (the GBA / DS engine's audio track isn't playing). A
+     * core built before the call existed is left at full volume. */
+    private fun applyVolume() {
+        runCatching { N3dsNative.setVolume((com.pokedaisy.app.GameVolume.gain * 1000).toInt()) }
+    }
+    private val volumeListener: () -> Unit = { if (running) applyVolume() }
 
     /** Fast-forward at [percent] of real time (100 = normal, 0 = flat out). */
     fun setSpeed(percent: Int) {

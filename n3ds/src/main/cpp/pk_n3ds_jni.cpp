@@ -602,6 +602,11 @@ JNIEXPORT void JNICALL Java_com_pokedaisy_app_n3ds_N3dsNative_setSpeed(JNIEnv*, 
     Settings::values.frame_limit = static_cast<double>(std::max(percent, 0));
 }
 
+// SOUND > GAME VOLUME / MUTE GAME: the output's gain in thousandths (0 = silent), which the audio sink reads as it mixes.
+JNIEXPORT void JNICALL Java_com_pokedaisy_app_n3ds_N3dsNative_setVolume(JNIEnv*, jclass, jint thousandths) {
+    Settings::values.volume = static_cast<float>(std::clamp(thousandths, 0, 1000)) / 1000.0f;
+}
+
 // Frames presented on the main surface so far, and the game's frames a second (Azahar's own measure).
 // Never waits: run() holds surfaceMutex through a game's boot (seconds for a big cart's first one), and the start cover
 // polls this on the UI thread (Omega Ruby's first boot on the RP6 froze the app into an ANR). Mid-boot: the last count.

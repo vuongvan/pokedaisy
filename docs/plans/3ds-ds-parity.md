@@ -46,6 +46,10 @@ Check on a device before it ships (RP6 or Thor, a 3DS game and a DS game each):
    the kept speed.
 10. A 3DS game's SETTINGS: no REWIND, CHEATS, SPEED OPTIONS, SHADERS or OVERLAY rows, and no group title left empty.
 11. NEXT BOSS on X / Y and Omega Ruby / Alpha Sapphire against the game: the right leader for the badges held.
+12. The 3DS core builds with the new `setVolume` call, and GAME VOLUME, MUTE GAME and the MUTE hotkey change a 3DS
+    game's sound at once.
+13. The bag's item pictures and a held item's in the summary (X / Y, Omega Ruby / Alpha Sapphire, Sun / Moon); a TM
+    open in the bag shows who can use it; LEARN lists the bag's TMs; a DEX entry's TM / HM list.
 
 Next, in order: the device checks above; the 3DS battle's own records (foe team, trainer or wild, status: items 6 and 7), which
 SHINY ALERT, HUNT, NUZLOCKE and BOSS RETRY wait on; then the write features (32 on).
@@ -95,7 +99,7 @@ the free camera, states, FF at 300%, texture packs. Everything else below is mis
 | 24 | ~~FF SPEED, slow motion~~ done 2026-12-04 (not tried on a device). GAME SPEED too (the row was there and did nothing). SPEED CYCLE too. Left: SCENE SPEEDS, SMART FF | M | `setSpeed(percent)` exists; the battle wait is read |
 | 25 | RESTORE BACKUP in the library | S | `n3ds/backups/<title id>` isn't listed |
 | 26 | Stray library items on a `.3ds` (SAVE EDITOR, LINK PLAY, CHEATS) | S | Hide until they work |
-| 26b | ~~Stray companion SETTINGS rows~~ done 2026-12-04: REWIND, CHEATS, SPEED OPTIONS (FF MODE, FF MUSIC, SCENE SPEEDS), SHADERS and OVERLAY are left out on a 3DS game (`CompanionSettings.notInThisGame`). Still to look at: GAME VOLUME / MUTE GAME (no volume call into Azahar yet), ASPECT, and each QUALITY OF LIFE row's N/A | S | |
+| 26b | ~~Stray companion SETTINGS rows~~ done 2026-12-04: REWIND, CHEATS, SPEED OPTIONS (FF MODE, FF MUSIC, SCENE SPEEDS), SHADERS and OVERLAY are left out on a 3DS game (`CompanionSettings.notInThisGame`). GAME VOLUME / MUTE GAME reach Azahar since 2026-12-04 (`N3dsNative.setVolume`, a new JNI call: **written without a native build**, this worktree has the 3DS core off, so build it and listen). Still to look at: ASPECT, and each QUALITY OF LIFE row's N/A | S | |
 | 27 | ~~RESOLUTION setting~~ done 2026-12-04: `3DS RESOLUTION` on both screens, ORIGINAL to 5x, 3x by default (not tried on a device) | S | `setResolution` exists |
 | 28 | Cloud sync of the save | M | `Cloud.kt` turns 3DS away |
 | 29 | Cheats | L | Azahar has a cheat engine; no JNI for it yet |

@@ -858,7 +858,7 @@ class N3dsSession(
                         val names = t.items
                         OwnItemNames.lookup = { id -> names.getOrNull(id) }
                         com.pokedaisy.app.companion.data.itemIconLookup = heldItemIcon
-                        moveData?.let { com.pokedaisy.app.companion.data.ownMoveFacts = N3dsCompanionData.moveFacts(it) }
+                        moveData?.let { com.pokedaisy.app.companion.data.ownMoveFacts = N3dsCompanionData.moveFacts(it, text) }
                     }
                     // The MAP tab's places: every spot of the Town Map under its zone's name, once a language.
                     if (placesLanguage != textLanguage && townSpots.isNotEmpty()) {

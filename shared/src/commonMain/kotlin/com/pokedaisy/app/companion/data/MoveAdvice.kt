@@ -30,7 +30,11 @@ private val BY_TYPE = setOf(
  * [dsStatusMoves]); before that it went by the move's type. */
 /** A game whose session reads its moves whole from the cart (a 3DS game): each move's category and facts by id, set
  * while the game runs and taken away after. */
-class OwnMoveFacts(val kind: (Int) -> MoveKind?, val stats: (Int) -> MoveStats?)
+class OwnMoveFacts(
+    val kind: (Int) -> MoveKind?, val stats: (Int) -> MoveStats?,
+    /** What the move does in the game's own words (its cart's text), where the effect isn't one the companion words. */
+    val description: (Int) -> String? = { null },
+)
 @kotlin.concurrent.Volatile var ownMoveFacts: OwnMoveFacts? = null
 
 fun moveKind(mv: MoveView): MoveKind? = when {

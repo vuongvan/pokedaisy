@@ -211,9 +211,10 @@ object N3dsCompanionData {
         )
     }
 
-    /** The move page's and the battle rows' facts for a 3DS game, from the cart's move records. No effect words: the
-     * records' effect numbers aren't named. */
-    fun moveFacts(moves: List<Gen6Moves.Move>): com.pokedaisy.app.companion.data.OwnMoveFacts = com.pokedaisy.app.companion.data.OwnMoveFacts(
+    /** The move page's and the battle rows' facts for a 3DS game, from the cart's move records, and what it does in
+     * the game's own words (the records' effect numbers aren't named). */
+    fun moveFacts(moves: List<Gen6Moves.Move>, text: Gen6Text? = null): com.pokedaisy.app.companion.data.OwnMoveFacts = com.pokedaisy.app.companion.data.OwnMoveFacts(
+        description = { id -> text?.moveDescription(id)?.takeIf { it.isNotEmpty() } },
         kind = { id ->
             when (moves.getOrNull(id)?.takeIf { id > 0 }?.category) {
                 0 -> com.pokedaisy.app.companion.data.MoveKind.STATUS

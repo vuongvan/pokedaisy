@@ -112,6 +112,8 @@ fun MonDetailScreen(
     learn: LearnContext? = null,
     /** Open on the LEARN page with this option (a move id) picked (screenshot tests). */
     initialLearnPick: Int? = null,
+    /** Open on this move's page (screenshot tests, which can't tap). */
+    initialMove: Int? = null,
     /** TAKE (a held item back to the bag); null or a game without it = no button. */
     itemUse: com.pokedaisy.app.companion.ItemUse? = null,
     /** Open with TAKE's question up (screenshot tests). */
@@ -181,7 +183,7 @@ fun MonDetailScreen(
     val evoTarget = party.getOrNull(index)?.takeIf { !it.isEgg }?.let { tradeTargets[it.personality] }
     var evolveAsk by remember { mutableStateOf(initialEvolveAsk) }
     // A tapped move's own page (its slot, 0..3), in the summary's window; null = the summary.
-    var openMove by remember { mutableStateOf<Int?>(null) }
+    var openMove by remember { mutableStateOf(initialMove) }
     var evolveResult by remember { mutableStateOf<String?>(null) }
     // The POKéMON CENTER (PokemonCenter.kt): its list, then FORGET's moves and its question.
     val center = itemUse?.takeIf { partyOrder }?.center()

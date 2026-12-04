@@ -243,6 +243,28 @@ class N3dsGamesCompanionScreenshotTest {
         }
     }
 
+    /** A move's page on X: category, accuracy and PP from the cart's move records, and the game's own description. */
+    @Test fun xMovePage() {
+        val cart = java.io.File(java.io.File(com.pokedaisy.app.companion.data.RETAIL_ROM_DIR).parentFile, "3ds/Pokemon X (USA) (En,Ja,Fr,De,Es,It,Ko).3ds")
+        org.junit.Assume.assumeTrue(cart.isFile)
+        val layout = com.pokedaisy.app.n3ds.N3dsLayout.XY
+        val text = com.pokedaisy.app.n3ds.Gen6Text.load(cart, 2, layout)!!
+        com.pokedaisy.app.companion.data.ownMoveFacts = com.pokedaisy.app.n3ds.N3dsCompanionData.moveFacts(com.pokedaisy.app.n3ds.Gen6Moves.load(cart, layout)!!, text)
+        val mon = SampleCompanion.snapshot.party.first().copy(
+            species = 25, name = "Pikachu", level = 30, types = listOf("ELECTRIC"),
+            moves = listOf("Thunderbolt" to "ELECTRIC", "Quick Attack" to "NORMAL", "Thunder Wave" to "ELECTRIC", "Swift" to "NORMAL").map { (n, t) ->
+                val id = text.moves.indexOf(n)
+                com.pokedaisy.app.companion.data.MoveView(name = n, type = t, pp = 15, power = com.pokedaisy.app.n3ds.Gen6Moves.load(cart, layout)!![id].power, id = id)
+            },
+        )
+        try {
+            paparazzi.snapshot {
+                activeGame = GameKind.POKEMON_X
+                XyBackdropped { MonDetailScreen(listOf(mon), 0, {}, {}, initialMove = 0) }
+            }
+        } finally { com.pokedaisy.app.companion.data.ownMoveFacts = null }
+    }
+
     @Test fun xDex() = dex(null)
     @Test fun xDexEntry() = dex(25)
     /** GUIDE > HERE on Route 2 (zone 259). */

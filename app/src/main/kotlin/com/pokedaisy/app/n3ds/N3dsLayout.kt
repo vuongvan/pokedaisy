@@ -44,6 +44,8 @@ class N3dsLayout(
      * a species, blank for the ones outside Alola's own Pokédex). */
     val itemDescriptionsFile: Int get() = when (family) { Family.XY -> 99; Family.ORAS -> 117; Family.SM -> 35 }
     val categoriesFile: Int get() = if (family == Family.SM) 116 else 2
+    /** Each move's description, as the game's own summary prints it: two files after the names (Sun / Moon: one before). */
+    val moveDescriptionsFile: Int get() = if (family == Family.SM) movesFile - 1 else movesFile + 2
     val dexTextFile: Int get() = if (family == Family.SM) 119 else 6
 
     /** The level-up and evolution archives ([Gen6Dex]): the second and third after the moves', in every game. */

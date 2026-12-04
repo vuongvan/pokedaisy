@@ -122,14 +122,19 @@ class Gen6CodeTest {
         assertEquals(1, facts.stats(id("Quick Attack"))!!.priority)
         assertEquals(-6, facts.stats(id("Roar"))!!.priority)
         assertEquals(null, facts.kind(0))
+        // The game's own words for what a move does.
+        assertTrue(N3dsCompanionData.moveFacts(Gen6Moves.load(cart, N3dsLayout.XY)!!, text).description(id("Thunderbolt"))!!.contains("paralysis"))
     }
 
     @Test fun theOtherFamiliesMoveFacts() {
         for ((name, layout) in listOf("Pokemon Omega Ruby (USA) (En,Ja,Fr,De,Es,It,Ko) (Rev 2).3ds" to N3dsLayout.ORAS, "Pokemon Sun (USA) (En,Ja,Fr,De,Es,It,Zh,Ko).3ds" to N3dsLayout.SM)) {
             val cart = cart(name)
             val text = Gen6Text.load(cart, 2, layout)!!
-            val facts = N3dsCompanionData.moveFacts(Gen6Moves.load(cart, layout)!!)
+            val facts = N3dsCompanionData.moveFacts(Gen6Moves.load(cart, layout)!!, text)
             fun id(n: String) = text.moves.indexOf(n)
+            assertTrue(name, facts.description(id("Thunderbolt"))!!.contains("paralysis"))
+            assertTrue(name, facts.description(id("Tackle"))!!.startsWith("A physical attack"))
+            assertEquals(name, null, facts.description(0))
             assertEquals(name, com.pokedaisy.app.companion.data.MoveKind.SPECIAL, facts.kind(id("Thunderbolt")))
             assertEquals(name, 70 to 10, facts.stats(id("Thunder"))!!.let { it.accuracy to it.pp })
             assertEquals(name, 1, facts.stats(id("Quick Attack"))!!.priority)

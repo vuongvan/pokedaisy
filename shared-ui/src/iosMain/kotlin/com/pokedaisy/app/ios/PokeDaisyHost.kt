@@ -273,11 +273,12 @@ object PokeDaisyHost {
                                     panels.dsFloats && !panels.dsPip
                                 val dsStripShown = buttonsWanted && battleRead && !panels.state.side.windowOpen && !panels.quickMenu.open
                                 val dsStripActive = !panels.dsWindowUp && !panels.state.side.windowOpen && !panels.quickMenu.open
+                                val menuUp = panels.dsBattleMenu.mode != 0
                                 androidx.compose.runtime.SideEffect {
                                     controller?.dsBattleMenuFloats = panels.dsFloats && !panels.dsPip && !buttonsWanted
-                                    panels.state.tabRaised = panels.dsBattleMenu.mode != 0 || panels.dsCornerTaken
-                                    panels.syncDsBattleCapture(panels.dsBattleMenu.mode != 0)
+                                    panels.state.tabRaised = menuUp || panels.dsCornerTaken
                                 }
+                                panels.DsBattleCaptureSync()
                                 CompositionLocalProvider(
                                     com.pokedaisy.app.companion.ui.LocalGameSilent provides { companionBattleInput?.gameSilent == true },
                                 ) {

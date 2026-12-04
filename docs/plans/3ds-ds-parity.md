@@ -9,7 +9,7 @@ Sizes: **S** = data we already hold or the cart gives, no new address. **M** = a
 (`n3ds_dump` / `nds_dump`) and pinned by a fixture or dump test. **L** = writes to the game or calls into it,
 each proven headless and then on a device. **n/a** = the game has it itself or it can't apply.
 
-## Where it stands (2026-12-04, after the second session)
+## Where it stands (2026-12-04, after the third session)
 
 Done, each with tests or renders but **none of it tried on a device**:
 
@@ -22,6 +22,10 @@ Done, each with tests or renders but **none of it tried on a device**:
   the DEX list's TYPE, NAME, SORT and PARTY + PC; GAME SPEED and the SPEED CYCLE hotkey; SETTINGS without the rows
   that can't work there; GUIDE > NEXT BOSS on X / Y and Omega Ruby / Alpha Sapphire; the manual and README now say a
   3DS battle has a BATTLE tab.
+- 3DS, third session: the tables in the game's code (`Gen6Code`: the machines' moves, the items' pictures): TMs / HMs
+  in the DEX entry and LEARN, who can use a TM under it in the bag, item pictures in the bag and the summary (every
+  family); a move's category, accuracy, PP and priority on the move page and the battle rows; GAME VOLUME / MUTE GAME
+  into the 3DS core (a new native call, not built here).
 - DS: BOXES (view only), a plain CARD tab and HOME's play time and badges, the DEX's AREA, the GUIDE's EVOLUTIONS
   (the hacks too), the held Mail mark.
 

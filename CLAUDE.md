@@ -2165,7 +2165,8 @@ game was played headless and given five Pokémon through its own `callnative Scr
 species, level, a u32 of optional-field bits) - `~/Documents/RetroArch/saves/mGBA/Pokemon Dreamstone Mysteries.sav`, the
 `dreamstone` README. Gotchas: its script commands run through the ROM's 0x0A000000 mirror (a ROM scan for 0x08 code
 pointers misses gScriptCmdTable, 0x0826CF9C; find it in the script context in RAM instead); the field-controls lock is the
-byte 0x030015C0 (its ScriptContext_SetupScript also sets special flag 0x4005, which is not the lock); no field items or FLY;
+byte 0x030015C0 (its ScriptContext_SetupScript also sets special flag 0x4005, which is not the lock); PC anywhere, FLY and QUICK MENU's BIKE / ROD (`FIELD_ITEMS_DREAMSTONE`, its own key
+item ids in `KeyItems`) but no bag USE; its map-name sign is expansion's Black / White banner (pk_wide.c's `bannerSign`);
 its player always runs (`find_wide_addrs.py` takes two-tile steps); gTrainers is [3][855] by difficulty
 (var 0x40A8; 0 reads the first table where it has a team: `altTrainers`); the clock seeds the RNG, so a fair fight replays
 differently each run (`dreamstone_trainer_next` pokes the foe's HP). Imperium's gSpeciesInfo DEX (`POKEDEX_DREAMSTONE`: its

@@ -232,3 +232,27 @@ class RowsNotInThisGameTest {
         com.pokedaisy.app.companion.ui.withoutRows(rows, setOf(SharedSetting.REWIND, SharedSetting.FILTER, SharedSetting.GRID)).map { it.label },
     )
 }
+
+/** The bag's who-can-use-it row on a 3DS game ([com.pokedaisy.app.companion.ui.xyTmFits]). */
+class XyTmFitsTest {
+    private fun mon(species: Int, moves: List<String> = emptyList(), egg: Boolean = false) = MonView(
+        species = species, name = "M$species", level = 5, hp = 10, maxHp = 10, status = "", types = emptyList(), iconAsset = null,
+        personality = species.toLong(), isEgg = egg,
+        moves = moves.map { com.pokedaisy.app.companion.data.MoveView(name = it, type = "NORMAL", pp = 5, power = 0, id = 1) },
+    )
+    private fun detail(vararg items: Int) = com.pokedaisy.app.companion.ui.XyDexDetail(
+        emptyList(), emptyList(), null, emptyList(), emptyList(), emptyList(),
+        machines = items.map { com.pokedaisy.app.companion.ui.XyDexMachine("TM", it, "Move$it", "NORMAL") },
+    )
+
+    @Test fun ableLearnedOrNot() {
+        val pages = mapOf(1 to detail(333, 349), 2 to detail(349))
+        val party = listOf(mon(1), mon(1, listOf("Move333")), mon(2), mon(1, egg = true), mon(9))
+        assertEquals(
+            listOf(com.pokedaisy.app.companion.data.TmFit.ABLE, com.pokedaisy.app.companion.data.TmFit.LEARNED, com.pokedaisy.app.companion.data.TmFit.NOT_ABLE,
+                com.pokedaisy.app.companion.data.TmFit.NOT_ABLE, com.pokedaisy.app.companion.data.TmFit.NOT_ABLE),
+            com.pokedaisy.app.companion.ui.xyTmFits(party, 333) { pages[it] },
+        )
+    }
+}
+

@@ -209,7 +209,11 @@ class N3dsGamesCompanionScreenshotTest {
     }
 
     /** The bag with the cart's own item pictures, each found through the table in the game's code. */
-    @Test fun xBagIcons() {
+    @Test fun xBagIcons() = bagIcons(17)
+    /** A TM open: who in the party can use it. */
+    @Test fun xBagTm() = bagIcons(333)
+
+    private fun bagIcons(open: Int) {
         val cart = java.io.File(java.io.File(com.pokedaisy.app.companion.data.RETAIL_ROM_DIR).parentFile, "3ds/Pokemon X (USA) (En,Ja,Fr,De,Es,It,Ko).3ds")
         org.junit.Assume.assumeTrue(cart.isFile)
         val layout = com.pokedaisy.app.n3ds.N3dsLayout.XY
@@ -218,12 +222,23 @@ class N3dsGamesCompanionScreenshotTest {
         val text = com.pokedaisy.app.n3ds.Gen6Text.load(cart, 2, layout)!!
         val icons = com.pokedaisy.app.n3ds.Gen6Code.load(cart, layout, text.items.size, com.pokedaisy.app.n3ds.Gen6Icons.itemIconCount(cart, layout))!!.itemIcons!!
         val ids = listOf(4, 17, 26, 79, 50, 149, 328 + 5, 420)
+        val zones = com.pokedaisy.app.n3ds.Gen6Zones.load(cart, layout)
+        val code = com.pokedaisy.app.n3ds.Gen6Code.load(cart, layout, text.items.size, com.pokedaisy.app.n3ds.Gen6Icons.itemIconCount(cart, layout))!!
+        XyDexNow.detail = { species: Int ->
+            com.pokedaisy.app.n3ds.N3dsCompanionData.dexDetail(
+                species, text, com.pokedaisy.app.n3ds.Gen6Personal.info(cart, layout), com.pokedaisy.app.n3ds.Gen6Moves.load(cart, layout),
+                com.pokedaisy.app.n3ds.Gen6Dex.levelUp(cart, layout), com.pokedaisy.app.n3ds.Gen6Dex.evolutions(cart, layout),
+                com.pokedaisy.app.n3ds.Gen6Wild.load(cart, layout), { com.pokedaisy.app.n3ds.Gen6Zones.placeName(zones, text, it) }, false, machines = code.machines,
+            )
+        }
+        XyDexNow.machineItems = code.machines.indices.map { com.pokedaisy.app.n3ds.Gen6Code.machineItem(it) }.toSet()
+        val party = SampleCompanion.snapshot.party.take(3).mapIndexed { i, m -> m.copy(species = listOf(1, 4, 7)[i]) }
         val items = ids.mapIndexed { i, id ->
             com.pokedaisy.app.companion.data.ItemView(itemId = id, name = text.items[id], quantity = i + 1, iconAsset = layout.itemIconAsset(icons[id]), pocket = SampleCompanion.snapshot.items.first().pocket, description = text.itemDescription(id))
         }
         paparazzi.snapshot {
             activeGame = GameKind.POKEMON_X
-            XyBackdropped { ItemsScreen(items, androidx.compose.ui.Modifier.fillMaxSize(), initialItemId = 17) }
+            XyBackdropped { ItemsScreen(items, androidx.compose.ui.Modifier.fillMaxSize(), initialItemId = open, itemExtra = { item, _, _ -> XyTmLearnersRow(party, item, rememberGbaTextMetrics()) }) }
         }
     }
 

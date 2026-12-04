@@ -70,6 +70,8 @@ data class XyDexDetail(
 /** The running 3DS game's Pokédex now (the 3DS session sets it; empty = not read, no DEX tab). */
 object XyDexNow {
     var rows by mutableStateOf<List<XyDexRow>>(emptyList())
+    /** Every TM's and HM's item id in this game (empty = the list isn't read): the bag's who-can-use-it row. */
+    var machineItems by mutableStateOf<Set<Int>>(emptySet())
     /** The item ids in the bag now: LEARN's TMs IN THE BAG. */
     var bagItems by mutableStateOf<Set<Int>>(emptySet())
     /** An entry's page by species; reads the cart, so call it off the UI thread ([load] does, and keeps it). */
@@ -288,6 +290,18 @@ private fun MachineRow(mc: XyDexMachine, m: GbaTextMetrics, small: GbaTextMetric
         TypeBadge(mc.type)
     }
 }
+
+/** Who in [party] can use the machine [item]: an egg never, one that knows its move already LEARNED. [detail] reads a
+ * species' page (the cart: off the UI thread). */
+fun xyTmFits(party: List<com.pokedaisy.app.companion.data.MonView>, item: Int, detail: (Int) -> XyDexDetail?): List<com.pokedaisy.app.companion.data.TmFit> =
+    party.map { mon ->
+        val machine = if (mon.isEgg) null else detail(mon.species)?.machines?.firstOrNull { it.item == item }
+        when {
+            machine == null -> com.pokedaisy.app.companion.data.TmFit.NOT_ABLE
+            mon.moves.any { it.name == machine.name } -> com.pokedaisy.app.companion.data.TmFit.LEARNED
+            else -> com.pokedaisy.app.companion.data.TmFit.ABLE
+        }
+    }
 
 /** LEARN's TMs IN THE BAG: the machines [d] can use that are in [bag] and teach a move it doesn't know. */
 fun xyBagMachines(d: XyDexDetail, bag: Set<Int>, known: List<String>): List<XyDexMachine> =

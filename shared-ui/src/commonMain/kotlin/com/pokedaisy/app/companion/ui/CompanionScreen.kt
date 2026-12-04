@@ -1056,6 +1056,7 @@ fun CompanionScreen(
                                 pcItems = snapshot.pcItems,
                                 itemExtra = { item, text, shadow ->
                                     learnContext?.let { ctx -> TmLearnersRow(ctx, snapshot.party, item, text, shadow, rememberGbaTextMetrics()) }
+                                    if (game.isN3ds) XyTmLearnersRow(snapshot.party, item, rememberGbaTextMetrics())
                                     ItemPlacesRow(guide?.id, item, text, shadow, rememberGbaTextMetrics(1f))
                                 },
                             )

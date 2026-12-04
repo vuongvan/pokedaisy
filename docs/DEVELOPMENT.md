@@ -4221,7 +4221,8 @@ tried: DSperate, BananaDS.
   Written over and left there, it hung the next battle's BAG and POKéMON (the screen picked, never opened: the ARM9
   aborted in the job's arguments, `nds_dump` without `--jit` prints the abort). The unpacked ARM9 holds the ITCM's image at
   0xBB8DC (every byte of 0x01FF9400 .. 0x01FFFDA0 checked), so `NdsArt.readBoundless` keeps its 8 KB from 0x01FFC000
-  (`Data.itcm`), the app hands them to the core when it starts (`DsWildRates.itcmKeep`, `MgbaCore.pkNdsKeepItcm`), and
+  (`Data.itcm`), the app hands them to the core when it starts (`DsWildRates.itcmKeep`; Android's `MgbaCore.pkNdsKeepItcm`, iOS's
+  `PkApiCore.ndsKeepItcm` from `PokeDaisyHost`'s `onCoreStarted`: until 1.7.1 iOS never did, and a PC / FLY job hung the next battle), and
   `pk_nds_call_keep_itcm` writes them back on the first frame no job is in there (after each job, a reset, a loaded
   state: an older build's damaged resume state heals too). `nds_dump`'s `itcmkeep FILE ADDR` does the same headless. A
   job of ours that writes past 0x01FFE000 (the Gen 5 bag helper, NO HMS NEEDED) would need the kept range widened.

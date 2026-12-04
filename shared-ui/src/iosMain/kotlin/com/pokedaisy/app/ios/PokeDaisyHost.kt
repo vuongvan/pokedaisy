@@ -1004,6 +1004,11 @@ object PokeDaisyHost {
                     val rates = if (blocked) IntArray(0)
                         else com.pokedaisy.app.companion.data.DsWildRates.resolve(romPath.toPath(), code.orEmpty(), isOrigin = romOrigin) ?: IntArray(0)
                     PkApiCore.ndsWildRates(rates)
+                    // Boundless Black 2's own ITCM code under the PC / FLY hook, put back after each job (and over a state
+                    // that holds the hook's bytes): without it the next battle's bag and party screens hung. None for every
+                    // other cart.
+                    val itcm = if (blocked) null else com.pokedaisy.app.companion.data.DsWildRates.itcmKeep(romPath.toPath(), code.orEmpty())
+                    PkApiCore.ndsKeepItcm(com.pokedaisy.app.companion.data.BoundlessBlack2.ITCM_KEEP_ADDR, itcm?.invoke() ?: ByteArray(0))
                 }
                 p.start(romPath.toPath(), if (gba) code else null, crc, gba = gba, areaMapCrc = if (nds) 0L else tables, nds = nds)
                 if (!blocked) {

@@ -4438,7 +4438,8 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         )
         session.setResolution(Prefs(this).n3dsResolution)
         engine.restoreSpeedIndex(Prefs(this).speedIndexFor(key))
-        session.setSpeed(n3dsBasePercent())
+        // FF left on by the 3DS game before this one stays on (its button still shows it), at FF SPEED.
+        session.setSpeed(if (n3dsFfOn) n3dsFfPercent() else n3dsBasePercent())
         n3ds = session
         // No shared runtime starts for a 3DS game, so its SPOILERS choice (kept under the title id) is loaded here.
         n3dsSpoilers = if (com.pokedaisy.app.companion.FlaggedFeatures.spoilerFree) com.pokedaisy.app.companion.Spoilers.start(Prefs(this), key) else null

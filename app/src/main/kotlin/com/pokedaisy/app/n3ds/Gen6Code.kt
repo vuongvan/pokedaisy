@@ -8,7 +8,7 @@ import java.io.File
  * - the machines' moves: a u16 a machine in the items' order (X / Y five HMs, Omega Ruby / Alpha Sapphire seven, Sun /
  *   Moon none), handed out as TM01 to TM100 and then the HMs: the order of a species' personal record's bits (+0x28,
  *   16 bytes).
- * - which picture of the item icon archive an item draws: a u32 an item (X / Y, Omega Ruby / Alpha Sapphire; item 0 the
+ * - which picture of the item icon archive an item draws: a u32 an item (item 0 the
  *   blank last-but-one picture, then 0, 1, 2 ... for the first items).
  */
 object Gen6Code {

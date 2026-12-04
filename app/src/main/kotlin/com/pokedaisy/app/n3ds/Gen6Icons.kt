@@ -52,7 +52,7 @@ object Gen6Icons {
         val files = RomFs(cart).use { fs -> fs.read(path) }?.let { Gen6Text.garcFiles(it) } ?: return false
         var wrote = 0
         files.forEachIndexed { i, f ->
-            val img = decodeItem(f) ?: return@forEachIndexed
+            val img = (if (layout.iconsGen7) decodeItem7(f) else decodeItem(f)) ?: return@forEachIndexed
             write(dir, layout.itemIconAsset(i), img.png())
             wrote++
         }
@@ -102,6 +102,30 @@ object Gen6Icons {
                 if (x < w && y < h && idx < n) img.argb[y * w + x] = pal[idx]
             }
         }
+        return img
+    }
+
+    /**
+     * Sun / Moon's item picture: a BFLIM like their species icons ([decode7]), 32 x 32 RGBA5551 in 8 x 8 Morton tiles,
+     * stored turned the same way: picture(x, y) = stored[row x][column 31 - y].
+     */
+    fun decodeItem7(file: ByteArray): RomArt.Image? {
+        val d = if (file.isNotEmpty() && file[0].toInt() == 0x11) Gen5Lz.decompress(file) ?: return null else file
+        val foot = d.size - 0x28
+        val side = 32
+        if (foot < side * side * 2 || String(d, foot, 4, Charsets.US_ASCII) != "FLIM") return null
+        val b = ByteBuffer.wrap(d).order(ByteOrder.LITTLE_ENDIAN)
+        fun stored(y: Int, x: Int): Int {
+            val t = (y / 8) * (side / 8) + x / 8
+            val ix = x % 8
+            val iy = y % 8
+            var i = 0
+            for (bit in 0 until 3) i = i or (((ix shr bit) and 1) shl (2 * bit)) or (((iy shr bit) and 1) shl (2 * bit + 1))
+            val v = b.getShort((t * 64 + i) * 2).toInt() and 0xFFFF
+            return if (v and 1 == 0) 0 else (0xFF shl 24) or (c5(v shr 11) shl 16) or (c5(v shr 6) shl 8) or c5(v shr 1)
+        }
+        val img = RomArt.Image(side, side)
+        for (y in 0 until side) for (x in 0 until side) img.argb[y * side + x] = stored(x, side - 1 - y)
         return img
     }
 

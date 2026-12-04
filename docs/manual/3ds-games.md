@@ -118,7 +118,7 @@ The companion has `HOME`, `PARTY`, `DEX`, `MAP`, `GUIDE`, `BAG`, `BOXES`, `CARD`
   one from `PLACES`. `ME` (or a tap on the sea) goes back to your own place. Sun and Moon show the island you're on.
 - `GUIDE`: `HERE` lists the wild Pokémon of the place you're in, by how you meet them, with their levels and how
   often they appear, and says how many of them you have caught. Tap one you have seen to open its `DEX` entry.
-- `BAG`: every pocket with your items, named and described as the game does. In X, Y, Omega Ruby and Alpha Sapphire an item you tap shows the game's own picture of it.
+- `BAG`: every pocket with your items, named and described as the game does. An item you tap shows the game's own picture of it, read from your cart.
 - `CARD`: a plain [trainer card](trainer-card.md) with your name, ID number, money, play time, Pokédex counts and badges.
 - `BOXES`: every box of your PC with its own name, read while you play. Tap a Pokémon for its summary. You can look,
   but moving Pokémon between the party and the PC is done in the game.

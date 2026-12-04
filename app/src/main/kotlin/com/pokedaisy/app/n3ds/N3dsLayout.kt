@@ -66,11 +66,11 @@ class N3dsLayout(
         Family.SM -> SmIconTable.index(species, form, female)
     }
 
-    /** The bag items' pictures (the species icons' format, 30 x 30), which [Gen6Code] maps items to; null = not mapped. */
+    /** The bag items' pictures (the species icons' format: 30 x 30, Sun / Moon 32 x 32), which [Gen6Code] maps items to. */
     val itemIconPath: String? get() = when (family) {
         Family.XY -> "a/0/9/4"
         Family.ORAS -> "a/0/9/2"
-        Family.SM -> null
+        Family.SM -> "a/0/6/1"
     }
 
     /** Picture [index] of [itemIconPath] as an asset path in rom-art. */

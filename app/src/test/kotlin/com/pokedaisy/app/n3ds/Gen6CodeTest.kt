@@ -49,7 +49,20 @@ class Gen6CodeTest {
         assertEquals("Work Up", sunText.moves[sun.machines[0]])
         assertEquals("Rock Smash", orasText.moves[oras.machines[105]])
         assertEquals("Secret Power", orasText.moves[oras.machines[93]])
-        assertEquals(null, sun.itemIcons)
+        // Sun's items have pictures of their own, found the same way.
+        val sunCart = cart("Pokemon Sun (USA) (En,Ja,Fr,De,Es,It,Zh,Ko).3ds")
+        val sunIcons = sun.itemIcons!!
+        assertEquals(sunText.items.size, sunIcons.size)
+        assertEquals(listOf(0, 1, 2, 3), sunIcons.slice(1..4))
+        val files = RomFs(sunCart).use { it.read(N3dsLayout.SM.itemIconPath!!) }!!.let { Gen6Text.garcFiles(it) }
+        assertTrue(Gen6Icons.decodeItem7(files[0])!!.argb.count { it ushr 24 != 0 } > 100)
+        System.getenv("POKEDAISY_ITEM_ICON_SHEET")?.let { out ->
+            val sheet = com.pokedaisy.app.companion.data.RomArt.Image(320, 128).also { java.util.Arrays.fill(it.argb, 0xFFFFFFFF.toInt()) }
+            for (item in 1..40) Gen6Icons.decodeItem7(files[sunIcons[item]])?.let { img ->
+                for (y in 0 until 32) for (x in 0 until 32) if (img.argb[y * 32 + x] ushr 24 != 0) sheet.argb[((item - 1) / 10 * 32 + y) * 320 + (item - 1) % 10 * 32 + x] = img.argb[y * 32 + x]
+            }
+            File("$out.sun.png").writeBytes(sheet.png())
+        }
     }
 
     @Test fun theSecondVersionsReadTheSame() {

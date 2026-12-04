@@ -39,6 +39,12 @@ class N3dsLayout(
 ) {
     enum class Family { XY, ORAS, SM }
 
+    /** More text files of the same archive: the items' descriptions, the species' categories ("Seed Pokémon") and the
+     * Pokédex's text, one file a version (X then Y, Omega Ruby then Alpha Sapphire; Sun / Moon's isn't found: -1). */
+    val itemDescriptionsFile: Int get() = when (family) { Family.XY -> 99; Family.ORAS -> 117; Family.SM -> 35 }
+    val categoriesFile: Int get() = if (family == Family.SM) 116 else 2
+    val dexTextFile: Int get() = if (family == Family.SM) -1 else 6
+
     /** The level-up and evolution archives ([Gen6Dex]): the second and third after the moves', in every game. */
     val levelUpPath: String get() = archiveAfter(movesPath, 2)
     val evolutionPath: String get() = archiveAfter(movesPath, 3)

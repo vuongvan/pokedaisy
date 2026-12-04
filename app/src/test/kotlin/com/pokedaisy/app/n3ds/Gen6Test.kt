@@ -241,6 +241,31 @@ class Gen6Test {
         assertEquals(listOf("GRASS", "POISON"), rows[0].types)
     }
 
+    /** The carts' item descriptions, Pokedex categories and Pokedex text (X / Y, Omega Ruby / Alpha Sapphire). */
+    @Test fun readsTheCartsDescriptions() {
+        val dir = File(File(RETAIL_ROM_DIR).parentFile, "3ds")
+        var seen = 0
+        for ((name, layout) in listOf(
+            "Pokemon X (USA) (En,Ja,Fr,De,Es,It,Ko).3ds" to N3dsLayout.XY,
+            "Pokemon Omega Ruby (USA) (En,Ja,Fr,De,Es,It,Ko) (Rev 2).3ds" to N3dsLayout.ORAS,
+            "Pokemon Sun (USA) (En,Ja,Fr,De,Es,It,Zh,Ko).3ds" to N3dsLayout.SM,
+        )) {
+            val cart = File(dir, name)
+            if (!cart.isFile) continue
+            seen++
+            val t = Gen6Text.load(cart, 2, layout)!!
+            assertTrue(name, t.itemDescription(17).startsWith("A spray-type medicine"))
+            assertTrue(name, '\n' !in t.itemDescription(17))
+            assertEquals(name, "", t.itemDescription(0))
+            assertEquals(name, "Seed Pokémon", t.categories[1])
+            if (layout != N3dsLayout.SM) {
+                assertTrue(name, t.dexText(1, second = false).isNotBlank())
+                assertTrue(name, t.dexText(1, second = true).isNotBlank())
+            } else assertEquals("", t.dexText(1, second = false))
+        }
+        assumeTrue(seen > 0)
+    }
+
     /** Level-up moves and evolutions from each family's cart, a form's by its own record. */
     @Test fun readsTheCartsLearnsetsAndEvolutions() {
         val dir = File(File(RETAIL_ROM_DIR).parentFile, "3ds")

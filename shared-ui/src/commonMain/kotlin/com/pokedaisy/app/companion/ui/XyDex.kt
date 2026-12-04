@@ -49,6 +49,8 @@ data class XyDexEvo(val from: String, val to: String, val how: String)
 data class XyDexDetail(
     val stats: List<Int>, val abilities: List<String>, val hiddenAbility: String?,
     val evolutions: List<XyDexEvo>, val moves: List<XyDexMove>, val areas: List<String>,
+    /** "Seed Pokémon" and the Pokédex's own text, in the game's words (null = not read). */
+    val category: String? = null, val text: String? = null,
 )
 
 /** The running 3DS game's Pokédex now (the 3DS session sets it; empty = not read, no DEX tab). */
@@ -133,6 +135,8 @@ private fun XyDexEntry(row: XyDexRow, onBack: () -> Unit, modifier: Modifier) {
                     row.types.forEach { TypeBadge(it) }
                 }
                 val d = detail ?: return@Column
+                d.category?.let { GbaText(it, OptionColors.value, OptionColors.valueShadow, small) }
+                d.text?.let { GbaText(it, OptionColors.label, OptionColors.labelShadow, small, Modifier.fillMaxWidth(), maxLines = 6) }
                 Heading(tr("ABILITY"), small)
                 d.abilities.forEach { Fact(it, null, m) }
                 d.hiddenAbility?.let { Fact(it, tr("HIDDEN|ability"), m) }

@@ -20,6 +20,17 @@ class Gen6Text private constructor(private val files: List<ByteArray>, private v
     val natures: List<String> by lazy { lines(layout.naturesFile) }
     val types: List<String> by lazy { lines(layout.typesFile) }
     val places: List<String> by lazy { lines(layout.placesFile) }
+    val categories: List<String> by lazy { lines(layout.categoriesFile) }
+    private val itemDescriptions: List<String> by lazy { lines(layout.itemDescriptionsFile) }
+
+    /** An item's description as the bag prints it, on one line; "" for none. */
+    fun itemDescription(id: Int): String = if (id <= 0) "" else itemDescriptions.getOrNull(id).orEmpty().flowed()
+
+    /** A species' Pokédex text, the version's own ([second]: Y, Alpha Sapphire); "" where it isn't read. */
+    fun dexText(species: Int, second: Boolean): String =
+        if (layout.dexTextFile < 0) "" else lines(layout.dexTextFile + if (second) 1 else 0).getOrNull(species).orEmpty().flowed()
+
+    private fun String.flowed() = replace('\n', ' ').replace(Regex(" +"), " ").trim()
 
     fun lines(file: Int): List<String> = files.getOrNull(file)?.let(::textLines).orEmpty()
 

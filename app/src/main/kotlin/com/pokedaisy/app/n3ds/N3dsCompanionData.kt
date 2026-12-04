@@ -197,6 +197,8 @@ object N3dsCompanionData {
         species: Int, text: Gen6Text?, info: List<Gen6Personal.Info>?, moves: List<Gen6Moves.Move>?,
         levelUp: List<List<Gen6Dex.LevelMove>>?, evolutions: List<List<Gen6Dex.Evolution>>?,
         wild: List<List<Gen6Wild.Table>>?, placeOf: (Int) -> String, sunMoon: Boolean,
+        /** Y / Alpha Sapphire: the cart's second Pokédex text. */
+        secondVersion: Boolean = false,
     ): com.pokedaisy.app.companion.ui.XyDexDetail? {
         val record = info?.getOrNull(species) ?: return null
         fun name(s: Int) = text?.species?.getOrNull(s) ?: "#$s"
@@ -239,6 +241,8 @@ object N3dsCompanionData {
                 )
             },
             areas = areas.map { (place, ways) -> "$place: " + ways.joinToString(", ") },
+            category = text?.categories?.getOrNull(species)?.takeIf { it.isNotBlank() },
+            text = text?.dexText(species, secondVersion)?.takeIf { it.isNotBlank() },
         )
     }
 
@@ -247,6 +251,9 @@ object N3dsCompanionData {
         com.pokedaisy.app.companion.data.LocationView(Gen6Zones.placeName(zones, text, sample.zone), null, 0, 0, 0, 0)
 
     fun bag(sample: Gen6Reader.Sample, text: Gen6Text?): List<ItemView> = sample.bag.map { i ->
-        ItemView(itemId = i.id, name = text?.items?.getOrNull(i.id) ?: "#${i.id}", quantity = i.count, iconAsset = null, pocket = i.pocket)
+        ItemView(
+            itemId = i.id, name = text?.items?.getOrNull(i.id) ?: "#${i.id}", quantity = i.count, iconAsset = null, pocket = i.pocket,
+            description = text?.itemDescription(i.id).orEmpty(),
+        )
     }
 }

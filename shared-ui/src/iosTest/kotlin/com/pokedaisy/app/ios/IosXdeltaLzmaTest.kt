@@ -30,7 +30,8 @@ class IosXdeltaLzmaTest {
 
     private fun fixtureDir(): Path? {
         val shaders = getenv("PK_SHADER_DIR")?.toKString() ?: return null
-        val dir = shaders.toPath().parent?.parent?.parent?.parent?.let { it / "test" / "resources" / "xdelta" } ?: return null
+        // PK_SHADER_DIR is app/src/main/assets/shaders: up three to app/src.
+        val dir = shaders.toPath().parent?.parent?.parent?.let { it / "test" / "resources" / "xdelta" } ?: return null
         return dir.takeIf { FileSystem.SYSTEM.exists(it / "lzma.xdelta") }
     }
 

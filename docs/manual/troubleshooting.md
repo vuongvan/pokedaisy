@@ -159,9 +159,9 @@ PokeDaisy keeps a log of what it does while you play: which game started, the se
 - **`PICTURES OF THE GAME`** (in the companion while a game is open) Adds pictures of both screens as they are when you tap `SEND`.
 - **`WHAT'S SENT`** shows the report's text before anything goes.
 - **`SEND`** uploads it and shows its code, copied for you to paste. With no connection it waits and goes out the next time the app starts; its code shows on the same page then. The codes you've sent are listed under `YOUR REPORTS`; tap one to copy it again.
-- **`SHARE FILE`** (top screen) makes the same report as a `.zip` and opens Android's share menu, to attach it yourself anywhere.
+- **`SHARE FILE`** (top screen) makes the same report as a `.zip` and opens the system's share menu, to attach it yourself anywhere.
 
-A report holds the device's model, Android version, screens and controllers, the app's version and settings, the game that's open (its name, file name and fingerprint), and the log of your last few sessions. Folder names on your device are hidden, and so are anything that looks like an email address, a password or a key. It never holds your saves, your sign-ins or the games themselves. Reports are kept 90 days, then deleted, and only the developer can read them.
+A report holds the device's model, its Android or iOS version, screens and controllers, the app's version and settings, the game that's open (its name, file name and fingerprint), and the log of your last few sessions. Folder names on your device are hidden, and so are anything that looks like an email address, a password or a key. It never holds your saves, your sign-ins or the games themselves. Reports are kept 90 days, then deleted, and only the developer can read them.
 
 If the picture stops following the game (the game keeps running behind a frozen or one-color screen), PokeDaisy notices, notes everything about it in the log and says so on screen. Sending a report right then is the most useful thing you can do.
 

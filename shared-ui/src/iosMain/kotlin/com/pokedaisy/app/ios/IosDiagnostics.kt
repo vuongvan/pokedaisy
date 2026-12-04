@@ -249,10 +249,13 @@ internal object IosDiagnostics {
         return rows
     }
 
-    /** Exportable user settings from NSUserDefaults, clipped and sorted by key. */
+    /** Exportable user settings: the app's own NSUserDefaults domain only (Android reads only its own prefs file), never
+     * dictionaryRepresentation(), which also carries the system's global keys (languages, keyboards, locale), clipped
+     * and sorted by key. */
     fun settingsRows(defaults: NSUserDefaults = NSUserDefaults.standardUserDefaults): List<Pair<String, String>> {
         val all = LinkedHashMap<String, Any?>()
-        for ((k, v) in defaults.dictionaryRepresentation()) {
+        val domain = NSBundle.mainBundle.bundleIdentifier?.let { defaults.persistentDomainForName(it) }.orEmpty()
+        for ((k, v) in domain) {
             if (k is String) all[k] = v
         }
         return BugReportSettings.rows(all, SettingsBackup::exportable)

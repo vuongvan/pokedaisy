@@ -175,6 +175,9 @@ internal object IosRomPatches {
 internal class IosXdeltaLzma : XdeltaPatch.Secondary, AutoCloseable {
     private val streams = arrayOfNulls<CPointer<ULongVar>>(3)
 
+    /** A section's bytes the decoder hasn't taken yet: fed again ahead of the next window's (Android's XdeltaLzma.Feed). */
+    private val leftover = arrayOfNulls<ByteArray>(3)
+
     private fun streamFor(section: Int): CPointer<ULongVar> {
         streams[section]?.let { return it }
         val api = compressionApi ?: throw XdeltaPatch.Error(XdeltaPatch.Reason.UNSUPPORTED)
@@ -194,25 +197,32 @@ internal class IosXdeltaLzma : XdeltaPatch.Secondary, AutoCloseable {
         if (size == 0) return ByteArray(0)
         val api = compressionApi ?: throw XdeltaPatch.Error(XdeltaPatch.Reason.UNSUPPORTED)
         val stream = streamFor(section)
+        val data = leftover[section]?.let { it + input } ?: input
+        leftover[section] = null
         val out = ByteArray(size)
-        input.usePinned { inPin ->
+        data.usePinned { inPin ->
             out.usePinned { outPin ->
                 stream[0] = outPin.addressOf(0).rawValue.toLong().toULong()
                 stream[1] = size.toULong()
-                stream[2] = if (input.isEmpty()) 0UL else inPin.addressOf(0).rawValue.toLong().toULong()
-                stream[3] = input.size.toULong()
+                stream[2] = if (data.isEmpty()) 0UL else inPin.addressOf(0).rawValue.toLong().toULong()
+                stream[3] = data.size.toULong()
                 while (stream[1] > 0UL) {
+                    val owed = stream[1]
+                    val left = stream[3]
                     val status = api.process(stream, 0)
                     when (status) {
-                        COMPRESSION_STATUS_OK -> {
-                            if (stream[1] == 0UL) break
-                            if (stream[3] == 0UL) throw XdeltaPatch.Error(XdeltaPatch.Reason.DAMAGED)
-                        }
+                        // With the input used up the decoder may still hold output: ask again, and give up only when a
+                        // call moves nothing.
+                        COMPRESSION_STATUS_OK -> if (stream[1] == owed && stream[3] == left) throw XdeltaPatch.Error(XdeltaPatch.Reason.DAMAGED)
                         COMPRESSION_STATUS_END -> break
                         else -> throw XdeltaPatch.Error(XdeltaPatch.Reason.DAMAGED)
                     }
                 }
                 if (stream[1] != 0UL) throw XdeltaPatch.Error(XdeltaPatch.Reason.DAMAGED)
+                val unread = stream[3].toInt()
+                if (unread > 0) leftover[section] = data.copyOfRange(data.size - unread, data.size)
+                // The pointers into the pinned arrays go stale once this returns.
+                stream[0] = 0UL; stream[2] = 0UL
             }
         }
         return out

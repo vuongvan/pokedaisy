@@ -196,6 +196,12 @@ class XyDexListTest {
     @Test fun showAndTypeAndSortCombine() =
         assertEquals(listOf(1), list(com.pokedaisy.app.companion.ui.XyDexFilter.CAUGHT, "POISON", com.pokedaisy.app.companion.data.DexSort.HP))
 
+    @Test fun partyAndPcKeepsWhatTheSaveHoldsAndEverythingUntilTheBoxesAreRead() {
+        val held = com.pokedaisy.app.companion.ui.XyDexFilter.HELD
+        assertEquals(listOf(1, 4), com.pokedaisy.app.companion.ui.xyDexList(all, held, null, com.pokedaisy.app.companion.data.DexSort.NUMBER, setOf(1, 4)).map { it.number })
+        assertEquals(listOf(1, 2, 3, 4), list(held))
+    }
+
     @Test fun sortIsOfferedOnlyWithStats() {
         assertEquals(com.pokedaisy.app.companion.data.DexSort.offered(false), com.pokedaisy.app.companion.ui.xyDexSorts(all))
         assertEquals(listOf(com.pokedaisy.app.companion.data.DexSort.NUMBER), com.pokedaisy.app.companion.ui.xyDexSorts(all.map { it.copy(stats = emptyList()) }))

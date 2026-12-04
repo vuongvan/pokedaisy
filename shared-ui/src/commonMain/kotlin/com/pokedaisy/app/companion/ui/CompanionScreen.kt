@@ -974,7 +974,11 @@ fun CompanionScreen(
                         } else if (tab == "GUIDE" && game.isN3ds) {
                             XyGuideTab(snapshot.location.mapSecName, Modifier.fillMaxSize()) { species -> xyDexUi.open = species; openTab("DEX") }
                         } else if (tab == "DEX" && game.isN3ds) {
-                            XyDexTab(xyDexUi, Modifier.fillMaxSize())
+                            // PARTY + PC: what the save holds now, once the boxes are read (eggs don't count).
+                            val held = remember(snapshot.party, snapshot.pcBoxes) {
+                                snapshot.pcBoxes?.let { pc -> (snapshot.party + pc.boxes.flatMap { it.mons.filterNotNull() }).filter { !it.isEgg }.map { it.species }.toSet() }
+                            }
+                            XyDexTab(xyDexUi, Modifier.fillMaxSize(), held)
                         } else if (tab == "MAP" && game.isN3ds) {
                             XyMapNow.spot?.let { XyMapTab(it, snapshot.location.mapSecName, game, Modifier.fillMaxSize()) }
                         } else if (tab == "MAP") {

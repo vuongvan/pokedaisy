@@ -69,7 +69,7 @@ the free camera, states, FF at 300%, texture packs. Everything else below is mis
 |---|-----|------|-------|
 | 14 | BATTLE tab (INFO / SUGGESTIONS): shows by code, manual says no. Decide, then make it whole | S, then M | 1, 3, 6, 7 |
 | 15 | ~~MAP tab: Town Map, the pin, tap a place for its name~~ done 2026-12-04. Sun / Moon's places too (each outdoor zone's arrival point). PLACES and ME too, and Omega Ruby / Alpha Sapphire's own pins (the boy's and the girl's: plain 16-bit pictures the decoder didn't read) | S | Town Map and spots are read already |
-| 16 | DEX tab: ~~list with seen / caught, abilities, base stats, family, areas, level-up moves~~ done 2026-12-04 as its own screen (`XyDex.kt`, fed whole by the session). A SHOW filter and the Pokédex text too. TYPE and SORT (a base stat) and SPOILERS too. Left: pictures, TMs, the name search, the regional dexes' order, forms, the 3DS smooth look | M | 3, 4, 9; AREA from `Gen6Wild` |
+| 16 | DEX tab: ~~list with seen / caught, abilities, base stats, family, areas, level-up moves~~ done 2026-12-04 as its own screen (`XyDex.kt`, fed whole by the session). A SHOW filter and the Pokédex text too. TYPE, SORT (a base stat), PARTY + PC and SPOILERS too. Left: pictures, TMs, the name search, the regional dexes' order, forms, the 3DS smooth look | M | 3, 4, 9; AREA from `Gen6Wild` |
 | 17 | GUIDE: ~~HERE's wild Pokémon with caught marks~~ done 2026-12-04 (`XyGuideTab`). Left: NEXT BOSS (trainer data from the cart + badges), items on the map, hand-written pages | M | 9, 11; trainer GARCs |
 | 18 | ~~CARD tab, HOME's TRAINER card~~ done 2026-12-04: a plain card in the menus' windows (`GlanceCardScreen`), not a drawing of the game's own | M | 8 (drawn in our pieces, the 3DS games' smooth look) |
 | 19 | ~~BOXES tab~~ done 2026-12-04 (view only) | M | 10 |
@@ -82,7 +82,7 @@ the free camera, states, FF at 300%, texture packs. Everything else below is mis
 | # | Gap | Size | Notes |
 |---|-----|------|-------|
 | 23 | Resume state on launch, undo save / load | M | States exist; the save-matches-state rule must hold first |
-| 24 | ~~FF SPEED, slow motion~~ done 2026-12-04 (not tried on a device). GAME SPEED too (the row was there and did nothing). Left: SPEED CYCLE, SCENE SPEEDS, SMART FF | M | `setSpeed(percent)` exists; the battle wait is read |
+| 24 | ~~FF SPEED, slow motion~~ done 2026-12-04 (not tried on a device). GAME SPEED too (the row was there and did nothing). SPEED CYCLE too. Left: SCENE SPEEDS, SMART FF | M | `setSpeed(percent)` exists; the battle wait is read |
 | 25 | RESTORE BACKUP in the library | S | `n3ds/backups/<title id>` isn't listed |
 | 26 | Stray library items on a `.3ds` (SAVE EDITOR, LINK PLAY, CHEATS) | S | Hide until they work |
 | 26b | ~~Stray companion SETTINGS rows~~ done 2026-12-04: REWIND, CHEATS, SPEED OPTIONS (FF MODE, FF MUSIC, SCENE SPEEDS), SHADERS and OVERLAY are left out on a 3DS game (`CompanionSettings.notInThisGame`). Still to look at: GAME VOLUME / MUTE GAME (no volume call into Azahar yet), ASPECT, and each QUALITY OF LIFE row's N/A | S | |

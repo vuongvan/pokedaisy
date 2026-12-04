@@ -73,7 +73,7 @@ A 3DS game's library menu has no `SAVE FOLDER`, `CHEATS`, `LINK PLAY` or `SAVE E
 Save states work as in every other game: the save and load hotkeys, the quick menu and the companion's `STATES` tab. A
 state never carries your save with it, so loading one can't write over newer progress in the save file. Fast forward
 works too, at the speed you picked in `FF SPEED`, and the slow motion hotkey halves the game's speed while you hold
-it. `GAME SPEED` sets the game's pace while fast forward is off, from 0.25x to 4x, and is kept for each game. `REWIND`, `CHEATS`, `SHADERS`, `OVERLAY` and `SPEED OPTIONS` don't work on 3DS games, so the companion's `SETTINGS` leaves those rows out while one runs.
+it. `GAME SPEED` sets the game's pace while fast forward is off, from 0.25x to 4x, and is kept for each game; the `SPEED CYCLE` hotkey steps through 1x to 4x. `REWIND`, `CHEATS`, `SHADERS`, `OVERLAY` and `SPEED OPTIONS` don't work on 3DS games, so the companion's `SETTINGS` leaves those rows out while one runs.
 
 `3DS RESOLUTION` (in the settings on either screen) picks how sharp the game is drawn: `ORIGINAL` is the console's own
 picture, and `2x` to `5x` draw it that many times finer. It starts on `3x`. If a game runs slow on your device, lower it.
@@ -112,7 +112,7 @@ The companion has `HOME`, `PARTY`, `DEX`, `MAP`, `GUIDE`, `BAG`, `BOXES`, `CARD`
   read from your cart. The summary's `STATS` page shows its nature, stats, IVs and EVs, and `LEARN` lists the next
   moves it learns by level.
 - `DEX`: every Pokémon by its National number, with a mark on the ones you caught. As in the games, one you never saw
-  is only a number. `SHOW` lists them all, the caught ones, the ones you only saw, or the ones you haven't seen. `TYPE` keeps one type, and `SORT` orders the ones you have seen by a base stat, highest first. Tap one you have seen for its abilities, base stats, how its family evolves, where it lives in the
+  is only a number. `SHOW` lists them all, the caught ones, the ones you only saw, the ones you haven't seen, or what's in your party and PC right now. `TYPE` keeps one type, and `SORT` orders the ones you have seen by a base stat, highest first. Tap one you have seen for its abilities, base stats, how its family evolves, where it lives in the
   wild and the moves it learns by level, all read from your cart.
 - `MAP`: the game's own map with a pin where you are. Tap a town or a route to see its name, or pick
   one from `PLACES`. `ME` (or a tap on the sea) goes back to your own place. Sun and Moon show the island you're on.

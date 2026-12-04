@@ -94,9 +94,11 @@ class XyDexUiState {
  * What the list shows: [all] through SHOW, TYPE and SORT. As in the other games' DEX, TYPE and a stat SORT only know
  * what the Pokédex has seen (a type or a stat would give an unseen one away), so they leave the rest out.
  */
-fun xyDexList(all: List<XyDexRow>, filter: XyDexFilter, type: String?, sort: DexSort): List<XyDexRow> {
+fun xyDexList(all: List<XyDexRow>, filter: XyDexFilter, type: String?, sort: DexSort, held: Set<Int>? = null): List<XyDexRow> {
     val stat = sort.stat
-    val shown = all.filter { r -> filter.shows(r) && (type == null || r.seen && type in r.types) && (stat == null || r.seen && stat < r.stats.size) }
+    // PARTY + PC where the boxes aren't read (or a pick kept from before they were): everything, as the other games' DEX.
+    val own = held.takeIf { filter == XyDexFilter.HELD }
+    val shown = all.filter { r -> filter.shows(r) && (own == null || r.species in own) && (type == null || r.seen && type in r.types) && (stat == null || r.seen && stat < r.stats.size) }
     return if (stat == null) shown else shown.sortedWith(compareByDescending<XyDexRow> { it.stats[stat] }.thenBy { it.number })
 }
 
@@ -109,10 +111,12 @@ fun xyDexSorts(all: List<XyDexRow>): List<DexSort> =
 
 /** The list's SHOW pick, in the other games' DEX's words; [label] is English (the pieces translate what they draw). */
 enum class XyDexFilter(val label: String) {
-    ALL(tk("ALL")), CAUGHT(tk("CAUGHT")), SEEN_ONLY(tk("SEEN ONLY")), NOT_SEEN(tk("NOT SEEN"));
+    ALL(tk("ALL")), CAUGHT(tk("CAUGHT")), SEEN_ONLY(tk("SEEN ONLY")), NOT_SEEN(tk("NOT SEEN")),
+    /** What's in the party and the PC boxes right now ([xyDexList]'s `held`); offered once the boxes are read. */
+    HELD(tk("PARTY + PC"));
 
     fun shows(r: XyDexRow): Boolean = when (this) {
-        ALL -> true
+        ALL, HELD -> true
         CAUGHT -> r.caught
         SEEN_ONLY -> r.seen && !r.caught
         NOT_SEEN -> !r.seen
@@ -120,9 +124,9 @@ enum class XyDexFilter(val label: String) {
 }
 
 @Composable
-fun XyDexTab(ui: XyDexUiState, modifier: Modifier = Modifier) {
+fun XyDexTab(ui: XyDexUiState, modifier: Modifier = Modifier, /** The species in the party and PC now; null = boxes not read. */ held: Set<Int>? = null) {
     val all = XyDexNow.rows
-    val rows = remember(all, ui.filter, ui.type, ui.sort) { xyDexList(all, ui.filter, ui.type, ui.sort) }
+    val rows = remember(all, ui.filter, ui.type, ui.sort, held) { xyDexList(all, ui.filter, ui.type, ui.sort, held) }
     var picking by remember { mutableStateOf(false) }
     var pickingType by remember { mutableStateOf(false) }
     var pickingSort by remember { mutableStateOf(false) }
@@ -147,7 +151,7 @@ fun XyDexTab(ui: XyDexUiState, modifier: Modifier = Modifier) {
     Column(modifier.testTag("xy-dex"), verticalArrangement = Arrangement.spacedBy(u * 2)) {
         OptionTitleWindow(tr("POKéDEX"), m, trailing = "${all.count { it.caught }} / ${all.count { it.seen }}")
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(u * 2, Alignment.End)) {
-            OptionButton(tr("SHOW") + ": " + tr(ui.filter.label), small, onClick = { picking = true })
+            OptionButton(tr("SHOW") + ": " + tr((ui.filter.takeIf { it != XyDexFilter.HELD || held != null } ?: XyDexFilter.ALL).label), small, onClick = { picking = true })
             OptionButton(tr("TYPE") + ": " + (ui.type?.let(::typeLabel) ?: tr("ALL")), small, onClick = { pickingType = true })
             if (sorts.size > 1) OptionButton(tr("SORT") + ": " + tr(ui.sort.label), small, onClick = { pickingSort = true })
         }
@@ -178,7 +182,7 @@ fun XyDexTab(ui: XyDexUiState, modifier: Modifier = Modifier) {
         }
     }
     if (picking) OptionSelector(
-        tk("SHOW"), XyDexFilter.entries.toList(), ui.filter, { it.label }, m,
+        tk("SHOW"), XyDexFilter.entries.filter { it != XyDexFilter.HELD || held != null }, ui.filter.takeIf { it != XyDexFilter.HELD || held != null } ?: XyDexFilter.ALL, { it.label }, m,
         onPick = { picking = false; ui.filter = it; ui.firstRow = 0 }, onDismiss = { picking = false },
     )
     if (pickingType) OptionSelector(

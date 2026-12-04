@@ -53,3 +53,43 @@ fun bestMoveIndex(attacker: MonView, defender: MonView): Int? {
 }
 
 private class Pick(val index: Int, val d: DamageRange, val accuracy: Int)
+
+/*
+ * SUGGESTIONS' numbers: a party Pokémon's BEST move against the foe, worked out as it would battle.
+ */
+
+/**
+ * What [move] of [mon]'s would do to [foe] (SUGGESTIONS' picks): [mon] as it would battle ([asBattler]: a party
+ * Pokémon at its party stats, the one out at its battle stats and stages), the matchup worked out against [foe].
+ */
+fun pickDamage(mon: MonView, foe: MonView, move: MoveView): DamageRange? =
+    asBattler(mon)?.let { damageRange(it, foe, against(move, foe)) }
+
+/**
+ * [mon]'s BEST move against [foe] ([bestMoveIndex], [mon] as it would battle) with its matchup, and what it does: so
+ * SUGGESTIONS names the same move the move screens tag BEST. Null when the numbers can't pick one.
+ */
+fun bestPick(mon: MonView, foe: MonView): Pair<MoveView, DamageRange>? {
+    val battler = asBattler(mon) ?: return null
+    val aimed = battler.copy(moves = battler.moves.map { against(it, foe) })
+    val i = bestMoveIndex(aimed, foe) ?: return null
+    val mv = aimed.moves[i]
+    return damageRange(aimed, foe, mv)?.let { mv to it }
+}
+
+/** [mv] with its matchup against [defender] ([MoveView.vs]), worked out by the running game's chart. */
+internal fun against(mv: MoveView, defender: MonView): MoveView {
+    if (mv.power <= 1) return mv
+    val atk = typeIdOf(mv.type).takeIf { it != TYPE_NONE } ?: return mv
+    val d = defender.types.map(::typeIdOf)
+    val pct = moveMultiplierPct(mv.name, atk, d.getOrElse(0) { TYPE_NONE }, d.getOrElse(1) { TYPE_NONE }, d.getOrElse(2) { TYPE_NONE })
+    return mv.copy(vs = listOf(MoveVsFoe(defender.name, formatMultiplier(pct), pct)))
+}
+
+/** A party Pokémon as it would come into battle: its stats as [MonView.battleStats] (Attack, Defense, Speed, Sp. Atk,
+ *  Sp. Def), no stages. Null when they weren't read. */
+internal fun asBattler(mon: MonView): MonView? {
+    if (mon.battleStats != null) return mon
+    val s = mon.stats?.stats?.takeIf { it.size >= 6 } ?: return null
+    return mon.copy(battleStats = listOf(s[STAT_ATK], s[STAT_DEF], s[STAT_SPEED], s[STAT_SPATK], s[STAT_SPDEF]), statStages = null)
+}

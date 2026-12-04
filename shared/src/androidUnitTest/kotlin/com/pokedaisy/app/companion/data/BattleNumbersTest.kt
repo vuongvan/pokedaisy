@@ -63,3 +63,27 @@ class BattleNumbersTest {
         assertEquals(2, bestMoveIndex(you.copy(moves = listOf(boom, tackle, water)), foe))
     }
 }
+
+/** SUGGESTIONS' numbers: a party Pokémon's BEST move against the foe. */
+class BestPickTest {
+    private var prior = activeGame
+    @Before fun setUp() { prior = activeGame; activeGame = GameKind.FIRERED }
+    @After fun tearDown() { activeGame = prior }
+
+    private val even = listOf(100, 100, 100, 100, 100)
+    private val tackle = MoveView("T", "Normal", 35, 40, id = 33)
+
+    @Test
+    fun `SUGGESTIONS' pick is the move BEST tags`() {
+        val foe = MonView(1, "X", 50, 100, 100, "", listOf("Normal"), null, moves = listOf(tackle),
+            battleStats = even, statStages = List(7) { 0 })
+        val weak = MoveView("W", "Normal", 35, 20, id = 1)
+        val mate = MonView(2, "M", 50, 100, 100, "", listOf("Normal"), null, moves = listOf(weak, tackle),
+            stats = MonStats(List(6) { 0 }, List(6) { 0 }, 0, listOf(100) + even))
+        val (mv, d) = bestPick(mate, foe)!!
+        assertEquals("T", mv.name)
+        assertEquals(28, d.maxPct)
+        // One damaging move: nothing to choose between.
+        assertNull(bestPick(mate.copy(moves = listOf(tackle)), foe))
+    }
+}

@@ -119,7 +119,18 @@ object N3dsCompanionData {
     fun battleMon(
         mon: Gen6Reader.BattleMon, text: Gen6Text?, moves: List<Gen6Moves.Move>?, personal: List<IntArray>?,
         foe: Gen6Reader.BattleMon? = null, layout: N3dsLayout = N3dsLayout.XY,
+        /** The player's party, for the player's own battler: its record there fills what the battle's isn't read for. */
+        party: List<MonView> = emptyList(),
     ): MonView {
+        val own = party.getOrNull(partyIndexOf(mon, party))
+        if (own != null) return battleMon(mon, text, moves, personal, foe, layout).copy(
+            // Its HP is the battle's (the party's follows it); a fainted one says so.
+            status = if (mon.hp == 0) "FNT" else own.status.takeIf { it != "FNT" }.orEmpty(),
+            types = own.types.ifEmpty { personal?.getOrNull(mon.species)?.distinct()?.mapNotNull { Gen6Moves.TYPES.getOrNull(it) }.orEmpty() },
+            iconAsset = own.iconAsset, genderSymbol = own.genderSymbol, nickname = own.nickname, shiny = own.shiny,
+            personality = own.personality, stats = own.stats, abilityId = own.abilityId, abilityName = own.abilityName,
+            heldItem = own.heldItem, heldItemId = own.heldItemId,
+        )
         val types = personal?.getOrNull(mon.species)
         val foeTypes = foe?.let { personal?.getOrNull(it.species) }
         val foeName = foe?.let { text?.species?.getOrNull(it.species) ?: "#${it.species}" }.orEmpty()
@@ -150,6 +161,12 @@ object N3dsCompanionData {
                 )
             },
         )
+    }
+
+    /** Which of [party] a battler's record is: the same species and level (and max HP, where two match); -1 = none. */
+    fun partyIndexOf(mon: Gen6Reader.BattleMon, party: List<MonView>): Int {
+        val same = party.withIndex().filter { (_, p) -> !p.isEgg && p.species == mon.species && p.level == mon.level }
+        return (same.firstOrNull { it.value.maxHp == mon.maxHp } ?: same.firstOrNull())?.index ?: -1
     }
 
     /** A zone's wild Pokemon ([Gen6Wild]) for the HUD: per way of meeting them, each species once (its slots' chances

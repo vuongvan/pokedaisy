@@ -266,6 +266,25 @@ class Gen6Test {
         assumeTrue(seen > 0)
     }
 
+    /** The player's battler takes its status, nickname and ability from its party record; the foe has none. */
+    @Test fun thePlayersBattlerIsItsPartyRecord() {
+        val raw = mon(0x011DE1FB).also { ByteBuffer.wrap(it).order(ByteOrder.LITTLE_ENDIAN).putInt(0xE8, 0x08) } // poisoned
+        val info = List(700) { Gen6Personal.Info(IntArray(6), 10, 16, 3, intArrayOf(67, 67, 168), 0, 1) }
+        val party = N3dsCompanionData.party(Gen6Reader.Sample(listOf(Gen6Reader.decode(encrypt(raw))!!), 2, emptyList()), null, info = info)
+        val battler = Gen6Reader.BattleMon(658, 100, 120, 289, emptyList())
+        assertEquals(0, N3dsCompanionData.partyIndexOf(battler, party))
+        val view = N3dsCompanionData.battleMon(battler, null, null, null, party = party)
+        assertEquals(party[0].status, view.status)
+        assertTrue(view.status.isNotEmpty())
+        assertEquals("Greninja", view.nickname)
+        assertEquals(67, view.abilityId)
+        assertEquals(120, view.hp)
+        assertEquals("FNT", N3dsCompanionData.battleMon(battler.copy(hp = 0), null, null, null, party = party).status)
+        val foe = Gen6Reader.BattleMon(16, 3, 12, 12, emptyList())
+        assertEquals(-1, N3dsCompanionData.partyIndexOf(foe, party))
+        assertEquals("", N3dsCompanionData.battleMon(foe, null, null, null, party = party).status)
+    }
+
     /** Level-up moves and evolutions from each family's cart, a form's by its own record. */
     @Test fun readsTheCartsLearnsetsAndEvolutions() {
         val dir = File(File(RETAIL_ROM_DIR).parentFile, "3ds")

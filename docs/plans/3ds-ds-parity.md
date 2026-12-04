@@ -23,7 +23,7 @@ the free camera, states, FF at 300%, texture packs. Everything else below is mis
 | 3 | Base stats, abilities per species, growth rate, egg groups | dex INFO, stat recompute | S | Same personal records |
 | 4 | Level-up moves and evolutions are read (`Gen6Dex`), not shown yet. TM / HM list still to find (in the game's code, not a GARC) | DEX MOVES / EVOLVE, LEARN | S | Cart GARCs (level-up, evolution, personal's TM bits), found per family |
 | 5 | ~~Item descriptions~~ done 2026-12-04; item icons still to do | bag text + icons | S | Text file per family; icons GARC (XY `a/0/9/4` to confirm) |
-| 6 | Battlers: status, stat stages, ability, item, form | INFO cards, FOE DETAILS | M | The battler records (0x244) hold more than we decode |
+| 6 | Battlers: the player's own takes its status, form, nickname, ability and item from its party record since 2026-12-04; the foe's, and stat stages, still need the battle's records read further | INFO cards, FOE DETAILS | M | The battler records (0x244) hold more than we decode |
 | 7 | Foe team, trainer vs wild, doubles | FOE TEAM, BOSS RETRY, SHINY ALERT | M | Find the battle's party arrays |
 | 8 | ~~Trainer: name, ID, money, play time, badges~~ read 2026-12-04 (`Gen6Reader.SaveBlocks`, every family): money on the status bar, HOME's TRAINER card. No CARD tab yet | status bar money, HOME TRAINER, CARD | M | Save blocks live in RAM beside the bag (MyStatus is mapped; Misc / PlayTime / badges to map) |
 | 9 | ~~Pokedex seen / caught~~ read 2026-12-04, per species (HOME's counts, the DEX tab's marks) | DEX tab, GUIDE "N of M caught here", SPOILERS | M | Zukan block |

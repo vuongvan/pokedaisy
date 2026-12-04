@@ -709,7 +709,10 @@ class N3dsSession(
         val t = text
         return view.copy(
             inBattle = true,
-            battlePlayer = listOfNotNull(b.player?.let { N3dsCompanionData.battleMon(it, t, moveData, personalData, b.foe, layout) }),
+            // The player's battler is one of the party: its record there gives what the battle's own record isn't read
+            // for (status, form, nickname, ability, item).
+            battlePlayer = listOfNotNull(b.player?.let { N3dsCompanionData.battleMon(it, t, moveData, personalData, b.foe, layout, view.party) }),
+            playerBattlers = listOfNotNull(b.player?.let { N3dsCompanionData.partyIndexOf(it, view.party) }),
             battleOpponent = listOfNotNull(b.foe?.let { N3dsCompanionData.battleMon(it, t, moveData, personalData, layout = layout) }),
             battleInputState = b.input,
         )

@@ -1,5 +1,7 @@
 package com.pokedaisy.app.companion.ui
 
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -61,6 +63,91 @@ data class XyMapSpot(val asset: String, val pin: String?, val mapW: Int, val map
 /** The running 3DS game's [XyMapSpot] now, for HOME's MAP card (the 3DS session sets it with each sample; null = none). */
 object XyMapNow {
     var spot by mutableStateOf<XyMapSpot?>(null)
+    /** The map's named places (towns, routes, caves) in its pixels, for the MAP tab's taps; empty = none read. */
+    var places by mutableStateOf<List<XyMapPlace>>(emptyList())
+}
+
+/** A place on the Town Map: its name in the game's words, its middle and size in the picture's pixels. */
+data class XyMapPlace(val name: String, val x: Float, val y: Float, val w: Float, val h: Float)
+
+/**
+ * The MAP tab on a 3DS game: the game's Town Map whole, in its own shape, as big as fits and centred, in the HUD's
+ * frame; the player's pin on their place, its area lit, its name on the tab over the map. A tap on another place names
+ * and lights that one ([XyMapNow.places]); a tap on open sea goes back to the player's.
+ */
+@Composable
+fun XyMapTab(map: XyMapSpot, place: String, game: com.pokedaisy.app.companion.data.GameKind?, modifier: Modifier = Modifier) {
+    val tint = XyTint.forHud(game)
+    val picture = rememberXyArt(map.asset)
+    val pin = rememberXyArt(map.pin)
+    val places = XyMapNow.places
+    var picked by remember(map.asset) { mutableStateOf<XyMapPlace?>(null) }
+    // 0.35 .. 0.85 and back, on a timer like the HUD's map (no infinite transition: iOS redraws on every refresh for one).
+    val wave by rememberLoopPhase(700, 10, reverse = true)
+    val pulse = 0.35f + 0.5f * (0.5f - 0.5f * kotlin.math.cos(kotlin.math.PI.toFloat() * wave))
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
+        val density = LocalDensity.current
+        val fullW = with(density) { maxWidth.toPx() }
+        val fullH = with(density) { maxHeight.toPx() }
+        // A map pixel on screen: the frame, the name tab above it and a margin left out of the room.
+        val k = minOf(fullW * 0.94f / (map.mapW + 8f), fullH * 0.9f / (map.mapH + 8f + 14f))
+        if (k <= 0f) return@BoxWithConstraints
+        val border = 4f * k
+        val w = map.mapW * k + border * 2
+        val h = map.mapH * k + border * 2
+        fun dp(px: Float) = with(density) { px.toDp() }
+        Box(Modifier.size(dp(w), dp(h))) {
+            Canvas(
+                Modifier.fillMaxSize().pointerInput(places, k) {
+                    detectTapGestures { at ->
+                        val x = (at.x - border) / k
+                        val y = (at.y - border) / k
+                        // The place under the finger, a small one first; a finger's width of slack round each.
+                        picked = places.filter {
+                            kotlin.math.abs(x - it.x) <= maxOf(it.w, 10f) / 2 + 3f && kotlin.math.abs(y - it.y) <= maxOf(it.h, 10f) / 2 + 3f
+                        }.minByOrNull { it.w * it.h }
+                    }
+                },
+            ) {
+                val r = CornerRadius(8f * k)
+                drawRoundRect(Color.Black.copy(alpha = 0.3f), Offset(0f, 1.5f * k), size, r)
+                drawRoundRect(tint.outline, cornerRadius = r)
+                val rim = Rect(1.2f * k, 1.2f * k, size.width - 1.2f * k, size.height - 1.2f * k)
+                drawRoundRect(Brush.verticalGradient(listOf(tint.rimTop, tint.rimBottom), rim.top, rim.bottom), rim.topLeft, rim.size, CornerRadius(7f * k))
+                val inner = Rect(border, border, size.width - border, size.height - border)
+                drawRect(Color(0xFF3C7FC0), inner.topLeft, inner.size)
+                picture?.let {
+                    drawImage(
+                        it, dstOffset = IntOffset(inner.left.toInt(), inner.top.toInt()),
+                        dstSize = androidx.compose.ui.unit.IntSize(inner.width.toInt(), inner.height.toInt()),
+                    )
+                }
+                val lit = picked
+                val lx = lit?.x ?: map.x
+                val ly = lit?.y ?: map.y
+                val aw = maxOf(lit?.w ?: map.w, 8f) * k
+                val ah = maxOf(lit?.h ?: map.h, 8f) * k
+                val c = Offset(inner.left + lx * k, inner.top + ly * k)
+                drawRoundRect(
+                    Color(0xFFFF8A1E).copy(alpha = pulse), Offset(c.x - aw / 2, c.y - ah / 2), Size(aw, ah), CornerRadius(minOf(aw, ah) / 2),
+                    style = Stroke(1.6f * k),
+                )
+                val me = Offset(inner.left + map.x * k, inner.top + map.y * k)
+                if (pin != null) {
+                    val ps = 24f * k
+                    drawImage(pin, dstOffset = IntOffset((me.x - ps / 2).toInt(), (me.y - ps * 0.92f).toInt()), dstSize = androidx.compose.ui.unit.IntSize(ps.toInt(), ps.toInt()))
+                } else drawCircle(Color(0xFFE83030), 3f * k, me)
+            }
+            val name = picked?.name ?: place
+            if (name.isNotEmpty()) Box(
+                Modifier.offset { IntOffset((8f * k).toInt(), (-6f * k).toInt()) }.height(dp(13f * k)),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                Canvas(Modifier.matchParentSize()) { drawXyTab(tint) }
+                XyText(" $name ", 8f * k, Color.White, Color.Black, 0.7f * k, Modifier.padding(horizontal = dp(3f * k)))
+            }
+        }
+    }
 }
 
 /** The Town Map round [map]'s place, filling its size: [across] map pixels wide, the place in the middle (moved in at the

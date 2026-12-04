@@ -351,7 +351,8 @@ fun CompanionScreen(
         val cachedTabs = snapshot.cachedTabs.orEmpty()
         val available = COMPANION_TABS.filter { id ->
             // A 3DS game: what its reader has so far (docs/3DS_GAMES_PLAN.md).
-            if (game.isN3ds) return@filter id in N3DS_TABS
+            // Its MAP once the cart's Town Map and the player's place on it are read (XyMapNow).
+            if (game.isN3ds) return@filter id in N3DS_TABS || id == "MAP" && XyMapNow.spot != null
             // Battle Revolution: battles only (its teams; BATTLE comes with a battle), docs/plans/battle-revolution.md.
             if (com.pokedaisy.app.companion.data.battleRevolution) return@filter id in PBR_TABS
             // A PC fan game: what its own data sends (linux/pc_games/pokedaisy_companion.rb).
@@ -963,6 +964,8 @@ fun CompanionScreen(
                             PmdDungeonScreen(snapshot)
                         } else if (tab == "PARTY" && game.isPmd) {
                             PmdTeamScreen(snapshot)
+                        } else if (tab == "MAP" && game.isN3ds) {
+                            XyMapNow.spot?.let { XyMapTab(it, snapshot.location.mapSecName, game, Modifier.fillMaxSize()) }
                         } else if (tab == "MAP") {
                             MapScreen(snapshot, modifier = Modifier.fillMaxSize(), fly = fly)
                         } else if (tab == "PARTY") {
@@ -1652,7 +1655,7 @@ private fun BlockedView(
     }
 }
 
-/** The tabs a 3DS game has so far: its party, its bag and Azahar's states. */
+/** The tabs a 3DS game always has: its party, its bag and Azahar's states (MAP comes with the cart's Town Map). */
 private val N3DS_TABS = setOf("HOME", "PARTY", "ITEMS", "STATES")
 
 /** A PC fan game's tabs (PcGameActivity): the party with its summaries, and the bag. */

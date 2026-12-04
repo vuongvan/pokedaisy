@@ -147,7 +147,15 @@ object N3dsCompanionData {
         }.sortedByDescending { it.percent }
     }
 
-    /** Where the player is: the zone's place name ([Gen6Zones]), for the status bars. No region map yet. */
+    /** The Town Map's places for the MAP tab: each zone's spot ([Gen6TownMap.spots]) under its place name, a place
+     * once (many zones share one: a town and its houses). */
+    fun places(spots: Map<Int, Gen6TownMap.Spot>, zones: IntArray?, text: Gen6Text?): List<com.pokedaisy.app.companion.ui.XyMapPlace> =
+        spots.entries.sortedBy { it.key }.mapNotNull { (zone, s) ->
+            val name = Gen6Zones.placeName(zones, text, zone)
+            if (name.isBlank()) null else com.pokedaisy.app.companion.ui.XyMapPlace(name, s.x, s.y, s.w, s.h)
+        }.distinctBy { Triple(it.name, it.x, it.y) }
+
+    /** Where the player is: the zone's place name ([Gen6Zones]), for the status bars (the Town Map's spot goes apart, XyMapNow). */
     fun location(sample: Gen6Reader.Sample, text: Gen6Text?, zones: IntArray?): com.pokedaisy.app.companion.data.LocationView =
         com.pokedaisy.app.companion.data.LocationView(Gen6Zones.placeName(zones, text, sample.zone), null, 0, 0, 0, 0)
 

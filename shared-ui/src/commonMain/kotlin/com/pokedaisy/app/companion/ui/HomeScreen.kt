@@ -97,7 +97,7 @@ internal fun HomeScreen(
         layout.party?.let { b ->
             HomeParty(snapshot.party, layout.partyColumns, layout.partyMini, m, small, Modifier.at(b), onOpenMon)
         }
-        layout.map?.let { b -> HomeMap(snapshot, mm, xyMap, b, small, Modifier.at(b), if (snapshot.game.isN3ds) null else ({ onOpenTab("MAP") })) }
+        layout.map?.let { b -> HomeMap(snapshot, mm, xyMap, b, small, Modifier.at(b), { onOpenTab("MAP") }) }
         for (p in layout.cards) {
             val open = when (p.card) {
                 HomeCard.TRAINER -> trainerTab

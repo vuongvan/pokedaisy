@@ -5,6 +5,7 @@ import app.cash.paparazzi.Paparazzi
 import com.android.resources.ScreenOrientation
 import com.pokedaisy.app.companion.data.GameKind
 import com.pokedaisy.app.companion.data.activeGame
+import okio.Path.Companion.toOkioPath
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
@@ -33,11 +34,39 @@ class N3dsGamesCompanionScreenshotTest {
     @After fun reset() {
         activeGame = GameKind.FIRERED
         OptionColors.inGame = false
+        XyMapNow.spot = null
+        XyMapNow.places = emptyList()
+        com.pokedaisy.app.companion.data.RomArt.dirOverride = null
     }
 
-    private fun tab(game: GameKind, name: String) = paparazzi.snapshot {
+    /** The MAP tab: the cart's own Town Map when the player's cart is in the ROM folder (rebuilt into build/, never
+     * committed), else its sea-blue stand-in; the player on [zone]'s place. */
+    private fun map(game: GameKind, cartName: String, layout: com.pokedaisy.app.n3ds.N3dsLayout, zone: Int) {
+        val cart = java.io.File(java.io.File(com.pokedaisy.app.companion.data.RETAIL_ROM_DIR).parentFile, "3ds/$cartName")
+        val spec = com.pokedaisy.app.n3ds.Gen6TownMap.specFor(layout)!!
+        var place = "ROUTE"
+        var spot = XyMapSpot("missing.png", null, spec.width, spec.height, spec.width * 0.6f, spec.height * 0.6f, 12f, 8f)
+        if (cart.isFile) {
+            val art = java.io.File("build/rom-art-paparazzi-n3ds").also { com.pokedaisy.app.companion.data.RomArt.dirOverride = it.toOkioPath() }
+            com.pokedaisy.app.n3ds.Gen6TownMap.extractTo(cart, art, layout)
+            val spots = com.pokedaisy.app.n3ds.Gen6TownMap.spots(cart, layout)
+            val text = com.pokedaisy.app.n3ds.Gen6Text.load(cart, 2, layout)
+            XyMapNow.places = com.pokedaisy.app.n3ds.N3dsCompanionData.places(spots, com.pokedaisy.app.n3ds.Gen6Zones.load(cart, layout), text)
+            place = com.pokedaisy.app.n3ds.Gen6Zones.placeName(com.pokedaisy.app.n3ds.Gen6Zones.load(cart, layout), text, zone)
+            spots[zone]?.let { spot = XyMapSpot(spec.map, spec.pinAsset, spec.width, spec.height, it.x, it.y, it.w, it.h) }
+            println("N3DS MAP ${game.name}: ${XyMapNow.places.size} places, e.g. ${XyMapNow.places.take(6).map { it.name }}")
+        }
+        XyMapNow.spot = spot
+        tab(game, "MAP", place)
+    }
+
+    @Test fun xMap() = map(GameKind.POKEMON_X, "Pokemon X (USA) (En,Ja,Fr,De,Es,It,Ko).3ds", com.pokedaisy.app.n3ds.N3dsLayout.XY, 259)
+    @Test fun omegaRubyMap() = map(GameKind.POKEMON_OMEGA_RUBY, "Pokemon Omega Ruby (USA) (En,Ja,Fr,De,Es,It,Ko) (Rev 2).3ds", com.pokedaisy.app.n3ds.N3dsLayout.ORAS, 265)
+
+    private fun tab(game: GameKind, name: String, place: String? = null) = paparazzi.snapshot {
         activeGame = game
-        CompanionScreen(SampleCompanion.snapshot.copy(game = game), SampleCompanion.Slots, SampleCompanion.Settings(), initialTab = name)
+        val sample = SampleCompanion.snapshot.copy(game = game)
+        CompanionScreen(if (place == null) sample else sample.copy(location = sample.location.copy(mapSecName = place)), SampleCompanion.Slots, SampleCompanion.Settings(), initialTab = name)
     }
 
     @Test fun omegaRubyParty() = tab(GameKind.POKEMON_OMEGA_RUBY, "PARTY")

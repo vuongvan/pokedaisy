@@ -141,7 +141,7 @@ class N3dsSession(
         wanted = false
         running = false
         OwnItemNames.lookup = null
-        ui.post { com.pokedaisy.app.companion.ui.XyMapNow.spot = null }
+        ui.post { com.pokedaisy.app.companion.ui.XyMapNow.spot = null; com.pokedaisy.app.companion.ui.XyMapNow.places = emptyList() }
         val game = thread ?: run { after(); return }
         thread = null
         // Off the UI thread (2026-11-29: a switch to another 3DS game froze the UI up to 5 s while Azahar shut down,
@@ -784,6 +784,7 @@ class N3dsSession(
         var smLastIsland = 0
         val config = Gen6Reader.configFor(titleId)
         var textLanguage = -1
+        var placesLanguage = -2
         val zones = Gen6Zones.load(rom, layout)
         while (running) {
             if (config != null && !paused) {
@@ -795,6 +796,12 @@ class N3dsSession(
                         Gen6Text.languageLetter(sample.language)?.let { l -> ui.post { com.pokedaisy.app.companion.i18n.L10n.applyGameLanguage(l) } }
                         val names = t.items
                         OwnItemNames.lookup = { id -> names.getOrNull(id) }
+                    }
+                    // The MAP tab's places: every spot of the Town Map under its zone's name, once a language.
+                    if (placesLanguage != textLanguage && townSpots.isNotEmpty()) {
+                        placesLanguage = textLanguage
+                        val places = N3dsCompanionData.places(townSpots, zones, text)
+                        ui.post { com.pokedaisy.app.companion.ui.XyMapNow.places = places }
                     }
                     // The HUD's WILD list follows the zone (built here, off the UI thread: the cart's zone archive).
                     if (sample.zone != wildZone || wildLanguage != textLanguage) {

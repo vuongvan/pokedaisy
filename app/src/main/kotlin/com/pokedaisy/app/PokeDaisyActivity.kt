@@ -1943,6 +1943,8 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         override fun touchPreviewShot() = newestStateShot()
         override fun editTouchLayout() = runOnUiThread { openTouchEditor() }
         override val editHudLayout: (() -> Unit)? get() = { runOnUiThread { openHudEditor() } }
+        // A Game Boy game's HUD follows pk_wide_gb.c's scene, which only a cart with an EXPAND row has (engine.gbSceneGame).
+        override val fieldHudNotHere get() = romIsGameBoy && wideGame == WideScreen.OFF
         override val customize: (() -> Unit)? get() = { runOnUiThread { openCustomize() } }
         override val touchRevision get() = touchRev.intValue
         override val touchControlsShown get() = ::touchControls.isInitialized && touchControls.visibility == View.VISIBLE

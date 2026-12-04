@@ -814,6 +814,7 @@ internal val trSettings: Map<String, Tr> = mapOf(
     "REMOVE OVERLAY?" to Tr(ja = "オーバーレイを はずしますか?", fr = "RETIRER LA SURIMPRESSION ?", de = "OVERLAY ENTFERNEN?", it = "RIMUOVERE L'OVERLAY?", es = "¿QUITAR LA SUPERPOSICIÓN?", br = "REMOVER A MOLDURA?", pt = "REMOVER A MOLDURA?", ko = "오버레이를 제거할까요?"),
     // FIELD HUD.
     "HUD" to Tr(ja = "HUD", fr = "HUD", de = "HUD", it = "HUD", es = "HUD", br = "HUD", pt = "HUD", ko = "HUD"),
+    "Unavailable in this game" to Tr(ja = "この ゲームでは つかえません", fr = "Indisponible dans ce jeu", de = "In diesem Spiel nicht verfügbar", it = "Non disponibile in questo gioco", es = "No disponible en este juego", br = "Indisponível neste jogo", pt = "Indisponível neste jogo", ko = "이 게임에서는 쓸 수 없어요"),
     "Unavailable: screen too small" to Tr(ja = "がめんが ちいさすぎます", fr = "Indisponible : écran trop petit", de = "Geht nicht: Bildschirm zu klein", it = "Non disponibile: schermo piccolo", es = "No disponible: pantalla pequeña", br = "Indisponível: tela muito pequena", pt = "Indisponível: ecrã muito pequeno", ko = "사용 불가: 화면이 너무 작음"),
     "QUICK MENU" to Tr(ja = "クイックメニュー", fr = "MENU RAPIDE", de = "SCHNELLMENÜ", it = "MENU RAPIDO", es = "MENÚ RÁPIDO", br = "MENU RÁPIDO", pt = "MENU RÁPIDO", ko = "퀵 메뉴"),
     "Actions on a held button" to Tr(ja = "ボタンを おしたまま つかう", fr = "Des actions sur un bouton maintenu", de = "Aktionen auf einer gehaltenen Taste", it = "Azioni tenendo premuto un tasto", es = "Acciones al mantener un botón", br = "Ações ao segurar um botão", pt = "Ações ao manter um botão", ko = "버튼 하나로 쓰는 동작"),

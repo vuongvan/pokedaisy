@@ -269,6 +269,10 @@ interface CompanionSettings : StoredCompanionSettings {
     /** HUD > EDIT LAYOUT over the running game (the companion steps aside); null = this host can't (the row says why). */
     val editHudLayout: (() -> Unit)? get() = null
 
+    /** The running game has no field read the HUD can follow (a Game Boy cart without an EXPAND row: most Polished
+     * Crystal builds), so the HUD never shows in it: its rows say so rather than staying ON with nothing drawn. */
+    val fieldHudNotHere: Boolean get() = false
+
     /** LOOK > CUSTOMIZE over the running game (the game paused, docs/plans/customize-wizard.md's phase 2); null = no row. */
     val customize: (() -> Unit)? get() = null
 

@@ -717,8 +717,12 @@ class N3dsSession(
     private val moveData by lazy { Gen6Moves.load(rom, layout) }
     private val personalData by lazy { Gen6Personal.load(rom, layout) }
     private val personalInfo by lazy { Gen6Personal.info(rom, layout) }
-    /** Retail X / Y: the trainer numbers [Gen6Trainers] knows (X / Y Legacy edits its trainers, the other games have their own). */
-    private val xyBosses = titleId == N3dsCart.POKEMON_X_USA || titleId == N3dsCart.POKEMON_Y_USA
+    /** The retail games whose trainer numbers [Gen6Trainers] knows (X / Y Legacy edits its trainers; Sun / Moon not yet). */
+    private val bossGame = when (titleId) {
+        N3dsCart.POKEMON_X_USA, N3dsCart.POKEMON_Y_USA -> Gen6Trainers.XY
+        N3dsCart.POKEMON_OR_USA, N3dsCart.POKEMON_AS_USA -> Gen6Trainers.ORAS
+        else -> null
+    }
     private var bossBadges = -2
     private var bossLanguage = -1
 
@@ -886,11 +890,12 @@ class N3dsSession(
                             boxesView = Gen6Reader.readBoxes(raw, personalInfo, config.save ?: Gen6Reader.XY_SAVE)?.let { N3dsCompanionData.boxes(it, text, moveData, personalData, layout, personalInfo) }
                         }
                     }
-                    // GUIDE > NEXT BOSS (X / Y: the cart's own teams), again when a badge or the language changed.
-                    if (trainer != null && xyBosses && trainer.badges >= 0 && (trainer.badges != bossBadges || bossLanguage != textLanguage)) {
+                    // GUIDE > NEXT BOSS (X / Y, Omega Ruby / Alpha Sapphire: the cart's own teams), again when a badge or the language changed.
+                    val bossGame = bossGame
+                    if (trainer != null && bossGame != null && trainer.badges >= 0 && (trainer.badges != bossBadges || bossLanguage != textLanguage)) {
                         bossBadges = trainer.badges
                         bossLanguage = textLanguage
-                        val ahead = Gen6Trainers.xyBosses(rom)?.let { N3dsCompanionData.bosses(Gen6Trainers.xyAhead(trainer.badges), it, text, personalData, personalInfo, layout) }.orEmpty()
+                        val ahead = Gen6Trainers.bosses(rom, bossGame)?.let { N3dsCompanionData.bosses(bossGame.ahead(trainer.badges), it, text, personalData, personalInfo, layout, bossGame) }.orEmpty()
                         ui.post { com.pokedaisy.app.companion.ui.XyGuideNow.bosses = ahead }
                     }
                     // The DEX tab's list, again when a mark or the language changed; an entry's page is read as it opens.

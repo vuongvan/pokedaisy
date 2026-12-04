@@ -211,12 +211,12 @@ object N3dsCompanionData {
         )
     }
 
-    /** GUIDE > NEXT BOSS: the trainers [ahead] ([Gen6Trainers.xyAhead]) with their teams in the game's words. */
+    /** GUIDE > NEXT BOSS: the trainers [ahead] ([Gen6Trainers.Game.ahead]) with their teams in the game's words. */
     fun bosses(
         ahead: List<Int>, teams: Map<Int, List<Gen6Trainers.Mon>>, text: Gen6Text?, personal: List<IntArray>?,
-        info: List<Gen6Personal.Info>?, layout: N3dsLayout,
+        info: List<Gen6Personal.Info>?, layout: N3dsLayout, game: Gen6Trainers.Game = Gen6Trainers.XY,
     ): List<com.pokedaisy.app.companion.ui.XyBoss> {
-        val names = text?.lines(Gen6Trainers.XY_NAMES_FILE).orEmpty()
+        val names = text?.lines(game.namesFile).orEmpty()
         return ahead.mapNotNull { id ->
             val team = teams[id] ?: return@mapNotNull null
             com.pokedaisy.app.companion.ui.XyBoss(

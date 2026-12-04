@@ -294,28 +294,46 @@ class SmReaderTest {
     @Test fun xBossTeamsComeFromTheCart() {
         val cart = File(File(com.pokedaisy.app.companion.data.RETAIL_ROM_DIR).parentFile, "3ds/Pokemon X (USA) (En,Ja,Fr,De,Es,It,Ko).3ds")
         org.junit.Assume.assumeTrue(cart.isFile)
-        val teams = Gen6Trainers.xyBosses(cart)!!
+        val teams = Gen6Trainers.bosses(cart, Gen6Trainers.XY)!!
         val text = Gen6Text.load(cart, 2, N3dsLayout.XY)!!
-        val names = text.lines(Gen6Trainers.XY_NAMES_FILE)
+        val names = text.lines(Gen6Trainers.XY.namesFile)
         // Thirteen different people, each a real name.
-        val ids = Gen6Trainers.XY_GYMS + Gen6Trainers.XY_LEAGUE
+        val ids = Gen6Trainers.XY.gyms + Gen6Trainers.XY.league
         org.junit.Assert.assertEquals(13, ids.map { names[it] }.filter { it.isNotBlank() }.distinct().size)
-        val first = teams.getValue(Gen6Trainers.XY_GYMS[0])
+        val first = teams.getValue(Gen6Trainers.XY.gyms[0])
         org.junit.Assert.assertEquals(listOf(10, 12), first.map { it.level })
         org.junit.Assert.assertEquals(listOf(283, 666), first.map { it.species })
         org.junit.Assert.assertTrue(first.all { it.moves.isNotEmpty() })
-        val champion = teams.getValue(Gen6Trainers.XY_LEAGUE.last())
+        val champion = teams.getValue(Gen6Trainers.XY.league.last())
         org.junit.Assert.assertEquals(6, champion.size)
         org.junit.Assert.assertEquals(68, champion.maxOf { it.level })
         // Levels climb gym by gym.
-        val tops = Gen6Trainers.XY_GYMS.map { g -> teams.getValue(g).maxOf { it.level } }
+        val tops = Gen6Trainers.XY.gyms.map { g -> teams.getValue(g).maxOf { it.level } }
         org.junit.Assert.assertEquals(tops.sorted(), tops)
         // What's ahead: the first gym without its badge, then the League.
-        org.junit.Assert.assertEquals(listOf(6), Gen6Trainers.xyAhead(0))
-        org.junit.Assert.assertEquals(listOf(21), Gen6Trainers.xyAhead(0b011))
-        org.junit.Assert.assertEquals(Gen6Trainers.XY_LEAGUE, Gen6Trainers.xyAhead(0xFF))
+        org.junit.Assert.assertEquals(listOf(6), Gen6Trainers.XY.ahead(0))
+        org.junit.Assert.assertEquals(listOf(21), Gen6Trainers.XY.ahead(0b011))
+        org.junit.Assert.assertEquals(Gen6Trainers.XY.league, Gen6Trainers.XY.ahead(0xFF))
         val shown = N3dsCompanionData.bosses(listOf(6), teams, text, Gen6Personal.load(cart, N3dsLayout.XY), Gen6Personal.info(cart, N3dsLayout.XY), N3dsLayout.XY).single()
         org.junit.Assert.assertEquals(2, shown.team.size)
         org.junit.Assert.assertEquals(listOf("BUG", "WATER"), shown.team[0].types)
+    }
+
+    /** Omega Ruby's bosses: 24-byte trainer records, the seventh gym's pair, the Champion's six. */
+    @Test fun omegaRubyBossTeamsComeFromTheCart() {
+        val cart = File(File(com.pokedaisy.app.companion.data.RETAIL_ROM_DIR).parentFile, "3ds/Pokemon Omega Ruby (USA) (En,Ja,Fr,De,Es,It,Ko) (Rev 2).3ds")
+        org.junit.Assume.assumeTrue(cart.isFile)
+        val game = Gen6Trainers.ORAS
+        val teams = Gen6Trainers.bosses(cart, game)!!
+        val text = Gen6Text.load(cart, 2, N3dsLayout.ORAS)!!
+        val names = text.lines(game.namesFile)
+        org.junit.Assert.assertEquals(13, (game.gyms + game.league).map { names[it] }.filter { it.isNotBlank() }.distinct().size)
+        org.junit.Assert.assertEquals(listOf(12, 14), teams.getValue(game.gyms[0]).map { it.level })
+        org.junit.Assert.assertEquals(listOf(45, 45), teams.getValue(game.gyms[6]).map { it.level })
+        org.junit.Assert.assertEquals(listOf(57, 57, 57, 57, 57, 59), teams.getValue(game.league.last()).map { it.level })
+        val tops = (game.gyms + game.league).map { g -> teams.getValue(g).maxOf { it.level } }
+        org.junit.Assert.assertEquals(tops.sorted(), tops)
+        org.junit.Assert.assertEquals(listOf(552), game.ahead(0b0011_1111))
+        org.junit.Assert.assertEquals(game.league, game.ahead(0xFF))
     }
 }

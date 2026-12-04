@@ -526,7 +526,7 @@ object Gen6Reader {
 
     /** A battler's record +0x210 points 0x74 into the battle's table: the four sides' parties first (the player's, the
      * foe's), each a list of six Pokémon objects and its count. Found in three dumps of two Omega Ruby wild battles
-     * (2026-12-04), X / Y's battle module being the same code at other addresses. */
+     * and read the same in a dump of one of X's (2026-12-04). */
     const val RECORD_BATTLE = 0x210
     private const val BATTLE_BACK = 0x74
     private const val PARTY_COUNT_AT = 0x18

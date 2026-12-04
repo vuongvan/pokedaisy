@@ -680,15 +680,16 @@ class Gen6Test {
 
     /**
      * The foe's side of a battle from a real game's memory. Opt-in: POKEDAISY_N3DS_BATTLE_DUMPS names a folder of
-     * n3ds_dump `dump` folders taken at an Omega Ruby battle's command menu (never committed: game memory). Each must
+     * n3ds_dump `dump` folders taken at a battle's command menu, Omega Ruby's or (named x...) X's (never committed: game memory). Each must
      * give the foe that's out as its own record, alone in a wild battle's party and carrying the player's trainer ID.
      */
     @Test fun aRealBattlesFoe() {
         val root = System.getenv("POKEDAISY_N3DS_BATTLE_DUMPS")?.let(::File)
         assumeTrue(root != null && root.isDirectory)
-        val c = Gen6Reader.POKEMON_ORAS_USA
         var seen = 0
         for (dump in root!!.listFiles { f -> f.isDirectory }!!.sortedBy { it.name }) {
+            // A folder named x... is an X / Y dump; any other Omega Ruby / Alpha Sapphire's.
+            val c = if (dump.name.startsWith("x")) Gen6Reader.POKEMON_X_USA else Gen6Reader.POKEMON_ORAS_USA
             val regions = dump.listFiles { f -> f.name.endsWith(".bin") }!!.map { it.name.removeSuffix(".bin").toLong(16).toInt() to it }
             val memory = Gen6Reader.Memory { address, n ->
                 val (base, file) = regions.firstOrNull { (b, f) -> address >= b && address.toLong() + n <= b.toLong() + f.length() } ?: return@Memory null
@@ -711,7 +712,7 @@ class Gen6Test {
             val id = ByteBuffer.wrap(status).order(ByteOrder.LITTLE_ENDIAN)
             assertTrue(Gen6Reader.isWild(side.active, id.getShort(0).toInt() and 0xFFFF, id.getShort(2).toInt() and 0xFFFF))
             assertTrue(!Gen6Reader.isWild(side.active, 1, 2))
-            println("BATTLE ${dump.name}: species ${side.active.species} Lv${side.active.level} nature ${side.active.nature} ivs ${side.active.ivs.toList()} shiny ${side.active.shiny} item ${side.active.heldItem} ability ${side.active.ability}")
+            println("\nBATTLE ${dump.name}: team ${side.team.size} wild ${Gen6Reader.isWild(side.active, id.getShort(0).toInt() and 0xFFFF, id.getShort(2).toInt() and 0xFFFF)} species ${side.active.species} Lv${side.active.level} nature ${side.active.nature} ivs ${side.active.ivs.toList()} shiny ${side.active.shiny} item ${side.active.heldItem} ability ${side.active.ability}")
             seen++
         }
         assertTrue(seen > 0)

@@ -303,6 +303,11 @@ fun xyTmFits(party: List<com.pokedaisy.app.companion.data.MonView>, item: Int, d
         }
     }
 
+/** GUIDE > EVOLUTIONS: for each of the party's [species], the steps it takes next (not its whole family: only what it
+ * becomes), in the party's order, each step once. */
+fun xyPartyEvolutions(species: List<Int>, detail: (Int) -> XyDexDetail?): List<XyDexEvo> =
+    species.flatMap { s -> detail(s)?.evolutions.orEmpty().filter { it.fromSpecies == s } }.distinct()
+
 /** LEARN's TMs IN THE BAG: the machines [d] can use that are in [bag] and teach a move it doesn't know. */
 fun xyBagMachines(d: XyDexDetail, bag: Set<Int>, known: List<String>): List<XyDexMachine> =
     d.machines.filter { it.item in bag && it.name !in known }
@@ -359,13 +364,23 @@ data class XyBossMon(val species: Int, val name: String, val iconAsset: String?,
  * of them the save has caught. A tap on one the Pokédex has seen opens its DEX entry ([onOpenDex]).
  */
 @Composable
-fun XyGuideTab(place: String, modifier: Modifier = Modifier, onOpenDex: (Int) -> Unit = {}) {
+fun XyGuideTab(
+    place: String, modifier: Modifier = Modifier,
+    /** The party, for EVOLUTIONS: how each of its Pokémon evolves next (empty = no section). */
+    party: List<com.pokedaisy.app.companion.data.MonView> = emptyList(),
+    onOpenDex: (Int) -> Unit = {},
+) {
     val m = rememberGbaTextMetrics()
     val small = rememberGbaTextMetrics(1f)
     val u = m.u
     val wild = XyGuideNow.wild
     val marks = XyDexNow.rows.associateBy { it.species }
     var open by remember { mutableStateOf<String?>(null) }
+    // Each party species' next steps, read from the cart off the UI thread (from the pages read before, to start with).
+    val species = remember(party) { party.filter { !it.isEgg && it.species > 0 }.map { it.species }.distinct() }
+    val evolving = produceState(xyPartyEvolutions(species) { XyDexNow.cached(it) }, species, XyDexNow.detail) {
+        value = withContext(Dispatchers.Default) { xyPartyEvolutions(species) { XyDexNow.load(it) } }
+    }.value
     Column(modifier.testTag("xy-guide"), verticalArrangement = Arrangement.spacedBy(u * 2)) {
         OptionTitleWindow(tr("HERE"), m, trailing = place.takeIf { it.isNotEmpty() })
         OptionListWindow(m, Modifier.fillMaxWidth().weight(1f)) {
@@ -400,6 +415,20 @@ fun XyGuideTab(place: String, modifier: Modifier = Modifier, onOpenDex: (Int) ->
                             Box(Modifier.width(u * 7)) {
                                 if (mark?.caught == true) PixelIcon(PixelIcons.itemAction, OptionColors.value, Modifier.width(u * 7).height(u * 7))
                             }
+                        }
+                    }
+                }
+                // EVOLUTIONS: the party's next steps. SPOILERS keeps one not met yet, and how to get it, as ???.
+                if (evolving.isNotEmpty()) {
+                    Heading(tr("EVOLUTIONS"), small)
+                    evolving.forEach {
+                        val to = xyKnown(it.toSpecies, marks)
+                        Row(
+                            if (to) Modifier.fillMaxWidth().soundClickable { onOpenDex(it.toSpecies) } else Modifier.fillMaxWidth().soundClickable { Spoilers.reveal(Spoilers.monKey(it.toSpecies)) },
+                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(u * 4),
+                        ) {
+                            GbaText("${it.from} > ${if (to) it.to else "???"}", OptionColors.label, OptionColors.labelShadow, m, Modifier.weight(1f), maxLines = 2)
+                            GbaText(if (to) it.how else "???", OptionColors.value, OptionColors.valueShadow, small, maxLines = 2)
                         }
                     }
                 }

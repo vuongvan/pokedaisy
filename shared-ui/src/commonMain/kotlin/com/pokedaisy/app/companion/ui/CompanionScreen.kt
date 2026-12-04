@@ -972,7 +972,7 @@ fun CompanionScreen(
                         } else if (tab == "PARTY" && game.isPmd) {
                             PmdTeamScreen(snapshot)
                         } else if (tab == "GUIDE" && game.isN3ds) {
-                            XyGuideTab(snapshot.location.mapSecName, Modifier.fillMaxSize()) { species -> xyDexUi.open = species; openTab("DEX") }
+                            XyGuideTab(snapshot.location.mapSecName, Modifier.fillMaxSize(), snapshot.party) { species -> xyDexUi.open = species; openTab("DEX") }
                         } else if (tab == "DEX" && game.isN3ds) {
                             // PARTY + PC: what the save holds now, once the boxes are read (eggs don't count).
                             val held = remember(snapshot.party, snapshot.pcBoxes) {

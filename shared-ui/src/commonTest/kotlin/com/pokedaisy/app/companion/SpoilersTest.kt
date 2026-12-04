@@ -256,3 +256,19 @@ class XyTmFitsTest {
     }
 }
 
+/** GUIDE > EVOLUTIONS on a 3DS game ([com.pokedaisy.app.companion.ui.xyPartyEvolutions]). */
+class XyPartyEvolutionsTest {
+    private fun evo(from: Int, to: Int) = com.pokedaisy.app.companion.ui.XyDexEvo("M$from", "M$to", "LV", from, to)
+    private fun page(vararg steps: com.pokedaisy.app.companion.ui.XyDexEvo) =
+        com.pokedaisy.app.companion.ui.XyDexDetail(emptyList(), emptyList(), null, steps.toList(), emptyList(), emptyList())
+
+    @Test fun onlyWhatEachPartySpeciesBecomesNext() {
+        // A page carries the whole family: 1 > 2 > 3.
+        val family = page(evo(1, 2), evo(2, 3))
+        val pages = mapOf(1 to family, 2 to family, 3 to family, 133 to page(evo(133, 134), evo(133, 135)))
+        assertEquals(listOf(1 to 2), com.pokedaisy.app.companion.ui.xyPartyEvolutions(listOf(1)) { pages[it] }.map { it.fromSpecies to it.toSpecies })
+        assertEquals(emptyList(), com.pokedaisy.app.companion.ui.xyPartyEvolutions(listOf(3, 9)) { pages[it] })
+        assertEquals(listOf(2 to 3, 133 to 134, 133 to 135), com.pokedaisy.app.companion.ui.xyPartyEvolutions(listOf(2, 133)) { pages[it] }.map { it.fromSpecies to it.toSpecies })
+    }
+}
+

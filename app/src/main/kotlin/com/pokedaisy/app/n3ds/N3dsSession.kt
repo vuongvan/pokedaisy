@@ -785,6 +785,8 @@ class N3dsSession(
         }.onFailure { Log.w(TAG, "town map failed", it) }.getOrNull()
         var smLast: com.pokedaisy.app.companion.ui.XyMapSpot? = null
         var smLastIsland = 0
+        var smPlacesIsland = -1
+        var smPlacesLanguage = -2
         val config = Gen6Reader.configFor(titleId)
         var textLanguage = -1
         var placesLanguage = -2
@@ -843,6 +845,15 @@ class N3dsSession(
                             }
                         }
                         mapHere = if (island != 0 && island == smLastIsland) smLast else null
+                        // The MAP tab's places follow the island on show (its outdoor zones' arrival points), once an island and language.
+                        if (mapHere != null && (smPlacesIsland != island || smPlacesLanguage != textLanguage)) {
+                            smPlacesIsland = island
+                            smPlacesLanguage = textLanguage
+                            val names = text
+                            val places = SmTownMap.places(smZones, island) { z -> Gen6Zones.placeName(zones, names, z) }
+                                .map { (name, x, y) -> com.pokedaisy.app.companion.ui.XyMapPlace(name, x, y, 12f, 12f) }
+                            ui.post { com.pokedaisy.app.companion.ui.XyMapNow.places = places }
+                        }
                     }
                     // The trainer (money, play time, badges, the Pokédex's counts) where the save's blocks are mapped.
                     val trainer = Gen6Reader.trainerRanges(config)?.let { N3dsNative.readMemory(it) }?.let { Gen6Reader.readTrainer(config, it) }

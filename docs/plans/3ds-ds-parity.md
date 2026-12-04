@@ -37,7 +37,7 @@ the free camera, states, FF at 300%, texture packs. Everything else below is mis
 | # | Gap | Size | Needs |
 |---|-----|------|-------|
 | 14 | BATTLE tab (INFO / SUGGESTIONS): shows by code, manual says no. Decide, then make it whole | S, then M | 1, 3, 6, 7 |
-| 15 | ~~MAP tab: Town Map, the pin, tap a place for its name~~ done 2026-12-04. Left: a PLACES list, Sun / Moon's places, Omega Ruby's pin picture (a red dot stands in) | S | Town Map and spots are read already |
+| 15 | ~~MAP tab: Town Map, the pin, tap a place for its name~~ done 2026-12-04. Sun / Moon's places too (each outdoor zone's arrival point). Left: a PLACES list, Omega Ruby's pin picture (a red dot stands in) | S | Town Map and spots are read already |
 | 16 | DEX tab: ~~list with seen / caught, abilities, base stats, family, areas, level-up moves~~ done 2026-12-04 as its own screen (`XyDex.kt`, fed whole by the session). Left: pictures and the Pokédex text, TMs, filters / sort, the regional dexes' order, forms, SPOILERS, the 3DS smooth look | M | 3, 4, 9; AREA from `Gen6Wild` |
 | 17 | GUIDE: ~~HERE's wild Pokémon with caught marks~~ done 2026-12-04 (`XyGuideTab`). Left: NEXT BOSS (trainer data from the cart + badges), items on the map, hand-written pages | M | 9, 11; trainer GARCs |
 | 18 | ~~CARD tab, HOME's TRAINER card~~ done 2026-12-04: a plain card in the menus' windows (`GlanceCardScreen`), not a drawing of the game's own | M | 8 (drawn in our pieces, the 3DS games' smooth look) |

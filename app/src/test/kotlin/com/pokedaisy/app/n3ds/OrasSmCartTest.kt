@@ -156,6 +156,17 @@ class OrasSmCartTest {
         assertTrue((akala.argb[y.toInt() * 256 + x.toInt()] ushr 24) > 128)
         for (dx in -2..2) for (dy in -2..2) akala.argb[(y.toInt() + dy) * 256 + x.toInt() + dx] = 0xFFFF0000.toInt()
         File("build/n3ds-sm-akala.png").writeBytes(akala.png())
+        // The MAP tab's places: each island's outdoor zones on their arrival points, a name once. Heahea City's arrival
+        // (the ferry's side) is level with where Sun stood at its Pokemon Center (78, 154), west of it.
+        val text = Gen6Text.load(sun, 2, N3dsLayout.SM)!!
+        val names = Gen6Zones.load(sun, N3dsLayout.SM)
+        val places = SmTownMap.places(zones, 2) { Gen6Zones.placeName(names, text, it) }
+        println("SMPLACES " + places.joinToString { "${it.first} (${it.second.toInt()}, ${it.third.toInt()})" })
+        val heahea = places.single { it.first == "Heahea City" }
+        assertTrue(kotlin.math.abs(heahea.second - 78f) < 45f && kotlin.math.abs(heahea.third - 154f) < 12f)
+        assertEquals(places.size, places.map { it.first }.distinct().size)
+        assertTrue(places.size >= 8)
+        assertTrue(SmTownMap.places(zones, 1) { Gen6Zones.placeName(names, text, it) }.any { it.first == "Hau'oli City" || it.first.startsWith("Hau") })
     }
 
     @Test fun moonHasItsOwnWildPokemon() {

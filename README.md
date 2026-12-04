@@ -262,7 +262,7 @@ ROM hacks, **in the exact version listed** (another version shows a "not support
 | Boundless Black 2 (DS)         | 1.0, 1.0.8                 |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   —   |
 | X / Y (3DS, Android only) | USA |  ✅   | ✅  |   —    |  ✅ |   ◐    |   ◐   |
 | Omega Ruby / Alpha Sapphire (3DS, Android only) | USA rev 2 |  ✅   | ✅  |   —    |  ✅ |   ◐    |   ◐   |
-| Sun / Moon (3DS, Android only) | USA |  ✅   | ✅  |   —    | ◐  |   ◐    |   ◐   |
+| Sun / Moon (3DS, Android only) | USA |  ✅   | ✅  |   —    |  ✅ |   ◐    |   ◐   |
 | X Legacy / Y Legacy (3DS, Android only) | 1.0 |  ✅   | ✅  |   —    |  ✅ |   ◐    |   ◐   |
 | Unbound                        | 2.1.1.1                    |  ✅   | ✅  |   ◐    | ✅  |   ✅    |  ✅   |
 | Unbound                        | 2.1.1.1 French             |  ✅   | ✅  |   ◐    | ✅  |   ✅    |  ✅   |

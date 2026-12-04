@@ -110,8 +110,8 @@ The companion has `HOME`, `PARTY`, `DEX`, `MAP`, `GUIDE`, `BAG`, `BOXES`, `CARD`
 - `DEX`: every Pokémon by its National number, with a mark on the ones you caught. As in the games, one you never saw
   is only a number. Tap one you have seen for its abilities, base stats, how its family evolves, where it lives in the
   wild and the moves it learns by level, all read from your cart.
-- `MAP`: the game's own map with a pin where you are. In X, Y, Omega Ruby and Alpha Sapphire, tap a town or a route
-  to see its name. Tap the sea to go back to your own place. Sun and Moon show the island you're on.
+- `MAP`: the game's own map with a pin where you are. Tap a town or a route to see its name, and tap the sea
+  to go back to your own place. Sun and Moon show the island you're on.
 - `GUIDE`: `HERE` lists the wild Pokémon of the place you're in, by how you meet them, with their levels and how
   often they appear, and says how many of them you have caught. Tap one you have seen to open its `DEX` entry.
 - `BAG`: every pocket with your items, named and described as the game does.

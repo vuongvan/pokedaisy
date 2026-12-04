@@ -25,6 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import com.pokedaisy.app.companion.i18n.tk
 import com.pokedaisy.app.companion.i18n.tr
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
@@ -77,12 +78,27 @@ object XyDexNow {
 class XyDexUiState {
     var open by mutableStateOf<Int?>(null)
     var firstRow by mutableStateOf(0)
+    var filter by mutableStateOf(XyDexFilter.ALL)
+}
+
+/** The list's SHOW pick, in the other games' DEX's words; [label] is English (the pieces translate what they draw). */
+enum class XyDexFilter(val label: String) {
+    ALL(tk("ALL")), CAUGHT(tk("CAUGHT")), SEEN_ONLY(tk("SEEN ONLY")), NOT_SEEN(tk("NOT SEEN"));
+
+    fun shows(r: XyDexRow): Boolean = when (this) {
+        ALL -> true
+        CAUGHT -> r.caught
+        SEEN_ONLY -> r.seen && !r.caught
+        NOT_SEEN -> !r.seen
+    }
 }
 
 @Composable
 fun XyDexTab(ui: XyDexUiState, modifier: Modifier = Modifier) {
-    val rows = XyDexNow.rows
-    val open = ui.open?.let { s -> rows.firstOrNull { it.species == s } }
+    val all = XyDexNow.rows
+    val rows = remember(all, ui.filter) { all.filter(ui.filter::shows) }
+    var picking by remember { mutableStateOf(false) }
+    val open = ui.open?.let { s -> all.firstOrNull { it.species == s } }
     if (open != null) {
         CompanionBackHandler { ui.open = null }
         XyDexEntry(open, onBack = { ui.open = null }, modifier)
@@ -93,8 +109,14 @@ fun XyDexTab(ui: XyDexUiState, modifier: Modifier = Modifier) {
     val u = m.u
     val list = rememberLazyListState(ui.firstRow)
     androidx.compose.runtime.LaunchedEffect(list.firstVisibleItemIndex) { ui.firstRow = list.firstVisibleItemIndex }
+    // Another SHOW pick: the list from its top (the first pass keeps the place the tab was left on).
+    var shownFilter by remember { mutableStateOf(ui.filter) }
+    androidx.compose.runtime.LaunchedEffect(ui.filter) { if (shownFilter != ui.filter) { shownFilter = ui.filter; list.scrollToItem(0) } }
     Column(modifier.testTag("xy-dex"), verticalArrangement = Arrangement.spacedBy(u * 2)) {
-        OptionTitleWindow(tr("POKéDEX"), m, trailing = "${rows.count { it.caught }} / ${rows.count { it.seen }}")
+        OptionTitleWindow(tr("POKéDEX"), m, trailing = "${all.count { it.caught }} / ${all.count { it.seen }}")
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            OptionButton(tr("SHOW") + ": " + tr(ui.filter.label), small, onClick = { picking = true })
+        }
         OptionListWindow(m, Modifier.fillMaxWidth().weight(1f)) {
             LazyColumn(Modifier.fillMaxSize(), state = list) {
                 itemsIndexed(rows, key = { _, r -> r.species }) { i, r ->
@@ -119,6 +141,10 @@ fun XyDexTab(ui: XyDexUiState, modifier: Modifier = Modifier) {
             }
         }
     }
+    if (picking) OptionSelector(
+        tk("SHOW"), XyDexFilter.entries.toList(), ui.filter, { it.label }, m,
+        onPick = { picking = false; ui.filter = it; ui.firstRow = 0 }, onDismiss = { picking = false },
+    )
 }
 
 @Composable

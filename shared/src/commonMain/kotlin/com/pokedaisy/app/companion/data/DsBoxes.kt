@@ -68,9 +68,15 @@ object DsBoxes {
         val names = (0 until save.boxCount).map { save.boxName(it) }
         // Before a save is loaded the block is blank (the games name every box): no tab rather than boxes of nothing.
         if (names.all { it.isBlank() }) return null
-        val boxes = names.mapIndexed { box, name -> PcBox(name.ifBlank { "BOX ${box + 1}" }, PLAIN_WALLPAPER, save.boxMons(box).map(::mon)) }
+        val records = names.indices.map { save.boxMons(it) }
+        // Not a PC at all (a cart whose block sits elsewhere): records whose checksums don't hold. A real save has at
+        // most a stray one; no tab rather than boxes of names and nothing readable.
+        if (records.sumOf { box -> box.count { it.isBadEgg } } > MAX_BAD_RECORDS) return null
+        val boxes = names.mapIndexed { box, name -> PcBox(name.ifBlank { "BOX ${box + 1}" }, PLAIN_WALLPAPER, records[box].map(::mon)) }
         return PcBoxes(save.currentBox, boxes)
     }
+
+    private const val MAX_BAD_RECORDS = 6
 
     /** The BOXES tab's plain wallpaper (the DS games' own aren't drawn). */
     private const val PLAIN_WALLPAPER = 15

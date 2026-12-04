@@ -42,6 +42,16 @@ class DsBoxesTest {
         assertTrue(boxes === DsBoxes.gen4Boxes(r, 0x0227E164L + GEN4_PLATINUM_US.bodyOff))
     }
 
+    /** Memory that isn't a PC block (the same game's, read a page off): no boxes, not eighteen boxes of bad records. */
+    @Test
+    fun `a block that isn't the PC gives no tab`() {
+        val rom = cart("Pokemon - Platinum Version (USA) (Rev 1).nds")
+        assumeTrue(rom.isFile)
+        val r = FixtureMemoryReader.load("platinum")
+        DsBoxes.gen4 = NdsArt.readSaveTables(rom.path.toPath())
+        assertEquals(null, DsBoxes.gen4Boxes(r, 0x0227E164L + GEN4_PLATINUM_US.bodyOff + 0x1234))
+    }
+
     private fun dump(name: String): File? = System.getenv("POKEDAISY_DS_BOX_DUMPS")?.let { File(it, "$name/mainram.bin") }?.takeIf { it.isFile }
 
     /** [filled]: the save is known to have Pokémon in its PC (a player's Black PC can be empty: every box named, no one in). */

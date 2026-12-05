@@ -206,9 +206,18 @@ object PokeDaisyHost {
             panels.canOpenQuickMenu = {
                 game === current && game?.isRunning == true && !currentRuntime.blocked && currentCoop?.overlay?.takesKeys != true
             }
+            // SOFT RESET's own handler (the SOFT RESET hotkey and the quick menu's tile): the game's A + B + START + SELECT.
+            val softReset = {
+                if (currentCoop?.refuseBattle() != true) {
+                    controller.softReset()
+                    panels.showItemNotice(0, tr("Soft reset"))
+                }
+            }
             quickActions = com.pokedaisy.app.companion.ui.GameQuickActions(
                 panels.quickMenu, gamePrefs, currentSettings, { telemetry.snapshot.value }, { items }, { fly },
-                shortcuts::hotkey, panels::showQuickNotice,
+                // The shared actions send SOFT RESET as its hotkey: iOS resets the game itself, not through the shortcuts.
+                { e -> if (e.action == com.pokedaisy.app.Hotkeys.Action.SOFT_RESET) { if (e.pressed) softReset() } else shortcuts.hotkey(e) },
+                panels::showQuickNotice,
                 active = { game === current && game?.isRunning == true && !currentRuntime.blocked },
                 healed = { before -> onMain { healShow = com.pokedaisy.app.companion.ui.HealShow(before) } },
                 registeredItems = { currentRuntime.registeredItems }, flash = { flash },
@@ -217,7 +226,9 @@ object PokeDaisyHost {
                         action == com.pokedaisy.app.companion.QuickAction.COMPANION && !panels.portrait ||
                             action == com.pokedaisy.app.companion.QuickAction.FLIGHT && fly?.canFreeFlight() == true ||
                             action == com.pokedaisy.app.companion.QuickAction.TOUCH_SCREEN && panels.dsFloats ||
-                            action == com.pokedaisy.app.companion.QuickAction.TURBO
+                            action == com.pokedaisy.app.companion.QuickAction.TURBO ||
+                            // The GBA and Game Boy games' own reset (Android's rule: a DS game resets with others).
+                            action == com.pokedaisy.app.companion.QuickAction.SOFT_RESET && !nds
                     override fun run(action: com.pokedaisy.app.companion.QuickAction) {
                         if (action == com.pokedaisy.app.companion.QuickAction.COMPANION) panels.toggleCompanion()
                         if (action == com.pokedaisy.app.companion.QuickAction.TOUCH_SCREEN) panels.toggleDsTouch()
@@ -240,10 +251,7 @@ object PokeDaisyHost {
                 else if (!it.pressed || !panels.quickMenu.open) {
                     when (it.action) {
                         com.pokedaisy.app.Hotkeys.Action.ZOOM -> if (it.pressed) currentSettings.cycleZoom()
-                        com.pokedaisy.app.Hotkeys.Action.SOFT_RESET -> if (it.pressed && currentCoop?.refuseBattle() != true) {
-                            controller.softReset()
-                            panels.showItemNotice(0, tr("Soft reset"))
-                        }
+                        com.pokedaisy.app.Hotkeys.Action.SOFT_RESET -> if (it.pressed) softReset()
                         com.pokedaisy.app.Hotkeys.Action.CLOSE_APP -> if (it.pressed) finishClose()
                         com.pokedaisy.app.Hotkeys.Action.FREE_FLIGHT -> if (it.pressed) quickActions.run(com.pokedaisy.app.companion.QuickAction.FLIGHT)
                         com.pokedaisy.app.Hotkeys.Action.TOUCH_SCREEN -> if (it.pressed) panels.toggleDsTouch()
@@ -429,11 +437,7 @@ object PokeDaisyHost {
                         platform.darwin.dispatch_get_global_queue(platform.darwin.DISPATCH_QUEUE_PRIORITY_DEFAULT.toLong(), 0u),
                     ) {
                         val url = com.pokedaisy.app.companion.data.RomSupportRequestUrl.forPath(path.toPath())
-                        onMain {
-                            platform.Foundation.NSURL.URLWithString(url)?.let {
-                                platform.UIKit.UIApplication.sharedApplication.openURL(it)
-                            }
-                        }
+                        onMain { IosUrls.open(url) }
                     }
                 }
             }

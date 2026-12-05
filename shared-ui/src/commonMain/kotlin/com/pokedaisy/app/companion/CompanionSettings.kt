@@ -405,6 +405,11 @@ interface CompanionSettings : StoredCompanionSettings {
     /** SETTINGS > QUICK MENU: the actions it shows - see [Prefs.quickMenuActions]. */
     val quickMenuSupportedActions: Set<QuickAction> get() = QuickAction.entries.toSet()
     val quickMenuBadge: String? get() = null
+    /** A host's own NEW tag for one QUICK MENU action's row, ahead of the shared one (null = the shared one). */
+    fun quickActionBadge(action: QuickAction): String? = null
+    /** A host's own NEW tag for a shared row, ahead of the row's shared one: iOS dates the rows it has only just shown
+     * on an id of its own, since the shared ids were dated (and ran out) while those rows were still hidden there. */
+    fun rowBadge(setting: SharedSetting): String? = null
 
 
     val performanceBadge: String? get() = null

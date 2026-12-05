@@ -92,7 +92,7 @@ internal class SetupState(
     var apiKey by mutableStateOf("")
     var raKey by mutableStateOf("")
     var keySaved by mutableStateOf(false)
-    val covers = CoverSync()
+    val covers = CoverSync.shared
 }
 
 @Composable

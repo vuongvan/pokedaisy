@@ -106,6 +106,7 @@ internal val trCloudSync: Map<String, Tr> = mapOf(
     "DELETE CLOUD DATA" to Tr(ja = "クラウドの データを けす", fr = "SUPPRIMER LES DONNÉES CLOUD", de = "CLOUDDATEN LÖSCHEN", it = "ELIMINA DATI CLOUD", es = "BORRAR DATOS DE LA NUBE", br = "EXCLUIR DADOS DA NUVEM", pt = "ELIMINAR DADOS DA NUVEM", ko = "클라우드 데이터 삭제"),
     "{0} OF {1}" to Tr(ja = "{0} / {1}", fr = "{0} SUR {1}", de = "{0} VON {1}", it = "{0} SU {1}", es = "{0} DE {1}", br = "{0} DE {1}", pt = "{0} DE {1}", ko = "{0} / {1}"),
     "Up to date, {0}" to Tr(ja = "さいしん ({0})", fr = "À jour, {0}", de = "Aktuell, {0}", it = "Aggiornato, {0}", es = "Al día, {0}", br = "Atualizado, {0}", pt = "Atualizado, {0}", ko = "최신 상태 ({0})"),
+    "Up to date" to Tr(ja = "さいしん", fr = "À jour", de = "Aktuell", it = "Aggiornato", es = "Al día", br = "Atualizado", pt = "Atualizado", ko = "최신 상태"),
     "Not synced yet" to Tr(ja = "まだ どうき していません", fr = "Pas encore synchronisé", de = "Noch nicht synchronisiert", it = "Non ancora sincronizzato", es = "Aún sin sincronizar", br = "Ainda não sincronizado", pt = "Ainda não sincronizado", ko = "아직 동기화하지 않았어요"),
     "{0} games waiting to sync" to Tr(ja = "どうきまちの ゲーム: {0}", fr = "{0} jeux en attente de synchro", de = "{0} Spiele warten auf den Sync", it = "{0} giochi in attesa di sync", es = "{0} juegos esperando a sincronizar", br = "{0} jogos esperando sincronizar", pt = "{0} jogos à espera de sincronizar", ko = "동기화를 기다리는 게임: {0}"),
 

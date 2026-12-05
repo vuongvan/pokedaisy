@@ -20,6 +20,8 @@ import com.pokedaisy.app.RomIdentity
 import com.pokedaisy.app.SaveBackups
 import com.pokedaisy.app.SaveStates
 import com.pokedaisy.app.SavesLocation
+import com.pokedaisy.app.CloudSettingsPages
+import com.pokedaisy.app.companion.ui.BackgroundTasks
 import com.pokedaisy.app.companion.data.RomCategory
 import com.pokedaisy.app.companion.data.StateResume
 import java.io.File
@@ -263,7 +265,12 @@ object Cloud {
      */
     fun syncLibrary(context: Context, roms: List<File>, done: () -> Unit = {}) {
         if (!allowedNow(context)) { done(); return }
-        main.post { status = status.copy(busy = true) }
+        // Floated over every page while it runs (BackgroundTasksOver); only the UI thread touches it.
+        var task: BackgroundTasks.Task? = null
+        main.post {
+            status = status.copy(busy = true)
+            task = BackgroundTasks.start(BackgroundTasks.CLOUD, tr("CLOUD SYNC"))
+        }
         worker.execute {
             var problem: CloudException.Reason? = null
             val newTags = HashMap<String, Tag>()
@@ -271,11 +278,12 @@ object Cloud {
                 val e = engine() ?: return@execute
                 val heads = e.api.heads().associateBy { it.gameKey }
                 val prefs = Prefs(context)
-                for (rom in roms) {
+                for ((i, rom) in roms.withIndex()) {
                     // A big DS cart with no save here isn't read whole just to look (its key is worked out when it starts).
                     if (CloudKeys.cached(context, rom) == null && rom.length() > 64L * 1024 * 1024 &&
                         !SavesLocation.saveFor(context, prefs, rom).isFile) continue
                     val g = localGame(context, rom) ?: continue
+                    main.post { task?.progress(i + 1, roms.size, g.title) }
                     if (e.state[g.gameKey].off) { newTags[rom.absolutePath] = Tag.OFF; continue }
                     if (!isSyncedCopy(e, g, rom)) { newTags[rom.absolutePath] = Tag.OTHER_COPY; continue }
                     val out = e.sync(g, heads[g.gameKey], headKnown = true, gameOpen = openRom == rom.absolutePath || openGame == g.gameKey)
@@ -304,6 +312,9 @@ object Cloud {
                     status = status.copy(busy = false, problem = p, lastSyncAt = if (p == null) System.currentTimeMillis() else status.lastSyncAt,
                         waitingUploads = tags.values.count { it == Tag.WAITING })
                     generation++
+                    task?.let { t ->
+                        BackgroundTasks.finish(t, if (p == null) tr("Up to date") else CloudSettingsPages.reasonText(p), failed = p != null)
+                    }
                     handleProblem(p)
                     done()
                 }

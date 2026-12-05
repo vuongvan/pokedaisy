@@ -332,7 +332,7 @@ fun AppAboutBar(version: String, m: GbaTextMetrics, onOpenUrl: (String) -> Unit)
     val u = m.u
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier.fillMaxWidth().clearsBackgroundTasks()
             .drawBehind {
                 // The header's own shadow (LibraryHeaderBar's), cast up over the page: MODERN's soft one, RETRO its frame line.
                 val px = u.toPx()

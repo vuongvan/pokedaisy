@@ -197,7 +197,7 @@ fun LibraryNav(
         }
     } else {
         Row(
-            modifier.fillMaxWidth().then(frame).padding(edge).padding(start = u * 5, end = u * 5,
+            modifier.fillMaxWidth().then(if (far) Modifier else Modifier.clearsBackgroundTasks()).then(frame).padding(edge).padding(start = u * 5, end = u * 5,
                 top = u * (if (far) (if (short) 3 else 5) else if (short) 6 else 10), bottom = u * (if (far) (if (short) 6 else 10) else if (short) 3 else 5)),
             horizontalArrangement = Arrangement.spacedBy(u * 4),
         ) {

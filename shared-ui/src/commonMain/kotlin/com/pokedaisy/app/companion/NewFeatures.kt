@@ -47,6 +47,7 @@ object NewFeatures {
     const val IOS_SHINY_ALERT = "ios_shiny_alert"
     const val IOS_LAST_BALL = "ios_last_ball"
     const val IOS_BOSS_RETRY = "ios_boss_retry"
+    const val IOS_UNDO_TURN = "ios_undo_turn"
     const val IOS_LOW_HP_BEEP = "ios_low_hp_beep"
     const val IOS_FIELD_POISON = "ios_field_poison"
     const val IOS_NUZLOCKE = "ios_nuzlocke"
@@ -75,6 +76,11 @@ object NewFeatures {
     const val IOS_FLASH = "ios_flash"
     const val IOS_HEAL = "ios_heal"
     const val IOS_QUICK_MENU = "ios_quick_menu"
+    /** SETTINGS rows iOS shows since they got a SharedSetting id (WILD PIN, LEVEL UP ALL, SPOILERS, HOME TAB,
+     * CHALLENGE ICONS, the three POPUPS rows, TWEAKS, DISCORD): their shared ids had run out on iOS. */
+    const val IOS_SHOWN_SETTINGS = "ios_shown_settings"
+    /** The QUICK MENU's SOFT RESET on iPhone and iPad. */
+    const val IOS_QUICK_SOFT_RESET = "ios_quick_soft_reset"
     /** Shared registered-item transactions; BIKE / ROD also available on iOS. */
     const val REGISTERED_ITEMS = "registered_items"
 
@@ -158,10 +164,14 @@ object NewFeatures {
     const val REPEL_REFILL = "repel_refill"
     const val SHINY_ALERT = "shiny_alert"
     const val LAST_BALL = "last_ball"
+    /** SETTINGS > BATTLE COACH: the battle numbers on the BATTLE tab, apart from ONE-TAP MOVES (OneTapCoach.kt). */
+    const val BATTLE_COACH = "battle_coach"
     /** SETTINGS > ITEM POPUPS: the OBTAINED card (ItemToast.kt). */
     const val ITEM_POPUPS = "item_popups"
     const val POKEMON_PICTURES = "pokemon_pictures"
     const val BOSS_RETRY = "boss_retry"
+    /** QUALITY OF LIFE > UNDO TURN (GameBattleUndo). */
+    const val UNDO_TURN = "undo_turn"
     const val LOW_HP_BEEP = "low_hp_beep"
     const val FIELD_POISON = "field_poison"
     const val RUNNING_SHOES = "running_shoes"
@@ -419,6 +429,8 @@ object NewFeatures {
 
     /** SETTINGS > SEND A BUG REPORT: the app's log, the device and the settings to us, for a code (docs/plans/bug-reports.md). */
     const val BUG_REPORTS = "bug_reports"
+    /** Library menu > EXPORT SAVE (and iOS TOOLS > EXPORT SAVE): copy a game's battery save out to Files / storage. */
+    const val EXPORT_SAVE = "export_save"
 
     /** The iPad game loop now supports fast-forward and per-game speed. */
     const val IPAD_PLAYBACK = "ipad_playback"
@@ -432,6 +444,9 @@ object NewFeatures {
     const val IOS_GAME_OPTIONS = "ios_game_options"
     const val IOS_SCENE_SPEEDS = "ios_scene_speeds"
     const val IOS_GAME_SCREEN = "ios_game_screen"
+
+    /** BATTLE HINTS' numbers: hits to faint the foe, who moves first and the BEST move, in INFO and BATTLE BUTTONS' move list. */
+    const val BATTLE_NUMBERS = "battle_numbers"
 
     val ALL = listOf(
         IOS_BATTLE_BUTTONS,
@@ -459,7 +474,7 @@ object NewFeatures {
         IOS_PAL_PARK,
         IOS_POKE_TRANSFER,
         IOS_COOP,
-        IOS_SCREEN_EFFECTS, IOS_COMPANION_EFFECTS, IOS_GAME_SMOOTHING, IOS_XBR_SMOOTHING, IOS_SCALEFX_SMOOTHING, IOS_DAY_NIGHT, IOS_SHINY_ODDS, IOS_FLIGHT, IOS_FOLLOWER, IOS_PLAYER_LOOK, IOS_RIVAL_LOOK, IOS_TEXT_LOOK, IOS_RIDE_ON, IOS_POKEMON_COSTUMES, IOS_AUTO_REFILL, IOS_SHINY_ALERT, IOS_LAST_BALL, IOS_BOSS_RETRY, IOS_LOW_HP_BEEP, IOS_FIELD_POISON, IOS_NUZLOCKE,
+        IOS_SCREEN_EFFECTS, IOS_COMPANION_EFFECTS, IOS_GAME_SMOOTHING, IOS_XBR_SMOOTHING, IOS_SCALEFX_SMOOTHING, IOS_DAY_NIGHT, IOS_SHINY_ODDS, IOS_FLIGHT, IOS_FOLLOWER, IOS_PLAYER_LOOK, IOS_RIVAL_LOOK, IOS_TEXT_LOOK, IOS_RIDE_ON, IOS_POKEMON_COSTUMES, IOS_AUTO_REFILL, IOS_SHINY_ALERT, IOS_LAST_BALL, IOS_BOSS_RETRY, IOS_UNDO_TURN, IOS_LOW_HP_BEEP, IOS_FIELD_POISON, IOS_NUZLOCKE,
         IOS_CHEATS,
         IOS_FIELD_ITEMS,
         IOS_CLASSIC_FLY,
@@ -474,6 +489,8 @@ object NewFeatures {
         IOS_TRADE_EVOLUTION,
         IOS_GAMEPLAY_MODIFIERS,
         IOS_QUICK_MENU,
+        IOS_SHOWN_SETTINGS,
+        IOS_QUICK_SOFT_RESET,
         REGISTERED_ITEMS,
         IOS_FIELD_OPTIONS,
         IOS_GAME_OPTIONS,
@@ -491,14 +508,14 @@ object NewFeatures {
         GAME_VOLUME, ROM_PATCH, TRADE_EVOLUTIONS, LEVEL_UP_ALL, DS_LAYOUT, DS_CPU_BOOST, LINK_PLAY, BATTLE_FOCUS, THEMES, SAVE_TRADE, SAVE_EDITOR_PLUS, RESET_CONTROLS, FOLD_LAYOUT, TABLETOP_CONTROLS, TOUCH_STYLES, TOUCH_SKINS,
         AUDIO_EFFECTS, BATTLE_INFO, BATTLE_VIEW, GAME_NAMES, GAME_PATHS, SUPPORTED_ONLY, GAME_KITS, LOOK_AROUND, INSTANT_TEXT, BATTLE_STYLE,
         QUICK_FLASH, ZOOM_SETTING, TOUCH_VIBRATION, TOUCH_MORE_BUTTONS, FREE_FLIGHT, SCENIC_FLY, FLIGHT_AREA, FLY_ON, RIDE_ON,
-        DPAD_KEYS, RA_ICONS, DS_TOUCH_FILL, DS_CORE, DS_CORE_BANANADS, RA_POPUPS, HIDE_BATTLE_MENU, HM_FREE, POKEMON_CENTER, EXP_SHARE, LEVEL_CAP, REPEL_REFILL, SHINY_ALERT, LAST_BALL, ITEM_POPUPS, HUD_MOVE_ADVICE, BOSS_RETRY, LOW_HP_BEEP, FIELD_POISON, RUNNING_SHOES, SETTINGS_LOOK,
+        DPAD_KEYS, RA_ICONS, DS_TOUCH_FILL, DS_CORE, DS_CORE_BANANADS, RA_POPUPS, HIDE_BATTLE_MENU, HM_FREE, POKEMON_CENTER, EXP_SHARE, LEVEL_CAP, REPEL_REFILL, SHINY_ALERT, LAST_BALL, ITEM_POPUPS, HUD_MOVE_ADVICE, BOSS_RETRY, UNDO_TURN, LOW_HP_BEEP, FIELD_POISON, RUNNING_SHOES, SETTINGS_LOOK,
         QUICK_TOUCH, APP_FONT, PIXEL_SMALL, FONT_SIZE, APP_VIEW, PAL_PARK, SAVE_MISSING, TRADE_BACK, SAVE_COLLECTION, POKE_TRANSFER, SAVE_EDITOR_GEN5, SAVE_EDITOR_DP, QUICK_TURBO, CRYSTAL_CARD, GOLD_SILVER_CARD, GEN1_CARD,
         GAME_LOOK, POKEMON_PICTURES, BETA_UPDATES, FOLLOWER_CRYSTAL, MORE_FONT_SIZES, MY_LOOK,
         THEME_EDITOR, CUSTOMIZE, MOVING_BACKGROUNDS, SIDE_BARS, TAB_ICONS, HUD_EDITOR, TOUCH_LAYOUTS, LIBRARY_VIEWS,
         TAB_BAR_PLACE, THEME_COLORS, SETTINGS_FILE, STATES_FOLDER, GAME_SETTINGS, SHINY_HUNT, SPOILER_FREE,
         WILD_PIN, QUICK_HATCH, FOLLOWER_GOLD_SILVER, FOLLOWER_RED_BLUE, HOME_TAB, MISSIONS_TAB,
         CLOUD_SYNC, BUG_REPORTS, RA_PROXY, PC_ITEMS, MAP_OPENS_ON, MAP_ITEMS, QUICK_SOFT_RESET, HUNT_STEP, PC_GAMES,
-        SHINY_ODDS_GIFTS, EXPAND_MENUS, AUTO_ZOOM_SCREENS,
+        SHINY_ODDS_GIFTS, EXPAND_MENUS, AUTO_ZOOM_SCREENS, EXPORT_SAVE, BATTLE_NUMBERS, BATTLE_COACH,
     )
 
     private const val DAYS = 7

@@ -139,6 +139,7 @@ open class CompanionScreenshotTest {
     @Before
     fun game() {
         activeGame = GameKind.FIRERED
+        com.pokedaisy.app.companion.data.MoveSplit.use(null)
         // A retail() shot of another language leaves its ROM's globals behind (Japanese type names on SUGGESTIONS).
         romLanguage = 'E'
         romGameCode = ""
@@ -763,20 +764,67 @@ open class CompanionScreenshotTest {
 
     @Test fun battleControlsGen5Waiting() = gen5Shot(0)
 
-    private fun gen5Shot(state: Int) = paparazzi.snapshot {
+    /** BATTLE STYLE > GEN 4's moves, with BATTLE HINTS' numbers (a single battle: damage, hits to faint, BEST). */
+    @Test fun battleControlsMoves() = gen5Shot(com.pokedaisy.app.companion.data.BATTLE_INPUT_MOVE_SELECT, com.pokedaisy.app.companion.BattleStyle.GEN4)
+    // Hold to preview: the first move held (the card below), then a teammate in the party picker.
+    @Test fun battleControlsMoveHold() = gen5Shot(com.pokedaisy.app.companion.data.BATTLE_INPUT_MOVE_SELECT, com.pokedaisy.app.companion.BattleStyle.GEN4, previewHeld = 0)
+    @Test fun battleGen5MoveHold() = gen5Shot(com.pokedaisy.app.companion.data.BATTLE_INPUT_MOVE_SELECT, previewHeld = 2)
+    @Test fun battleGen5PartyHold() = gen5Shot(com.pokedaisy.app.companion.data.BATTLE_INPUT_PARTY_OPEN, previewHeld = 1)
+    @Test fun battleControlsPartyHold() = gen5Shot(com.pokedaisy.app.companion.data.BATTLE_INPUT_PARTY_OPEN, com.pokedaisy.app.companion.BattleStyle.GEN4, previewHeld = 1)
+
+    @Test fun battleControlsUndo() = gen5Shot(com.pokedaisy.app.companion.data.BATTLE_INPUT_ACTION_SELECT, com.pokedaisy.app.companion.BattleStyle.GEN4, undo = 2)
+    @Test fun battleGen5Undo() = gen5Shot(com.pokedaisy.app.companion.data.BATTLE_INPUT_ACTION_SELECT, undo = 2)
+
+    /** ONE-TAP MOVES with BATTLE HINTS: the battle numbers' strip, each move's turn result and the switch-in on POKéMON. */
+    @Test fun battleOneTap() = gen5Shot(com.pokedaisy.app.companion.data.BATTLE_INPUT_ACTION_SELECT, com.pokedaisy.app.companion.BattleStyle.GEN4, oneTap = true)
+    @Test fun battleOneTapEffects() = gen5Shot(com.pokedaisy.app.companion.data.BATTLE_INPUT_ACTION_SELECT, com.pokedaisy.app.companion.BattleStyle.GEN4, oneTap = true, effects = true)
+    @Test fun battleGen5OneTapEffects() = gen5Shot(com.pokedaisy.app.companion.data.BATTLE_INPUT_ACTION_SELECT, oneTap = true, effects = true)
+    @Test fun battleOneTapSpoilers() = hidingSpoilers { battleOneTap() }
+    /** Nearly fainted and slower: the coach says switch and POKéMON carries the better switch-in. */
+    @Test fun battleOneTapSwitch() = gen5Shot(com.pokedaisy.app.companion.data.BATTLE_INPUT_ACTION_SELECT, com.pokedaisy.app.companion.BattleStyle.GEN4, oneTap = true, activeHp = 2)
+    @Test fun battleGen5OneTap() = gen5Shot(com.pokedaisy.app.companion.data.BATTLE_INPUT_ACTION_SELECT, oneTap = true)
+    /** ONE-TAP MOVES with turns to take back: the UNDO plate at the end of the coach's row. */
+    @Test fun battleGen5OneTapUndo() = gen5Shot(com.pokedaisy.app.companion.data.BATTLE_INPUT_ACTION_SELECT, oneTap = true, undo = 2)
+    /** ONE-TAP MOVES alone: the moves on the menu, no advice line, foe card or turn results. */
+    @Test fun battleOneTapNoCoach() = gen5Shot(com.pokedaisy.app.companion.data.BATTLE_INPUT_ACTION_SELECT, com.pokedaisy.app.companion.BattleStyle.GEN4, oneTap = true, coach = false)
+    /** BATTLE COACH without ONE-TAP MOVES: the advice line on the action menu ... */
+    @Test fun battleCoachMenu() = gen5Shot(com.pokedaisy.app.companion.data.BATTLE_INPUT_ACTION_SELECT, com.pokedaisy.app.companion.BattleStyle.GEN4, coach = true)
+    /** ... and the foe card and turn results over FIGHT's moves. */
+    @Test fun battleCoachFight() = gen5Shot(com.pokedaisy.app.companion.data.BATTLE_INPUT_MOVE_SELECT, com.pokedaisy.app.companion.BattleStyle.GEN4, coach = true)
+    @Test fun battleGen5CoachMenu() = gen5Shot(com.pokedaisy.app.companion.data.BATTLE_INPUT_ACTION_SELECT, coach = true)
+    @Test fun battleGen5CoachFight() = gen5Shot(com.pokedaisy.app.companion.data.BATTLE_INPUT_MOVE_SELECT, coach = true)
+
+    private fun gen5Shot(state: Int, style: com.pokedaisy.app.companion.BattleStyle = com.pokedaisy.app.companion.BattleStyle.GEN5, previewHeld: Int? = null, undo: Int = 0, oneTap: Boolean = false, activeHp: Int? = null, effects: Boolean = false, coach: Boolean = oneTap) = paparazzi.snapshot {
         AppTheme {
-            val party = SampleCompanion.snapshot.party
+            // A losing race: the bench's stats read, so a switch-in can be ranked.
+            val party = SampleCompanion.snapshot.party.let { p ->
+                // Moves with effects the numbers count: one that faints its user, fixed damage, two hits, a charge.
+                if (!effects) p else p.mapIndexed { i, m -> if (i != 0) m else m.copy(moves = listOf(
+                    MoveView("Selfdestruct", "Normal", 5, 200, id = 120), MoveView("Seismic Toss", "Fighting", 20, 1, id = 69),
+                    MoveView("Double Kick", "Fighting", 30, 30, id = 24), MoveView("SolarBeam", "Grass", 10, 120, id = 76),
+                )) }
+            }.let { p ->
+                if (activeHp == null) p
+                else p + p[0].copy(personality = 42, level = p[0].level + 4, hp = p[0].maxHp, battleStats = null, stats = p[0].stats?.copy(stats = listOf(60, 60, 60, 70, 60, 60)))
+            }
             val input = object : com.pokedaisy.app.companion.BattleInput {
                 override val busy = false
                 override fun selectAction(actionIndex: Int) {}
                 override fun selectMove(moveIndex: Int) {}
                 override fun back() {}
+                override val canSwitch = true
+                override val undoTurns = undo
             }
-            BattleControlsScreen(
-                activeMon = party[0].withMovesVs(party[1]), battleInput = input, battleInputState = state, party = party,
-                modifier = Modifier.padding(12.dp), foeParty = party.take(3),
-                style = com.pokedaisy.app.companion.BattleStyle.GEN5,
-            )
+            // Battle stats, so the moves show their numbers against the foe.
+            val foe = party[1].copy(battleStats = listOf(30, 60, 40, 60, 60))
+            CompanionScreenSize {
+                BattleControlsScreen(
+                    activeMon = party[0].copy(battleStats = listOf(30, 22, 48, 28, 26)).let { a -> activeHp?.let { a.copy(hp = it, battleStats = listOf(30, 22, 10, 28, 26)) } ?: a }.withMovesVs(foe), battleInput = input, battleInputState = state, party = party,
+                    modifier = Modifier.padding(12.dp), foeParty = party.take(3),
+                    style = style, foe = foe, singleBattle = true, previewHeld = previewHeld,
+                    active = listOf(party[0].let { a -> activeHp?.let { a.copy(hp = it) } ?: a }), oneTapMoves = oneTap, battleCoach = coach,
+                )
+            }
         }
     }
 
@@ -839,6 +887,8 @@ open class CompanionScreenshotTest {
             val team = listOf(foe(74, 12, 0, 33), foe(95, 14, 21, 40), foe(74, 12, 33, 33))
             val me = SampleCompanion.snapshot.party[0].withMovesVs(team[1])
                 .let { it.copy(moves = it.moves.mapIndexed { i, mv -> if (i == 1) mv.copy(pp = 0) else mv }) }
+                // The battle's stats: damage ranges, hits to faint the Onix, BEST and who moves first.
+                .copy(battleStats = listOf(24, 20, 30, 26, 22), statStages = List(7) { 0 })
             if (focus) BattleFocusScreen(
                 team[1], party = SampleCompanion.snapshot.party, battlePlayer = listOf(me), playerBattlers = listOf(0),
                 showHints = true, onBack = {}, foeTeam = team, seenFoes = setOf(0, 1), shownFoe = 1,
@@ -854,7 +904,7 @@ open class CompanionScreenshotTest {
     fun battleSuggestions() = snapshot {
         AppTheme {
             val party = SampleCompanion.snapshot.party
-            SuggestionsScreen(party, foe = party[1], onBack = {}, onShowInfo = {}, active = listOf(party[0]))
+            SuggestionsScreen(party, foe = party[1].copy(battleStats = listOf(30, 60, 40, 60, 60)), onBack = {}, onShowInfo = {}, active = listOf(party[0]), numbers = true)
         }
     }
 
@@ -2088,6 +2138,9 @@ open class CompanionScreenshotTest {
         // Item descriptions are read from the ROM as the snapshot is built (RomItemText).
         PokedexSource.reader = rom
         RomItemText.use(cfg.itemDescs)
+        // An expansion game's move categories (the Poller reads them once the game's known).
+        com.pokedaisy.app.companion.data.MoveSplit.use(com.pokedaisy.app.companion.data.MoveSplit.read(
+            rom, cfg.movesInfoBase, cfg.movesInfoStride, com.pokedaisy.app.companion.data.activeMoveData))
         val t = readNativeTelemetry(rom.withRam(FixtureMemoryReader.load(fixture)), cfg)
         val v = buildSnapshotView(t).copy(game = kind)
         DecompIconSource.reader = rom

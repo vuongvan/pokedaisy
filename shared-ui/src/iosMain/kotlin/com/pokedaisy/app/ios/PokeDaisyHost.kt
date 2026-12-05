@@ -122,6 +122,8 @@ object PokeDaisyHost {
     private val touch = IosTouchControls({ game }, { settings })
     @Volatile private var screen: IosGameScreen? = null
     @Volatile private var playback: com.pokedaisy.app.companion.GameRuntime? = null
+    /** Play time for the Library's support window, ticked with each sample (main thread). */
+    private val playClock = com.pokedaisy.app.companion.PlayClock(iosPreferences)
     private var items by mutableStateOf<com.pokedaisy.app.companion.ItemUse?>(null)
     @Volatile private var evolution: com.pokedaisy.app.companion.FieldTradeEvolution? = null
     @Volatile private var quickHatch: com.pokedaisy.app.companion.FieldQuickHatch? = null
@@ -204,9 +206,26 @@ object PokeDaisyHost {
             panels.canOpenQuickMenu = {
                 game === current && game?.isRunning == true && !currentRuntime.blocked && currentCoop?.overlay?.takesKeys != true
             }
+            // iOS's own hotkey actions, then the shared shortcuts: the hotkeys and the quick menu's tiles both come here.
+            fun hostHotkey(e: com.pokedaisy.app.Hotkeys.Event) {
+                when (e.action) {
+                    com.pokedaisy.app.Hotkeys.Action.ZOOM -> if (e.pressed) currentSettings.cycleZoom()
+                    com.pokedaisy.app.Hotkeys.Action.SOFT_RESET -> if (e.pressed && currentCoop?.refuseBattle() != true) {
+                        controller.softReset()
+                        panels.showItemNotice(0, tr("Soft reset"))
+                    }
+                    com.pokedaisy.app.Hotkeys.Action.CLOSE_APP -> if (e.pressed) finishClose()
+                    com.pokedaisy.app.Hotkeys.Action.FREE_FLIGHT ->
+                        if (e.pressed) quickActions?.run(com.pokedaisy.app.companion.QuickAction.FLIGHT)
+                    com.pokedaisy.app.Hotkeys.Action.TOUCH_SCREEN -> if (e.pressed) panels.toggleDsTouch()
+                    com.pokedaisy.app.Hotkeys.Action.DS_LAYOUT -> if (e.pressed) panels.nextDsLayout()
+                    else -> shortcuts.hotkey(e)
+                }
+            }
             quickActions = com.pokedaisy.app.companion.ui.GameQuickActions(
                 panels.quickMenu, gamePrefs, currentSettings, { telemetry.snapshot.value }, { items }, { fly },
-                shortcuts::hotkey, panels::showQuickNotice,
+                ::hostHotkey,
+                panels::showQuickNotice,
                 active = { game === current && game?.isRunning == true && !currentRuntime.blocked },
                 healed = { before -> onMain { healShow = com.pokedaisy.app.companion.ui.HealShow(before) } },
                 registeredItems = { currentRuntime.registeredItems }, flash = { flash },
@@ -215,7 +234,9 @@ object PokeDaisyHost {
                         action == com.pokedaisy.app.companion.QuickAction.COMPANION && !panels.portrait ||
                             action == com.pokedaisy.app.companion.QuickAction.FLIGHT && fly?.canFreeFlight() == true ||
                             action == com.pokedaisy.app.companion.QuickAction.TOUCH_SCREEN && panels.dsFloats ||
-                            action == com.pokedaisy.app.companion.QuickAction.TURBO
+                            action == com.pokedaisy.app.companion.QuickAction.TURBO ||
+                            // The GBA and Game Boy games' own reset (Android's rule: a DS game resets with others).
+                            action == com.pokedaisy.app.companion.QuickAction.SOFT_RESET && !nds
                     override fun run(action: com.pokedaisy.app.companion.QuickAction) {
                         if (action == com.pokedaisy.app.companion.QuickAction.COMPANION) panels.toggleCompanion()
                         if (action == com.pokedaisy.app.companion.QuickAction.TOUCH_SCREEN) panels.toggleDsTouch()
@@ -235,20 +256,7 @@ object PokeDaisyHost {
                 })
             game?.onHotkey = {
                 if (it.action == com.pokedaisy.app.Hotkeys.Action.QUICK_MENU) panels.triggerQuickMenu(it.pressed)
-                else if (!it.pressed || !panels.quickMenu.open) {
-                    when (it.action) {
-                        com.pokedaisy.app.Hotkeys.Action.ZOOM -> if (it.pressed) currentSettings.cycleZoom()
-                        com.pokedaisy.app.Hotkeys.Action.SOFT_RESET -> if (it.pressed && currentCoop?.refuseBattle() != true) {
-                            controller.softReset()
-                            panels.showItemNotice(0, tr("Soft reset"))
-                        }
-                        com.pokedaisy.app.Hotkeys.Action.CLOSE_APP -> if (it.pressed) finishClose()
-                        com.pokedaisy.app.Hotkeys.Action.FREE_FLIGHT -> if (it.pressed) quickActions.run(com.pokedaisy.app.companion.QuickAction.FLIGHT)
-                        com.pokedaisy.app.Hotkeys.Action.TOUCH_SCREEN -> if (it.pressed) panels.toggleDsTouch()
-                        com.pokedaisy.app.Hotkeys.Action.DS_LAYOUT -> if (it.pressed) panels.nextDsLayout()
-                        else -> shortcuts.hotkey(it)
-                    }
-                }
+                else if (!it.pressed || !panels.quickMenu.open) hostHotkey(it)
             }
         }
         val tips = if (current is GameViewController && currentRuntime != null && currentSettings != null) {
@@ -428,11 +436,7 @@ object PokeDaisyHost {
                         platform.darwin.dispatch_get_global_queue(platform.darwin.DISPATCH_QUEUE_PRIORITY_DEFAULT.toLong(), 0u),
                     ) {
                         val url = com.pokedaisy.app.companion.data.RomSupportRequestUrl.forPath(path.toPath())
-                        onMain {
-                            platform.Foundation.NSURL.URLWithString(url)?.let {
-                                platform.UIKit.UIApplication.sharedApplication.openURL(it)
-                            }
-                        }
+                        onMain { IosUrls.open(url) }
                     }
                 }
             }
@@ -490,6 +494,12 @@ object PokeDaisyHost {
             is com.pokedaisy.app.GameSaves.Result.Loaded -> null
             is com.pokedaisy.app.GameSaves.Result.Failed -> result.reason
         }
+    }
+
+    /** EXPORT SAVE: stages a copy of [romPath]'s battery save in [tempDir] under its `.sav` filename. */
+    fun stageSaveForExport(romPath: String, tempDir: Path): com.pokedaisy.app.GameSaves.ExportFileResult {
+        if (!recoverIosSaveTrades()) return com.pokedaisy.app.GameSaves.ExportFileResult.Failed(iosSaveTradeRecoveryError())
+        return com.pokedaisy.app.GameSaves.exportTo(RomPicker.savePathFor(romPath).toPath(), tempDir)
     }
 
     /** The game at [romPath] running, its battery save beside the others; closes the one before. [onFailed] hears a
@@ -599,6 +609,7 @@ object PokeDaisyHost {
         }
         g.beforeSuspend = {
             FeatureTips.scheduler?.save()
+            playClock.flush()
             val saved = currentCoop.saveForSuspend { g.withState { resume.save() } }
             if (!saved) resumeFailed()
             if (nds && g.isPauseParked) DsGpuBootGuard.clear()
@@ -648,6 +659,8 @@ object PokeDaisyHost {
                 if (PkApiCore.callSafe()) PkApiCore.call(fn, a0, a1, a2, a3) else com.pokedaisy.app.BattleInputController.CALL_NOT_NOW
             }, ballWriter = PkApiCore::write).also { b ->
             if (nds) b.stateObserved = g.ndsTaps::onState
+            // UNDO TURN from the BATTLE page (the main thread): its load parks the loop like BOSS RETRY's.
+            b.onUndoTurn = { if (game === g) currentRuntime?.undoTurn() }
             g.frameKeys = if (nds) ({ it }) else b::keys
             g.holdPicture = { b.holdPicture }
             g.quietPress = { b.quietPress }
@@ -971,7 +984,7 @@ object PokeDaisyHost {
             refreshOnBind = false,
         ).also { activeCheats = it }
         val currentBattle = battle!!
-        g.beforeRewind = { p.cancelFieldActions(); dsFields.cancel(); currentBattle.cancel(); g.ndsTaps.cancel() }
+        g.beforeRewind = { p.cancelFieldActions(); p.battleUndo.rewound(); dsFields.cancel(); currentBattle.cancel(); g.ndsTaps.cancel() }
         val currentOptions = p.options
         var lookScanStarted = false
         var achievementsAttached = false
@@ -984,6 +997,7 @@ object PokeDaisyHost {
                 g.rewindEnabled = !nds && gamePrefs.rewind
                 p.autoRefill.refresh()
                 p.battleRetry.refresh()
+                p.battleUndo.refresh()
                 onMain { if (game === g) currentSettings.syncFromPrefs() }
                 val blocked = com.pokedaisy.app.companion.data.BlockedGames.forCrc(key) != null
                 val tables = when {
@@ -1109,10 +1123,18 @@ object PokeDaisyHost {
             snapshot = stateSnapshot, loaded = { state -> stateLoaded(p, state, ra::loadProgress) },
             failed = { stateError = it },
             initialIndex = defaults.integerForKey("state_slot").toInt(),
-            selected = { defaults.setInteger(it.toLong(), "state_slot") }) }
+            selected = { defaults.setInteger(it.toLong(), "state_slot") },
+            // UNDO TURN loads only a turn whose save is the file's: the state never writes an older save back.
+            matchesSave = { PkApiCore.stateMatchesSave(it.toString()) != 0 }) }
         val previousAfterFrame = g.afterFrame
         g.afterFrame = {
             previousAfterFrame()
+            // UNDO TURN: a turn's state as its action menu opens, here between frames (never a co-op battle's). Straight to
+            // the file: a full state transaction would reset the camera and the battle's input every turn.
+            // A save the game is writing finishes first, as withState's transactions do.
+            if (gba) p.battleUndo.service {
+                !currentCoop.blocksLoad && PkApiCore.finishSave(600) < 600 && slots?.captureTurn(it, direct = true) == true
+            }
             ra.onFrame(g.completedFrameWork) {
                 ra.setShinyOddsActive(p.shiny?.active == true)
                 ra.setExpShareActive(currentOptions.expShareActive)
@@ -1134,6 +1156,7 @@ object PokeDaisyHost {
             game = emuDispatcher,
             deliver = kotlinx.coroutines.Dispatchers.Main,
             current = { game === g && g.isRunning }, after = {
+                playClock.tick(g.playingForward)
                 currentOptions.settingsChanged(currentSettings)
                 syncDsOptions()
                 p.flight?.sync()

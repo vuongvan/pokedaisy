@@ -70,6 +70,8 @@ import com.pokedaisy.app.companion.CompanionSettings
 import com.pokedaisy.app.companion.BattleInput
 import com.pokedaisy.app.companion.StateSlots
 import com.pokedaisy.app.companion.data.BATTLE_INPUT_ACTION_SELECT
+import com.pokedaisy.app.companion.data.BATTLE_POS_PLAYER_LEFT
+import com.pokedaisy.app.companion.data.BATTLE_POS_PLAYER_RIGHT
 import com.pokedaisy.app.companion.data.CardStyle
 import com.pokedaisy.app.companion.data.isGameBoyGame
 import com.pokedaisy.app.companion.data.TrainerCardArt
@@ -208,6 +210,10 @@ class FakeSettings(showHintsInitially: Boolean = true, initialTabs: List<String>
     override val battleSuggestionsFirst get() = battleSuggestionsFirstOn
     override fun setBattleSuggestionsFirst(on: Boolean) { battleSuggestionsFirstOn = on }
     override fun setOneTapMoves(on: Boolean) { oneTapOn = on }
+    // The preview turns BATTLE COACH on with ONE-TAP MOVES, so the one-tap shots show both (in the app they are apart).
+    private var coachOn = oneTap
+    override val battleCoach get() = coachOn
+    override fun setBattleCoach(on: Boolean) { coachOn = on }
     private val offer = androidx.compose.runtime.mutableStateOf(expandOffer)
     override val expandOffer get() = offer.value
     override fun answerExpandOffer(turnOn: Boolean) { offer.value = false }
@@ -829,6 +835,21 @@ fun trainerBattle(state: Int, six: Boolean = false): SnapshotView {
         enemyParty = team, enemyActive = 1,
     )
 }
+
+/** A double battle for BATTLE FOCUS: the party's first two against the trainer's GEODUDE and ONIX, [asking] the battler
+ * the game asks about. */
+fun focusDouble(asking: Int): SnapshotView {
+    val t = trainerBattle(BATTLE_INPUT_ACTION_SELECT).withBench()
+    val foes = listOf(t.enemyParty[2], t.enemyParty[1].copy(hp = 9))
+    val mine = listOf(t.party[0], t.party[1])
+    return t.copy(
+        isDoubleBattle = true, battlePlayer = mine, battleOpponent = foes, battleActiveBattler = asking,
+        playerBattlers = listOf(0, 1),
+    )
+}
+
+/** The content description of [focusDouble]'s second foe's slot. */
+fun focusDoubleFoeLabel(): String = focusDouble(0).battleOpponent[1].let { com.pokedaisy.app.companion.i18n.tr("{0} Lv {1}", it.name, it.level) }
 
 /** A fuller party behind the lead, so SUGGESTIONS has picks to rank (Squirtle's
  * Water Gun and Bulbasaur's Vine Whip are 4x on Onix; Pidgey is weak to Rock). */
@@ -1459,7 +1480,7 @@ fun activity(expandIntro: Boolean = false, start: Boolean = false, battleStyleIn
         look.changeSideBars(com.pokedaisy.app.companion.ui.theme.SideBars.DEFAULT)
         look.changeTabIcons(false)
         look.changeTabBar(com.pokedaisy.app.companion.ui.theme.TabBarPlace.BOTTOM, false)
-        look.changeMenuBar(com.pokedaisy.app.companion.ui.theme.MenuBarPlace.AUTO, false)
+        look.changeMenuBar(com.pokedaisy.app.companion.ui.theme.MenuBarPlace.AUTO, com.pokedaisy.app.companion.ui.theme.MenuBarSize.AUTO)
         look.previewApp = null; look.previewCompanion = null; look.previewBars = null
         previewBoxMove = false
     }
@@ -2098,6 +2119,11 @@ fun main(args: Array<String>) {
         // With a battle fixture (-PndsFixture=black_battle, platinum_battle): the companion opens on the battle, as in game.
         Shot("$g-real-battle", bw, bh, bd, companion("PARTY", snap = ::ndsSnapshot)),
         Shot("$g-real-battle-info", bw, bh, bd, companion("PARTY", snap = ::ndsSnapshot)) { onNodeWithText("INFO").performClick() },
+        // BATTLE FOCUS on the same battle (-PndsFixture=heartgold_double: a double follows the turn), then turned to the foe.
+        Shot("$g-real-battle-focus", bw, bh, bd, companion("PARTY", battleFocus = true, snap = ::ndsSnapshot)),
+        Shot("$g-real-battle-focus-foe", bw, bh, bd, companion("PARTY", battleFocus = true, snap = ::ndsSnapshot)) {
+            onNodeWithContentDescription("Show the foe").performSemanticsAction(SemanticsActions.OnClick)
+        },
         Shot("$g-real-battle-suggestions", bw, bh, bd, companion("PARTY", snap = ::ndsSnapshot)) {
             onNodeWithText("SUGGESTIONS").performClick()
         },
@@ -2527,7 +2553,7 @@ fun main(args: Array<String>) {
         // LAST BALL: the ball button over the panel's corner, and in ONE-TAP MOVES' row.
         Shot("$g-battle-last-ball", bw, bh, bd, { previewLastBall = lastBallPreview(); companion("PARTY") { battle(BATTLE_INPUT_ACTION_SELECT) }() }, { previewLastBall = null }),
         Shot("$g-battle-last-ball-onetap", bw, bh, bd, { previewLastBall = lastBallPreview(); companion("PARTY", oneTap = true) { battle(BATTLE_INPUT_ACTION_SELECT) }() }, { previewLastBall = null }),
-        // SETTINGS > ONE-TAP MOVES: the action menu with the moves where FIGHT was.
+        // SETTINGS > ONE-TAP MOVES + BATTLE COACH: the action menu with the moves where FIGHT was.
         Shot("$g-battle-onetap", bw, bh, bd, companion("PARTY", oneTap = true) { battle(BATTLE_INPUT_ACTION_SELECT) }),
         // The POKéMON pane: from the action menu, and over the game's own party menu.
         Shot("$g-battle-switch", bw, bh, bd, companion("PARTY") { battle(BATTLE_INPUT_ACTION_SELECT) }) {
@@ -2614,6 +2640,15 @@ fun main(args: Array<String>) {
             }
             t.copy(isDoubleBattle = true, battlePlayer = mine, battleOpponent = foes, enemyParty = emptyList(), enemyActive = -1)
         }),
+        // BATTLE FOCUS in a double: the Pokemon the game asks about (the first, then the second), and a foe tapped as the target.
+        Shot("$g-battle-focus-double", bw, bh, bd, companion("PARTY", battleFocus = true) { focusDouble(BATTLE_POS_PLAYER_LEFT) }),
+        Shot("$g-battle-focus-double-second", bw, bh, bd, companion("PARTY", battleFocus = true) { focusDouble(BATTLE_POS_PLAYER_RIGHT) }),
+        Shot("$g-battle-focus-double-flip", bw, bh, bd, companion("PARTY", battleFocus = true) { focusDouble(BATTLE_POS_PLAYER_LEFT) }) {
+            onNodeWithContentDescription("Show the foe").performSemanticsAction(SemanticsActions.OnClick)
+        },
+        Shot("$g-battle-focus-double-foe", bw, bh, bd, companion("PARTY", battleFocus = true) { focusDouble(BATTLE_POS_PLAYER_LEFT) }) {
+            onAllNodesWithContentDescription(focusDoubleFoeLabel())[0].performClick()
+        },
         Shot("$g-battle-suggestions", bw, bh, bd, companion("PARTY") { battle(BATTLE_INPUT_ACTION_SELECT) }) {
             onNodeWithText("SUGGESTIONS").performClick()
         },
@@ -2896,7 +2931,7 @@ fun main(args: Array<String>) {
             onNodeWithText("SEND A BUG REPORT").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
             waitForIdle()
         },
-        // The COMPANION group, ONE-TAP MOVES under BATTLE HINTS.
+        // The BATTLE page, ONE-TAP MOVES and BATTLE COACH under BATTLE STYLE.
         Shot("$g-settings-companion", bw, bh, bd, companion("SETTINGS")) {
             onNodeWithText("ONE-TAP MOVES").performScrollTo()
         },
@@ -3353,7 +3388,7 @@ fun main(args: Array<String>) {
         Shot("library-tools-open", tw, th, td, activity { platformLibrary(); LibraryActivity().apply { toolsOpen = true } }),
         // MENU BAR SIZE COMPACT: the rail's icons alone.
         Shot("library-tools-compact", tw, th, td, activity { platformLibrary(); LibraryActivity().apply { toolsOpen = true } }) {
-            com.pokedaisy.app.companion.ui.theme.CustomLook.changeMenuBar(compact = true)
+            com.pokedaisy.app.companion.ui.theme.CustomLook.changeMenuBar(size = com.pokedaisy.app.companion.ui.theme.MenuBarSize.COMPACT)
         },
         Shot("library-tools-phone", 1080, 2400, 2.625f, activity { platformLibrary(); LibraryActivity() }),
         Shot("library-tools-phone-open", 1080, 2400, 2.625f, activity { platformLibrary(); LibraryActivity().apply { toolsOpen = true } }),
@@ -4381,9 +4416,9 @@ fun main(args: Array<String>) {
         Shot("library-my-look", tw, th, td, activity { withMyLook(picture = true, wearTheme = true); LibraryActivity() }),
         // MENU BAR: GAMES / TOOLS / SETTINGS down the right, along the top compact; Settings' HOME with it on the right.
         Shot("library-menu-right", tw, th, td, activity { com.pokedaisy.app.companion.ui.theme.CustomLook.changeMenuBar(com.pokedaisy.app.companion.ui.theme.MenuBarPlace.RIGHT); LibraryActivity() }),
-        Shot("library-menu-top-compact", tw, th, td, activity { com.pokedaisy.app.companion.ui.theme.CustomLook.changeMenuBar(com.pokedaisy.app.companion.ui.theme.MenuBarPlace.TOP, compact = true); LibraryActivity() }),
+        Shot("library-menu-top-compact", tw, th, td, activity { com.pokedaisy.app.companion.ui.theme.CustomLook.changeMenuBar(com.pokedaisy.app.companion.ui.theme.MenuBarPlace.TOP, com.pokedaisy.app.companion.ui.theme.MenuBarSize.COMPACT); LibraryActivity() }),
         Shot("library-menu-compact-modern", tw, th, td, activity {
-            com.pokedaisy.app.companion.ui.theme.CustomLook.changeMenuBar(compact = true)
+            com.pokedaisy.app.companion.ui.theme.CustomLook.changeMenuBar(size = com.pokedaisy.app.companion.ui.theme.MenuBarSize.COMPACT)
             com.pokedaisy.app.companion.ui.theme.AppViews.override = com.pokedaisy.app.companion.ui.theme.AppView.MODERN; LibraryActivity()
         }),
         // A theme of two colours with its own text colour (EDIT THEME's TEXT COLOR / SECOND COLOR), worn on Settings.

@@ -1,6 +1,10 @@
 package android.os
 
-open class Bundle
+open class Bundle {
+    private val m = HashMap<String, String?>()
+    fun getString(k: String): String? = m[k]
+    fun putString(k: String, v: String?) { m[k] = v }
+}
 
 object Environment {
     fun isExternalStorageManager() = true

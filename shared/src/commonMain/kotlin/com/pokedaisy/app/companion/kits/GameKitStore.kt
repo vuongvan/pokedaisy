@@ -305,6 +305,54 @@ object GameKitStore {
 object OfficialKitUpdater {
     const val EVERY_MS = 6 * 60 * 60 * 1000L
 
+    /**
+     * Where a kit's file is fetched: the site's counter (website/functions/downloads.js), which counts one download of that
+     * kit by who asked and redirects to [OfficialKitIndex.BASE_URL]. Anonymous: the kit's id and [via] only.
+     */
+    const val FILES_URL = "https://pokedaisy.com/dl/kits/"
+
+    /** Who asked for a kit: the app's own OFFICIAL KITS: AUTO, or a player's GET in GAME KITS. */
+    const val VIA_AUTO = "auto"
+    const val VIA_APP = "app"
+
+    fun fileUrl(file: String, via: String) = "$FILES_URL$file?via=$via"
+
+    private fun readIndex(fetch: (url: String, maxBytes: Int) -> ByteArray) = OfficialKitIndex.read(
+        fetch(OfficialKitIndex.BASE_URL + OfficialKitIndex.INDEX, OfficialKitIndex.MAX_INDEX_BYTES),
+        fetch(OfficialKitIndex.BASE_URL + OfficialKitIndex.SIGNATURE, 1024),
+    )
+
+    /** A listed kit's file fetched and checked against the signed list (its size and SHA-256), unzipped. */
+    private fun fetchKit(e: OfficialKitIndex.Entry, via: String, fetch: (url: String, maxBytes: Int) -> ByteArray): Map<String, ByteArray> {
+        val bytes = fetch(fileUrl(e.file, via), KitLimits.PACKAGE_BYTES)
+        val sha = bytes.toByteString().sha256().hex()
+        if (bytes.size.toLong() != e.size || sha != e.sha256) throw KitError("${e.file} isn't the file the list names")
+        return GameKitStore.unzip(bytes)
+    }
+
+    /**
+     * GAME KITS' GET: one official kit by [id], as the signed list names it now, checked and added through [onAdd] (which
+     * checks its signature again). Throws [KitError] with the reason when it can't be had. Blocking.
+     */
+    fun getOne(
+        id: String,
+        appVersion: String,
+        onAdd: (Map<String, ByteArray>) -> GameKit,
+        onDelete: (String) -> Unit,
+        fetch: (url: String, maxBytes: Int) -> ByteArray,
+    ): GameKit {
+        val index = readIndex(fetch)
+        val e = index.entries.firstOrNull { it.id == id } ?: throw KitError("That kit isn't on the official list any more")
+        if ("${e.id}:${e.version}" in index.revoked) throw KitError("That kit was taken off the official list")
+        if (e.minApp?.let { KitPackage.compareVersions(appVersion, it) < 0 } == true) throw KitError("That kit needs a newer PokéDaisy")
+        val kit = onAdd(fetchKit(e, VIA_APP, fetch))
+        if (!kit.official || kit.info.id != e.id) {
+            onDelete(kit.info.id)
+            throw KitError("That kit isn't the one the list names")
+        }
+        return kit
+    }
+
     fun sync(
         dir: Path,
         appVersion: String,
@@ -314,10 +362,7 @@ object OfficialKitUpdater {
         fetch: (url: String, maxBytes: Int) -> ByteArray,
         onWarn: (String) -> Unit = {},
     ): Boolean {
-        val index = OfficialKitIndex.read(
-            fetch(OfficialKitIndex.BASE_URL + OfficialKitIndex.INDEX, OfficialKitIndex.MAX_INDEX_BYTES),
-            fetch(OfficialKitIndex.BASE_URL + OfficialKitIndex.SIGNATURE, 1024),
-        )
+        val index = readIndex(fetch)
         var changed = false
         val kept = GameKitStore.list(dir, offIds(), appVersion)
             .mapNotNull { it.kit }
@@ -338,11 +383,7 @@ object OfficialKitUpdater {
             val have = kept[e.id]
             if (have != null && have.info.version >= e.version) continue
             try {
-                val bytes = fetch(OfficialKitIndex.BASE_URL + e.file, KitLimits.PACKAGE_BYTES)
-                val sha = bytes.toByteString().sha256().hex()
-                if (bytes.size.toLong() != e.size || sha != e.sha256)
-                    throw KitError("${e.file} isn't the file the list names")
-                val kit = onAdd(GameKitStore.unzip(bytes))
+                val kit = onAdd(fetchKit(e, VIA_AUTO, fetch))
                 if (!kit.official || kit.info.id != e.id) {
                     onDelete(kit.info.id)
                     continue

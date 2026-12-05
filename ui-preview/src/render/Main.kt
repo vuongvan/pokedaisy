@@ -1178,6 +1178,18 @@ fun withKits(make: () -> androidx.activity.ComponentActivity): androidx.activity
     Prefs(ctx).gameKitsOff = setOf("rio.tidewalker")
     Prefs(ctx).gameKitsNoticeSeen = false
     com.pokedaisy.app.GameKitFiles.load(ctx)
+    // OFFICIAL KITS' list (the catalog), invented: two to GET, one that needs a newer app.
+    com.pokedaisy.app.companion.kits.OfficialKitCatalogs.set(com.pokedaisy.app.companion.kits.OfficialKitCatalog.parse("""
+        {"format": 1, "kits": [
+          {"id": "official.starfall", "version": 1, "file": "official.starfall-1.pdkit", "name": "Starfall", "author": "PokeDaisy",
+           "title": "Starfall Version", "platform": "gba", "builds": [{"name": "v2", "version": "2.0"}, {"name": "v2-1", "version": "2.1 QoL"}],
+           "parts": ["dex", "guide"], "minApp": "1.0.0", "size": 9216},
+          {"id": "official.mossgrove", "version": 3, "file": "official.mossgrove-3.pdkit", "name": "Mossgrove", "author": "PokeDaisy",
+           "title": "Mossgrove", "platform": "nds", "builds": [{"name": "fr", "version": "French cart"}], "minApp": "1.0.0", "size": 3072},
+          {"id": "official.cinderpeak", "version": 1, "file": "official.cinderpeak-1.pdkit", "name": "Cinder Peak", "author": "PokeDaisy",
+           "title": "Cinder Peak", "platform": "gba", "builds": [{"name": "v1", "version": "1.0"}], "minApp": "9.0.0"}
+        ]}
+    """.trimIndent()), System.currentTimeMillis())
     return make()
 }
 
@@ -4361,6 +4373,10 @@ fun main(args: Array<String>) {
         Shot("settings-game-kits-kit", tw, th, td, activity { withKits { SettingsActivity() } }) {
             onNodeWithText("GAME KITS").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
             onNodeWithText("Emberlight").performClick()
+        },
+        Shot("settings-game-kits-official", tw, th, td, activity { withKits { SettingsActivity() } }) {
+            onNodeWithText("GAME KITS").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+            onNodeWithText("Starfall Version").performClick()
         },
         Shot("settings-game-kits-notice", tw, th, td, activity { withKits { SettingsActivity() } }) {
             onNodeWithText("GAME KITS").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)

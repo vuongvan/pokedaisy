@@ -307,7 +307,12 @@ class SettingsActivity : ComponentActivity() {
                 // A .pdkit opened with the app (LibraryActivity's copy, never a path from outside): read and offered.
                 val opened = intent?.getStringExtra(EXTRA_KIT_FILE)?.let(::File)
                     ?.takeIf { it.parentFile?.canonicalPath == File(AppStorage.root(this), "import").canonicalPath }
-                if (opened != null) gameKits.importFile(opened) else gameKits.add()
+                val official = intent?.getStringExtra(EXTRA_KIT_ID)
+                when {
+                    opened != null -> gameKits.importFile(opened)
+                    official != null -> gameKits.showOfficial(official)
+                    intent?.getBooleanExtra(EXTRA_KIT_BROWSE, false) != true -> gameKits.add()
+                }
             }
         }
         // An invite link (CoopLinkActivity is exported: its extra is parsed again here, and ignored with CO-OP off).
@@ -1274,7 +1279,8 @@ class SettingsActivity : ComponentActivity() {
             // Files that teach the app a game it doesn't support yet (docs/plans/game-kits.md), behind their flag.
             SettingRow(
                 tk("GAME KITS"), gameKits.value(), opensPage = true, subtitle = "Add support for a game from a file",
-                labelBadge = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.GAME_KITS),
+                labelBadge = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.KIT_DOWNLOADS)
+                    ?: com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.GAME_KITS),
             ) { screen = Screen.GAME_KITS }.takeIf { FeatureFlags.gameKits(this@SettingsActivity) },
             // A game's GameShark / Action Replay / CodeBreaker codes, on their own page.
             SettingRow(tk("CHEATS"), onOff(prefs.cheatsEnabled), opensPage = true) { screen = Screen.CHEATS },
@@ -2677,6 +2683,10 @@ class SettingsActivity : ComponentActivity() {
         const val SCREEN_GAME_KITS = "GAME_KITS"
         /** With [SCREEN_GAME_KITS]: a .pdkit opened with the app, copied into the library's import folder. */
         const val EXTRA_KIT_FILE = "kit_file"
+        /** With [SCREEN_GAME_KITS]: the page to browse (TOOLS > GAME KITS), no file picker. */
+        const val EXTRA_KIT_BROWSE = "kit_browse"
+        /** With [SCREEN_GAME_KITS]: an official kit's id, its window opened (a game's INFO: GET THE KIT). */
+        const val EXTRA_KIT_ID = "kit_id"
         /** Cheat files are text; anything bigger isn't one. */
         const val MAX_CHEAT_FILE = com.pokedaisy.app.companion.GameCheats.MAX_FILE_BYTES
         /** Retail Emerald is 16 MB: the only size worth hashing for co-op. */

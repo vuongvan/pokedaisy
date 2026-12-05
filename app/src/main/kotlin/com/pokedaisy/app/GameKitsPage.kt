@@ -26,9 +26,14 @@ class GameKitsPage(
         override fun delete(id: String) = GameKitFiles.delete(activity, id)
         override fun setOff(id: String, off: Boolean) = GameKitFiles.setOff(activity, id, off)
         override fun pick() = this@GameKitsPage.pick()
+        override fun fetch(url: String, maxBytes: Int): ByteArray = OfficialKitSync.fetch(url, maxBytes)
+        override fun getOfficial(id: String): GameKit = OfficialKitSync.getOne(activity, id)
+        override fun nowMillis(): Long = System.currentTimeMillis()
     })
 
     fun value(): String = shared.value()
+    /** Opens an official kit's window once the catalog has it (a game's INFO: GET THE KIT). */
+    fun showOfficial(id: String) = shared.showOfficial(id)
     fun add() = shared.add()
     fun import(uri: Uri) = shared.read { GameKitFiles.read(activity, uri) }
     fun importFile(file: File) = shared.read { GameKitFiles.readOwnCopy(file) }

@@ -77,6 +77,11 @@ internal object IosGameKits {
         override fun delete(id: String) { IosGameKits.delete(id); onChanged() }
         override fun setOff(id: String, off: Boolean) { IosGameKits.setOff(id, off); onChanged() }
         override fun pick() = pick()
+        override fun fetch(url: String, maxBytes: Int): ByteArray = fetchBytes(url, maxBytes)
+        override fun getOfficial(id: String): GameKit = OfficialKitUpdater.getOne(
+            id = id, appVersion = appVersion, onAdd = { add(it) }, onDelete = { delete(it) }, fetch = ::fetchBytes,
+        ).also { onChanged() }
+        override fun nowMillis(): Long = IosGameKits.nowMillis()
     }
 
     fun importPicked(page: GameKitsPage, path: Path) {
@@ -119,5 +124,5 @@ internal object IosGameKits {
         bytes
     }
 
-    private fun nowMillis(): Long = (NSDate().timeIntervalSince1970 * 1000.0).toLong()
+    internal fun nowMillis(): Long = (NSDate().timeIntervalSince1970 * 1000.0).toLong()
 }

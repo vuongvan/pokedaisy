@@ -110,7 +110,8 @@ no scripts, no expressions, no plugins or native libraries, and no URLs the app 
 7. **No way in from the network.**
    - Kits come in only through the file picker, or by opening a `.pdkit` with the app (`LaunchActivity`'s rules: a
      size cap, never the app's own files).
-   - There's no in-app catalog, download, QR or link import.
+   - There's no catalog of players' kits, no download of them, no QR or link import. The only downloads are our own
+     signed kits ("Official kits", "Kit downloads").
    - Kits stay in the app's private `files/kits/`, are left out of the SETTINGS FILE and cloud sync, and only the
      player can delete them.
 
@@ -329,10 +330,29 @@ record shapes as new named readers, and raw ROM patches (inside the emulator, wi
 - **Tests**: `GameKitTest` (every built-in config read back as a kit, bad kits, signatures, RFC 8032), `OfficialKitIndexTest`,
   `KitWideTest`, app `GameKitFilesTest`; ui-preview `settings-game-kits*`.
 
+- **Kit downloads** (2026-12-06): the official kits shown where players look for them.
+  - **The catalog.** `scripts/kits_catalog.py` writes what each kit is (title, author, platform, builds with their
+    version names and hashes, the parts it maps past PARTY / BAG / BATTLE, `minApp`, `retiredIn`): into
+    `website/src/data/kits.json` (the site's list at build time, `make gen-check` fails while it's stale), and through
+    `publish_kits.py` as `catalog.json` beside the signed index on dl.pokedaisy.com/kits/v1/, with each signed file's
+    size and SHA-256. It isn't signed and doesn't need to be: it only names kits, and GET still goes through the signed
+    index and the kit's signature. (`OfficialKitIndex.read` refuses keys it doesn't know, so the titles couldn't go in
+    the index without breaking 1.7.0.)
+  - **The site.** `/kits/` (nav GAME KITS, `src/views/Kits.astro`): a card a kit, from kits.json, replaced in the browser
+    by `/api/kits/v1/kits.json` (the downloads function reads the bucket's catalog, `cleanCatalog`) when one was published
+    since the deploy. The homepage has a strip, the ROM check matches an unsupported ROM against the catalog (SHA-1 or
+    CRC32, in the browser) and offers WITH A KIT / DOWNLOAD THE KIT.
+  - **The app.** TOOLS > GAME KITS (`kitTools()`, NEW tag `KIT_DOWNLOADS`, opens Settings' GAME KITS page as a browser):
+    OFFICIAL KITS (the catalog, `OfficialKitCatalog` / `OfficialKitCatalogs`, 30 min cache) with GET / ADDED / UPDATE / OFF /
+    NEWER APP, then YOUR KITS. GET is `OfficialKitUpdater.getOne` (the signed index, then the kit's SHA-256 and
+    signature). A game's INFO matches an unsupported ROM against the catalog on the device and shows GET THE KIT.
+  - **Counting.** Every kit file goes through `pokedaisy.com/dl/kits/<id>-<n>.pdkit?via=site|app|auto` (functions'
+    `parseKitDownload`, 302 to the bucket): the site's DOWNLOAD THE KIT (`site`), the app's GET (`app`), OFFICIAL KITS:
+    AUTO (`auto`). Only the kit id and the way are counted (sharded `downloadCounts/<n>.kits.<id>.<via>`); count.json's
+    `kits` sums them, apart from the release total. The site's GA4 adds `kit_download` (kit id, where). The index itself
+    is still read straight from the bucket. The project hub reads count.json's `kits`.
+
 **Not done (follow-ups):**
-- The website's game list and ROM check don't show official kits yet: the site only deploys with a release, so showing a
-  kit published in between needs the ROM check to read `kits/v1/index.toml` in the browser (R2 CORS) and the index to
-  carry each game's title and hashes.
 - Spelling out new layouts (WildLayout, BattleMonLayout, SaveBank, bag layouts) as tables; a kit names the built-in
   ones for now.
 - The 3DS / Linux companion reading kits; Game Boy kits; DS hacks edited in place under a cart the app reads (they run as

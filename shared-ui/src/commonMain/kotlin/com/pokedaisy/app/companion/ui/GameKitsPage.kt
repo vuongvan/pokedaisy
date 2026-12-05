@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -23,6 +24,8 @@ import com.pokedaisy.app.companion.kits.GameKitRegistry
 import com.pokedaisy.app.companion.kits.GameKitStore
 import com.pokedaisy.app.companion.kits.KitError
 import com.pokedaisy.app.companion.kits.KitPackage
+import com.pokedaisy.app.companion.kits.OfficialKitCatalog
+import com.pokedaisy.app.companion.kits.OfficialKitCatalogs
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -31,7 +34,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** Platform hooks for [GameKitsPage]: preferences, version, file storage, and system file picker. */
+/** Platform hooks for [GameKitsPage]: preferences, version, file storage, the network and system file picker. */
 interface GameKitsHost {
     val prefs: Prefs
     val appVersion: String
@@ -40,12 +43,18 @@ interface GameKitsHost {
     fun delete(id: String)
     fun setOff(id: String, off: Boolean)
     fun pick()
+    /** A GET of [url] (at most [maxBytes]), blocking: the official kits' catalog. */
+    fun fetch(url: String, maxBytes: Int): ByteArray
+    /** GET on an official kit: [com.pokedaisy.app.companion.kits.OfficialKitUpdater.getOne] and kept. Blocking. */
+    fun getOfficial(id: String): GameKit
+    fun nowMillis(): Long
 }
 
 /**
- * Settings > LIBRARY > GAME KITS (docs/plans/game-kits.md): the kept kits, each OFFICIAL / ON / OFF / CAN'T READ,
- * ADD A GAME KIT (after the one-time notice that kits are other people's), and a kit's own window (TURN OFF / ON,
- * DELETE). Imports run off the UI thread.
+ * Settings > LIBRARY > GAME KITS and the library's TOOLS > GAME KITS (docs/plans/game-kits.md): OFFICIAL KITS, every kit
+ * we publish (the catalog, [OfficialKitCatalog]) with GET / ADDED / UPDATE, then the player's own kits, each ON / OFF /
+ * CAN'T READ; ADD A GAME KIT (after the one-time notice that kits are other people's), and a kit's own window (GET,
+ * TURN OFF / ON, DELETE). Reads, imports and downloads run off the UI thread.
  */
 class GameKitsPage(private val host: GameKitsHost) {
     private val ui = CoroutineScope(Dispatchers.Main)
@@ -55,6 +64,13 @@ class GameKitsPage(private val host: GameKitsHost) {
     private var asking by mutableStateOf(false)
     private var open by mutableStateOf<String?>(null)
     private var deleting by mutableStateOf<String?>(null)
+
+    private var catalog by mutableStateOf(OfficialKitCatalogs.last)
+    private var catalogFailed by mutableStateOf(false)
+    private var getting by mutableStateOf<String?>(null)
+    private var openOfficial by mutableStateOf<String?>(null)
+    /** A kit to open once the catalog has it (a game's INFO: GET THE KIT). */
+    private var pendingOpen by mutableStateOf<String?>(null)
 
     /** A kit read and checked, waiting on ADD (what it is, who made it, and the notice the first time). */
     private class Offer(val files: Map<String, ByteArray>, val kit: GameKit)
@@ -70,6 +86,65 @@ class GameKitsPage(private val host: GameKitsHost) {
     /** Re-reads the list (e.g. after background official kit sync). */
     fun refresh() {
         revision++
+    }
+
+    /** Reads the official kits' catalog off the UI thread (the cached one while it's fresh). */
+    fun loadCatalog(force: Boolean = false) {
+        ui.launch {
+            val cat = withContext(Dispatchers.IO) {
+                try {
+                    OfficialKitCatalogs.load(host.nowMillis(), host::fetch, force)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    null
+                }
+            }
+            if (cat != null) catalog = cat
+            catalogFailed = cat == null
+        }
+    }
+
+    /** Opens an official kit's window as soon as the catalog has it (a game's INFO). */
+    fun showOfficial(id: String) {
+        pendingOpen = id
+        loadCatalog()
+    }
+
+    /** GET / UPDATE: the kit downloaded, checked against the signed list and its signature, and kept. */
+    private fun get(e: OfficialKitCatalog.Entry) {
+        if (getting != null) return
+        getting = e.id
+        ui.launch {
+            val result = withContext(Dispatchers.IO) {
+                try {
+                    val kit = host.getOfficial(e.id)
+                    tk("KIT ADDED") to tr(
+                        "{0} by {1}, for {2}. Its game reads with it from its next start.",
+                        kit.info.name, kit.info.author, kit.game.title,
+                    )
+                } catch (x: KitError) {
+                    tk("THAT KIT CAN'T BE ADDED") to (x.message ?: "")
+                } catch (x: CancellationException) {
+                    throw x
+                } catch (_: Exception) {
+                    tk("THAT KIT CAN'T BE ADDED") to tr("PokéDaisy couldn't reach pokedaisy.com. Try again later.")
+                }
+            }
+            getting = null
+            notice = result
+            revision++
+        }
+    }
+
+    /** What an official kit's row says: GETTING…, OFF, UPDATE, ADDED, NEWER APP or GET. */
+    private fun status(e: OfficialKitCatalog.Entry, k: GameKitStore.Stored?): String = when {
+        getting == e.id -> tk("GETTING…")
+        k != null && k.off -> tk("OFF")
+        k?.kit != null && k.kit!!.info.version < e.version -> tk("UPDATE")
+        k?.kit != null -> tk("ADDED")
+        e.needsNewerApp(host.appVersion) -> tk("NEWER APP")
+        else -> tk("GET")
     }
 
     /** ADD A GAME KIT: the notice first (once), then the file picker. */
@@ -131,34 +206,50 @@ class GameKitsPage(private val host: GameKitsHost) {
         @Suppress("UNUSED_EXPRESSION") revision
         val kits = remember(revision) { host.list() }
         val prefs = host.prefs
+        val cat = catalog
+        LaunchedEffect(Unit) { loadCatalog() }
+        LaunchedEffect(cat, pendingOpen) {
+            val id = pendingOpen ?: return@LaunchedEffect
+            if (cat?.entries?.any { it.id == id } == true) { openOfficial = id; pendingOpen = null }
+        }
+        val offered = cat?.offered(host.appVersion).orEmpty()
+        // Official kits kept that the catalog doesn't list (offline, or since taken off it) stay with the official ones.
+        val keptOfficial = kits.filter { k -> k.kit?.official == true && offered.none { it.id == k.id } }
+        val own = kits.filter { k -> k.kit?.official != true }
         Column(Modifier.fillMaxWidth()) {
             PageHint(
-                tr("A game kit teaches PokéDaisy a game it doesn't support yet. Kits are made by other players: add only kits you trust. OFFICIAL kits are ours."),
+                tr("A game kit teaches PokéDaisy a game it doesn't support yet. OFFICIAL KITS are ours: GET one, or let OFFICIAL KITS: AUTO fetch them all. Kits by other players are theirs: add only kits you trust."),
                 m, small,
             )
             OptionListWindow(m, Modifier.fillMaxWidth().weight(1f, fill = false)) {
-                if (kits.isEmpty()) {
-                    GbaText(
-                        tr("NO GAME KITS"), OptionColors.muted, OptionColors.mutedShadow, m,
-                        modifier = Modifier.padding(horizontal = m.u * 8, vertical = m.u * 4),
-                    )
-                } else {
-                    Column(Modifier.verticalScroll(rememberScrollState())) {
-                        kits.forEachIndexed { i, k ->
-                            val kit = k.kit
-                            OptionLine(
-                                kit?.info?.name ?: k.id,
-                                when {
-                                    kit == null -> tk("CAN'T READ")
-                                    k.off -> tk("OFF")
-                                    kit.official -> tk("OFFICIAL")
-                                    else -> tk("ON")
-                                },
-                                selected = false, m, labelWeight = 0.7f, divider = i < kits.lastIndex,
-                                subtitle = kit?.let { tr("{0} by {1}", it.game.title, it.info.author) } ?: k.error,
-                            ) { open = k.id }
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    GroupTitleLine(tk("OFFICIAL KITS"), m, first = true)
+                    if (offered.isEmpty() && keptOfficial.isEmpty()) {
+                        val text = when {
+                            cat == null && !catalogFailed -> tr("LOADING…")
+                            cat == null -> tr("PokéDaisy couldn't reach pokedaisy.com. Try again later.")
+                            else -> tr("NO OFFICIAL KITS RIGHT NOW")
                         }
+                        GbaText(text, OptionColors.muted, OptionColors.mutedShadow, m,
+                            modifier = Modifier.padding(horizontal = m.u * 8, vertical = m.u * 4))
                     }
+                    offered.forEachIndexed { i, e ->
+                        val k = kits.firstOrNull { it.id == e.id }
+                        OptionLine(
+                            e.title, status(e, k), selected = false, m, labelWeight = 0.66f,
+                            divider = i < offered.lastIndex || keptOfficial.isNotEmpty(),
+                            subtitle = e.versions.joinToString(" · ").ifEmpty { tr("By {0}", e.author) },
+                        ) { openOfficial = e.id }
+                    }
+                    keptOfficial.forEachIndexed { i, k -> KitRow(k, m, divider = i < keptOfficial.lastIndex) }
+                    GroupTitleLine(tk("YOUR KITS"), m, first = false)
+                    if (own.isEmpty()) {
+                        GbaText(
+                            tr("NO GAME KITS"), OptionColors.muted, OptionColors.mutedShadow, m,
+                            modifier = Modifier.padding(horizontal = m.u * 8, vertical = m.u * 4),
+                        )
+                    }
+                    own.forEachIndexed { i, k -> KitRow(k, m, divider = i < own.lastIndex) }
                 }
             }
             Spacer(Modifier.height(m.u * 4))
@@ -175,6 +266,23 @@ class GameKitsPage(private val host: GameKitsHost) {
         }
     }
 
+    /** A kept kit's row: its name, OFFICIAL / ON / OFF / CAN'T READ, its game and author. */
+    @Composable
+    private fun KitRow(k: GameKitStore.Stored, m: GbaTextMetrics, divider: Boolean) {
+        val kit = k.kit
+        OptionLine(
+            kit?.info?.name ?: k.id,
+            when {
+                kit == null -> tk("CAN'T READ")
+                k.off -> tk("OFF")
+                kit.official -> tk("OFFICIAL")
+                else -> tk("ON")
+            },
+            selected = false, m, labelWeight = 0.66f, divider = divider,
+            subtitle = kit?.let { tr("{0} by {1}", it.game.title, it.info.author) } ?: k.error,
+        ) { open = k.id }
+    }
+
     @Composable
     fun Dialogs(m: GbaTextMetrics) {
         val prefs = host.prefs
@@ -186,6 +294,45 @@ class GameKitsPage(private val host: GameKitsHost) {
                 m = m,
                 onDismiss = { asking = false },
                 onConfirm = { asking = false; prefs.gameKitsNoticeSeen = true; host.pick() },
+            )
+        }
+        openOfficial?.let { id ->
+            val e = catalog?.entries?.firstOrNull { it.id == id }
+            val k = remember(id, revision) { host.list().firstOrNull { it.id == id } }
+            if (e == null) {
+                openOfficial = null
+                return@let
+            }
+            val kept = k?.kit != null
+            val update = kept && k!!.kit!!.info.version < e.version
+            val newer = e.needsNewerApp(host.appVersion)
+            OptionConfirm(
+                title = e.title,
+                message = listOfNotNull(
+                    e.versions.takeIf { it.isNotEmpty() }?.let { tr("For {0}", it.joinToString(", ")) },
+                    tr("By {0}, version {1}", e.author, e.version.toString()),
+                    e.size?.let { tr("{0} KB", ((it + 1023) / 1024).toString()) },
+                    if (newer) tr("Needs PokéDaisy {0} or newer.", e.minApp ?: "") else null,
+                    tr("An official kit, signed by PokéDaisy."),
+                ).joinToString("\n"),
+                confirmLabel = when {
+                    update && !newer -> tk("UPDATE")
+                    kept -> if (k!!.off) tk("TURN ON") else tk("TURN OFF")
+                    newer -> tk("OK")
+                    else -> tk("GET")
+                },
+                m = m,
+                cancelLabel = if (kept) tk("DELETE") else tk("CLOSE"),
+                onDismiss = { openOfficial = null },
+                onCancel = { openOfficial = null; if (kept) deleting = id },
+                onConfirm = {
+                    openOfficial = null
+                    when {
+                        update && !newer -> get(e)
+                        kept -> { host.setOff(id, !k!!.off); revision++ }
+                        !newer -> get(e)
+                    }
+                },
             )
         }
         open?.let { id ->

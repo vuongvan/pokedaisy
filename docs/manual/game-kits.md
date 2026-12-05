@@ -3,7 +3,7 @@ title: Game kits
 summary: Add support for a game the app doesn't know yet, from a file someone made for it.
 section: player
 order: 12
-keywords: [game kit, kit, pdkit, unsupported game, rom hack, add support, official kit, community]
+keywords: [game kit, kit, pdkit, unsupported game, rom hack, add support, official kit, community, download kit, get kit]
 ---
 
 A game kit is a small file (it ends in `.pdkit`) that teaches PokéDaisy a game it doesn't support yet: a new ROM hack,
@@ -28,9 +28,27 @@ Kits tagged `OFFICIAL KIT` are ours: we use them to add a game between app updat
 only we can make, so nobody else can make a kit that shows as official. A kit someone changed after we signed it isn't
 taken at all.
 
+### Getting an official kit
+
+With `OFFICIAL KITS: AUTO` (the default, at the bottom of the `GAME KITS` page) the app fetches every official kit by
+itself, a few times a day, and drops one once an app update reads its game without it. Turn it to `OFF` to fetch them
+only when you ask.
+
+To get one yourself, open the library's `TOOLS` and pick `GAME KITS` (the same page as Settings > LIBRARY >
+`GAME KITS`). Its `OFFICIAL KITS` group lists every kit we publish, each with what it is now: `GET`, `ADDED`, `UPDATE`
+when we published a newer version, `OFF` when you turned it off, or `NEWER APP` when it needs a newer PokéDaisy. Tap one
+to see which versions of its game it's for, how big it is, and to get it.
+
+When a game in your library isn't supported but an official kit fits it, the game's `INFO` says so and has a
+`GET THE KIT` button that opens that kit. The app works this out on your device from your ROM's checksums: nothing about
+your games is sent anywhere.
+
+The official kits are on the website too, at [pokedaisy.com/kits/](https://pokedaisy.com/kits/), to download and open
+with PokéDaisy, and the site's ROM check offers the kit when your ROM fits one.
+
 ## Your kits
 
-Settings > LIBRARY > `GAME KITS` lists every kit you added, with who made it and which game it's for. Tap one to turn it
+The `GAME KITS` page's `YOUR KITS` group lists every kit you added, with who made it and which game it's for. Tap one to turn it
 off or on, or to delete it. Turned off or deleted, its game goes back to how PokéDaisy reads it without the kit.
 
 If a game stopped soon after it started with its kit, the library asks the next time whether to turn that kit off.

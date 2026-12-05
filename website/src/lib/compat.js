@@ -87,7 +87,9 @@ export function verdict(data, { platform, code, rev, size, sha1, retailOf, rando
   }
   if (platform === 'nds') {
     // A DS hack under a retail header, by a word of its code ([dsHackOf]; the app's OriginHeartGold.matches).
-    if (dsHack) return { status: 'supported', title: dsHack.title, version: dsHack.version, family: 'Nintendo DS', ...inBeta(dsHack) };
+    // Only the Android app reads DS hacks: the Linux / Windows DS core's companion knows the retail carts (Discord,
+    // 2026-12-05: Boundless Black 2 and Origin HeartGold checked as supported, then said not supported on Windows).
+    if (dsHack) return { status: 'supported', title: dsHack.title, version: dsHack.version, family: 'Nintendo DS', androidOnly: true, ...inBeta(dsHack) };
     // By the header's code and revision, as the app takes a DS cart (CompanionSupport.isSupported).
     const games = (data.ds ?? []).filter((g) => g.code === code);
     if (!games.length) return { status: 'unsupported', reason: 'ds' };

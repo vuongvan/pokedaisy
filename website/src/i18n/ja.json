@@ -225,6 +225,7 @@
   "The builds the companion knows": "コンパニオンが知っているビルド",
   "The companion knows this exact version of {title}. Party, battles, map and more, on a second screen or beside the game.": "コンパニオンはこのバージョンの{title}を知っています。てもち、バトル、マップなどを、2つ目の画面かゲームの横に。",
   "The companion reads {title}. Party, battles, map and more, on a second screen or beside the game.": "コンパニオンは{title}を読み取れます。てもち、バトル、マップなどを、2つ目の画面かゲームの横に。",
+  "The companion reads {title} in the Android app. On Linux and Windows it plays without the companion for now.": "コンパニオンはAndroidアプリで{title}を読み取れます。LinuxとWindowsでは、いまはコンパニオンなしで遊べます。",
   "The companion's {tab}": "コンパニオンの{tab}",
   "The companion's {tab} on {game}": "{game}でのコンパニオンの{tab}",
   "The game and its version (the ROM check shows both).": "ゲームとそのバージョン（どちらもROMチェックに出ます）。",

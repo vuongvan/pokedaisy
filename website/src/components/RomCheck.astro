@@ -17,6 +17,7 @@ const lightStamps = ['pillGreen', 'pillRed', 'pillYellow']
 const strings = {
   'supported-version': tr('The companion knows this exact version of {title}. Party, battles, map and more, on a second screen or beside the game.'),
   supported: tr('The companion reads {title}. Party, battles, map and more, on a second screen or beside the game.'),
+  'android-only': tr('The companion reads {title} in the Android app. On Linux and Windows it plays without the companion for now.'),
   beta: tr('The companion reads {title} from the beta on ({beta}). The version everyone gets doesn\'t yet, so install the beta to use it.'),
   'unknown-hack': tr('A {base}-based ROM hack we don\'t know yet. It still plays, but the companion screen only says "not supported". Ask for it below!'),
   'in-progress': tr('{title} {version} plays in PokeDaisy, but its companion is still being built. It\'s coming!'),
@@ -112,7 +113,7 @@ const strings = {
   import { fill } from '../i18n/fill.js';
 
   // Which message a verdict gets (its text comes from the page: data-t).
-  const message = (v: any) => (v.status === 'unsupported' ? v.reason : v.beta ? 'beta' : v.version ? 'supported-version' : 'supported');
+  const message = (v: any) => (v.status === 'unsupported' ? v.reason : v.beta ? 'beta' : v.androidOnly ? 'android-only' : v.version ? 'supported-version' : 'supported');
   const STAMPS: Record<string, [string, string]> = {
     supported: ['SUPPORTED', 'f-pillGreen'],
     unsupported: ['NOT YET', 'f-pillRed'],

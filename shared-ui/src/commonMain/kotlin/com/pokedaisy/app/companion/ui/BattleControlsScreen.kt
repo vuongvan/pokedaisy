@@ -556,8 +556,7 @@ internal fun MoveGrid(
     val (damage, best) = rememberMoveNumbers(moves, you, foe, showHints)
     // Hold to preview: where the numbers show (BATTLE HINTS, a single battle's two battlers).
     val canPreview = showHints && you != null && foe != null
-    val held = rememberHeldRow()
-    val shown = (held.value ?: previewHeld)?.takeIf { canPreview }
+    val (held, shown) = rememberHeldRow(canPreview, previewHeld)
     Box(modifier.fillMaxSize()) {
     Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         for (row in 0..1) {
@@ -587,8 +586,7 @@ internal fun MoveGrid(
     }
         // The card over the row away from the held move.
         if (shown != null) MoveWhatIfCard(
-            moves, shown, you!!, foe!!, rememberGbaTextMetrics(),
-            Modifier.fillMaxWidth().align(if (shown < 2) Alignment.BottomCenter else Alignment.TopCenter),
+            moves, shown, you, foe, rememberGbaTextMetrics(), Modifier.fillMaxWidth().align(awayFrom(shown, 2)),
         )
     }
 }
@@ -619,8 +617,7 @@ internal fun PartyPicker(
     val best = remember(party, foe, active) { recommendedSwitch(party, foe, active) }?.takeIf { showHints }
     // Hold to preview: a single battle's foe, BATTLE HINTS on, never on the Game Boy (no numbers there); not on the one out.
     val canPreview = showHints && numbersFoe != null && !gen1Buttons
-    val held = rememberHeldRow()
-    val shown = (held.value ?: previewHeld)?.takeIf { canPreview }
+    val (held, shown) = rememberHeldRow(canPreview, previewHeld)
     val cursor = party.indexOfFirst { it == best }.takeIf { it >= 0 } ?: party.indexOfFirst { isOut(it, active) }
     val enabled = battleInput != null && !busy
     val m = rememberGbaTextMetrics()
@@ -642,8 +639,8 @@ internal fun PartyPicker(
             }
         }
         // The card over the half of the party's six places away from the held one.
-        party.getOrNull(shown ?: -1)?.let { mate ->
-            SwitchWhatIfCard(mate, numbersFoe!!, m, Modifier.fillMaxWidth().align(if (shown!! < PARTY_MAX / 2) Alignment.BottomCenter else Alignment.TopCenter))
+        shown?.let { i -> party.getOrNull(i) }?.let { mate ->
+            SwitchWhatIfCard(mate, numbersFoe, m, Modifier.fillMaxWidth().align(awayFrom(shown, PARTY_MAX / 2)))
         }
         }
         OptionTitleWindow(tr("Choose a POKéMON."), m) {

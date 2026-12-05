@@ -73,7 +73,6 @@ import com.pokedaisy.app.companion.data.MonView
 import com.pokedaisy.app.companion.data.MoveView
 import com.pokedaisy.app.companion.data.typeLabel
 import com.pokedaisy.app.companion.data.DamageRange
-import DamageRange
 import com.pokedaisy.app.companion.i18n.tr
 import com.pokedaisy.app.companion.ui.theme.AppColors
 import com.pokedaisy.app.companion.ui.theme.pixelFontFamily
@@ -776,8 +775,7 @@ private fun MovePlates(
     val (damage, best) = rememberMoveNumbers(moves, activeMon, foe, showHints)
     // Hold to preview: where the numbers show (BATTLE HINTS, a single battle's two battlers).
     val canPreview = showHints && activeMon != null && foe != null
-    val held = rememberHeldRow()
-    val shown = (held.value ?: previewHeld)?.takeIf { canPreview }
+    val (held, shown) = rememberHeldRow(canPreview, previewHeld)
     val plateW = (g.w - 3 * g.len(1.5f)) / 2
     val rowH = (g.y(top + height) - g.y(top)) / 2
     for (i in 0 until 4) {
@@ -790,8 +788,7 @@ private fun MovePlates(
     }
     // The card over the row of plates away from the held one.
     if (shown != null) Box(Modifier.fillMaxSize().padding(with(LocalDensity.current) { g.len(2f).toDp() })) {
-        MoveWhatIfCard(moves, shown, activeMon!!, foe!!, g5Metrics(g, 1f),
-            Modifier.fillMaxWidth().align(if (shown < 2) Alignment.BottomCenter else Alignment.TopCenter))
+        MoveWhatIfCard(moves, shown, activeMon, foe, g5Metrics(g, 1f), Modifier.fillMaxWidth().align(awayFrom(shown, 2)))
     }
 }
 
@@ -921,8 +918,7 @@ private fun Gen5PartyPicker(
     val cursor = party.indexOfFirst { it == best }.takeIf { it >= 0 } ?: party.indexOfFirst { isOut(it, active) }
     val enabled = battleInput != null && !busy
     val canPreview = showHints && numbersFoe != null
-    val held = rememberHeldRow()
-    val shown = (held.value ?: previewHeld)?.takeIf { canPreview }
+    val (held, shown) = rememberHeldRow(canPreview, previewHeld)
     val d = g.d
     val m = g5Metrics(g, 1f)
     val gap = g.len(2f)
@@ -938,10 +934,10 @@ private fun Gen5PartyPicker(
         }
     }
     // The card over the half of the six places away from the held one, clear of "Choose a POKéMON." below.
-    party.getOrNull(shown ?: -1)?.let { mate ->
+    shown?.let { i -> party.getOrNull(i) }?.let { mate ->
         val density = LocalDensity.current
         Box(Modifier.fillMaxSize().padding(with(density) { gap.toDp() }).padding(bottom = with(density) { bottom.toDp() })) {
-            SwitchWhatIfCard(mate, numbersFoe!!, m, Modifier.fillMaxWidth().align(if (shown!! < 3) Alignment.BottomCenter else Alignment.TopCenter))
+            SwitchWhatIfCard(mate, numbersFoe, m, Modifier.fillMaxWidth().align(awayFrom(shown, 3)))
         }
     }
     // "Choose a POKéMON." in the game's white box, left of the U-turn.

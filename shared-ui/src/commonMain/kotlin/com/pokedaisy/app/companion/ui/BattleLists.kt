@@ -39,10 +39,6 @@ import com.pokedaisy.app.companion.data.DamageRange
 import com.pokedaisy.app.companion.data.TurnOrder
 import com.pokedaisy.app.companion.data.bestMoveIndex
 import com.pokedaisy.app.companion.data.damageRange
-import DamageRange
-import TurnOrder
-import bestMoveIndex
-import damageRange
 import com.pokedaisy.app.companion.i18n.tr
 import com.pokedaisy.app.companion.ui.theme.AppColors
 import kotlin.math.floor
@@ -78,8 +74,7 @@ internal fun BattleMoveList(
     val (damage, best) = rememberMoveNumbers(moves, you, foe, showHints)
     // Hold to preview: where the numbers show (BATTLE HINTS, a single battle's two battlers); not the partner's menu.
     val canPreview = showHints && you != null && foe != null && onPick == null
-    val held = rememberHeldRow()
-    val shown = (held.value ?: previewHeld)?.takeIf { canPreview }
+    val (held, shown) = rememberHeldRow(canPreview, previewHeld)
     Box(Modifier.width(width)) {
     Column(Modifier.width(width), verticalArrangement = Arrangement.spacedBy(gap)) {
         if (order != null && foe != null) TurnOrderRow(foe, order, rowH * TURN_ORDER_ROW, edge, gen5)
@@ -99,8 +94,7 @@ internal fun BattleMoveList(
     }
         // The card over the rows away from the held one, clear of the part past the screen's edge.
         if (shown != null) MoveWhatIfCard(
-            moves, shown, you!!, foe!!, rememberGbaTextMetrics(1f),
-            Modifier.padding(end = edge).fillMaxWidth().align(if (shown < 2) Alignment.BottomCenter else Alignment.TopCenter),
+            moves, shown, you, foe, rememberGbaTextMetrics(1f), Modifier.padding(end = edge).fillMaxWidth().align(awayFrom(shown, 2)),
         )
     }
 }
@@ -236,8 +230,7 @@ internal fun BattlePartyList(
     val callback = onPick != null
     // Hold to preview: a single battle's foe ([single]), BATTLE HINTS on, never on the Game Boy; not the partner's menu.
     val canPreview = showHints && foe != null && single && !callback && !gen1Buttons
-    val held = rememberHeldRow()
-    val shown = (held.value ?: previewHeld)?.takeIf { canPreview }
+    val (held, shown) = rememberHeldRow(canPreview, previewHeld)
     val best = remember(party, foe, active) { recommendedSwitch(party, foe, active) }?.takeIf { showHints && !callback }
     val cursor = if (callback) selected
         else party.indexOfFirst { it == best }.takeIf { it >= 0 } ?: party.indexOfFirst { isOut(it, active) }
@@ -263,10 +256,10 @@ internal fun BattlePartyList(
         }
         ListCancel(!busy, rowH * 0.7f, edge, gen5, onBack)
     }
-        party.getOrNull(shown ?: -1)?.let { mate ->
+        shown?.let { i -> party.getOrNull(i) }?.let { mate ->
             SwitchWhatIfCard(
-                mate, foe!!, rememberGbaTextMetrics(1f),
-                Modifier.padding(end = edge).fillMaxWidth().align(if (shown!! < (party.size + 1) / 2) Alignment.BottomCenter else Alignment.TopCenter),
+                mate, foe, rememberGbaTextMetrics(1f),
+                Modifier.padding(end = edge).fillMaxWidth().align(awayFrom(shown, (party.size + 1) / 2)),
             )
         }
     }

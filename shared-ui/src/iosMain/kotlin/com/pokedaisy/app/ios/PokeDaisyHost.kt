@@ -206,17 +206,25 @@ object PokeDaisyHost {
             panels.canOpenQuickMenu = {
                 game === current && game?.isRunning == true && !currentRuntime.blocked && currentCoop?.overlay?.takesKeys != true
             }
-            // SOFT RESET's own handler (the SOFT RESET hotkey and the quick menu's tile): the game's A + B + START + SELECT.
-            val softReset = {
-                if (currentCoop?.refuseBattle() != true) {
-                    controller.softReset()
-                    panels.showItemNotice(0, tr("Soft reset"))
+            // iOS's own hotkey actions, then the shared shortcuts: the hotkeys and the quick menu's tiles both come here.
+            fun hostHotkey(e: com.pokedaisy.app.Hotkeys.Event) {
+                when (e.action) {
+                    com.pokedaisy.app.Hotkeys.Action.ZOOM -> if (e.pressed) currentSettings.cycleZoom()
+                    com.pokedaisy.app.Hotkeys.Action.SOFT_RESET -> if (e.pressed && currentCoop?.refuseBattle() != true) {
+                        controller.softReset()
+                        panels.showItemNotice(0, tr("Soft reset"))
+                    }
+                    com.pokedaisy.app.Hotkeys.Action.CLOSE_APP -> if (e.pressed) finishClose()
+                    com.pokedaisy.app.Hotkeys.Action.FREE_FLIGHT ->
+                        if (e.pressed) quickActions?.run(com.pokedaisy.app.companion.QuickAction.FLIGHT)
+                    com.pokedaisy.app.Hotkeys.Action.TOUCH_SCREEN -> if (e.pressed) panels.toggleDsTouch()
+                    com.pokedaisy.app.Hotkeys.Action.DS_LAYOUT -> if (e.pressed) panels.nextDsLayout()
+                    else -> shortcuts.hotkey(e)
                 }
             }
             quickActions = com.pokedaisy.app.companion.ui.GameQuickActions(
                 panels.quickMenu, gamePrefs, currentSettings, { telemetry.snapshot.value }, { items }, { fly },
-                // The shared actions send SOFT RESET as its hotkey: iOS resets the game itself, not through the shortcuts.
-                { e -> if (e.action == com.pokedaisy.app.Hotkeys.Action.SOFT_RESET) { if (e.pressed) softReset() } else shortcuts.hotkey(e) },
+                ::hostHotkey,
                 panels::showQuickNotice,
                 active = { game === current && game?.isRunning == true && !currentRuntime.blocked },
                 healed = { before -> onMain { healShow = com.pokedaisy.app.companion.ui.HealShow(before) } },
@@ -248,17 +256,7 @@ object PokeDaisyHost {
                 })
             game?.onHotkey = {
                 if (it.action == com.pokedaisy.app.Hotkeys.Action.QUICK_MENU) panels.triggerQuickMenu(it.pressed)
-                else if (!it.pressed || !panels.quickMenu.open) {
-                    when (it.action) {
-                        com.pokedaisy.app.Hotkeys.Action.ZOOM -> if (it.pressed) currentSettings.cycleZoom()
-                        com.pokedaisy.app.Hotkeys.Action.SOFT_RESET -> if (it.pressed) softReset()
-                        com.pokedaisy.app.Hotkeys.Action.CLOSE_APP -> if (it.pressed) finishClose()
-                        com.pokedaisy.app.Hotkeys.Action.FREE_FLIGHT -> if (it.pressed) quickActions.run(com.pokedaisy.app.companion.QuickAction.FLIGHT)
-                        com.pokedaisy.app.Hotkeys.Action.TOUCH_SCREEN -> if (it.pressed) panels.toggleDsTouch()
-                        com.pokedaisy.app.Hotkeys.Action.DS_LAYOUT -> if (it.pressed) panels.nextDsLayout()
-                        else -> shortcuts.hotkey(it)
-                    }
-                }
+                else if (!it.pressed || !panels.quickMenu.open) hostHotkey(it)
             }
         }
         val tips = if (current is GameViewController && currentRuntime != null && currentSettings != null) {

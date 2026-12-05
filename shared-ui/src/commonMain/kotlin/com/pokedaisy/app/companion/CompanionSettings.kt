@@ -389,9 +389,6 @@ interface CompanionSettings : StoredCompanionSettings {
     val resumeGamesEditable: Boolean get() = false
     val resumeBadge: String? get() = null
 
-
-
-
     val statusBarBadge: String? get() = null
 
     /** SETTINGS > HIDE BATTLE MENU: two screens, the game's own battle menus off its screen - see

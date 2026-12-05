@@ -228,7 +228,9 @@ fun CompanionSettingsScreen(
                                 else -> regroupSettings(rows) { name -> page = if (name == BATTLE_PAGE) Page.BATTLE else Page.QOL }
                             }
                         }
-                        .let { rows -> settings.shownRows?.let { onlyRows(rows, it) } ?: rows } + homeExtras
+                        .let { rows -> settings.shownRows?.let { onlyRows(rows, it) } ?: rows }
+                        // A host's own NEW date for a shared row (iOS: rows it has only just shown).
+                        .map { r -> r.setting?.let(settings::rowBadge)?.let(r::withLabelBadge) ?: r } + homeExtras
                     Page.TABS -> listOf(
                         // SHOW AS: the chips' names, or each tab's icon (RETRO's pixel tiles, MODERN's glyphs).
                         // SHOW AS: NAMES, ICONS (their own colours) or PLAIN ICONS (the tab's one colour) - a pick-list, three choices.
@@ -1064,7 +1066,7 @@ private fun homeRows(
         // A PIN on GUIDE > HERE's and the HUD's wild rows (grass, surf, rock smash, rods): the next wild one that way is the pick (WildPin.kt). OFF hides them.
         SettingRow(
             tk("WILD PIN"), if (s.wildPinSupported) onOff(s.wildPin) else tk("N/A"), setting = SharedSetting.WILD_PIN, enabled = s.wildPinSupported,
-            labelBadge = s.rowBadge(SharedSetting.WILD_PIN) ?: NewFeatures.badge(NewFeatures.WILD_PIN), subtitle = "Pick the next wild POKéMON from HERE",
+            labelBadge = NewFeatures.badge(NewFeatures.WILD_PIN), subtitle = "Pick the next wild POKéMON from HERE",
         ) {
             if (s.wildPinSupported) { s.setWildPin(!s.wildPin); changed() }
         },
@@ -1075,8 +1077,7 @@ private fun homeRows(
         ) { s.setOtherVersion(!s.otherVersion); changed() } else null,
         // The whole party and PC brought up to one level (LevelUpAll.kt), only in a game whose records it knows.
         if (s.levelUpAllSupported) SettingRow(
-            tk("LEVEL UP ALL"), null, setting = SharedSetting.LEVEL_UP_ALL,
-            labelBadge = s.rowBadge(SharedSetting.LEVEL_UP_ALL) ?: NewFeatures.badge(NewFeatures.LEVEL_UP_ALL),
+            tk("LEVEL UP ALL"), null, setting = SharedSetting.LEVEL_UP_ALL, labelBadge = NewFeatures.badge(NewFeatures.LEVEL_UP_ALL),
             subtitle = "Bring your party and PC up to one level",
         ) { levelUpAll() } else null,
         // A new wild foe made shiny at these odds before its battle draws it, and in the retail GBA games a starter or a
@@ -1438,7 +1439,7 @@ private fun homeRows(
         // SPOILERS (docs/plans/spoiler-free.md): this game's, HIDE = only what the game has shown so far.
         SettingRow(
             tk("SPOILERS"), if (com.pokedaisy.app.companion.Spoilers.hiding) tk("HIDE") else tk("SHOW"), setting = SharedSetting.SPOILERS,
-            subtitle = "Hide what the game hasn't shown you yet", labelBadge = s.rowBadge(SharedSetting.SPOILERS) ?: NewFeatures.badge(NewFeatures.SPOILER_FREE),
+            subtitle = "Hide what the game hasn't shown you yet", labelBadge = NewFeatures.badge(NewFeatures.SPOILER_FREE),
         ) { com.pokedaisy.app.companion.Spoilers.set(!com.pokedaisy.app.companion.Spoilers.hiding); changed() }
             .takeIf { com.pokedaisy.app.companion.FlaggedFeatures.spoilerFree },
         SettingRow(tk("TAB BAR"), tr("{0} TABS", barTabs), setting = SharedSetting.TAB_BAR, labelBadge = NewFeatures.badge(NewFeatures.TAB_ICONS) ?: NewFeatures.badge(NewFeatures.MORE_TAB) ?: NewFeatures.badge(NewFeatures.BOXES_TAB) ?: NewFeatures.badge(NewFeatures.MISSIONS_TAB)?.takeIf { com.pokedaisy.app.companion.FlaggedFeatures.missions && com.pokedaisy.app.companion.data.activeNativeConfig?.missions != null }, opensPage = true, subtitle = "Which tabs sit next to the gear") { navigate(Page.TABS) },
@@ -1452,25 +1453,24 @@ private fun homeRows(
         // HOME's cards and shortcuts (docs/plans/companion-home.md).
         SettingRow(
             tk("HOME TAB"), tr("{0} CARDS", com.pokedaisy.app.companion.HomeTab.cards(s.homeCards).size), opensPage = true, setting = SharedSetting.HOME_TAB,
-            labelBadge = s.rowBadge(SharedSetting.HOME_TAB) ?: NewFeatures.badge(NewFeatures.HOME_TAB), subtitle = "Its cards and shortcuts",
+            labelBadge = NewFeatures.badge(NewFeatures.HOME_TAB), subtitle = "Its cards and shortcuts",
         ) { navigate(Page.HOME_TAB) }.takeIf { com.pokedaisy.app.companion.FlaggedFeatures.homeTab },
         // The game's menu click on every companion button.
         SettingRow(tk("CLICK SOUND"), onOff(s.clickSound), setting = SharedSetting.CLICK_SOUND, labelBadge = s.clickSoundBadge) { s.setClickSound(!s.clickSound); changed() },
         // RetroAchievements' challenge badges and leaderboard values in the corner (GitHub discussion #620).
         SettingRow(
             tk("CHALLENGE ICONS"), onOff(s.raIcons), setting = SharedSetting.CHALLENGE_ICONS, subtitle = "RetroAchievements' icons in the corner",
-            labelBadge = s.rowBadge(SharedSetting.CHALLENGE_ICONS) ?: NewFeatures.badge(NewFeatures.RA_ICONS),
+            labelBadge = NewFeatures.badge(NewFeatures.RA_ICONS),
         ) { s.setRaIcons(!s.raIcons); changed() },
         // RetroAchievements' popups; tracking and submissions carry on with them off (the top screen's RetroAchievements
         // page has these too).
         SettingRow(
             tk("ACHIEVEMENT POPUPS"), onOff(s.raPopups), setting = SharedSetting.ACHIEVEMENT_POPUPS, subtitle = "Unlocks, game complete, leaderboards and connection notices",
-            labelBadge = s.rowBadge(SharedSetting.ACHIEVEMENT_POPUPS) ?: NewFeatures.badge(NewFeatures.RA_POPUPS),
+            labelBadge = NewFeatures.badge(NewFeatures.RA_POPUPS),
         ) { s.setRaPopups(!s.raPopups); changed() },
         SettingRow(
             tk("PROGRESS POPUPS"), onOff(s.raProgressPopups), setting = SharedSetting.PROGRESS_POPUPS, enabled = s.raPopups,
-            subtitle = "A notice when a counting achievement gets closer",
-            labelBadge = s.rowBadge(SharedSetting.PROGRESS_POPUPS) ?: NewFeatures.badge(NewFeatures.RA_POPUPS),
+            subtitle = "A notice when a counting achievement gets closer", labelBadge = NewFeatures.badge(NewFeatures.RA_POPUPS),
         ) { s.setRaProgressPopups(!s.raProgressPopups); changed() },
         // Achievements offline through RAOfflineProxy (docs/plans/raofflineproxy.md): only while its app is installed.
         s.raProxy?.let { proxy ->
@@ -1482,10 +1482,10 @@ private fun homeRows(
         // The OBTAINED card over the game when the bag gains an item (ItemToast.kt).
         SettingRow(
             tk("ITEM POPUPS"), onOff(s.itemPopups), setting = SharedSetting.ITEM_POPUPS, subtitle = "A card over the game when you get an item",
-            labelBadge = s.rowBadge(SharedSetting.ITEM_POPUPS) ?: NewFeatures.badge(NewFeatures.ITEM_POPUPS),
+            labelBadge = NewFeatures.badge(NewFeatures.ITEM_POPUPS),
         ) { s.setItemPopups(!s.itemPopups); changed() },
         // Small on / off preferences: the icons' bounce, the map cursor's blink, tab slides, the battle jump.
-        SettingRow(tk("TWEAKS"), null, setting = SharedSetting.TWEAKS, opensPage = true, labelBadge = s.rowBadge(SharedSetting.TWEAKS), subtitle = "Small animations and the battle jump") { navigate(Page.TWEAKS) },
+        SettingRow(tk("TWEAKS"), null, setting = SharedSetting.TWEAKS, opensPage = true, subtitle = "Small animations and the battle jump") { navigate(Page.TWEAKS) },
     ) + coopRows(s, changed, navigate, pick = { title, choices, current, onPick -> select(Selector(title, choices, current) { onPick(it); changed() }) }, askLock = askLock) + listOfNotNull(
         groupTitle(tk("CONTROLS")),
         SettingRow(tk("GAME BUTTONS"), null, setting = SharedSetting.GAME_BUTTONS, labelBadge = s.gameButtonsBadge, subtitle = "Key bindings: which button presses A, B, START...", opensPage = true) { navigate(Page.BUTTONS) },
@@ -1510,7 +1510,7 @@ private fun homeRows(
         // PokeDaisy's Discord server, opened in the browser (or the Discord app) on the main screen.
         SettingRow(
             "DISCORD", null, setting = SharedSetting.DISCORD,
-            labelBadge = s.rowBadge(SharedSetting.DISCORD) ?: NewFeatures.badge(NewFeatures.DISCORD), labelIcon = { DiscordMark() },
+            labelBadge = NewFeatures.badge(NewFeatures.DISCORD), labelIcon = { DiscordMark() },
         ) { s.openDiscord() },
         // Something went wrong: what the app noted, to us, for a code to paste (docs/plans/bug-reports.md).
         SettingRow(

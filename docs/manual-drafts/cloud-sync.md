@@ -30,6 +30,18 @@ On the top screen open Settings, then `CLOUD SYNC`. There are two ways in:
 > [!WARNING]
 > Only approve a code that's on your own device's screen right now. Someone who sends you a code is asking for your saves.
 
+## On a computer or a Linux handheld
+
+PokeDaisy for Windows and Linux (the Steam Deck and the handhelds PortMaster runs on) syncs with the same cloud. In the
+game list open `SETTINGS`, then `CLOUD SYNC` in the APP group, and pick `USE A CODE`: approve the code at
+pokedaisy.com/link on your phone, or with `ADD A DEVICE` on a device that's already signed in. The computer then shows in
+`DEVICES` under its own name.
+
+It syncs the same way as the app: before a game starts (`B` skips the check), when you close it, every 10 minutes while
+you play, and when the game list opens. When two saves differ it asks `WHICH SAVE?` with the same three answers. The
+page also has `SYNC SAVES` to turn it off on that computer, `SYNC NOW` and `SIGN OUT`. Game Boy, Game Boy Color, GBA and
+DS saves sync there; GameCube memory cards and PC fan games don't.
+
 ## Your first sync on a device
 
 Right after you sign in, nothing moves yet. `CLOUD SYNC` first shows what your first sync on this device will do: how

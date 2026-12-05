@@ -5154,6 +5154,10 @@ ROM slots once; the rules have no ROM path now and `cloudDaily` deletes whatever
   device has. The refresh token is in `CloudTokenStore` (AES-GCM, Android Keystore key).
 - Screens: `CloudSettingsPages` (Settings > ONLINE > CLOUD SYNC), `CloudWindows` (the conflict / older-save / checking
   windows over the game), the library's CONFLICT / NOT SYNCED tags. ui-preview: `gradle render -Ponly=cloud`.
+- The Linux / Windows host (`linux/cloud*.c`, linux/README.md's "Cloud sync"): the same client in C, behind
+  `-DPOCKET_CLOUD=ON` and the keys; USE A CODE only, platform `linux` / `windows`. A change to what the app writes (a head's
+  or version's fields, the summary, the rule) changes `cloud.c` / `cloud_plan.c` with it: `linux-cloud-test` mirrors
+  SyncPlannerTest, and the cloud repo's `test/e2e/pc-client.test.js` runs the real client against the emulators.
 
 **The server and the web pages** live in a private repo (`pokedaisy-cloud`, gitlab.com/pokedaisy, since 2026-11-27): the
 Cloud Functions (their own codebase, `cloud`), Firestore's and Storage's rules (Firestore takes one rules file: the cloud repo

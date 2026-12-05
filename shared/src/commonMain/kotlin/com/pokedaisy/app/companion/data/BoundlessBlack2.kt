@@ -4,7 +4,7 @@ import kotlin.concurrent.Volatile
 import okio.Path
 
 /**
- * Pokémon Boundless Black 2 (v1.0, v1.0.8): US / Europe Black 2 (IREO rev 0) edited in place under a game code of its own,
+ * Pokémon Boundless Black 2 (v1.0, v1.0.8, v1.0.9): US / Europe Black 2 (IREO rev 0) edited in place under a game code of its own,
  * **IMWE** (the header's title is still `POKEMON B2`). Its ARM9 is retail's with about 440 words of hooks and 167 KB of
  * code added past its end (loaded at 0x021FD0C0), every overlay at retail's RAM address: the save pointer, the
  * GameSystem, the field and the battle read as Black 2's ([GEN5_BLACK2]'s addresses, a new game played headless: the
@@ -34,8 +34,10 @@ object BoundlessBlack2 {
     const val REV = 0
     const val V1_0_SHA1 = "1db491164c7d9475bfd19dfcf328a710489a1981"
     const val V1_0_8_SHA1 = "381dba947f2f8b9429ac31a816cd5e72313e2550"
+    const val V1_0_9_SHA1 = "991eeed0106c972e325f1da3c90b2760769712ff"
 
-    /** The header's ARM9 offset and size (0x20, 0x2C): the ARM9 was stored again at the cart's end, with its added code. */
+    /** The header's ARM9 offset and size (0x20, 0x2C): the ARM9 was stored again at the cart's end, with its added code.
+     * [SIG_ARM9_SIZE] is v1.0's and v1.0.8's; v1.0.9's is 0x200 longer ([Build.arm9Size]). */
     const val SIG_OFFSET = 0x20L
     const val SIG_ARM9_OFFSET = 0x1D0DA000L
     const val SIG_ARM9_SIZE = 0x900A4L
@@ -57,7 +59,8 @@ object BoundlessBlack2 {
      * [dexHeader], [dexData], [flagBanks]). v1.0.8 rebuilt the added code over the same header and data: every table
      * byte for byte 0x74 / 0x78 later, the item icon list 0x7A later and one shorter (item 887 got an icon: the game's
      * loop counts 287), the buffers 0x74 later (each one's every reference in the code moved by that), its ITCM image
-     * 0xD8 later (the unpacked ARM9 is 0xD8 longer).
+     * 0xD8 later (the unpacked ARM9 is 0xD8 longer). v1.0.9 changed only code past the tables (its stored ARM9 0x200
+     * longer, [arm9Size]): every table and buffer where v1.0.8's are, its ITCM image 0x200 later.
      */
     class Build(
         val version: String,
@@ -71,6 +74,8 @@ object BoundlessBlack2 {
         /** Where 0x01FF8000 (the ITCM's image) sits in the unpacked ARM9 ([ITCM_KEEP_ADDR]). */
         val itcmInArm9: Int,
         val ramShift: Long,
+        /** The header's ARM9 size (0x2C), the bytes [arm9Crc] covers. */
+        val arm9Size: Long = SIG_ARM9_SIZE,
     ) {
         /** "B2DEXEXT" as the game loaded its block: [dexData] - 0x100 ([Gen5ExtraDex]). Another copy 0x80 before the
          * bits is written only by its save code, so it's missing until the player saves in a session (both builds,
@@ -93,17 +98,21 @@ object BoundlessBlack2 {
         itemIconGapCount = 288, newMachines = 0xB0ADA, itcmInArm9 = 0xBB8DC, ramShift = 0)
     val V1_0_8 = Build("v1.0.8", V1_0_8_SHA1, 0x5790C029L, chart = 0xADD26, newSpecies = 0xA3E46, itemIconGaps = 0xB07C4,
         itemIconGapCount = 287, newMachines = 0xB0B52, itcmInArm9 = 0xBB9B4, ramShift = 0x74)
-    val BUILDS = listOf(V1_0, V1_0_8)
+    val V1_0_9 = Build("v1.0.9", V1_0_9_SHA1, 0xE9603220L, chart = 0xADD26, newSpecies = 0xA3E46, itemIconGaps = 0xB07C4,
+        itemIconGapCount = 287, newMachines = 0xB0B52, itcmInArm9 = 0xBBBB4, ramShift = 0x74, arm9Size = 0x902A4L)
+    val BUILDS = listOf(V1_0, V1_0_8, V1_0_9)
 
     /** The build [read] (cart offset, length) is, or null for anything else. */
     fun buildOf(read: (Long, Int) -> ByteArray?): Build? {
         val head = read(0, 0x30)?.takeIf { it.size == 0x30 } ?: return null
         if (asciiString(head, 0x0C, 4) != CODE || (head[0x1E].toInt() and 0xFF) != REV ||
             asciiString(head, 0, TITLE.length) != TITLE ||
-            u32le(head, SIG_OFFSET.toInt()) != SIG_ARM9_OFFSET || u32le(head, 0x2C) != SIG_ARM9_SIZE) return null
-        val arm9 = read(SIG_ARM9_OFFSET, SIG_ARM9_SIZE.toInt())?.takeIf { it.size == SIG_ARM9_SIZE.toInt() } ?: return null
+            u32le(head, SIG_OFFSET.toInt()) != SIG_ARM9_OFFSET) return null
+        val size = u32le(head, 0x2C)
+        val sized = BUILDS.filter { it.arm9Size == size }.ifEmpty { return null }
+        val arm9 = read(SIG_ARM9_OFFSET, size.toInt())?.takeIf { it.size == size.toInt() } ?: return null
         val crc = crc32(arm9)
-        return BUILDS.firstOrNull { it.arm9Crc == crc }
+        return sized.firstOrNull { it.arm9Crc == crc }
     }
 
     /** Whether [read] is Boundless Black 2 at all, any build: its game code and title. One that isn't one of [BUILDS]
@@ -116,7 +125,8 @@ object BoundlessBlack2 {
 
     /** The NOT SUPPORTED page's line for a build [isAnyBuild] but not [buildOf]. */
     val UNSUPPORTED_BUILD: String get() =
-        "this Boundless Black 2 build isn't supported: ${BUILDS.joinToString(" and ") { it.version }} are " +
+        "this Boundless Black 2 build isn't supported: ${BUILDS.dropLast(1).joinToString(", ") { it.version }} and " +
+            "${BUILDS.last().version} are " +
             "(PATCH A ROM makes ${BUILDS.last().version} from a clean Black 2)"
 
     /** Whether [read] (cart offset, length) is one of its builds ([buildOf]). */

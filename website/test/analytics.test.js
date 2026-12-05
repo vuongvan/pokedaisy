@@ -38,6 +38,9 @@ test('loads only on the live site, with an ID, and without an opt-out', () => {
 });
 
 test('link clicks map to their event', () => {
+  assert.deepEqual(linkEvent('https://pokedaisy.com/dl/kits/official.hyper-emerald-2.pdkit', 'kits'),
+    { name: 'kit_download', params: { kit: 'official.hyper-emerald', where: 'kits' } });
+  assert.deepEqual(cleanEvent('kit_download', { kit: 'mine.x', where: 'kits' }), { where: 'kits' });
   assert.deepEqual(linkEvent('https://pokedaisy.com/dl/v1.6.2.2/pokedaisy-linux-x86_64.zip', 'downloads'),
     { name: 'download_apk', params: { where: 'downloads', version: '1.6.2.2', platform: 'linux' } });
   assert.deepEqual(linkEvent('https://pokedaisy.com/downloads/v1.3.2/PokeDaisy-1.3.2.apk', 'hero'),

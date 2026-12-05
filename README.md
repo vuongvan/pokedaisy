@@ -259,7 +259,7 @@ ROM hacks, **in the exact version listed** (another version shows a "not support
 | Following Platinum (DS)        | 1.1.3                      |  ✅   | ✅  |   ◐    | ✅  |   ✅    |  ✅   |
 | Blaze Black 2 Redux (DS)       | 1.4.1 (+ Classic, EVless)  |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   —   |
 | Volt White 2 Redux (DS)        | 1.4.1 (+ Classic, EVless)  |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   —   |
-| Boundless Black 2 (DS)         | 1.0, 1.0.8                 |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   —   |
+| Boundless Black 2 (DS)         | 1.0, 1.0.8, 1.0.9          |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   —   |
 | X / Y (3DS, Android only) | USA |  ✅   | ✅  |   ◐    |  ✅ |   ◐    |   ◐   |
 | Omega Ruby / Alpha Sapphire (3DS, Android only) | USA rev 2 |  ✅   | ✅  |   ◐    |  ✅ |   ◐    |   ◐   |
 | Sun / Moon (3DS, Android only) | USA |  ✅   | ✅  |   ◐    |  ✅ |   ◐    |   ◐   |
@@ -314,7 +314,7 @@ ROM hacks, **in the exact version listed** (another version shows a "not support
 | Moemon Quetzal                 | Alpha 0.8.4 Hotfix (EN/ES) |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   ◐   |
 | Super Mariomon                 | 1.2.1-1.3, 1.5.1, 1.5.2    |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   ◐   |
 | Modern Emerald                 | 3.6                        |  ✅   | ✅  |   ◐    |  ◐  |    —    |   —   |
-| Epsilon Emerald                | 1.0.0, 1.0.3, 1.0.4        |  ✅   | ✅  |   ◐    |  ◐  |   ✅    |   ◐   |
+| Epsilon Emerald                | 1.0.0, 1.0.3, 1.0.4, 1.0.5 |  ✅   | ✅  |   ◐    |  ◐  |   ✅    |   ◐   |
 | Elite Redux                    | 2.65.3b, 2.65.4.1b         |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   ◐   |
 | Team Rocket Dragonsden         | 1.5                        |  ✅   | ✅  |   ◐    |  ◐  |    —    |   ◐   |
 | Team Rocket Dragonsden         | 2026 3.0.9, 3.1 (Spanish)  |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   ◐   |

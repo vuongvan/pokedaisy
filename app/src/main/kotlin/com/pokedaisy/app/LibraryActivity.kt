@@ -752,7 +752,28 @@ class LibraryActivity : ComponentActivity() {
             com.pokedaisy.app.companion.ui.LibraryTool("COLLECTION", "COLLECTION", "Every Pokémon in all your saves, in one list", nf.badge(nf.SAVE_COLLECTION)) {
                 startActivity(Intent(this, SaveEditorActivity::class.java).putExtra(SaveEditorActivity.EXTRA_COLLECTION, true))
             },
-        ) + pcGameTools()
+        ) + kitTools() + pcGameTools()
+    }
+
+    /** GAME KITS (FeatureFlags.gameKits): the official kits to GET and the player's own, on Settings' GAME KITS page alone. */
+    private fun kitTools(): List<com.pokedaisy.app.companion.ui.LibraryTool> {
+        if (!FeatureFlags.gameKits(this)) return emptyList()
+        val nf = com.pokedaisy.app.companion.NewFeatures
+        return listOf(
+            com.pokedaisy.app.companion.ui.LibraryTool("KITS", "GAME KITS", "Get official kits for new games and versions", nf.badge(nf.KIT_DOWNLOADS)) {
+                openGameKits()
+            },
+        )
+    }
+
+    /** Settings' GAME KITS page alone, to browse (no file picker); [kitId]: that official kit's window opened. */
+    internal fun openGameKits(kitId: String? = null) {
+        startActivity(
+            Intent(this, SettingsActivity::class.java)
+                .putExtra(SettingsActivity.EXTRA_SCREEN, SettingsActivity.SCREEN_GAME_KITS)
+                .putExtra(SettingsActivity.EXTRA_KIT_BROWSE, true)
+                .apply { kitId?.let { putExtra(SettingsActivity.EXTRA_KIT_ID, it) } },
+        )
     }
 
     /** PC fan games (FeatureFlags.pcGames): a card per game in `pc/games` ([PcGames]), NEW for a week like a tool. */
@@ -1025,6 +1046,7 @@ class LibraryActivity : ComponentActivity() {
 
             gameInfo?.let { info -> GameInfoDialog(
                     info, m, small, onDismiss = { gameInfo = null },
+                    onGetKit = { id -> gameInfo = null; openGameKits(id) },
                     onOpenUrl = { url -> runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } },
                     onForgetBestEffort = { sha1 ->
                         gameInfo = null

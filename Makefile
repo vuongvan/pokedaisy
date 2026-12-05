@@ -71,6 +71,7 @@ test-quick: gen-check ## Everyday unit tests: no Paparazzi renders or BestEffort
 # "Generated files" job runs it on every PR. gen_gamedata.py (~20 s) stays in `check` and CI's unit test job.
 gen-check: ## The generators' --check, all but gen_gamedata.py (fast; test-quick and CI run it)
 	python3 scripts/gen_nds_ports.py --check
+	python3 scripts/kits_catalog.py --check
 	python3 scripts/gen_area_maps.py --check
 	python3 scripts/gen_invented_art.py --check
 	python3 3ds/tools/gen_tr.py --check

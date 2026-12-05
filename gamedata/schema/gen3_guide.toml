@@ -228,6 +228,12 @@ kotlin = 'NightWild?'
 type = 'ref'
 default = 'none'
 
+# [wildSets]' sets are the times of day, picked by the game's clock (Heart and Soul).
+[field.timeOfDayWild]
+kotlin = 'TimeOfDayWild?'
+type = 'ref'
+default = 'none'
+
 # The save's progress also carries SaveBlock2's trainer ID (GBA_VAR_TRAINER_ID): Wishes of Tomorrow's randomizer swaps
 # the wild Pokémon by it (WishesRandomizer).
 [field.trainerIdVar]

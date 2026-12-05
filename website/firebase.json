@@ -150,6 +150,13 @@
         }
       },
       {
+        "source": "/api/kits/v1/kits.json",
+        "function": {
+          "functionId": "downloads",
+          "region": "us-central1"
+        }
+      },
+      {
         "source": "/api/bug-reports/v1",
         "function": {
           "functionId": "bugReports",

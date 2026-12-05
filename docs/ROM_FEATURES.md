@@ -84,7 +84,7 @@ change to any of the places listed under "Where it's decided" updates its rows h
 | Following Platinum (DS) | 1.1.3 ⁷⁶ | ✅ ⁷⁶ | — ⁷⁶ | — | — | — | ✅ ⁷⁶ | — | ✅ ⁷⁶ | ◐ ⁷⁶ | ◐ ⁷⁶ | ✅ ⁷⁶ | — | n/a | — | — | — | — ³⁶ | — |
 | Blaze Black 2 Redux (DS) | 1.4.1, + Classic / EVless / Classic EVless | ✅ ³⁵ | ✅ ³⁵ | — | ✅ ⁷⁵ | — | ✅ ³⁵ | — | ✅ ³⁵ | ◐ ¹⁴ | ✅ ³⁵ | ✅ ³⁵ | ✅ ¹⁶ | n/a | — | — | — | — ³⁶ | — |
 | Volt White 2 Redux (DS) | 1.4.1, + Classic / EVless / Classic EVless | ✅ ³⁵ | ✅ ³⁵ | — | ✅ ⁷⁵ | — | ✅ ³⁵ | — | ✅ ³⁵ | ◐ ¹⁴ | ✅ ³⁵ | ✅ ³⁵ | ✅ ¹⁶ | n/a | — | — | — | — ³⁶ | — |
-| Boundless Black 2 (DS) | 1.0, 1.0.8 | ✅ ⁷¹ | ✅ ⁷¹ | — | ✅ ⁷⁵ | — | ✅ ⁷¹ | — | ✅ ⁷¹ | — | ✅ ⁷¹ | ✅ ⁷¹ | — | n/a | — | — | — | — | — |
+| Boundless Black 2 (DS) | 1.0, 1.0.8, 1.0.9 | ✅ ⁷¹ | ✅ ⁷¹ | — | ✅ ⁷⁵ | — | ✅ ⁷¹ | — | ✅ ⁷¹ | — | ✅ ⁷¹ | ✅ ⁷¹ | — | n/a | — | — | — | — | — |
 | X / Y (3DS, Android only) | USA | — | ✅ ⁷² | n/a | n/a | — | — | — | ✅ ⁷² | n/a | — | — | n/a | n/a | — | — | n/a | — | — |
 | Omega Ruby / Alpha Sapphire (3DS, Android only) | USA rev 2 | — | ✅ ⁷² | n/a | n/a | — | — | — | ✅ ⁷² | n/a | — | — | n/a | n/a | — | — | n/a | — | — |
 | Sun / Moon (3DS, Android only) | USA | — | ✅ ⁷² | n/a | n/a | — | — | — | ✅ ⁷² | n/a | — | — | n/a | n/a | — | — | n/a | — | — |
@@ -127,7 +127,7 @@ change to any of the places listed under "Where it's decided" updates its rows h
 | Heart and Soul Legends | M8.1b ⁷⁴ | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — |
 | Lazarus | 2.0 | ✅ | ✅ | ✅ | ✅ | — | ✅ ³⁴ | ✅ | ✅ | ✅ | ✅ | ✅ | — | — | ✅ ¹⁹ | — | ✅ ³³ | ✅ | — |
 | Modern Emerald | 3.6 | ✅ ⁸⁵ | ✅ | ✅ | ✅ | — | — | — | ✅ ⁸⁵ | — | ✅ ⁹⁷ | — | — | — | — | — | — | ✅ | — |
-| Epsilon Emerald | 1.0.0, 1.0.3, 1.0.4 | ✅ ³⁹ | ✅ | ✅ | ✅ | — | ✅ ³⁹ | — | ✅ ³⁹ | — | ✅ ³⁹ | ✅ ³⁹ | — | — | — | — | — | — | — |
+| Epsilon Emerald | 1.0.0, 1.0.3, 1.0.4, 1.0.5 | ✅ ³⁹ | ✅ | ✅ | ✅ | — | ✅ ³⁹ | — | ✅ ³⁹ | — | ✅ ³⁹ | ✅ ³⁹ | — | — | — | — | — | — | — |
 | Monomyth | 1.0, 1.1 | ✅ ²³ | ✅ | ✅ | ✅ | — | — | — | ✅ ²³ | — | ✅ ²³ | ✅ ²³ | — | — | — | — | — | ✅ | ✅ ⁶³ |
 | Monomyth | 1.2 | ✅ ²³ | ✅ | ✅ | ✅ | — | — | — | ✅ ²³ | — | ✅ ²³ | ✅ ²³ | — | — | — | — | — | ✅ | — ⁶³ |
 | Odyssey | 4.1.1 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ ³⁴ | — | ✅ | ✅ | ✅ | ✅ | — | — | ✅ ¹⁹ | ✅ | ✅ ³³ | ✅ | — |
@@ -817,7 +817,7 @@ change to any of the places listed under "Where it's decided" updates its rows h
     flights to GRAVEL TOWN, map 0x21 and 0xCA, its own Fly menu listing the same places in the same order; Route 67's path
     counted as grass (wGrassTile) met a battle on the second step at a rate of 255, at step 21 at the map's own 25, and none
     in 100 steps held at 0.
-39. Epsilon Emerald (1.0.0, a closed gcc pokeemerald; 2026-11-16; 1.0.3 the same way on 2026-11-24, 1.0.4 on 2026-12-02, docs/DEVELOPMENT.md), each checked headless on retail Emerald's save, which
+39. Epsilon Emerald (1.0.0, a closed gcc pokeemerald; 2026-11-16; 1.0.3 the same way on 2026-11-24, 1.0.4 on 2026-12-02, 1.0.5 on 2026-12-06, docs/DEVELOPMENT.md), each checked headless on retail Emerald's save, which
     it loads as it is. EXPAND and the field reads: its own family (`PK_WIDE_FAMILY_EX32`: Emerald's maps and expansion's
     objects, but FireRed's u32 metatile attributes, the layer type in bits 29-30, and 6-byte subsprites: s16 x / y, a tile
     byte, a shape / size / priority byte), verify_wide.py map 440/440, battle 1133/1133, two more towns 440/440 each (Petalburg's
@@ -826,7 +826,8 @@ change to any of the places listed under "Where it's decided" updates its rows h
     with no battle. PC anywhere (gSpecials[63], the storage alone) and FLY (`FIELD_ITEMS_EPSILON_EMERALD`, found through
     the game's own callers): flown to Rustboro, Fortree, Littleroot and Route 101 (it flies to the routes you've been to,
     as the remakes do). No bag USE / GIVE / TAKE: its bag is packed its own way. Bike / surf, FREE FLIGHT and the AREA map
-    weren't tried.
+    weren't tried. 1.0.5: EXPAND 440/440 and 1133/1133, the PC opened and closed, FLY landed in Rustboro, WILD ENCOUNTERS'
+    switch found at 0x020398E4 (v1.0.4's; not walked).
 40. Unbound's FLY and FREE FLIGHT (2026-11-17) go by its own party menu's rule (`FlyFns.withoutMove`, CFRU's
     ONLY_CHECK_ITEM_FOR_HM_USAGE, read off its code at 0x08A03522, the same in the French build): a Pokémon that knows Fly
     first, else any Pokémon once flag 0x152D (the bought device) or 0x16E4 (sandbox mode) is set, else with HM02 (item
@@ -1492,6 +1493,13 @@ Hacks that are not in the table have no DEX, CARD or GUIDE yet. The MAP tab draw
     OFF walked 300 grass steps on Route 1 without a battle (the same walk on met one at the 13th step); an in-game save.
     Not tried on v1.0.8: BAG, RUN and the POKéMON switch from the battle buttons (v1.0's checks run Black 2's code,
     unchanged here), Johto's FLY.
+    v1.0.9 (2026-12-06, `BoundlessBlack2.V1_0_9`): the same header but its stored ARM9 0x200 longer (`Build.arm9Size`; the
+    native check takes both sizes), only code past the tables changed: every table and buffer where v1.0.8's are, its ITCM
+    image 0x200 later (65 bytes of the keep window its own). v1.0's save loaded in it with CONTINUE and was played on
+    headless (`boundless_black2_v109*`): the field read; EXPAND's `widecheck` counts of v1.0.8's order at the same spot; the
+    rival's battle read at the command menu; PC anywhere opened the game's PC and the ITCM window held v1.0.9's own bytes
+    after it; FLY flew to Accumula Town; WILD ENCOUNTERS OFF walked 120 grass steps on Route 1 without a battle (back on,
+    one within 30). Not tried on v1.0.9: the battle buttons' taps, an in-game save, Johto's FLY.
 72. The 3DS games (Azahar, the `n3ds` module; Android only, not the Linux, Windows, iOS or 3DS homebrew builds;
     on for players in 1.7.0's beta, 2026-11-29; docs/3DS_GAMES_PLAN.md): Battle buttons = ONE SCREEN's corner buttons,
     which tap the game's own touch screen (`N3dsBattleTaps`: X / Y and the Legacy hacks, ORAS, Sun / Moon's column of

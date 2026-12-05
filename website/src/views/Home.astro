@@ -6,6 +6,7 @@ import Downloads from '../components/Downloads.astro';
 import HeroDevice from '../components/HeroDevice.astro';
 import HeroSingleDevice from '../components/HeroSingleDevice.astro';
 import data from '../data/compat.json';
+import kits from '../data/kits.json';
 import { formatDate, getReleases, getDownloads, downloadsBefore, highlights, COUNT_API } from '../lib/releases.js';
 import { REDDIT_URL, DISCORD_URL, KOFI_URL, PATREON_URL, COFFEE_URL } from '../lib/links.js';
 import { trFor, msg } from '../i18n/index.js';
@@ -295,6 +296,20 @@ const websiteLd = { '@context': 'https://schema.org', '@type': 'WebSite', name: 
     </div>
   </section>
 
+  <!-- Game kits: new games between app updates (the /kits/ page) -->
+  <section class="block container" id="kits">
+    <div class="kits-strip f-card" data-reveal data-track-where="home">
+      <span class="kits-art"><Pixel name="download" scale={2} /></span>
+      <div class="kits-copy">
+        <span class="eyebrow">{tr('GAME KITS')}</span>
+        <h2 class="heading">{tr('New games between app updates')}</h2>
+        <p class="lead small">{tr('Official game kits add a game or a new version to the companion without waiting for the next release. The app fetches them by itself, or get them here.')}</p>
+        <p class="small muted kits-titles" lang="en">{kits.kits.map((k) => k.title).join(' · ')}</p>
+      </div>
+      <a class="btn f-primary h-primaryHot primary" href={tr.path('/kits/')}>{tr('SEE THE KITS')}</a>
+    </div>
+  </section>
+
   <!-- ROM check -->
   <section class="block container check-block" id="check">
     <div class="section-head">
@@ -522,6 +537,11 @@ const websiteLd = { '@context': 'https://schema.org', '@type': 'WebSite', name: 
   @media (max-width: 560px) {
     .player-grid { grid-template-columns: 1fr; }
   }
+  /* Game kits: one card, the copy beside the button. */
+  .kits-strip { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 28px; padding: calc(var(--px) * 8); }
+  .kits-strip .heading { font-size: var(--t-xl, var(--t-l)); }
+  .kits-titles { margin-top: 8px; font-family: var(--font-pixel); }
+  @media (max-width: 760px) { .kits-strip { grid-template-columns: 1fr; justify-items: start; } }
 </style>
 
 <script>

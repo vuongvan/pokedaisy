@@ -193,7 +193,7 @@ class SiteDataExportTest {
                     BoundlessBlack2.BUILDS.joinToString(",\n") { b ->
                         "    {\"code\": ${q(BoundlessBlack2.CODE)}, \"rev\": ${BoundlessBlack2.REV}, \"offset\": ${BoundlessBlack2.SIG_OFFSET}, " +
                             "\"word\": ${BoundlessBlack2.SIG_ARM9_OFFSET}, \"crc\": {\"offset\": ${BoundlessBlack2.SIG_ARM9_OFFSET}, " +
-                            "\"size\": ${BoundlessBlack2.SIG_ARM9_SIZE}, \"value\": ${b.arm9Crc}}, " +
+                            "\"size\": ${b.arm9Size}, \"value\": ${b.arm9Crc}}, " +
                             "\"title\": ${q(GameTitles.BY_SHA1.getValue(b.sha1))}, \"version\": ${q(b.version)}}"
                     },
             )

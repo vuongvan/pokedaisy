@@ -274,6 +274,7 @@ internal fun kitBuildGuideTables(t: KitNode, base: GuideTables?): GuideTables {
         trainerHardPartyOff = t.int("trainerHardPartyOff", b.trainerHardPartyOff, null),
         wildSetVars = t.ref("wildSetVars", b.wildSetVars, false, null),
         nightWild = t.ref("nightWild", b.nightWild, true, null),
+        timeOfDayWild = t.ref("timeOfDayWild", b.timeOfDayWild, true, null),
         trainerIdVar = t.bool("trainerIdVar", b.trainerIdVar, null),
         learnsetStride = t.int("learnsetStride", b.learnsetStride, null),
     )
@@ -577,6 +578,7 @@ private fun kitRefNativeConfigPokedex(name: String): PokedexTables? = when (name
     "POKEDEX_EPSILON_EMERALD" -> POKEDEX_EPSILON_EMERALD
     "POKEDEX_EPSILON_EMERALD_V1_0_3" -> POKEDEX_EPSILON_EMERALD_V1_0_3
     "POKEDEX_EPSILON_EMERALD_V1_0_4" -> POKEDEX_EPSILON_EMERALD_V1_0_4
+    "POKEDEX_EPSILON_EMERALD_V1_0_5" -> POKEDEX_EPSILON_EMERALD_V1_0_5
     "POKEDEX_FIRERED_REV0" -> POKEDEX_FIRERED_REV0
     "POKEDEX_FIRERED_REV1" -> POKEDEX_FIRERED_REV1
     "POKEDEX_FRLG_PLUS" -> POKEDEX_FRLG_PLUS
@@ -652,6 +654,7 @@ private fun kitRefNativeConfigGuideTables(name: String): GuideTables? = when (na
     "GUIDE_TABLES_EPSILON_EMERALD" -> GUIDE_TABLES_EPSILON_EMERALD
     "GUIDE_TABLES_EPSILON_EMERALD_V1_0_3" -> GUIDE_TABLES_EPSILON_EMERALD_V1_0_3
     "GUIDE_TABLES_EPSILON_EMERALD_V1_0_4" -> GUIDE_TABLES_EPSILON_EMERALD_V1_0_4
+    "GUIDE_TABLES_EPSILON_EMERALD_V1_0_5" -> GUIDE_TABLES_EPSILON_EMERALD_V1_0_5
     "GUIDE_TABLES_FIRERED_REV0" -> GUIDE_TABLES_FIRERED_REV0
     "GUIDE_TABLES_FIRERED_REV1" -> GUIDE_TABLES_FIRERED_REV1
     "GUIDE_TABLES_FRLG_PLUS" -> GUIDE_TABLES_FRLG_PLUS
@@ -716,6 +719,7 @@ private fun kitRefNativeConfigFieldItems(name: String): FieldItemFns? = when (na
     "FIELD_ITEMS_EPSILON_EMERALD" -> FIELD_ITEMS_EPSILON_EMERALD
     "FIELD_ITEMS_EPSILON_EMERALD_V1_0_3" -> FIELD_ITEMS_EPSILON_EMERALD_V1_0_3
     "FIELD_ITEMS_EPSILON_EMERALD_V1_0_4" -> FIELD_ITEMS_EPSILON_EMERALD_V1_0_4
+    "FIELD_ITEMS_EPSILON_EMERALD_V1_0_5" -> FIELD_ITEMS_EPSILON_EMERALD_V1_0_5
     "FIELD_ITEMS_FIRERED_REV1" -> FIELD_ITEMS_FIRERED_REV1
     "FIELD_ITEMS_LEAFGREEN_REV0" -> FIELD_ITEMS_LEAFGREEN_REV0
     "FIELD_ITEMS_LEAFGREEN_REV1" -> FIELD_ITEMS_LEAFGREEN_REV1

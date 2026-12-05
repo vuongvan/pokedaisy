@@ -27,6 +27,11 @@ object AndroidGameInfo {
         val supported = if (hashes) CompanionSupport.isSupported(rom) else null
         // A game kit (docs/plans/game-kits.md): under its author's name, and the game isn't ours to support.
         val kit = if (hashes && supported == false) runCatching { CompanionSupport.kitFor(rom) }.getOrNull() else null
+        // Not read by the app, but an official kit fits it (the catalog, matched here by its hashes: nothing is sent).
+        val official = if (hashes && supported == false && kit == null && blocked == null && FeatureFlags.gameKits(context)) runCatching {
+            com.pokedaisy.app.companion.kits.OfficialKitCatalogs.load(System.currentTimeMillis(), OfficialKitSync::fetch)
+                .match(sha1, crc, BuildConfig.VERSION_NAME)
+        }.getOrNull() else null
         val bestEffort = if (supported == false && blocked == null) com.pokedaisy.app.companion.data.BestEffortStore.load(sha1) else null
         val bestEffortAs = bestEffort?.let { com.pokedaisy.app.companion.data.BestEffort.candidate(it.id)?.title }
 
@@ -38,6 +43,7 @@ object AndroidGameInfo {
                 kit != null && kit.official -> tr("With an official game kit: {0}", kit.info.name)
                 kit != null -> tr("With a game kit: {0} by {1}", kit.info.name, kit.info.author)
                 blocked != null -> tr("Removed at its developer's request")
+                official != null -> tr("With its official game kit (GET THE KIT): {0} {1}", official.first.title, official.second.version)
                 supported == true -> tr("Supported")
                 bestEffort != null && bestEffort.full -> tr("Supported (best effort, as {0})", bestEffortAs ?: "?")
                 bestEffort != null -> tr("Partly (best effort, as {0})", bestEffortAs ?: "?")
@@ -86,11 +92,12 @@ object AndroidGameInfo {
                 GameInfoDetails.states(states, ::dateLabel),
                 Section("RetroAchievements", achievementRows(rom, hashes)),
             ),
-            supportUrl = if (supported == false && bestEffort?.full != true && blocked == null && kit == null) RomSupportRequest.url(rom, sha1) else null,
+            supportUrl = if (supported == false && bestEffort?.full != true && blocked == null && kit == null && official == null) RomSupportRequest.url(rom, sha1) else null,
             bestEffortSha1 = sha1.takeIf { bestEffort != null },
             gamePick = sha1?.takeIf { supported == false && blocked == null && code != null && com.pokedaisy.app.companion.data.BestEffort.canTry(code) }
                 ?.let { GamePick(it, code!!, bestEffort?.id) },
             blocked = blocked.takeIf { kit == null },
+            officialKit = official?.first?.id,
         )
     }
 

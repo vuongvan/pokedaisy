@@ -327,6 +327,45 @@ internal object ToolIcons {
     private val OUTLINE = Color(0xFF303038)
     private val WHITE = Color(0xFFF8F8F8)
 
+    /** GAME KITS: a parcel with a down arrow on it (a kit to get). */
+    private val kits = TabIcons.TabIcon(
+        listOf(
+            "................................",
+            "................................",
+            "................................",
+            "................................",
+            "........kkkkkkkkkkkkkkkk........",
+            ".......kGGGGGGGkkGGGGGGGk.......",
+            "......kGGGGGGGGkkGGGGGGGGk......",
+            ".....kGGGGGGGGGkkGGGGGGGGGk.....",
+            "....kkkkkkkkkkkkkkkkkkkkkkkk....",
+            "....kgggggggggggggggggggggGk....",
+            "....kgggggggggkkggggggggggGk....",
+            "....kgggggggggkwkgggggggggGk....",
+            "....kgggggggggkwkgggggggggGk....",
+            "....kgggggggggkwkgggggggggGk....",
+            "....kgggggggggkwkgggggggggGk....",
+            "....kggggggkkkkwkkkkggggggGk....",
+            "....kggggggkwwwwwwwkggggggGk....",
+            "....kgggggggkwwwwwkgggggggGk....",
+            "....kggggggggkwwwkggggggggGk....",
+            "....kgggggggggkwkgggggggggGk....",
+            "....kggggggggggkggggggggggGk....",
+            "....kggggggggggggggggggggggk....",
+            "....kddddddddddddddddddddddk....",
+            "....kkkkkkkkkkkkkkkkkkkkkkkk....",
+            "................................",
+            "................................",
+            "................................",
+            "................................",
+            "................................",
+            "................................",
+            "................................",
+            "................................",
+        ),
+        mapOf('k' to OUTLINE, 'g' to Color(0xFFE8B048), 'G' to Color(0xFFF8D880), 'd' to Color(0xFFB87C28), 'w' to WHITE),
+    )
+
     /** A PC fan game: a desktop screen with a hill on it. */
     private val pcGame = TabIcons.TabIcon(
         listOf(
@@ -648,6 +687,7 @@ internal object ToolIcons {
         "COLLECTION" -> collection
         "TRANSFER" -> transfer
         "PC" -> pcGame
+        "KITS" -> kits
         else -> null
     }
 

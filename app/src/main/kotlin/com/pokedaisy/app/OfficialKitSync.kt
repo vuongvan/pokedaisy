@@ -9,8 +9,9 @@ import java.net.URL
 import okio.Path.Companion.toOkioPath
 
 /**
- * Android host for [OfficialKitUpdater]: schedules periodic background sync and performs HTTP GET via
- * [HttpURLConnection].
+ * Android host for [OfficialKitUpdater]: schedules periodic background sync, GAME KITS' GET, and performs HTTP GET via
+ * [HttpURLConnection] (a kit's file comes through pokedaisy.com's counter, which redirects to dl.pokedaisy.com: followed,
+ * both https).
  */
 object OfficialKitSync {
     const val EVERY_MS = OfficialKitUpdater.EVERY_MS
@@ -46,6 +47,18 @@ object OfficialKitSync {
         fetch = ::get,
         onWarn = { android.util.Log.w("pokedaisy", it) },
     )
+
+    /** GAME KITS' GET: one official kit, fetched through the counter, checked and kept. Blocking. */
+    fun getOne(context: Context, id: String) = OfficialKitUpdater.getOne(
+        id = id,
+        appVersion = BuildConfig.VERSION_NAME,
+        onAdd = { GameKitFiles.add(context, it) },
+        onDelete = { GameKitFiles.delete(context, it) },
+        fetch = ::get,
+    )
+
+    /** A GET of [url], at most [max] bytes (the catalog). Blocking. */
+    fun fetch(url: String, max: Int): ByteArray = get(url, max)
 
     private fun get(url: String, max: Int): ByteArray {
         val conn = (URL(url).openConnection() as HttpURLConnection).apply {

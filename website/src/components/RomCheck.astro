@@ -30,6 +30,10 @@ const strings = {
   'empty-zip': tr('There\'s no .gba, .gb, .gbc or .nds file in that zip.'),
   'not-a-rom': tr('This doesn\'t look like a Game Boy, GBA or DS ROM.'),
   error: tr('Couldn\'t read that file: {error}'),
+  kit: tr('The companion reads {title} {version} with its official game kit. The app fetches it by itself (OFFICIAL KITS on AUTO), or download it here and open it with PokeDaisy.'),
+  'WITH A KIT': tr('WITH A KIT'),
+  'DOWNLOAD THE KIT': tr('DOWNLOAD THE KIT'),
+  'ABOUT GAME KITS': tr('ABOUT GAME KITS'),
   SUPPORTED: tr('SUPPORTED'),
   'IN THE BETA': tr('IN THE BETA'),
   'GET THE BETA': tr('GET THE BETA'),
@@ -46,7 +50,7 @@ const strings = {
   AGAIN: tr('DROP ANOTHER ROM'),
 };
 ---
-<div class="romcheck" data-t={JSON.stringify(strings)} data-feedback={tr.path('/feedback/')} data-beta={JSON.stringify(beta?.add ?? null)}>
+<div class="romcheck" data-t={JSON.stringify(strings)} data-feedback={tr.path('/feedback/')} data-kits-page={tr.path('/kits/')} data-beta={JSON.stringify(beta?.add ?? null)}>
   <label class="drop f-card" data-drop>
     <input type="file" accept=".gba,.gb,.gbc,.nds,.zip,.7z" hidden data-file />
     <span class="drop-art"><Pixel name="logo" scale={2} /></span>
@@ -107,13 +111,15 @@ const strings = {
 
 <script>
   import release from '../data/compat.json';
-  import { checkFile } from '../lib/compat.js';
+  import { checkFile, crc32 } from '../lib/compat.js';
+  import kitsFallback from '../data/kits.json';
+  import { loadKits, kitFor, kitHref } from '../lib/kits.js';
   import { withBeta } from '../lib/beta.js';
   import { track } from '../lib/analytics.js';
   import { fill } from '../i18n/fill.js';
 
   // Which message a verdict gets (its text comes from the page: data-t).
-  const message = (v: any) => (v.status === 'unsupported' ? v.reason : v.beta ? 'beta' : v.androidOnly ? 'android-only' : v.version ? 'supported-version' : 'supported');
+  const message = (v: any) => (v.kit ? 'kit' : v.status === 'unsupported' ? v.reason : v.beta ? 'beta' : v.androidOnly ? 'android-only' : v.version ? 'supported-version' : 'supported');
   const STAMPS: Record<string, [string, string]> = {
     supported: ['SUPPORTED', 'f-pillGreen'],
     unsupported: ['NOT YET', 'f-pillRed'],
@@ -122,6 +128,8 @@ const strings = {
   for (const root of document.querySelectorAll<HTMLElement>('.romcheck')) {
     const t: Record<string, string> = JSON.parse(root.dataset.t!);
     const data = withBeta(release, JSON.parse(root.dataset.beta!));
+    // The official game kits (src/lib/kits.js): a ROM the app doesn't read may fit one.
+    const kits = loadKits(kitsFallback);
     const drop = root.querySelector<HTMLElement>('[data-drop]')!;
     const input = root.querySelector<HTMLInputElement>('[data-file]')!;
     const dropText = root.querySelector<HTMLElement>('[data-drop-text]')!;
@@ -165,9 +173,13 @@ const strings = {
       actions.replaceChildren();
       verdictEl.replaceChildren();
       try {
-        const r: any = await checkFile(data, file.name, new Uint8Array(await file.arrayBuffer()));
-        const v = r.verdict;
-        const [stampText, stampFrame] = v.beta ? ['IN THE BETA', 'f-pillYellow'] : STAMPS[v.status];
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        const r: any = await checkFile(data, file.name, bytes);
+        let v = r.verdict;
+        // Not read by the app itself, but an official kit fits it: the kit's verdict, with its DOWNLOAD.
+        const fit = v.status === 'unsupported' && r.sha1 && kitFor(await kits, { sha1: r.sha1, crc32: crc32(bytes).toString(16).padStart(8, '0') });
+        if (fit) v = { status: 'kit', title: fit.kit.title, version: fit.build.version, kit: fit.kit };
+        const [stampText, stampFrame] = v.beta ? ['IN THE BETA', 'f-pillYellow'] : v.kit ? ['WITH A KIT', 'f-pillGreen'] : STAMPS[v.status];
         const stamp = document.createElement('span');
         stamp.className = `stamp chip ${stampFrame}`;
         stamp.textContent = t[stampText];
@@ -182,6 +194,18 @@ const strings = {
         messageEl.textContent = fill(t[message(v)], { ...r, ...v });
         // The verdict alone: never the file's name, code or hash.
         track('rom_check', { verdict: v.status, reason: v.reason });
+        if (v.kit) {
+          const get = document.createElement('a');
+          get.className = 'btn f-primary h-primaryHot small';
+          get.href = kitHref(v.kit);
+          get.setAttribute('data-track-where', 'check');
+          get.textContent = t['DOWNLOAD THE KIT'];
+          const about = document.createElement('a');
+          about.className = 'btn f-btn h-btnHot small';
+          about.href = root.dataset.kitsPage!;
+          about.textContent = t['ABOUT GAME KITS'];
+          actions.append(get, about);
+        }
         if (v.beta) {
           const get = document.createElement('button');
           get.type = 'button';

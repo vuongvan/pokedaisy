@@ -98,7 +98,7 @@ app:
   script:
     - *mac_submodules
     - python3 scripts/check_translations.py
-    - python3 scripts/gen_gamedata.py --check && python3 scripts/gen_nds_ports.py --check && python3 scripts/gen_area_maps.py --check
+    - python3 scripts/gen_gamedata.py --check && python3 scripts/gen_nds_ports.py --check && python3 scripts/kits_catalog.py --check && python3 scripts/gen_area_maps.py --check
     # ROM-backed tests skip here (POKEDAISY_ROM_DIR unset): they're the release's rom-tests job.
     # Two workers: the Mac runs Docker jobs and other builds beside it (a test JVM was killed at 4, exit 137).
     - env -u POKEDAISY_ROM_DIR ./gradlew :app:testDebugUnitTest :shared:testDebugUnitTest :shared-ui:testDebugUnitTest --max-workers=2 --stacktrace
@@ -137,7 +137,7 @@ generated:
   timeout: 15m
   script:
     - python3 scripts/check_translations.py
-    - python3 scripts/gen_gamedata.py --check && python3 scripts/gen_nds_ports.py --check && python3 scripts/gen_area_maps.py --check
+    - python3 scripts/gen_gamedata.py --check && python3 scripts/gen_nds_ports.py --check && python3 scripts/kits_catalog.py --check && python3 scripts/gen_area_maps.py --check
     - make gen-check
 
 docs:

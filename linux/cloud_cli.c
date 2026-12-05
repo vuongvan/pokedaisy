@@ -6,6 +6,7 @@
 //   pokedaisy-cloud-cli DATA status | signout | confirm | heads
 //   pokedaisy-cloud-cli DATA sync|keep-local|keep-cloud KEY PLATFORM SAVE [GAMECODE] [open]
 //   pokedaisy-cloud-cli DATA lease|hold|drop KEY
+//   pokedaisy-cloud-cli DATA achievements KEY           a made-up RetroAchievements set, sent as a closing game sends one
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -138,6 +139,20 @@ int main(int argc, char **argv) {
     else
       cloud_drop_lease(key);
     printf("OK\n");
+    return 0;
+  }
+  if (!strcmp(cmd, "achievements")) { // KEY: a made-up set of three, the first two unlocked (one in hardcore)
+    struct cloud_ach items[3] = {
+        {1001, 10, 1, 1700000000, "First steps", "Leave home", "250001"},
+        {1002, 25, 3, 1700003600, "Boulder", "Beat the first leader \"in style\"", "250002"},
+        {1003, 50, 0, 0, "Champion", "Win the league", "250003"},
+    };
+    struct cloud_ach_set set = {515, "Pokemon FireRed", "pcuser", 3, items};
+    enum cloud_reason why;
+    if (cloud_put_achievements(key, &set, &why))
+      printf("OK\n");
+    else
+      printf("FAILED %s\n", cloud_reason_text(why));
     return 0;
   }
   if (argc < 6)

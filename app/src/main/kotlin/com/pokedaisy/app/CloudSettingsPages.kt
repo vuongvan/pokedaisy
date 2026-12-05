@@ -78,6 +78,8 @@ internal class CloudSettingsPages(
     private var ticket by mutableStateOf<LinkTicket?>(null)
     private var ticketEnded by mutableStateOf(false)
     private var heads by mutableStateOf<List<CloudHead>?>(null)
+    /** Each game's RetroAchievements counts in the cloud (CLOUD SAVES' rows), by game key. */
+    private var achievementCounts by mutableStateOf<Map<String, com.pokedaisy.app.cloud.CloudAchievementsInfo>>(emptyMap())
     private var game by mutableStateOf<CloudHead?>(null)
     private var versions by mutableStateOf<List<CloudVersion>?>(null)
     private var devices by mutableStateOf<List<CloudDevice>?>(null)
@@ -397,6 +399,10 @@ internal class CloudSettingsPages(
                 subtitle = "Every game's save and its older copies; past this, the oldest copies go") { loadAccount() },
             SettingRow(tk("CLOUD SPACE"), tr("{0} OF {1}", mb(account.usedBytes), mb(account.maxBytes)),
                 subtitle = "Your saves and their older copies") { loadAccount() },
+            SettingRow(tk("ACHIEVEMENTS"), if (p.cloudAchievements) tk("ON") else tk("OFF"),
+                subtitle = "Each game's RetroAchievements go up beside its save, to see on the web") {
+                p.cloudAchievements = !p.cloudAchievements; changed()
+            },
             SettingRow(tk("MOBILE DATA"), if (p.cloudMobileData == 2) tk("OFF") else tk("ON"), subtitle = "Off: saves wait for Wi-Fi") {
                 p.cloudMobileData = if (p.cloudMobileData == 2) 0 else 2; changed()
             },
@@ -476,7 +482,9 @@ internal class CloudSettingsPages(
                         val conflict = here != null && tags[here.absolutePath] == Cloud.Tag.CONFLICT
                         SettingRow(h.title.ifBlank { tk("A GAME") }, ago(h.updatedAt), opensPage = true,
                             badge = if (conflict) tk("CONFLICT") else null,
-                            subtitle = listOfNotNull(tr("From {0}", h.deviceName), playTime(h.summary?.playMinutes), if (here == null) tr("Not on this device") else null).joinToString(" · ")) {
+                            subtitle = listOfNotNull(tr("From {0}", h.deviceName), playTime(h.summary?.playMinutes),
+                                achievementCounts[h.gameKey]?.counts?.let { tr("{0}/{1} achievements", it.unlocked, it.total) },
+                                if (here == null) tr("Not on this device") else null).joinToString(" · ")) {
                             game = h; versions = null; page = Page.GAME; loadVersions(h)
                         }
                     }
@@ -645,7 +653,10 @@ internal class CloudSettingsPages(
 
     // ---- loading ----
 
-    private fun loadHeads() = Cloud.query({ it.api.heads() }) { h, why -> heads = h ?: heads; error = why?.let(::reasonText) }
+    private fun loadHeads() {
+        Cloud.query({ it.api.heads() }) { h, why -> heads = h ?: heads; error = why?.let(::reasonText) }
+        Cloud.query({ it.api.achievements() }) { a, _ -> if (a != null) achievementCounts = a.associateBy { it.gameKey } }
+    }
     private fun loadVersions(h: CloudHead) = Cloud.query({ it.api.versions(h.gameKey) }) { v, why -> versions = v ?: emptyList(); error = why?.let(::reasonText) }
     private fun loadDevices() = Cloud.query({ it.api.devices() }) { d, why -> devices = d ?: devices; error = why?.let(::reasonText) }
     private fun loadAccount() = Cloud.query({ it.api.account() }) { a, _ -> if (a != null) account = a }

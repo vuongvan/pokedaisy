@@ -239,9 +239,11 @@ pokedaisy.com/link or another device's ADD A DEVICE); the device registers as pl
 is DATA/cloud/session (mode 0600; DPAPI-encrypted on Windows), each account's baselines DATA/cloud/<uid>/state.json, ROM
 keys (the ROM's SHA-1, the one inside a .zip) DATA/cloud/keys.tsv. A save is written only after `save_backup`'s copy in
 the saves folder's pokedaisy-backups. Not synced: `--save FILE`, GameCube memory cards, PC games and the opt-in
-DSperate build's `.nds` loop (its own event loop).
+DSperate build's `.nds` loop (its own event loop). As a game closes, its RetroAchievements (`ra.c`'s `pd_ra_game_set`,
+while the set is still loaded) go up beside its save when they changed (`cloud_put_achievements`, the app's
+CloudAchievements).
 
-`pokedaisy-cloud-cli DATA link|status|confirm|sync|keep-local|keep-cloud|lease|hold|drop|heads|signout` drives the same
+`pokedaisy-cloud-cli DATA link|status|confirm|sync|keep-local|keep-cloud|lease|hold|drop|heads|signout|achievements` drives the same
 client from a shell. The private cloud repo's end-to-end test runs it against the Firebase emulators
 (`PD_CLOUD_CLI=<path> npm run test:e2e`: sign-in by code, upload, download, conflicts both ways, the lease); the `POCKET_CLOUD_*`
 environment variables (API key, project, bucket, and each service's base URL) point it there.

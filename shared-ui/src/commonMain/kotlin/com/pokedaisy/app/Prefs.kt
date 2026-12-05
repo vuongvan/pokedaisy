@@ -1332,6 +1332,11 @@ class Prefs(
         get() = p.getBoolean("cloud_sync_saves", true)
         set(v) = p.edit().putBoolean("cloud_sync_saves", v).apply()
 
+    /** CLOUD SYNC > ACHIEVEMENTS: each game's RetroAchievements go up beside its save (cloud/CloudAchievements.kt). */
+    var cloudAchievements: Boolean
+        get() = p.getBoolean("cloud_achievements", true)
+        set(v) = p.edit().putBoolean("cloud_achievements", v).apply()
+
     /** CLOUD SYNC > MOBILE DATA: 0 SAVES ONLY (ROMs wait for Wi-Fi), 1 EVERYTHING, 2 NOTHING. */
     var cloudMobileData: Int
         get() = p.getInt("cloud_mobile_data", 0).coerceIn(0, 2)

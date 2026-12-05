@@ -5168,6 +5168,13 @@ ROM slots once; the rules have no ROM path now and `cloudDaily` deletes whatever
   device has. The refresh token is in `CloudTokenStore` (AES-GCM, Android Keystore key).
 - Screens: `CloudSettingsPages` (Settings > ONLINE > CLOUD SYNC), `CloudWindows` (the conflict / older-save / checking
   windows over the game), the library's CONFLICT / NOT SYNCED tags. ui-preview: `gradle render -Ponly=cloud`.
+- RetroAchievements beside the save (`CloudAchievements.kt`, 2026-12-05; the cloud repo's docs/plans/cloud-achievements.md):
+  `RaSnapshot.of` takes what rcheevos holds for the running game (`EmulatorEngine.achievementsAtStop`, kept just before
+  `RetroAchievements.onCoreStopping` clears it; the live state for the 10-minute copy) and `Cloud.afterPlay` sends it when
+  its `fingerprint` changed (CLOUD SYNC > ACHIEVEMENTS, `Prefs.cloudAchievements`): `users/{uid}/achievements/{game}` (the
+  counts) and its `list/current` (each achievement's id, title, description, points, unlocked bits, unlock time from
+  `pk_ra_client.c`'s 14th field, the badge's name only, never a URL), one commit, at most every 10 s. CLOUD SAVES reads the
+  counts. The PC host sends the same from `linux/ra.c` (`pd_ra_game_set` -> `cloud_host_achievements` as the game closes).
 - The Linux / Windows host (`linux/cloud*.c`, linux/README.md's "Cloud sync"): the same client in C, behind
   `-DPOCKET_CLOUD=ON` and the keys; USE A CODE only, platform `linux` / `windows`. A change to what the app writes (a head's
   or version's fields, the summary, the rule) changes `cloud.c` / `cloud_plan.c` with it: `linux-cloud-test` mirrors

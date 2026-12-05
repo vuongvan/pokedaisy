@@ -176,6 +176,11 @@ interface CloudApi {
     /** Names the rules sheet [gameKey]'s save reads with on the website. */
     fun setGameRules(gameKey: String, sheet: String)
 
+    /** [snapshot] as [gameKey]'s RetroAchievements ([CloudAchievements]): its summary and its list, together. */
+    fun putAchievements(gameKey: String, snapshot: RaSnapshot)
+    /** Every game's achievement counts the account has (CLOUD SAVES' rows). */
+    fun achievements(): List<CloudAchievementsInfo>
+
     /** The settings file a device sent ([putSettings]), or null: SETTINGS > USE CLOUD SETTINGS. */
     fun settings(): CloudSettings?
     /** This device's settings file ([com.pokedaisy.app.SettingsBackup]'s text) as the account's, over any before. */

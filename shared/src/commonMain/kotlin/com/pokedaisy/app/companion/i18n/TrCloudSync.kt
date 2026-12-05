@@ -130,6 +130,7 @@ internal val trCloudSync: Map<String, Tr> = mapOf(
     "RESTORED" to Tr(ja = "もとにもどした", fr = "RESTAURÉE", de = "WIEDERHERGESTELLT", it = "RIPRISTINATO", es = "RESTAURADA", br = "RESTAURADO", pt = "RESTAURADA", ko = "복원됨"),
     "UPLOADED" to Tr(ja = "アップロード", fr = "ENVOYÉE", de = "HOCHGELADEN", it = "CARICATO", es = "SUBIDA", br = "ENVIADO", pt = "CARREGADA", ko = "업로드됨"),
     "RESTORE" to Tr(ja = "もとにもどす", fr = "RESTAURER", de = "WIEDERHERSTELLEN", it = "RIPRISTINA", es = "RESTAURAR", br = "RESTAURAR", pt = "RESTAURAR", ko = "복원"),
+    "{0}/{1} achievements" to Tr(ja = "じっせき {0}/{1}", fr = "{0}/{1} succès", de = "{0}/{1} Erfolge", it = "{0}/{1} obiettivi", es = "{0}/{1} logros", br = "{0}/{1} conquistas", pt = "{0}/{1} conquistas", ko = "업적 {0}/{1}"),
     "{0} badges" to Tr(ja = "バッジ {0}こ", fr = "{0} badges", de = "{0} Orden", it = "{0} medaglie", es = "{0} medallas", br = "{0} insígnias", pt = "{0} insígnias", ko = "배지 {0}개"),
     "{0} caught" to Tr(ja = "つかまえた かず {0}", fr = "{0} attrapés", de = "{0} gefangen", it = "{0} catturati", es = "{0} capturados", br = "{0} capturados", pt = "{0} capturados", ko = "잡은 수 {0}"),
     "{0}:{1} played" to Tr(ja = "プレイじかん {0}:{1}", fr = "{0}:{1} de jeu", de = "{0}:{1} gespielt", it = "{0}:{1} di gioco", es = "{0}:{1} jugadas", br = "{0}:{1} jogadas", pt = "{0}:{1} jogadas", ko = "플레이 {0}:{1}"),

@@ -170,6 +170,7 @@ object NdsArt {
         Black2Redux.data = null
         BoundlessBlack2.data = null
         DsMoveStats.hackEffects = null
+        DsBoxes.reset()
         background("pokedaisy-nds-art") {
             // The names first (a few text banks): the companion's first samples use them.
             runCatching { names = readNames(rom) }.onFailure { Logs.w("NdsArt: names failed", it) }
@@ -193,6 +194,9 @@ object NdsArt {
                     com.pokedaisy.app.companion.i18n.L10n.applyGameLanguage(n.language)
                 }
             }
+            // The BOXES tab's tables (the SAVE EDITOR's, from this cart): a box record's level and stats need them.
+            runCatching { DsBoxes.gen4 = readSaveTables(rom) }.onFailure { Logs.w("NdsArt: the boxes' Gen 4 tables failed", it) }
+            runCatching { DsBoxes.gen5 = readGen5SaveTables(rom) }.onFailure { Logs.w("NdsArt: the boxes' Gen 5 tables failed", it) }
             runCatching {
                 PokegearMap.dir = RomArt.dir(filesDir)
                 dir = RomArt.dir(filesDir)

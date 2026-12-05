@@ -681,6 +681,8 @@ val activeTypeEffectiveness: Map<Int, Int> get() = when {
     mercury -> emptyMap() // The cartridge's active matchup table has not been mapped.
     // A PC fan game: the chart its own data sends.
     pcGame -> PcGameTypes.chart
+    // A 3DS game: Gen 6's chart, from its session.
+    activeGame.isN3ds && OwnTypeChart.names.isNotEmpty() -> OwnTypeChart.chart
     // Origin HeartGold: Gen 6's chart, Fairy as 9, read from its cart.
     origin -> OriginHeartGold.data?.typeChart ?: typeEffectivenessGlazed
     heartfelt -> HeartfeltGold.data?.typeChart ?: typeEffectivenessGlazed
@@ -727,6 +729,7 @@ val activeTypeEffectiveness: Map<Int, Int> get() = when {
 }
 val activeTypeNames: Map<Int, String> get() = when {
     pcGame -> PcGameTypes.names
+    activeGame.isN3ds && OwnTypeChart.names.isNotEmpty() -> OwnTypeChart.names
     origin -> OriginHeartGold.typeNames
     heartfelt -> HeartfeltGold.typeNames
     renegade -> RenegadePlatinum.typeNames

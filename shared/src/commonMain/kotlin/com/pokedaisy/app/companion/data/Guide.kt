@@ -107,6 +107,11 @@ interface GuideWorld {
     fun party(trainer: Int, progress: SaveProgress?): List<TrainerMon>
     /** The time of day HERE's lists are for (an English word: MORNING, DAY, EVENING, NIGHT); null = no clock. */
     fun clockNote(progress: SaveProgress?): String? = null
+    /** Every map with wild Pokémon, by the number [encounters] takes (the DEX's AREA); empty = the world can't list them. */
+    fun wildMaps(): Collection<Int> = emptyList()
+    /** Map [num]'s wild Pokémon in each of its sets (times of day, seasons): the set's time as the AREA page's bit
+     * (0 MORNING, 1 DAY, 2 EVENING, 3 NIGHT; -1 = not a time of day) and its Pokémon. */
+    fun encounterSets(num: Int): List<Pair<Int, MapEncounters>> = emptyList()
 }
 
 /** Something the save can show the player already has. */

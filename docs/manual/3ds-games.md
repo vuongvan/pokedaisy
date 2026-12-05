@@ -65,11 +65,18 @@ A 3DS game has no `SAVE FOLDER`: its save is always that `main` file, so `LOAD S
 bring one in or take a copy out.
 
 Before every start, the save is copied to `n3ds/backups/`, one folder per game, so you can always go back. The newest
-10 different copies are kept.
+10 different copies are kept. To go back to one, open the game's menu in the library and choose `RESTORE BACKUP`: it
+lists them by date, and the save you have now is backed up first.
+
+A 3DS game's library menu has no `SAVE FOLDER`, `CHEATS`, `LINK PLAY` or `SAVE EDITOR`: none of them work for 3DS games yet.
 
 Save states work as in every other game: the save and load hotkeys, the quick menu and the companion's `STATES` tab. A
 state never carries your save with it, so loading one can't write over newer progress in the save file. Fast forward
-works too. `REWIND` isn't available in 3DS games.
+works too, at the speed you picked in `FF SPEED`, and the slow motion hotkey halves the game's speed while you hold
+it. `GAME SPEED` sets the game's pace while fast forward is off, from 0.25x to 4x, and is kept for each game; the `SPEED CYCLE` hotkey steps through 1x to 4x. `REWIND`, `CHEATS`, `SHADERS`, `OVERLAY` and `SPEED OPTIONS` don't work on 3DS games, so the companion's `SETTINGS` leaves those rows out while one runs.
+
+`3DS RESOLUTION` (in the settings on either screen) picks how sharp the game is drawn: `ORIGINAL` is the console's own
+picture, and `2x` to `5x` draw it that many times finer. It starts on `3x`. If a game runs slow on your device, lower it.
 
 ## The screens
 
@@ -96,11 +103,26 @@ On the field you can move the game's own camera:
 
 ## The companion
 
-The companion has `HOME`, `PARTY`, `BAG` and `STATES` for 3DS games, drawn in each game's own colours.
+The companion has `HOME`, `PARTY`, `DEX`, `MAP`, `GUIDE`, `BAG`, `BOXES`, `CARD` and `STATES` for 3DS games, drawn in each game's own colours.
+
+- `HOME`: your party, where you are, and a trainer card with your play time, your badges (not in Sun and Moon, which
+  have none) and how many Pokémon your Pokédex has caught and seen. Your money is on the status bar.
 
 - `PARTY`: your team with each Pokémon's summary, its types, moves and what it's weak to, with names, icons and text
-  read from your cart.
-- `BAG`: every pocket with your items, named as the game names them.
+  read from your cart. The summary's `STATS` page shows its nature, stats, IVs and EVs, and `LEARN` lists the next
+  moves it learns by level and the TMs and HMs in your bag that it can use. Tap a move for its page:
+  physical, special or status, its power, accuracy and PP, and what it does in the game's own words.
+- `DEX`: every Pokémon by its National number, with a mark on the ones you caught. As in the games, one you never saw
+  is only a number. `SHOW` lists them all, the caught ones, the ones you only saw, the ones you haven't seen, or what's in your party and PC right now. `TYPE` keeps one type, `NAME` a first letter, and `SORT` orders the ones you have seen by a base stat, highest first. Tap one you have seen for its height and weight, abilities, base stats, how its family evolves, where it lives in the
+  wild, the moves it learns by level and the TMs and HMs it can use, all read from your cart.
+- `MAP`: the game's own map with a pin where you are. Tap a town or a route to see its name, or pick
+  one from `PLACES`. `ME` (or a tap on the sea) goes back to your own place. Sun and Moon show the island you're on.
+- `GUIDE`: `HERE` lists the wild Pokémon of the place you're in, by how you meet them, with their levels and how
+  often they appear, and says how many of them you have caught. Tap one you have seen to open its `DEX` entry.
+- `BAG`: every pocket with your items, named and described as the game does. An item you tap shows the game's own picture of it, read from your cart. A TM or HM you tap also shows which of your party can use it.
+- `CARD`: a plain [trainer card](trainer-card.md) with your name, ID number, money, play time, Pokédex counts and badges.
+- `BOXES`: every box of your PC with its own name, read while you play. Tap a Pokémon for its summary. You can look,
+  but moving Pokémon between the party and the PC is done in the game.
 
 On the field the [HUD](hud.md) shows your party (tap a Pokémon for its summary), a small piece of the game's own map
 (tap it for the whole map), `WILD` with the wild Pokémon of the place you're in, and `TOUCH` and `COMPANION`. It
@@ -111,7 +133,11 @@ game's own touch screen for you: FIGHT and a move, BAG, POKEMON and RUN. With `B
 well it works on the foe. The bag and the party float in as the game's own screens. With two screens, the battle's
 touch screen is right there on your bottom screen.
 
-3DS games have no guide, Pokédex or battle tab in the companion yet.
+With `SPOILERS` on `HIDE`, their `DEX`, `GUIDE`, `LEARN` and the `HUD`'s `WILD` list keep what you haven't met as "???", like the other games.
+
+When the companion is open in a battle, its `BATTLE` tab shows `INFO` and `SUGGESTIONS` for the two Pokémon that are out: your moves with how well each works, and what the foe is weak to. In X, Y, Omega Ruby and Alpha Sapphire the foe's card also has its ability, held item and nature (its IVs too with `FOE IVS` on), a trainer's battle shows the `FOE TEAM`, and `SHINY ALERT` works. Sun and Moon don't have those yet, and double battles aren't read in any of them.
+
+Their `GUIDE` is one page: `HERE`'s wild Pokémon, then `EVOLUTIONS` with how each of your party evolves next, and in X, Y, Omega Ruby and Alpha Sapphire a `NEXT BOSS` line with the next gym leader (the Elite Four and the Champion once you have every badge, marked `BEATEN` once you are in the Hall of Fame). Tap the name for the team, read from your cart. Their `DEX` has no pictures yet. Sun and Moon wrote Pokédex text only for the Pokémon of their own region, so the others show none.
 
 ## X Legacy and Y Legacy
 

@@ -185,6 +185,18 @@ val PP_ALL_MOVES_ITEMS = setOf(36, 37)
 /** ORANGE MAIL .. RETRO MAIL (ItemIsMail). */
 val MAIL_ITEMS = (121..132).toSet()
 
+/** The DS games' Mail: GRASS MAIL .. BRICK MAIL in Gen 4, the same ids for Black / White's GREET MAIL .. BRIDGE MAIL M. */
+val DS_MAIL_ITEMS = (137..148).toSet()
+
+/** Whether held item [id] is Mail in the running game (the party slot's letter mark): the Game Boy Color games' own
+ * list, the DS games' ids, Gen 3's; a 3DS game has none. */
+fun isMailItem(id: Int): Boolean = when {
+    activeGame.isGen2 -> id in activeGen2.mailItems
+    activeGame.isDsGame -> id in DS_MAIL_ITEMS
+    activeGame.isN3ds -> false
+    else -> id in MAIL_ITEMS
+}
+
 // struct Mail (global.h): 9 easy-chat words, the player's name, the trainer ID, the species and the item. The party's
 // first PARTY_SIZE records hold mail its Pokémon carry; the rest (6..15) are the PC's 10 mailbox slots.
 private const val MAIL_COUNT = 16

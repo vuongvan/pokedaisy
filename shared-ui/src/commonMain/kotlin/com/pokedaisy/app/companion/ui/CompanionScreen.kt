@@ -351,7 +351,10 @@ fun CompanionScreen(
         val cachedTabs = snapshot.cachedTabs.orEmpty()
         val available = COMPANION_TABS.filter { id ->
             // A 3DS game: what its reader has so far (docs/3DS_GAMES_PLAN.md).
-            if (game.isN3ds) return@filter id in N3DS_TABS
+            // Its MAP once the cart's Town Map and the player's place on it are read (XyMapNow).
+            // Its BOXES once the PC is read from the game's memory.
+            if (game.isN3ds) return@filter id in N3DS_TABS || id == "MAP" && XyMapNow.spot != null || id == "BOXES" && snapshot.pcBoxes != null ||
+                id == "DEX" && XyDexNow.rows.isNotEmpty() || id == "GUIDE" && XyGuideNow.ready || id == "CARD" && snapshot.trainer != null
             // Battle Revolution: battles only (its teams; BATTLE comes with a battle), docs/plans/battle-revolution.md.
             if (com.pokedaisy.app.companion.data.battleRevolution) return@filter id in PBR_TABS
             // A PC fan game: what its own data sends (linux/pc_games/pokedaisy_companion.rb).
@@ -366,7 +369,8 @@ fun CompanionScreen(
             when (id) {
                 "DEX" -> dex != null || id in cachedTabs
                 "GUIDE" -> guide != null || id in cachedTabs
-                "CARD" -> card != null && cardArt?.style == card.style || id in cachedTabs
+                // The game's own card, drawn from its art; else (a DS game) the trainer's facts in our own windows.
+                "CARD" -> card != null && cardArt?.style == card.style || card == null && snapshot.trainer != null || id in cachedTabs
                 "BOXES" -> snapshot.pcBoxes != null || id in cachedTabs
                 // The game's own mission log (Unbound's), where its config has one.
                 "MISSIONS" -> com.pokedaisy.app.companion.FlaggedFeatures.missions && (snapshot.missions != null || id in cachedTabs)
@@ -482,6 +486,8 @@ fun CompanionScreen(
         val hintsOn = settings?.showHints ?: true
         val showHints = hintsOn && battleInfo
         val showFoeIvs = settings?.showFoeIvs ?: false
+        // A 3DS game's DEX: the entry on show and the list's place, kept across tabs.
+        val xyDexUi = remember { XyDexUiState() }
         // The move advice (PARTY > LEARN, a TM's party row on ITEMS): the original games for now.
         val learnContext = snapshot.pokedex?.tables
             ?.takeIf { com.pokedaisy.app.companion.data.MoveLearning.available(it, snapshot.guideTables) }
@@ -939,6 +945,8 @@ fun CompanionScreen(
                                 onAccept = { game?.let { settings?.acceptGuideNotice(it.name) }; noticeAccepted = true },
                                 onBack = { selectedLabel = backTab },
                             )
+                        } else if (tab == "CARD" && card == null && snapshot.trainer != null) {
+                            snapshot.trainer?.let { GlanceCardScreen(snapshot, it, Modifier.fillMaxSize()) }
                         } else if (tab == "CARD" && card != null && cardArt?.style == card.style) {
                             // The game's own card fills the tab, over the backdrop.
                             TrainerCardScreen(card, cardArt, Modifier.fillMaxSize(), initialBack = initialCardBack)
@@ -963,6 +971,16 @@ fun CompanionScreen(
                             PmdDungeonScreen(snapshot)
                         } else if (tab == "PARTY" && game.isPmd) {
                             PmdTeamScreen(snapshot)
+                        } else if (tab == "GUIDE" && game.isN3ds) {
+                            XyGuideTab(snapshot.location.mapSecName, Modifier.fillMaxSize(), snapshot.party) { species -> xyDexUi.open = species; openTab("DEX") }
+                        } else if (tab == "DEX" && game.isN3ds) {
+                            // PARTY + PC: what the save holds now, once the boxes are read (eggs don't count).
+                            val held = remember(snapshot.party, snapshot.pcBoxes) {
+                                snapshot.pcBoxes?.let { pc -> (snapshot.party + pc.boxes.flatMap { it.mons.filterNotNull() }).filter { !it.isEgg }.map { it.species }.toSet() }
+                            }
+                            XyDexTab(xyDexUi, Modifier.fillMaxSize(), held)
+                        } else if (tab == "MAP" && game.isN3ds) {
+                            XyMapNow.spot?.let { XyMapTab(it, snapshot.location.mapSecName, game, Modifier.fillMaxSize()) }
                         } else if (tab == "MAP") {
                             MapScreen(snapshot, modifier = Modifier.fillMaxSize(), fly = fly)
                         } else if (tab == "PARTY") {
@@ -1038,6 +1056,7 @@ fun CompanionScreen(
                                 pcItems = snapshot.pcItems,
                                 itemExtra = { item, text, shadow ->
                                     learnContext?.let { ctx -> TmLearnersRow(ctx, snapshot.party, item, text, shadow, rememberGbaTextMetrics()) }
+                                    if (game.isN3ds) XyTmLearnersRow(snapshot.party, item, rememberGbaTextMetrics())
                                     ItemPlacesRow(guide?.id, item, text, shadow, rememberGbaTextMetrics(1f))
                                 },
                             )
@@ -1652,7 +1671,7 @@ private fun BlockedView(
     }
 }
 
-/** The tabs a 3DS game has so far: its party, its bag and Azahar's states. */
+/** The tabs a 3DS game always has: its party, its bag and Azahar's states (MAP comes with the cart's Town Map). */
 private val N3DS_TABS = setOf("HOME", "PARTY", "ITEMS", "STATES")
 
 /** A PC fan game's tabs (PcGameActivity): the party with its summaries, and the bag. */

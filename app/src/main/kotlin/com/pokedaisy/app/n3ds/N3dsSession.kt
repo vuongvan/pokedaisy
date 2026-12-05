@@ -113,7 +113,10 @@ class N3dsSession(
             // The game before this one may still be shutting down ([stop]): Azahar is one per process.
             runCatching { stopping?.join(STOP_WAIT_MS) }
             N3dsNative.init(userDir)
-            N3dsNative.setResolution(RESOLUTION)
+            N3dsNative.setResolution(resolution)
+            N3dsNative.setSpeed(speed)
+            applyVolume()
+            com.pokedaisy.app.GameVolume.addListener(volumeListener)
             // The game's own texture pack, when the player added one (the library's TEXTURE PACK).
             N3dsNative.setCustomTextures(N3dsTexturePack.installed(java.io.File(userDir), titleId) != null)
             val result = N3dsNative.run(rom.absolutePath, ONE_SURFACE_LAYOUT)
@@ -140,8 +143,13 @@ class N3dsSession(
         retired = true
         wanted = false
         running = false
+        com.pokedaisy.app.GameVolume.removeListener(volumeListener)
         OwnItemNames.lookup = null
-        ui.post { com.pokedaisy.app.companion.ui.XyMapNow.spot = null }
+        com.pokedaisy.app.companion.data.itemIconLookup = null
+        com.pokedaisy.app.companion.data.ownMoveFacts = null
+        com.pokedaisy.app.companion.data.OwnTypeChart.names = emptyMap()
+        com.pokedaisy.app.companion.data.OwnTypeChart.chart = emptyMap()
+        ui.post { com.pokedaisy.app.companion.ui.XyMapNow.spot = null; com.pokedaisy.app.companion.ui.XyMapNow.places = emptyList(); com.pokedaisy.app.companion.ui.XyDexNow.rows = emptyList(); com.pokedaisy.app.companion.ui.XyDexNow.machineItems = emptySet(); com.pokedaisy.app.companion.ui.XyDexNow.bagItems = emptySet(); com.pokedaisy.app.companion.ui.XyDexNow.detail = null; com.pokedaisy.app.companion.ui.XyGuideNow.ready = false; com.pokedaisy.app.companion.ui.XyGuideNow.wild = emptyList(); com.pokedaisy.app.companion.ui.XyGuideNow.bosses = emptyList() }
         val game = thread ?: run { after(); return }
         thread = null
         // Off the UI thread (2026-11-29: a switch to another 3DS game froze the UI up to 5 s while Azahar shut down,
@@ -251,10 +259,31 @@ class N3dsSession(
 
     // ---- speed and states ----------------------------------------------------------------------------------------
 
+    /** 3DS RESOLUTION: the game drawn at this many times the console's own (Azahar's resolution factor). Set before the
+     * game starts ([setResolution] changes it while it runs: Azahar reads the factor as it draws). */
+    @Volatile var resolution: Int = RESOLUTION
+        private set
+
+    fun setResolution(scale: Int) {
+        resolution = scale
+        if (started) N3dsNative.setResolution(scale)
+    }
+
+    /** SOUND > GAME VOLUME / MUTE GAME reach Azahar's own output (the GBA / DS engine's audio track isn't playing). A
+     * core built before the call existed is left at full volume. */
+    private fun applyVolume() {
+        runCatching { N3dsNative.setVolume((com.pokedaisy.app.GameVolume.gain * 1000).toInt()) }
+    }
+    private val volumeListener: () -> Unit = { if (running) applyVolume() }
+
     /** Fast-forward at [percent] of real time (100 = normal, 0 = flat out). */
     fun setSpeed(percent: Int) {
+        speed = percent
         if (started) N3dsNative.setSpeed(percent)
     }
+
+    /** The speed asked for last, which a game that hasn't started yet takes as it starts (GAME SPEED is kept per game). */
+    @Volatile private var speed = 100
 
     /** Off the UI thread: Azahar takes / loads it between two frames. [done] on the UI thread. */
     fun saveState(file: File, done: (Boolean) -> Unit) {
@@ -618,7 +647,19 @@ class N3dsSession(
             }
             else -> null
         }
-        if (now == battle) return
+        // The foe's side from the battle's own objects (X / Y, Omega Ruby / Alpha Sapphire): read when the foe that's out
+        // changes, and again until it holds up (a battle still being built reads as nothing).
+        val foe = now?.foe
+        val key = foe?.let { Triple(it.source, it.species, it.level) }
+        var sideChanged = false
+        if (foe == null) {
+            if (foeSide != null) sideChanged = true
+            foeSide = null
+            foeKey = null
+        } else if (key != foeKey && foe.source != 0) {
+            Gen6Reader.foeSide(config, foe, gameMemory)?.let { foeSide = it; foeKey = key; sideChanged = true }
+        }
+        if (now == battle && !sideChanged) return
         // The cart's move and species tables, read here on the scene thread, never by the UI's first battle snapshot.
         if (now != null) { moveData; personalData }
         battle = now
@@ -657,6 +698,14 @@ class N3dsSession(
         Log.i(TAG, "battle controller at 0x%08X (mapped 0x%08X)".format(found[0], config.battleUi))
         return found[0]
     }
+
+    /** The foe's own record is read in this game's battles (X / Y, Omega Ruby / Alpha Sapphire): what SHINY ALERT needs. */
+    val readsFoe: Boolean = (Gen6Reader.configFor(titleId)?.battleUi ?: 0) != 0
+    @Volatile private var foeSide: Gen6Reader.FoeSide? = null
+    private var foeKey: Triple<Int, Int, Int>? = null
+    /** The player's trainer ID, public and secret (the last trainer read): a wild foe carries it. */
+    @Volatile private var playerId: Pair<Int, Int>? = null
+    private val gameMemory = Gen6Reader.Memory { address, n -> N3dsNative.readMemory(intArrayOf(address, n))?.takeIf { it.size >= n } }
 
     /** The battlers' records through the words at [playerAt] / [foeAt] (the last ones read where a word isn't one). */
     private fun battlers(config: Gen6Reader.Config, playerAt: Int, foeAt: Int): Pair<Gen6Reader.BattleMon?, Gen6Reader.BattleMon?> {
@@ -701,16 +750,62 @@ class N3dsSession(
     private val layout = N3dsLayout.forTitle(titleId)
     private val moveData by lazy { Gen6Moves.load(rom, layout) }
     private val personalData by lazy { Gen6Personal.load(rom, layout) }
+    private val personalInfo by lazy { Gen6Personal.info(rom, layout) }
+    /** The tables in the game's code: the machines' moves and the items' pictures (read once, on the sampling thread; a DEX entry's page reads it after). */
+    private var codeRead: Gen6Code.Tables? = null
+    private val codeTables: Gen6Code.Tables? get() = codeRead ?: text?.let { t ->
+        // Once the text is in (the items' count sizes the picture table); a cart it can't be read from isn't tried again.
+        (runCatching { Gen6Code.load(rom, layout, t.items.size, Gen6Icons.itemIconCount(rom, layout)) }.getOrNull() ?: Gen6Code.Tables(emptyList(), null)).also { codeRead = it }
+    }
+    private val itemIcon: (Int) -> String? = { id -> codeTables?.itemIcons?.getOrNull(id)?.let(layout::itemIconAsset) }
+    private var bagIds: Set<Int> = emptySet()
+    private var machinesSent = false
+    private var machineNamesFor: Gen6Text? = null
+    private var machineNamesRead: Map<Int, String> = emptyMap()
+    /** The machines' move names in the text's language, worked out again when the language changes. */
+    private fun machineNames(): Map<Int, String> {
+        val t = text ?: return emptyMap()
+        if (machineNamesFor !== t) {
+            machineNamesRead = codeTables?.machines?.let { N3dsCompanionData.machineMoves(it, t) }.orEmpty()
+            machineNamesFor = t
+        }
+        return machineNamesRead
+    }
+    /** The same for anything that asks by item id (a held item in a summary): only what's already read, never a read. */
+    private val heldItemIcon: (Int) -> String? = { id -> codeRead?.itemIcons?.getOrNull(id)?.let(layout::itemIconAsset) }
+    /** The retail games whose trainer numbers [Gen6Trainers] knows (X / Y Legacy edits its trainers; Sun / Moon not yet). */
+    private val bossGame = when (titleId) {
+        N3dsCart.POKEMON_X_USA, N3dsCart.POKEMON_Y_USA -> Gen6Trainers.XY
+        N3dsCart.POKEMON_OR_USA, N3dsCart.POKEMON_AS_USA -> Gen6Trainers.ORAS
+        else -> null
+    }
+    private var bossBadges = -2
+    private var bossChampion = false
+    private var bossLanguage = -1
 
     private fun withBattle(view: SnapshotView): SnapshotView {
         val b = battle ?: return view.copy(inBattle = false, battlePlayer = emptyList(), battleOpponent = emptyList(),
-            battleInputState = com.pokedaisy.app.companion.data.BATTLE_INPUT_NONE)
+            battleInputState = com.pokedaisy.app.companion.data.BATTLE_INPUT_NONE, isTrainerBattle = null, enemyParty = emptyList(), enemyActive = -1, enemyBattlers = emptyList())
         val t = text
+        val side = foeSide
+        val team = side?.let { N3dsCompanionData.mons(it.team, t, moveData, personalData, layout, personalInfo) }.orEmpty()
+        val foeRecord = side?.let { Gen6Personal.index(personalInfo, it.active.species, it.active.form) }
+        val wild = side?.let { s -> playerId?.let { (tid, sid) -> Gen6Reader.isWild(s.active, tid, sid) } }
         return view.copy(
             inBattle = true,
-            battlePlayer = listOfNotNull(b.player?.let { N3dsCompanionData.battleMon(it, t, moveData, personalData, b.foe, layout) }),
-            battleOpponent = listOfNotNull(b.foe?.let { N3dsCompanionData.battleMon(it, t, moveData, personalData, layout = layout) }),
+            // The player's battler is one of the party: its record there gives what the battle's own record isn't read
+            // for (status, form, nickname, ability, item).
+            battlePlayer = listOfNotNull(b.player?.let { N3dsCompanionData.battleMon(it, t, moveData, personalData, b.foe, layout, view.party, foeRecord) }),
+            playerBattlers = listOfNotNull(b.player?.let { N3dsCompanionData.partyIndexOf(it, view.party) }),
+            // The foe's own record gives its battler what the battle's record isn't read for: form, gender, shininess,
+            // nature, IVs, ability and item.
+            battleOpponent = listOfNotNull(b.foe?.let { N3dsCompanionData.battleMon(it, t, moveData, personalData, layout = layout, party = listOfNotNull(team.getOrNull(side?.activeIndex ?: -1))) }),
             battleInputState = b.input,
+            // A trainer's whole party for the FOE TEAM strip; a wild battle has none.
+            isTrainerBattle = wild?.let { !it },
+            enemyParty = if (wild == false) team else emptyList(),
+            enemyActive = if (wild == false) side?.activeIndex ?: -1 else -1,
+            enemyBattlers = if (wild == false && side != null) listOf(side.activeIndex) else emptyList(),
         )
     }
 
@@ -768,6 +863,9 @@ class N3dsSession(
         runCatching {
             if (Gen6Icons.extractTo(rom, com.pokedaisy.app.companion.data.RomArt.dir(appFiles.toOkioPath()).toFile(), layout)) com.pokedaisy.app.companion.data.RomArt.announce()
         }.onFailure { Log.w(TAG, "icons failed", it) }
+        runCatching {
+            if (Gen6Icons.extractItemsTo(rom, com.pokedaisy.app.companion.data.RomArt.dir(appFiles.toOkioPath()).toFile(), layout)) com.pokedaisy.app.companion.data.RomArt.announce()
+        }.onFailure { Log.w(TAG, "item icons failed", it) }
         // The Town Map's picture and pin (once per cart), and every zone's place on it (X / Y, Omega Ruby / Alpha
         // Sapphire); Sun / Moon's islands' pictures, the pin following the player ([SmTownMap]).
         val townMap = Gen6TownMap.specFor(layout)
@@ -775,14 +873,24 @@ class N3dsSession(
             if (Gen6TownMap.extractTo(rom, com.pokedaisy.app.companion.data.RomArt.dir(appFiles.toOkioPath()).toFile(), layout)) com.pokedaisy.app.companion.data.RomArt.announce()
             Gen6TownMap.spots(rom, layout)
         }.onFailure { Log.w(TAG, "town map failed", it) }.getOrDefault(emptyMap())
+        val girlPin = townMap?.pinAssetGirl?.takeIf { java.io.File(com.pokedaisy.app.companion.data.RomArt.dir(appFiles.toOkioPath()).toFile(), it).isFile }
         val smZones = if (layout.family != N3dsLayout.Family.SM) null else runCatching {
             if (SmTownMap.extractTo(rom, com.pokedaisy.app.companion.data.RomArt.dir(appFiles.toOkioPath()).toFile())) com.pokedaisy.app.companion.data.RomArt.announce()
             SmTownMap.zones(rom)
         }.onFailure { Log.w(TAG, "town map failed", it) }.getOrNull()
         var smLast: com.pokedaisy.app.companion.ui.XyMapSpot? = null
         var smLastIsland = 0
+        var smPlacesIsland = -1
+        var smPlacesLanguage = -2
         val config = Gen6Reader.configFor(titleId)
         var textLanguage = -1
+        var placesLanguage = -2
+        var boxTick = 0
+        var dexMarks = 0
+        var dexLanguage = -2
+        var boxSum = -1L
+        var boxLanguage = -2
+        var boxesView: com.pokedaisy.app.companion.data.BoxesView? = null
         val zones = Gen6Zones.load(rom, layout)
         while (running) {
             if (config != null && !paused) {
@@ -794,12 +902,26 @@ class N3dsSession(
                         Gen6Text.languageLetter(sample.language)?.let { l -> ui.post { com.pokedaisy.app.companion.i18n.L10n.applyGameLanguage(l) } }
                         val names = t.items
                         OwnItemNames.lookup = { id -> names.getOrNull(id) }
+                        com.pokedaisy.app.companion.data.itemIconLookup = heldItemIcon
+                        moveData?.let { com.pokedaisy.app.companion.data.ownMoveFacts = N3dsCompanionData.moveFacts(it, text) }
+                        // The shared screens' type lists (the move page): Gen 6's chart, not the older games'.
+                        com.pokedaisy.app.companion.data.OwnTypeChart.chart = Gen6Types.pairs
+                        com.pokedaisy.app.companion.data.OwnTypeChart.names = Gen6Types.names
+                    }
+                    // The MAP tab's places: every spot of the Town Map under its zone's name, once a language.
+                    if (placesLanguage != textLanguage && townSpots.isNotEmpty()) {
+                        placesLanguage = textLanguage
+                        val places = N3dsCompanionData.places(townSpots, zones, text)
+                        ui.post { com.pokedaisy.app.companion.ui.XyMapNow.places = places }
                     }
                     // The HUD's WILD list follows the zone (built here, off the UI thread: the cart's zone archive).
                     if (sample.zone != wildZone || wildLanguage != textLanguage) {
                         wildZone = sample.zone
                         wildLanguage = textLanguage
-                        wildHere = N3dsCompanionData.wild(Gen6Wild.load(rom, layout)?.getOrNull(sample.zone).orEmpty(), text, layout)
+                        val tables = Gen6Wild.load(rom, layout)
+                        wildHere = N3dsCompanionData.wild(tables?.getOrNull(sample.zone).orEmpty(), text, layout)
+                        val here = wildHere
+                        if (tables != null) ui.post { com.pokedaisy.app.companion.ui.XyGuideNow.wild = here; com.pokedaisy.app.companion.ui.XyGuideNow.ready = true }
                         if (townMap != null) mapHere = townSpots[sample.zone]?.let {
                             com.pokedaisy.app.companion.ui.XyMapSpot(
                                 townMap.map, townMap.pinAsset, townMap.width, townMap.height, it.x, it.y, it.w, it.h,
@@ -823,18 +945,84 @@ class N3dsSession(
                             }
                         }
                         mapHere = if (island != 0 && island == smLastIsland) smLast else null
+                        // The MAP tab's places follow the island on show (its outdoor zones' arrival points), once an island and language.
+                        if (mapHere != null && (smPlacesIsland != island || smPlacesLanguage != textLanguage)) {
+                            smPlacesIsland = island
+                            smPlacesLanguage = textLanguage
+                            val names = text
+                            val places = SmTownMap.places(smZones, island) { z -> Gen6Zones.placeName(zones, names, z) }
+                                .map { (name, x, y) -> com.pokedaisy.app.companion.ui.XyMapPlace(name, x, y, 12f, 12f) }
+                            ui.post { com.pokedaisy.app.companion.ui.XyMapNow.places = places }
+                        }
+                    }
+                    // The trainer (money, play time, badges, the Pokédex's counts) where the save's blocks are mapped.
+                    val trainer = Gen6Reader.trainerRanges(config)?.let { N3dsNative.readMemory(it) }?.let { Gen6Reader.readTrainer(config, it) }
+                    if (trainer != null) playerId = trainer.trainerId to trainer.secretId
+                    // The PC's boxes, every fifth sample (216 KB): decoded again only when their bytes changed.
+                    if (boxTick++ % 5 == 0) Gen6Reader.boxRanges(config)?.let { N3dsNative.readMemory(it) }?.let { raw ->
+                        val sum = java.util.zip.CRC32().apply { update(raw) }.value
+                        if (sum != boxSum || boxLanguage != textLanguage) {
+                            boxSum = sum
+                            boxLanguage = textLanguage
+                            boxesView = Gen6Reader.readBoxes(raw, personalInfo, config.save ?: Gen6Reader.XY_SAVE)?.let { N3dsCompanionData.boxes(it, text, moveData, personalData, layout, personalInfo) }
+                        }
+                    }
+                    // GUIDE > NEXT BOSS (X / Y, Omega Ruby / Alpha Sapphire: the cart's own teams), again when a badge or the language changed.
+                    val bossGame = bossGame
+                    if (trainer != null && bossGame != null && trainer.badges >= 0 && (trainer.badges != bossBadges || bossLanguage != textLanguage || trainer.champion != bossChampion)) {
+                        bossBadges = trainer.badges
+                        bossChampion = trainer.champion
+                        bossLanguage = textLanguage
+                        val ahead = Gen6Trainers.bosses(rom, bossGame)?.let { N3dsCompanionData.bosses(bossGame.ahead(trainer.badges), it, text, personalData, personalInfo, layout, bossGame, trainer.champion) }.orEmpty()
+                        ui.post { com.pokedaisy.app.companion.ui.XyGuideNow.bosses = ahead }
+                    }
+                    // The DEX tab's list, again when a mark or the language changed; an entry's page is read as it opens.
+                    if (trainer != null) {
+                        val marks = java.util.Arrays.hashCode(trainer.seen) * 31 + java.util.Arrays.hashCode(trainer.caught)
+                        if (marks != dexMarks || dexLanguage != textLanguage) {
+                            dexMarks = marks
+                            dexLanguage = textLanguage
+                            val rows = N3dsCompanionData.dexRows(trainer, text, personalData, layout, personalInfo)
+                            val names = text
+                            val detail = { species: Int ->
+                                N3dsCompanionData.dexDetail(
+                                    species, names, personalInfo, moveData, Gen6Dex.levelUp(rom, layout), Gen6Dex.evolutions(rom, layout),
+                                    Gen6Wild.load(rom, layout), { zone -> Gen6Zones.placeName(zones, names, zone) }, layout.family == N3dsLayout.Family.SM,
+                                    machines = codeTables?.machines,
+                                    metric = dexLanguage != 2, // the save's language: 2 is English
+                                    secondVersion = titleId == N3dsCart.POKEMON_Y_USA || titleId == N3dsCart.POKEMON_Y_LEGACY || titleId == N3dsCart.POKEMON_AS_USA ||
+                                        titleId == N3dsCart.POKEMON_MOON_USA,
+                                )
+                            }
+                            ui.post { com.pokedaisy.app.companion.ui.XyDexNow.rows = rows; com.pokedaisy.app.companion.ui.XyDexNow.detail = detail }
+                        }
                     }
                     val view = SnapshotView(
                         connected = true,
                         game = N3dsCart.kindOf(titleId),
+                        pcBoxes = boxesView,
+                        money = trainer?.money,
+                        playerGender = trainer?.let { if (it.female) 1 else 0 } ?: -1,
+                        trainer = trainer?.let {
+                            com.pokedaisy.app.companion.data.TrainerGlance(it.name, it.trainerId, it.hours, it.minutes, it.badges.takeIf { b -> b >= 0 }, it.dexCaught, it.dexSeen)
+                        },
                         frameCounter = N3dsNative.frames(),
-                        party = N3dsCompanionData.party(sample, text, moveData, personalData, layout),
-                        items = N3dsCompanionData.bag(sample, text),
+                        party = N3dsCompanionData.party(sample, text, moveData, personalData, layout, personalInfo),
+                        items = N3dsCompanionData.bag(sample, text, itemIcon, machineNames()),
                         location = N3dsCompanionData.location(sample, text, zones),
                     )
+                    // LEARN's TMs IN THE BAG.
+                    val ids = sample.bag.map { it.id }.toSet()
+                    if (ids != bagIds) { bagIds = ids; ui.post { com.pokedaisy.app.companion.ui.XyDexNow.bagItems = ids } }
+                    if (!machinesSent) codeRead?.let { c ->
+                        machinesSent = true
+                        val all = c.machines.indices.map(Gen6Code::machineItem).toSet()
+                        ui.post { com.pokedaisy.app.companion.ui.XyDexNow.machineItems = all }
+                    }
                     lastView = view
                     val shown = withBattle(view)
-                    val spot = mapHere
+                    // A girl hero's own pin, where the cart has one (Omega Ruby / Alpha Sapphire).
+                    val spot = mapHere?.let { m -> if (trainer?.female == true && girlPin != null && m.pin == townMap?.pinAsset) m.copy(pin = girlPin) else m }
                     ui.post { com.pokedaisy.app.companion.ui.XyMapNow.spot = spot; onSnapshot(shown) }
                 }
             }
@@ -871,7 +1059,7 @@ class N3dsSession(
         /** Which way the circle pad turns with a positive camera turn (checked on the RP6). */
         private const val STICK_TURN_SIGN = -1f
         /** The 3D picture at 3x the 3DS's (the Thor / RP6 show the top screen at about 4x); a setting later. */
-        private const val RESOLUTION = 3
+        private const val RESOLUTION = com.pokedaisy.app.companion.N3DS_RESOLUTION_DEFAULT
         /** Azahar's Default layout: only used if the touch screen's surface were missing at boot (it never is here). */
         private const val ONE_SURFACE_LAYOUT = 0
         private const val BOOT_WAIT_MS = 60_000L

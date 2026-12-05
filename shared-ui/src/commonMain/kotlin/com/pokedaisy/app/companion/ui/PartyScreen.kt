@@ -1356,9 +1356,7 @@ internal fun HeldItemMarker(itemId: Int, u: Int, x: Float, y: Float) {
             else -> RomArt.HOLD_ICONS
         })
     } ?: return
-    val mail = if (com.pokedaisy.app.companion.data.activeGame.isGen2) {
-        itemId in com.pokedaisy.app.companion.data.activeGen2.mailItems
-    } else itemId in com.pokedaisy.app.companion.data.MAIL_ITEMS
+    val mail = com.pokedaisy.app.companion.data.isMailItem(itemId)
     Canvas(Modifier.fillMaxSize()) {
         drawImage(
             icons, srcOffset = IntOffset(0, if (mail) 8 else 0), srcSize = androidx.compose.ui.unit.IntSize(8, 8),

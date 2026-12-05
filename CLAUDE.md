@@ -101,6 +101,24 @@ in the app only, read with the device's own cart (`CloudTradeSave`, `Cloud.cartF
 (`E:<hack>`), by its own rules. Keep it friends-only: never a public pool, search, chat, public pages with game sprites, selling, or Nintendo's
 service names (GTS, Wonder Trade...).
 
+**3DS and DS games against the GBA ones** (2026-12-04, `docs/plans/3ds-ds-parity.md`: the gaps and the order of work; trim it as items land).
+A 3DS game's tabs past PARTY / BAG are their own screens fed whole by `N3dsSession` (`XyDexNow`, `XyGuideNow`, `XyMapNow`, a `TrainerGlance`
+on the snapshot for HOME and the plain CARD tab, `GlanceCardScreen`), because the shared Pokedex tables aren't filled for one; the save's blocks
+in memory are offsets from the bag's base (`Gen6Reader.SaveBlocks`, found by looking a save file's blocks up in an `n3ds_dump` dump: docs/3DS_GAMES_PLAN.md's
+"More of the companion"). The DS games' BOXES come from the save in memory through the SAVE EDITOR's records (`DsBoxes`, tables read by `NdsArt.prefetch`),
+their DEX's AREA and GUIDE's EVOLUTIONS from the guide world and the DEX's links (`GuideWorld.wildMaps` / `encounterSets`, `DexDetails.worldCatchSpots`).
+No shared runtime starts for a 3DS game (`GameRuntime.start` never runs): what it would have started is started by the activity for the session
+(SPOILERS: `n3dsSpoilers`, fed each snapshot), GAME SPEED / SPEED CYCLE set Azahar's speed (`n3dsBasePercent`), and the SETTINGS rows of the
+GBA / DS engine and its picture are left out (`CompanionSettings.notInThisGame`: REWIND, CHEATS, SPEED OPTIONS, SHADERS, OVERLAY). GUIDE > NEXT BOSS
+on retail X / Y and Omega Ruby / Alpha Sapphire reads the cart's trainers (`Gen6Trainers.Game`: each boss's number found by its name in the cart).
+Two of a 3DS game's tables are in its code, not an archive, and are found there by their contents (`Gen6Code`, from the ExeFS `.code` unpacked by
+`N3dsImage.unpackCode`): the machines' moves (in the items' order: handed out as TM01-100 then the HMs, the personal records' bit order) and which
+picture of the item archive an item draws. What the shared screens ask by id goes through hooks the session sets and clears: `OwnItemNames.lookup`,
+`itemIconLookup` (a held item's picture), `ownMoveFacts` (category, accuracy, PP, priority, the cart's description), `OwnTypeChart` (Gen 6's types and chart:
+without it the shared type lists fall back to the old games' chart, and a 3DS label like "ELECTRIC" finds no type at all).
+A worktree needs `local.properties` (the SDK; `pokedaisy.n3ds=false` without the Azahar submodule), the submodules (`git -c protocol.file.allow=always
+submodule update --init` clones them from the main checkout) and `test-fixtures/resources` linked from the main checkout, or the fixture tests skip quietly.
+
 ## The user manual (`docs/manual/`): keep it current
 
 **Every change a player can notice updates the manual in the same change**: a new feature, setting, tab,

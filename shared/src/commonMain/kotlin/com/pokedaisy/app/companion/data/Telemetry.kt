@@ -159,6 +159,8 @@ data class Telemetry(
     val mapSecName: String? = null,
     /** What the TRAINER CARD shows (TrainerCard.kt); null where the game has no [NativeConfig.trainerCard]. */
     val trainerCard: TrainerCardInfo? = null,
+    /** The trainer in short where no card is drawn (the DS games): HOME's TRAINER card ([TrainerGlance]). */
+    val trainerGlance: TrainerGlance? = null,
     /** A Repel's steps left, where the reader has it itself (a DS game); null = from [progress]'s variable (GBA). */
     val repelSteps: Int? = null,
     /** The player's tile on the region map where the reader works it out itself (a DS game: their Town Map block); null =

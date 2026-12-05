@@ -67,7 +67,7 @@ The companion reads their party, bag, map, Pokédex and guide, with pictures, Po
 - Pokémon Sun and Pokémon Moon: the US carts.
 - X Legacy and Y Legacy, the hacks: version 1.0, made from your own X or Y with `PATCH A ROM`.
 
-They play from a decrypted `.3ds` or `.cci` dump of your own cart. The companion reads their party (with summaries) and bag, and the HUD shows the party, a piece of the map and the wild Pokémon where you are; they have no guide, Pokédex or battle tab yet.
+They play from a decrypted `.3ds` or `.cci` dump of your own cart. The companion reads their party (with summaries), bag, map, PC boxes, money, badges and play time, and the HUD shows the party, a piece of the map and the wild Pokémon where you are; they have a Pokédex with each entry's moves, TMs, family and areas, and a guide with the wild Pokémon where you are, your party's evolutions and (in X, Y, Omega Ruby and Alpha Sapphire) the next boss's team, and in a battle the `BATTLE` tab shows the two Pokémon that are out, without the foe's team yet.
 
 **ROM hacks**, each in the versions listed:
 

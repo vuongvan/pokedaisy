@@ -134,6 +134,13 @@ object N3dsSaves {
         file.writeBytes(b.array())
     }
 
+    /** Every kept backup of the game's `main` ([backup]), newest first: the library's RESTORE BACKUP. */
+    fun backups(context: Context, titleId: Long): List<File> = backups(root(context), titleId)
+
+    fun backups(root: File, titleId: Long): List<File> =
+        File(root, "backups/" + java.lang.Long.toHexString(titleId)).listFiles()?.filter { it.isDirectory }
+            ?.sortedByDescending { it.name }?.map { File(it, "main") }?.filter { it.isFile }.orEmpty()
+
     /** The save's files, as they are before this boot, into `backups/<title id>/<time>/`; the newest [KEEP_BACKUPS]
      * that differ from each other are kept. */
     private fun backup(root: File, titleId: Long, files: List<File>) {

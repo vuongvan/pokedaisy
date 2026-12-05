@@ -1706,6 +1706,8 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         override fun setFfMaxSpeed(v: Float) {
             stored.setFfMaxSpeed(v)
             if (::engine.isInitialized) engine.ffMaxSpeed = ffMaxSpeed
+            // A 3DS game's fast-forward takes the new speed at once while it's on.
+            if (romIs3ds && n3dsFfOn) n3ds?.setSpeed(n3dsFfPercent())
         }
         override val gameSpeed get() = if (::engine.isInitialized) engine.gameSpeed else 1f
         override val gameSpeeds get() = if (::engine.isInitialized) engine.gameSpeeds else super<com.pokedaisy.app.companion.CompanionSettings>.gameSpeeds
@@ -1713,6 +1715,8 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             if (!::engine.isInitialized) return
             engine.setGameSpeed(v)
             Prefs(this@PokeDaisyActivity).setSpeedIndexFor(romKey, engine.speedIndex)
+            // A 3DS game runs on its own core: GAME SPEED is its pace while FF is off.
+            if (romIs3ds && !n3dsFfOn) n3ds?.setSpeed(n3dsBasePercent())
         }
         override fun setBattleSpeed(v: Float) {
             stored.setBattleSpeed(v)
@@ -1817,7 +1821,8 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             else Prefs(this@PokeDaisyActivity).shinyAlert = on
         }
         override val shinyHuntCount get() = if (::engine.isInitialized) engine.playback.shinyAlert.count else 0
-        override val shinyAlertSupported get() = ::engine.isInitialized && engine.playback.shinyAlertSupported(telemetry.snapshot.value.game)
+        override val shinyAlertSupported get() = if (romIs3ds) n3ds?.readsFoe == true
+            else ::engine.isInitialized && engine.playback.shinyAlertSupported(telemetry.snapshot.value.game)
         override val battleRetryAsking get() = hudEngine.value?.playback?.battleRetry?.asking == true
         override val battleRetry get() = Prefs(this@PokeDaisyActivity).battleRetry
         override fun setBattleRetry(on: Boolean) {
@@ -1852,6 +1857,11 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         override fun setDsResolution(scale: Int) {
             Prefs(this@PokeDaisyActivity).dsResolution = scale
             if (::engine.isInitialized) engine.ndsScale = scale
+        }
+        override val n3dsResolution get() = if (romIs3ds) Prefs(this@PokeDaisyActivity).n3dsResolution else null
+        override fun setN3dsResolution(scale: Int) {
+            Prefs(this@PokeDaisyActivity).n3dsResolution = scale
+            n3ds?.setResolution(scale)
         }
         override val dsCpuBoost get() = if (romIsNds) Prefs(this@PokeDaisyActivity).dsCpuBoost else null
         override fun setDsCpuBoost(on: Boolean) {
@@ -1919,7 +1929,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         override fun setFfToggled(on: Boolean) {
             if (romIs3ds) {
                 n3dsFfOn = on
-                n3ds?.setSpeed(if (on) N3DS_FF_PERCENT else 100)
+                n3ds?.setSpeed(if (on) n3dsFfPercent() else n3dsBasePercent())
                 if (::touchControls.isInitialized) touchControls.ffOn = on
             } else if (::engine.isInitialized) engine.setFastForwardToggled(on)
         }
@@ -1932,7 +1942,10 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             stored.setFfMusicMode(mode)
             if (::engine.isInitialized) engine.ffMusicMode = mode
         }
-        override val rewindSupported get() = !romIsNds
+        override val rewindSupported get() = !romIsNds && !romIs3ds
+        // A 3DS game runs on Azahar, which draws its own surface: the GBA / DS engine's picture passes, cheats, music
+        // clips and scene watches never touch it. SPEED OPTIONS goes with them (its page holds nothing else).
+        override val notInThisGame get() = if (romIs3ds) N3DS_ABSENT_ROWS else emptySet()
         override fun setRewind(on: Boolean) {
             stored.setRewind(on)
             if (::engine.isInitialized) {
@@ -4413,7 +4426,8 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         engine = EmulatorEngine(input, states!!, androidFfMusicCache(AppStorage.root(this), key), com.pokedaisy.app.companion.GameBattleInput(telemetry, null, 0, input = input), Prefs(this), telemetry)
         val session = com.pokedaisy.app.n3ds.N3dsSession(
             this, romFile, header.titleId, input,
-            onSnapshot = { telemetry.publish(it) },
+            // SPOILERS counts what the companion read as seen (the shared sampler does it for the other games).
+            onSnapshot = { telemetry.publish(it); n3dsSpoilers?.let { g -> com.pokedaisy.app.companion.Spoilers.onSample(g, it) }; n3dsShinyAlert(it) },
             onEnded = { status -> if (status != 0 && n3ds != null) { startCover.hide(); showHud(com.pokedaisy.app.companion.i18n.tr("The 3DS game stopped.")) } },
             // The touch screen's surface is laid out where DS LAYOUT places it or on the second display; elsewhere
             // (upright phones, for now) Azahar draws both screens on the one surface.
@@ -4423,7 +4437,15 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             onFieldShot = { n3dsFieldShot.value = it.asImageBitmap() },
             onFieldHeld = { n3dsFieldHeld.value = it },
         )
+        session.setResolution(Prefs(this).n3dsResolution)
+        engine.restoreSpeedIndex(Prefs(this).speedIndexFor(key))
+        // FF left on by the 3DS game before this one stays on (its button still shows it), at FF SPEED.
+        session.setSpeed(if (n3dsFfOn) n3dsFfPercent() else n3dsBasePercent())
         n3ds = session
+        // No shared runtime starts for a 3DS game, so its SPOILERS choice (kept under the title id) is loaded here.
+        n3dsSpoilers = if (com.pokedaisy.app.companion.FlaggedFeatures.spoilerFree) com.pokedaisy.app.companion.Spoilers.start(Prefs(this), key) else null
+        // SHINY ALERT's count for this game (the alert itself is fed in [n3dsShinyAlert]).
+        engine.playback.shinyAlert.start(key)
         // The idle engine's GL view stays laid out (the stage measures it) but draws nothing: its surface goes.
         view.visibility = View.INVISIBLE
         stage.viewport.addView(session.topView, stage.viewport.indexOfChild(view) + 1, FrameLayout.LayoutParams(-1, -1))
@@ -4448,11 +4470,36 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         syncGameScreen()
     }
 
+    /**
+     * SHINY ALERT on a 3DS game (no shared runtime samples it): each snapshot goes to the idle engine's alert, which
+     * counts wild battles and reports a shiny foe once a battle. Only where the foe's own record is read, and never on a
+     * battle snapshot that doesn't yet say wild or trainer (a trainer's battle must not be counted before it's known).
+     */
+    private fun n3dsShinyAlert(snapshot: com.pokedaisy.app.companion.data.SnapshotView) {
+        val session = n3ds ?: return
+        if (!session.readsFoe || !::engine.isInitialized) return
+        if (snapshot.inBattle && snapshot.isTrainerBattle == null) return
+        val alert = engine.playback.shinyAlert.observe(snapshot, supported = true) ?: return
+        if (n3dsFfOn) {
+            n3dsFfOn = false
+            session.setSpeed(n3dsBasePercent())
+            if (::touchControls.isInitialized) touchControls.ffOn = false
+        }
+        input.releaseAll()
+        unlockSound?.play()
+        showHud(alert.message(), com.pokedaisy.app.companion.GameShinyAlert.NOTICE_MILLIS)
+    }
+
+    /** [com.pokedaisy.app.companion.Spoilers]' handle for the running 3DS game (null = none, or SPOILERS off the build). */
+    private var n3dsSpoilers: Int? = null
+
     /** The 3DS game stopped and its views gone (another game, the activity leaving). */
     private fun endN3ds() {
         val session = n3ds ?: return
         n3ds = null
         romIs3ds = false
+        n3dsSpoilers?.let(com.pokedaisy.app.companion.Spoilers::close)
+        n3dsSpoilers = null
         n3dsTouchOnSecond = false
         n3dsFloating.value = false
         n3dsAutoFloat = false
@@ -4683,20 +4730,41 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             Hotkeys.Action.SAVE_STATE -> if (e.pressed) n3dsSaveSlot(engine.currentSlot)
             Hotkeys.Action.LOAD_STATE -> if (e.pressed) n3dsLoadSlot(engine.currentSlot)
             // Let go: back to the toggle's speed.
-            Hotkeys.Action.FF_HOLD -> session.setSpeed(if (e.pressed || n3dsFfOn) N3DS_FF_PERCENT else 100)
+            Hotkeys.Action.FF_HOLD -> session.setSpeed(if (e.pressed || n3dsFfOn) n3dsFfPercent() else n3dsBasePercent())
             Hotkeys.Action.FF_TOGGLE -> if (e.pressed) {
                 n3dsFfOn = !n3dsFfOn
-                session.setSpeed(if (n3dsFfOn) N3DS_FF_PERCENT else 100)
+                session.setSpeed(if (n3dsFfOn) n3dsFfPercent() else n3dsBasePercent())
                 if (::touchControls.isInitialized) touchControls.ffOn = n3dsFfOn
             }
             Hotkeys.Action.ZOOM -> if (e.pressed) n3dsZoomNext()
-            Hotkeys.Action.REWIND_HOLD, Hotkeys.Action.SOFT_RESET, Hotkeys.Action.UNDO_SAVE, Hotkeys.Action.UNDO_LOAD,
-            Hotkeys.Action.SPEED_CYCLE, Hotkeys.Action.SLOWMO_HOLD -> Unit
+            // Half speed while held; let go: back to the toggle's speed.
+            Hotkeys.Action.SLOWMO_HOLD -> session.setSpeed(if (e.pressed) 50 else if (n3dsFfOn) n3dsFfPercent() else n3dsBasePercent())
+            // The GBA games' steps (1x, 1.5x ... 4x and round), kept per game like GAME SPEED; FF, when on, still wins.
+            Hotkeys.Action.SPEED_CYCLE -> if (e.pressed) {
+                engine.cycleSpeed()
+                Prefs(this).setSpeedIndexFor(romKey, engine.speedIndex)
+                if (!n3dsFfOn) session.setSpeed(n3dsBasePercent())
+                val speed = engine.gameSpeed
+                showHud(if (speed == 1f) com.pokedaisy.app.companion.i18n.tr("Normal speed") else com.pokedaisy.app.companion.i18n.tr("Speed {0}×", if (speed % 1f == 0f) speed.toInt() else speed))
+            }
+            Hotkeys.Action.REWIND_HOLD, Hotkeys.Action.SOFT_RESET, Hotkeys.Action.UNDO_SAVE, Hotkeys.Action.UNDO_LOAD -> Unit
             else -> return false
         }
         return true
     }
     private var n3dsFfOn = false
+
+    /** A 3DS game's fast-forward as Azahar's frame limit: FF SPEED's own (1.5x ... 4x; uncapped = [N3DS_FF_UNCAPPED]). */
+    /** GAME SPEED on a 3DS game (0.25x to 4x, kept per game on the idle engine's step): its pace with FF off. */
+    private fun n3dsBasePercent(): Int = if (::engine.isInitialized) (engine.gameSpeed * 100).toInt().coerceIn(25, 400) else 100
+
+    private val N3DS_ABSENT_ROWS = setOf(
+        com.pokedaisy.app.companion.SharedSetting.REWIND, com.pokedaisy.app.companion.SharedSetting.CHEATS, com.pokedaisy.app.companion.SharedSetting.SPEED_OPTIONS, com.pokedaisy.app.companion.SharedSetting.FF_MODE, com.pokedaisy.app.companion.SharedSetting.FF_MUSIC,
+        com.pokedaisy.app.companion.SharedSetting.SCENE_SPEEDS, com.pokedaisy.app.companion.SharedSetting.SHADERS, com.pokedaisy.app.companion.SharedSetting.FILTER, com.pokedaisy.app.companion.SharedSetting.GRID,
+        com.pokedaisy.app.companion.SharedSetting.GBA_COLORS, com.pokedaisy.app.companion.SharedSetting.UNLIT_SCREEN, com.pokedaisy.app.companion.SharedSetting.SMOOTHING, com.pokedaisy.app.companion.SharedSetting.OVERLAY,
+    )
+
+    private fun n3dsFfPercent(): Int = Prefs(this).ffMaxSpeed.let { if (it <= 0f) N3DS_FF_UNCAPPED else (it * 100).toInt().coerceIn(110, N3DS_FF_UNCAPPED) }
 
     /** The views [syncDsStage] places: the game's backdrop, the touch screen (beside / inset), the floating window. */
     private fun buildDsStageViews() {
@@ -6454,7 +6522,8 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         /** ... and at most this share of its width. */
         private const val N3DS_FLOAT_WIDTH = 0.94f
         /** FF in a 3DS game: Azahar's frame limit, percent. */
-        private const val N3DS_FF_PERCENT = 300
+        /** A 3DS game's fastest fast-forward (FF SPEED's uncapped): Azahar's frame limit as a percent. */
+        private const val N3DS_FF_UNCAPPED = 1000
         /** A 3DS game turned: its surfaces checked this long after ([checkN3dsSurfaces]), once it has drawn this many frames. */
         private const val N3DS_TURN_DELAY_MS = 700L
         private const val N3DS_TURN_MIN_FRAMES = 120L

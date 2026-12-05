@@ -118,6 +118,8 @@ object N3dsNative {
     @JvmStatic external fun readMemory(ranges: IntArray): ByteArray?
         /** Percent of real time; 0 = flat out. */
     @JvmStatic external fun setSpeed(percent: Int)
+    /** The sound's gain in thousandths: GAME VOLUME's taper, 0 while muted. */
+    @JvmStatic external fun setVolume(thousandths: Int)
     @JvmStatic external fun frames(): Long
     @JvmStatic external fun gameFps(): Double
     /** The top screen of the next frame at [width] x [height], ARGB, top row first; null when there's no frame to take

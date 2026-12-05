@@ -212,7 +212,7 @@ private class Px(
     fun heldItem(assets: PartySlotAssets, mon: MonView) {
         val icons = assets.heldIcons ?: return
         if (mon.heldItemId == 0) return
-        val mail = mon.heldItemId in com.pokedaisy.app.companion.data.MAIL_ITEMS
+        val mail = com.pokedaisy.app.companion.data.isMailItem(mon.heldItemId)
         image(icons, 0, if (mail) 8 else 0, st.iconX + 16, st.iconY + 22 + stretchTop, 8, 8)
     }
 

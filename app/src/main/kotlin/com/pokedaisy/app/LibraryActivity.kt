@@ -1503,7 +1503,7 @@ class LibraryActivity : ComponentActivity() {
                 add(RomMenuItem(tr("RESET COVER"), Icons.Filled.Refresh) { resetCover(rom) })
             }
             // Two to four GBA games on one link cable (LinkActivity): trades, battles, record mixing between them.
-            if (rom.extension.lowercase() !in setOf("gb", "gbc", "nds")) {
+            if (rom.extension.lowercase() !in setOf("gb", "gbc", "nds") && !is3dsRom(rom)) {
                 add(RomMenuItem(tr("LINK PLAY"), LibraryIcons.Link, opens = true) {
                     startActivity(Intent(this@LibraryActivity, LinkActivity::class.java).putExtra(LinkActivity.EXTRA_ROM, rom.absolutePath))
                 })
@@ -1520,7 +1520,7 @@ class LibraryActivity : ComponentActivity() {
             if (com.pokedaisy.app.cloud.Cloud.active(this@LibraryActivity)) addAll(cloudMenuItems(rom))
             // The save's party and PC boxes, read (and edited) from the file: Gen 3's, Diamond / Pearl / Platinum / HeartGold /
             // SoulSilver's and Black / White's (with their sequels).
-            if (rom.extension.lowercase() !in setOf("gb", "gbc", "nds") || SaveFileEdits.isDsEditable(rom) || SaveFileEdits.isGen5(rom)) {
+            if (!is3dsRom(rom) && (rom.extension.lowercase() !in setOf("gb", "gbc", "nds") || SaveFileEdits.isDsEditable(rom) || SaveFileEdits.isGen5(rom))) {
                 add(RomMenuItem(tr("SAVE EDITOR"), LibraryIcons.Inventory2, opens = true) {
                     startActivity(Intent(this@LibraryActivity, SaveEditorActivity::class.java).putExtra(SaveEditorActivity.EXTRA_ROM, rom.absolutePath))
                 })
@@ -1549,8 +1549,8 @@ class LibraryActivity : ComponentActivity() {
             if (FeatureFlags.n3ds() && rom.extension.lowercase() in com.pokedaisy.app.n3ds.N3dsCart.EXTENSIONS) {
                 add(RomMenuItem(tr("TEXTURE PACK"), LibraryIcons.Image, opens = true) { showTexturePack(rom) })
             }
-            // The game's cheats, on Settings' CHEATS page.
-            add(RomMenuItem(tr("CHEATS"), LibraryIcons.Code, opens = true) {
+            // The game's cheats, on Settings' CHEATS page (none for a 3DS game yet: nothing would run them).
+            if (!is3dsRom(rom)) add(RomMenuItem(tr("CHEATS"), LibraryIcons.Code, opens = true) {
                 startActivity(Intent(this@LibraryActivity, SettingsActivity::class.java).putExtra(SettingsActivity.EXTRA_CHEATS_ROM, rom.absolutePath))
             })
             // A shortcut straight into the game, on Android's home screen (GitHub #182).
@@ -1915,8 +1915,20 @@ class LibraryActivity : ComponentActivity() {
         Toast.makeText(this, message, Toast.LENGTH_LONG).show()
     }
 
+    /** A 3DS game: its save is the app's own `main` (no save file beside the ROM, no GBA link cable, cheats or editor yet). */
+    private fun is3dsRom(rom: File) = FeatureFlags.n3ds() && rom.extension.lowercase() in com.pokedaisy.app.n3ds.N3dsCart.EXTENSIONS
+
     /** Every backup of [rom]'s save: the ones each start takes ([SaveBackups]) and LOAD SAVE's. */
     private fun showBackups(rom: File) {
+        // A 3DS game's are the copies of its `main` taken before each start and each LOAD SAVE (N3dsSaves).
+        if (is3dsRom(rom)) {
+            whileWorking({ n3dsTitleId(rom)?.let { com.pokedaisy.app.n3ds.N3dsSaves.backups(this, it) }.orEmpty() }) { result ->
+                val files = result.getOrDefault(emptyList())
+                if (files.isEmpty()) Toast.makeText(this, tr("No backups of this game's save yet"), Toast.LENGTH_LONG).show()
+                else backupPick = BackupPick(rom, files)
+            }
+            return
+        }
         // Off the UI thread: it lists the whole saves folder (a RetroArch one can hold thousands of files).
         whileWorking({
             val save = SavesLocation.saveFor(this, prefs, rom)
@@ -1939,7 +1951,8 @@ class LibraryActivity : ComponentActivity() {
 
     /** `2026-10-07 23:35  FLASH 128K` from `<game>.backup-20261007-233512.srm`. */
     private fun backupLabel(f: File): String {
-        val stamp = f.name.substringAfter(".backup-").substringBefore('.')
+        // A 3DS game's backup is `<time>/main`: the folder carries the time.
+        val stamp = if (f.name == "main") f.parentFile?.name.orEmpty() else f.name.substringAfter(".backup-").substringBefore('.')
         val date = runCatching {
             val d = java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.US).parse(stamp)!!
             java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.US).format(d)

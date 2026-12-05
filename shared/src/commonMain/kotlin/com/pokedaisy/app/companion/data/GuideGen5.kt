@@ -113,8 +113,18 @@ class Gen5World(wildRaw: List<String>, bossesRaw: List<String>) : GuideWorld {
             .map { (species, g) -> EncounterSlot(species, g.minOf { it.first.min }, g.maxOf { it.first.max }, g.sumOf { it.second }) }
             .sortedByDescending { it.percent }
 
+    override fun wildMaps(): Collection<Int> = wild.zones.keys.sorted()
+
+    /** A zone's seasons (the ones that differ; not times of day: -1). */
+    override fun encounterSets(num: Int): List<Pair<Int, MapEncounters>> =
+        wild.zones[num]?.let { wild.sets[it] }?.filterNotNull()?.distinct()?.map { -1 to encountersOf(it) }.orEmpty()
+
     override fun encounters(group: Int, num: Int, progress: SaveProgress?): MapEncounters {
         val set = set(num, progress) ?: return MapEncounters(emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), emptyList())
+        return encountersOf(set)
+    }
+
+    private fun encountersOf(set: EncSet): MapEncounters {
         return MapEncounters(
             grass = merge(set, GRASS, LAND_ODDS),
             water = merge(set, SURF, WATER_ODDS),

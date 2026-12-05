@@ -6,6 +6,10 @@ import com.pokedaisy.app.companion.i18n.tk
 /** DS RESOLUTION's highest scale ([com.pokedaisy.app.Prefs.dsResolution]). */
 const val DS_RESOLUTION_MAX = 8
 
+/** 3DS RESOLUTION's highest scale ([com.pokedaisy.app.Prefs.n3dsResolution]) and the one a new install starts on. */
+const val N3DS_RESOLUTION_MAX = 5
+const val N3DS_RESOLUTION_DEFAULT = 3
+
 /**
  * SETTINGS > DS CORE ([com.pokedaisy.app.Prefs.dsCore]): which emulator runs a DS game. melonDS (nds/pk_nds.cpp) has
  * every DS feature; DSperate (nds/pk_nds_dsp.cpp) runs the same games on far less (its recompilers - one for 32-bit

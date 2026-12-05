@@ -557,7 +557,29 @@ fun readGen5Telemetry(r: MemoryReader, cfg: Gen5Config): Telemetry {
         progress = progress,
         regionMapTile = town?.let { it.x / GEN5_TOWN_MAP_TILE to it.y / GEN5_TOWN_MAP_TILE },
         townsVisited = if (townPlaces.isEmpty()) null else arrivals,
+        pcBoxes = DsBoxes.gen5Boxes(r, img),
+        trainerGlance = gen5TrainerGlance(trainer, r.readCoreMemory(img + cfg.moneyOff, 8)),
     )
+}
+
+/**
+ * HOME's TRAINER card on Black / White and their sequels: the trainer block's name (+4, eight characters), OT ID (+0x14) and play time (hours u16
+ * at +0x24, minutes +0x26; [trainer] is its first 0x28 bytes) and the badges' byte right after the money ([misc]: the
+ * money block's first 8 bytes). Read back from a player's Black 2 in memory (2026-12-04: eight badges, 12:56).
+ */
+internal fun gen5TrainerGlance(trainer: ByteArray, misc: ByteArray): TrainerGlance? {
+    if (trainer.size < 0x28 || misc.size < 5) return null
+    val hours = u16(trainer, 0x24)
+    val minutes = u8(trainer, 0x26)
+    if (hours > 999 || minutes > 59) return null
+    val name = buildString {
+        for (i in 0 until 8) {
+            val ch = u16(trainer, 4 + i * 2)
+            if (ch == 0xFFFF || ch == 0) break
+            append(Gen5Text.char(ch))
+        }
+    }
+    return TrainerGlance(name, u16(trainer, 0x14), hours, minutes, u8(misc, 4))
 }
 
 private fun emptyGen5Telemetry() = Telemetry(

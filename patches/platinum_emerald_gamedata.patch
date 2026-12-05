@@ -1,0 +1,144 @@
+diff --git a/gamedata/gen3/hacks/platinum_emerald.toml b/gamedata/gen3/hacks/platinum_emerald.toml
+new file mode 100644
+index 0000000..da06513
+--- /dev/null
++++ b/gamedata/gen3/hacks/platinum_emerald.toml
+@@ -0,0 +1,55 @@
++# Gen 3 configs (hacks). The format and the commands: gamedata/README.md.
++
++# Pokémon Platinum Emerald (32 MB, BPEE rev 0, sha1 22c2d74e…, crc32 c58b0f64): pokeemerald-expansion 1.17.1 (its RHHEXP
++# block: 848 moves, 1573 species, 968 items), gcc, no source. Mapped headless (libmgba 0.10.2) from the user's own save
++# (King, ₽3080, trainer ID 13633, Route 2; Charmander 7 / Rattata 2 / Mankey 5 / Pidgey 3) and two wild fights (a
++# Pidgey, a switch to Rattata). Every address below was read live; none is a reference-build guess.
++# - gPlayerParty 0x02039638 (412 literal-pool refs; the four mons decode with expansion's packing: species / moves 11 bits,
++# PP 7 bits), gPlayerPartyCount 0x02039F98 (poked 4 -> 2: the party menu wrote 4 back), gEnemyParty 0x02039890 (a wild
++# PIDGEY Lv2 decodes there, +0x258 from the player's).
++# - gSaveBlock2Ptr / 1Ptr 0x03005334 / 0x03005338 (2 before 1, as in Wishes). Both blocks MOVE on every boot (SB1 0x020134FC,
++# 0x02013544, 0x02013528 in three runs) and the key with them; money SB1+0x490 XOR SB2+0xAC read 3080 in each run, the
++# trainer card's figure. gMain 0x03006830 (568 refs; callback1 / 2 are ROM Thumb pointers, +0x20 ran 10 in 10 frames).
++# - gMapHeader 0x0200245C (237 refs; Route 2's mapsec 0x66 at +0x14), gObjectEvents 0x02001F2C (the player's s16 coords at
++# +0x10 / +0x12 went y +2 on two steps DOWN).
++# - gBagPockets 0x02007B58: Emerald's five pockets {ItemSlot *, u8 capacity} (96, 16, 103, 64, 80), in the bag screen's order
++# (ITEMS, POKé BALLS, TMs & HMs, BERRIES, KEY ITEMS: a BICYCLE written into the third showed there, an ORAN BERRY into the
++# fifth showed under KEY ITEMS beside TEACHY TV). Quantities XOR the key's low 16 bits (Potion x1 reads 0x6D41 with key 0x6D40).
++# - Battle: gBattleTypeFlags 0x020006FC (4 wild), gBattlersCount 0x020006E6, gBattlerPositions 0x020006DA (0, 1, 0xFF, 0xFF),
++# gBattlerPartyIndexes 0x020006DE (u16[4]; 1 after a switch to the second mon), gBattleMons 0x02000498 (576 refs): a 0x8C-byte
++# expansion struct, EXPANSION_BATTLE_MON's fields (moves +0x0C, types +0x22, PP +0x25, HP +0x2A, level +0x2C, max HP +0x2E,
++# personality +0x4C) but the OT id at +0x84, not +0x58 (it reads the party mon's 0x0D283541 there). The menus' cursors:
++# the action cursor 0x0200014A (RIGHT 0 -> 1), the move cursor 0x02000146 (DOWN 0 -> 2).
++# - gSpeciesInfo 0x08956FD8 (the GF ROM header's +0x1BC; 0xDC-byte entries, names uppercase inline at +0x2C), gItemsInfo
++# 0x08901D68 (+0x1C8; 0x30 bytes, name pointer +0x14, its description 8 before it), gMovesInfo 0x08935788 (+0x1CC; 0x40,
++# name pointer first). Entry 1573 holds only graphics pointers: the egg's.
++# Left off (default 0 / none): the battle controller handlers and gBattlerControllerFuncs, partyMenu, gBattleStruct, the
++# icon tables, pokedex / guide tables: none of them is proven yet.
++[config.platinum_emerald]
++base = 'emerald'
++itemDescs = { base = 0x08901D7C, stride = 0x30, descOff = -8 }  # gItemsInfo[0] + 0x14
++playerParty = 0x02039638
++playerPartyCount = 0x02039F98
++enemyParty = 0x02039890
++gMain = 0x03006830
++saveBlock1Ptr = 0x03005338
++saveBlock2Ptr = 0x03005334
++encryptionKeyOff = 0xAC
++moneyOff = 0x490
++objectEvents = 0x02001F2C
++mapHeader = 0x0200245C
++bagPockets = 0x02007B58
++bagPocketCount = 5
++bagPocketOrder = 'EMERALD_BAG_POCKET_ORDER'
++speciesMask = 0x07FF
++moveMask = 0x07FF
++ppMask = 0x7F
++battleTypeFlags = 0x020006FC
++battlersCount = 0x020006E6
++battlerPartyIndexes = 0x020006DE
++battlerPositions = 0x020006DA
++battleMons = 0x02000498
++battleMonLayout = 'GEN3_EVOLVED_BATTLE_MON'
++actionCursor = 0x0200014A
++moveCursor = 0x02000146
++eggSpecies = 1573
+diff --git a/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/NativeConfigsGen.kt b/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/NativeConfigsGen.kt
+index 1be240c..d20c79a 100644
+--- a/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/NativeConfigsGen.kt
++++ b/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/NativeConfigsGen.kt
+@@ -4757,6 +4757,62 @@ val NATIVE_PETALBURG_DYNASTY = NativeConfig(
+     itemDescs = ItemDescTable(0x086F919CL, 0x30, -8, count = 1018),
+ )
+ 
++// ---- gamedata/gen3/hacks/platinum_emerald.toml ----
++
++// Pokémon Platinum Emerald (32 MB, BPEE rev 0, sha1 22c2d74e…, crc32 c58b0f64): pokeemerald-expansion 1.17.1 (its RHHEXP
++// block: 848 moves, 1573 species, 968 items), gcc, no source. Mapped headless (libmgba 0.10.2) from the user's own save
++// (King, ₽3080, trainer ID 13633, Route 2; Charmander 7 / Rattata 2 / Mankey 5 / Pidgey 3) and two wild fights (a
++// Pidgey, a switch to Rattata). Every address below was read live; none is a reference-build guess.
++// - gPlayerParty 0x02039638 (412 literal-pool refs; the four mons decode with expansion's packing: species / moves 11 bits,
++// PP 7 bits), gPlayerPartyCount 0x02039F98 (poked 4 -> 2: the party menu wrote 4 back), gEnemyParty 0x02039890 (a wild
++// PIDGEY Lv2 decodes there, +0x258 from the player's).
++// - gSaveBlock2Ptr / 1Ptr 0x03005334 / 0x03005338 (2 before 1, as in Wishes). Both blocks MOVE on every boot (SB1 0x020134FC,
++// 0x02013544, 0x02013528 in three runs) and the key with them; money SB1+0x490 XOR SB2+0xAC read 3080 in each run, the
++// trainer card's figure. gMain 0x03006830 (568 refs; callback1 / 2 are ROM Thumb pointers, +0x20 ran 10 in 10 frames).
++// - gMapHeader 0x0200245C (237 refs; Route 2's mapsec 0x66 at +0x14), gObjectEvents 0x02001F2C (the player's s16 coords at
++// +0x10 / +0x12 went y +2 on two steps DOWN).
++// - gBagPockets 0x02007B58: Emerald's five pockets {ItemSlot *, u8 capacity} (96, 16, 103, 64, 80), in the bag screen's order
++// (ITEMS, POKé BALLS, TMs & HMs, BERRIES, KEY ITEMS: a BICYCLE written into the third showed there, an ORAN BERRY into the
++// fifth showed under KEY ITEMS beside TEACHY TV). Quantities XOR the key's low 16 bits (Potion x1 reads 0x6D41 with key 0x6D40).
++// - Battle: gBattleTypeFlags 0x020006FC (4 wild), gBattlersCount 0x020006E6, gBattlerPositions 0x020006DA (0, 1, 0xFF, 0xFF),
++// gBattlerPartyIndexes 0x020006DE (u16[4]; 1 after a switch to the second mon), gBattleMons 0x02000498 (576 refs): a 0x8C-byte
++// expansion struct, EXPANSION_BATTLE_MON's fields (moves +0x0C, types +0x22, PP +0x25, HP +0x2A, level +0x2C, max HP +0x2E,
++// personality +0x4C) but the OT id at +0x84, not +0x58 (it reads the party mon's 0x0D283541 there). The menus' cursors:
++// the action cursor 0x0200014A (RIGHT 0 -> 1), the move cursor 0x02000146 (DOWN 0 -> 2).
++// - gSpeciesInfo 0x08956FD8 (the GF ROM header's +0x1BC; 0xDC-byte entries, names uppercase inline at +0x2C), gItemsInfo
++// 0x08901D68 (+0x1C8; 0x30 bytes, name pointer +0x14, its description 8 before it), gMovesInfo 0x08935788 (+0x1CC; 0x40,
++// name pointer first). Entry 1573 holds only graphics pointers: the egg's.
++// Left off (default 0 / none): the battle controller handlers and gBattlerControllerFuncs, partyMenu, gBattleStruct, the
++// icon tables, pokedex / guide tables: none of them is proven yet.
++val NATIVE_PLATINUM_EMERALD = NATIVE_EMERALD.copy(
++    itemDescs = ItemDescTable(0x08901D7CL, 0x30, -8), // gItemsInfo[0] + 0x14
++    playerParty = 0x02039638L,
++    playerPartyCount = 0x02039F98L,
++    enemyParty = 0x02039890L,
++    gMain = 0x03006830L,
++    saveBlock1Ptr = 0x03005338L,
++    saveBlock2Ptr = 0x03005334L,
++    encryptionKeyOff = 0xACL,
++    moneyOff = 0x490L,
++    objectEvents = 0x02001F2CL,
++    mapHeader = 0x0200245CL,
++    bagPockets = 0x02007B58L,
++    bagPocketCount = 5,
++    bagPocketOrder = EMERALD_BAG_POCKET_ORDER,
++    speciesMask = 0x07FF,
++    moveMask = 0x07FF,
++    ppMask = 0x7F,
++    battleTypeFlags = 0x020006FCL,
++    battlersCount = 0x020006E6L,
++    battlerPartyIndexes = 0x020006DEL,
++    battlerPositions = 0x020006DAL,
++    battleMons = 0x02000498L,
++    battleMonLayout = GEN3_EVOLVED_BATTLE_MON,
++    actionCursor = 0x0200014AL,
++    moveCursor = 0x02000146L,
++    eggSpecies = 1573,
++)
++
+ // ---- gamedata/gen3/hacks/quetzal.toml ----
+ 
+ // Pokémon Quetzal English Alpha 9 v0 - BPEE, 32 MB ("PKM QUETZAL"), TenmaRH's own
+@@ -6546,6 +6602,7 @@ internal fun kitBaseConfig(key: String): NativeConfig? = when (key) {
+     "oops_all_eevees" -> NATIVE_OOPS_ALL_EEVEES
+     "orange_islands" -> NATIVE_ORANGE_ISLANDS
+     "petalburg_dynasty" -> NATIVE_PETALBURG_DYNASTY
++    "platinum_emerald" -> NATIVE_PLATINUM_EMERALD
+     "quetzal" -> NATIVE_QUETZAL
+     "quetzal_es" -> NATIVE_QUETZAL_ES
+     "quetzal_v1" -> NATIVE_QUETZAL_V1
+@@ -6684,6 +6741,7 @@ internal val KIT_BASE_KEYS: List<String> = listOf(
+     "oops_all_eevees",
+     "orange_islands",
+     "petalburg_dynasty",
++    "platinum_emerald",
+     "quetzal",
+     "quetzal_es",
+     "quetzal_v1",

@@ -242,6 +242,8 @@ While you edit, the [HUD](hud.md) stays where it is. It makes room only for butt
 
 A phone held upright and held sideways each get their own layout: you edit the one for the way you're holding the phone, so turn it to edit the other. A layout stays put on another phone or with the status bar on: each button keeps its distance from the nearest edge.
 
+A DS game puts A, B, X and Y round each other the way the DS does, so they keep their own places there: move them in a DS game and the GBA and Game Boy games keep theirs, and the other way round. Every other button is shared, so moving START or the D-pad moves it in every game.
+
 ## Running: AUTO-RUN and RUN INDOORS
 
 `AUTO-RUN` runs for you. Once your game lets you run, walking on the field runs without you holding B, and holding B walks instead. It stays out of the way while you surf or dive, since B is what brings you back up. SoulGold and Odyssey run by themselves, so the row reads `ON` and is greyed out there: use the game's own option instead. Holding A walks too, so in a game whose DexNav creeps up on a Pokémon while you hold A (Seaglass, for one), that still works. It leaves B alone everywhere else: menus, battles, conversations, and while you ride a bike, where B does something of its own. The first time you play a game it starts working after you've walked around for a few seconds. On Heart and Soul, SoulGold, Too Many Types 2, Emerald Rogue, Quetzal and Monomyth it can't always tell yet that you're on a bike. Elite Redux has an auto run of its own on the R button: use that one or this one, not both.

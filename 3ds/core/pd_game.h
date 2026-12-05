@@ -489,6 +489,9 @@ struct pd_game {
     // English FireRed / Emerald proven retail: its hash, a collection's dump of it or a randomizer's copy (the app's
     // retailRom, which FREE FLIGHT goes by).
     bool retail;
+    // Matched to a neighbour's config by guess (KNOWN_ROMS' "unverified" builds): what can be read from the ROM itself
+    // is read there instead (pd_icon.c: the party icons' tables from the Game Freak header).
+    bool guessed;
     // A Game Boy game: no map-section names yet (the GBA hacks' come from pd_text.mapsecs / the ROM).
     bool hackMaps;
     // What the app shows of this ROM beyond its config (pd_games_gen.c, by SHA-1): its look, its PC's moves; NULL = none.

@@ -156,32 +156,58 @@ data class TouchPlace(
 }
 
 /** The player's own layout for one orientation: the controls they moved, resized or hid (the rest follow the preset). */
-data class TouchLayout(val places: Map<TouchButton, TouchPlace> = emptyMap()) {
-    val isEmpty get() = places.isEmpty()
+data class TouchLayout(
+    val places: Map<TouchButton, TouchPlace> = emptyMap(),
+    /** A DS game's own A, B, X and Y ([DS_OWN]): the DS preset puts them in a diamond of its own, so a GBA game's moved
+     * B dropped among them out of place, and fixing it there moved it in the GBA games too (Discord, 2026-12-04). */
+    val ds: Map<TouchButton, TouchPlace> = emptyMap(),
+) {
+    val isEmpty get() = places.isEmpty() && ds.isEmpty()
 
-    /** Stored as `NAME:ax,dx,ay,dy,scale,hidden;...` ([com.pokedaisy.app.Prefs.touchLayoutFor]). */
-    fun encode(): String = places.entries.joinToString(";") { (b, p) ->
-        "${b.name}:${p.ax.ordinal},${p.dx.toDouble().fixed(1)},${p.ay.ordinal},${p.dy.toDouble().fixed(1)}," +
-            "${p.scale.toDouble().fixed(2)},${if (p.hidden) 1 else 0}"
-    }
+    /** The places a game uses: a DS game's A, B, X and Y from [ds] alone (the preset's until moved in a DS game). */
+    fun forGame(dsGame: Boolean): Map<TouchButton, TouchPlace> =
+        if (!dsGame) places else places.filterKeys { it !in DS_OWN } + ds
+
+    /** [game] ([forGame]'s, edited) put back: in a DS game its A, B, X and Y go to [ds], the rest are shared. */
+    fun withGame(dsGame: Boolean, game: Map<TouchButton, TouchPlace>): TouchLayout =
+        if (!dsGame) copy(places = game)
+        else TouchLayout(places.filterKeys { it in DS_OWN } + game.filterKeys { it !in DS_OWN }, game.filterKeys { it in DS_OWN })
+
+    /** Stored as `NAME:ax,dx,ay,dy,scale,hidden;...`, a DS game's own as `DS_NAME:...` ([com.pokedaisy.app.Prefs.touchLayoutFor]). */
+    fun encode(): String = (places.entries.map { it.key.name to it.value } + ds.entries.map { DS_PREFIX + it.key.name to it.value })
+        .joinToString(";") { (name, p) ->
+            "$name:${p.ax.ordinal},${p.dx.toDouble().fixed(1)},${p.ay.ordinal},${p.dy.toDouble().fixed(1)}," +
+                "${p.scale.toDouble().fixed(2)},${if (p.hidden) 1 else 0}"
+        }
 
     companion object {
         fun decode(s: String?): TouchLayout {
             if (s.isNullOrBlank()) return TouchLayout()
             val anchors = TouchPlace.Anchor.entries
-            return TouchLayout(s.split(';').mapNotNull { part ->
-                val (name, v) = part.split(':', limit = 2).takeIf { it.size == 2 } ?: return@mapNotNull null
+            val read = s.split(';').mapNotNull { part ->
+                val (key, v) = part.split(':', limit = 2).takeIf { it.size == 2 } ?: return@mapNotNull null
+                val dsOwn = key.startsWith(DS_PREFIX)
+                val name = key.removePrefix(DS_PREFIX)
                 val b = TouchButton.entries.firstOrNull { it.name == name } ?: return@mapNotNull null
+                if (dsOwn && b !in DS_OWN) return@mapNotNull null
                 val f = v.split(',')
                 if (f.size < 6) return@mapNotNull null
                 runCatching {
-                    b to TouchPlace(
+                    Triple(dsOwn, b, TouchPlace(
                         anchors[f[0].toInt()], f[1].toFloat(), anchors[f[2].toInt()], f[3].toFloat(),
                         f[4].toFloat().coerceIn(MIN_SCALE, MAX_SCALE), f[5] == "1",
-                    )
+                    ))
                 }.getOrNull()
-            }.toMap())
+            }
+            return TouchLayout(
+                read.filter { !it.first }.associate { it.second to it.third },
+                read.filter { it.first }.associate { it.second to it.third },
+            )
         }
+
+        /** The buttons a DS game places on its own ([ds]). */
+        val DS_OWN = setOf(TouchButton.A, TouchButton.B, TouchButton.X, TouchButton.Y)
+        private const val DS_PREFIX = "DS_"
 
         /** A control's own size in EDIT LAYOUT: from half to twice SIZE's. */
         const val MIN_SCALE = 0.5f

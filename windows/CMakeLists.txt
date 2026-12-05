@@ -118,6 +118,23 @@ endif()
 # WinHTTP is the Windows RetroAchievements transport (linux/ra.c, WIN32): MSVC's pragma comment links it, mingw needs it
 # named.
 target_link_libraries(PokeDaisy PRIVATE pd_puff pd_inflate pd_rcheevos ${SDL2_LIBRARY} ws2_32 winhttp)
+# CLOUD SYNC (linux/cloud*.c): off by default, like the app's FeatureFlags.cloudSync; the project's keys are build secrets
+# (-DPOCKET_CLOUD_API_KEY=... -DPOCKET_CLOUD_PROJECT=... -DPOCKET_CLOUD_BUCKET=...), never committed. WinHTTP carries the
+# requests, DPAPI keeps the sign-in (crypt32).
+option(POCKET_CLOUD "CLOUD SYNC: saves synced with the app's cloud" OFF)
+set(POCKET_CLOUD_API_KEY "" CACHE STRING "The project's Firebase Web API key (a build secret)")
+set(POCKET_CLOUD_PROJECT "" CACHE STRING "The Firebase project id")
+set(POCKET_CLOUD_BUCKET "" CACHE STRING "The Firebase Storage bucket")
+if(POCKET_CLOUD)
+  target_sources(PokeDaisy PRIVATE ../linux/cloud.c ../linux/cloud_http.c ../linux/cloud_plan.c ../linux/cloud_host.c ../linux/pc_json.c)
+  target_compile_definitions(PokeDaisy PRIVATE POCKET_CLOUD)
+  foreach(k POCKET_CLOUD_API_KEY POCKET_CLOUD_PROJECT POCKET_CLOUD_BUCKET)
+    if(${k})
+      target_compile_definitions(PokeDaisy PRIVATE "${k}=\"${${k}}\"")
+    endif()
+  endforeach()
+  target_link_libraries(PokeDaisy PRIVATE winhttp crypt32)
+endif()
 set_target_properties(PokeDaisy PROPERTIES WIN32_EXECUTABLE OFF)
 
 # SDL2.dll has to sit beside the game's exe.

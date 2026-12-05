@@ -21,6 +21,9 @@
 #include "pc_preloads.h"
 #endif
 #include "web.h"
+#ifdef POCKET_CLOUD
+#include "cloud_host.h"
+#endif
 #include <SDL.h>
 #include <dirent.h>
 #ifdef _WIN32
@@ -1735,6 +1738,15 @@ static void resume_set_aside(const char *resume) {
     unlink(stamp);
   fprintf(stderr, "RESUME: the save changed since the resume state was made: set aside, booting from the save\n");
 }
+#ifdef POCKET_CLOUD
+/* CLOUD SYNC writes a save only after this copy of it (no backup, no write): beside the others, in the saves folder's
+ * pokedaisy-backups. */
+static bool cloud_backup(const char *save) {
+  char dir[PATH_MAX + 32];
+  snprintf(dir, sizeof dir, "%s/pokedaisy-backups", savesDir);
+  return save_backup(save, NULL, dir);
+}
+#endif
 /* The GameCube memory cards before a disc opens, as the battery saves are: Dolphin keeps them under the saves folder's
  * User/GC (a card file, or a folder of .gci saves per card), and each file there gets save_backup's copy into the same
  * place under DIR/GC, the newest 10 distinct, compared byte for byte (a card has no clock footer). A card that can't be
@@ -4192,6 +4204,49 @@ static void unpacking_notice(void) {
   library_present(NULL);
   libraryBusy = NULL;
 }
+#ifdef POCKET_CLOUD
+/* CLOUD SYNC's waits and questions before a game starts, drawn over the game list (cloud_host.h). */
+static bool key_page_pointer(int *px, int *py);
+static bool cloudOverList; // the game came from the list: there is one to draw over
+static bool cloud_step(const char *busy) {
+  events();
+  if (cloudOverList) {
+    libraryBusy = busy;
+    library_present(NULL);
+    libraryBusy = NULL;
+  }
+  return !running || down(B) || down(MENU);
+}
+static int cloud_ask(struct pd_menu *q) {
+  libraryClick = false;
+  for (;;) {
+    events();
+    repeat_directions();
+    if (!running || !cloudOverList)
+      return -1; // no list to ask over (a ROM from the command line): DECIDE LATER
+    if (down(UP))
+      pd_menu_move(q, -1);
+    if (down(DOWN))
+      pd_menu_move(q, 1);
+    if (down(A))
+      return q->selected;
+    if (down(B) || down(MENU))
+      return -1;
+    int px = 0, py = 0;
+    if (libraryClick && key_page_pointer(&px, &py)) {
+      pd_menu_touch(q, px, py, true);
+      const int row = pd_menu_touch(q, px, py, false);
+      libraryClick = false;
+      if (row >= 0)
+        return row;
+    }
+    libraryClick = false;
+    libraryWheel = 0;
+    library_present(q);
+    SDL_Delay(16);
+  }
+}
+#endif
 static void run_game(const char *path, int maxFrames, const char *shot, bool fromList) {
   wideOffRom = path && strstr(path, "hns-legends") != NULL;
   const char *romPath = path;
@@ -4381,6 +4436,18 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
     notice("Memory card backup failed; game not opened");
     return;
   }
+#ifdef POCKET_CLOUD
+  // A newer save from another device comes down first (backed up before), or the player picks between two.
+  cloudOverList = fromList;
+  static const struct cloud_host_ui cloudUi = {cloud_step, cloud_ask};
+  if (!saveFile && !coreIsDolphin && !pairFile && !cloud_host_before(romPath, path, sav, &cloudUi)) {
+    free(rom);
+    dlclose(core.dl);
+    held = pressed = 0;
+    return; // CANCEL: the game is open on another device
+  }
+  held = pressed = 0; // the keys that answered aren't the game's
+#endif
   // A pair file isn't a battery save: armGBA keeps each linked console's own save, and every one it may use is
   // backed up the same way first.
   if (pairFile ? !link_saves_backup(path, backups) : !save_backup(sav, sharedSave ? name : NULL, backups)) {
@@ -5409,6 +5476,9 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
       host_tip();
     if (!runs)
       audio_repeat_last(); // a slow GAME SPEED turn: no new frame, so its sound plays again
+#ifdef POCKET_CLOUD
+    cloud_host_playing(); // a copy of the save every 10 minutes when it changed; the "open on" lease
+#endif
 #ifdef POCKET_PC_GAMES
     if (pcGame)
       pc_test_cheat(frames);
@@ -5435,6 +5505,9 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
   sram_write(sav, &sramCopy, true);
   const bool resumeSaved = hostSet.resume && !maxFrames && frames > 0 && state_file(resumeState, true);
   free(sramCopy.data);
+#ifdef POCKET_CLOUD
+  cloud_host_after(); // the save as the game left it goes up, in the background
+#endif
   rewind_clear();
 #ifdef PD_RETROACHIEVEMENTS
   pd_ra_game_stop();
@@ -5466,10 +5539,13 @@ static const char *base_name(const char *p) {
 }
 /* ---- the library (library.c): the host's own SETTINGS rows, and its canvases and covers on the screen ---- */
 static bool libraryKeyboard; // the game list's KEYBOARD row was picked: its loop opens the page
+#ifdef POCKET_CLOUD
+static bool libraryCloud; // the CLOUD SYNC row was picked: the same
+#endif
 /* The host's own SETTINGS rows: the ones every host has, SHARED SAVES only with folders to share with (sharedFound),
  * FULLSCREEN on a desktop (windowedHost), then the two folder rows. libRows maps the library's row number to the row it
  * is. */
-enum { HR_LCD, HR_FF, HR_REWIND, HR_SHARED, HR_AB, HR_VOLUME, HR_MUTE, HR_WEB, HR_KEYBOARD, HR_CONTROLLER, HR_FULLSCREEN, HR_ROMS_FOLDER, HR_SAVES_FOLDER, HR_COUNT };
+enum { HR_LCD, HR_FF, HR_REWIND, HR_SHARED, HR_AB, HR_VOLUME, HR_MUTE, HR_WEB, HR_KEYBOARD, HR_CONTROLLER, HR_FULLSCREEN, HR_ROMS_FOLDER, HR_SAVES_FOLDER, HR_CLOUD, HR_COUNT };
 static bool sharedFound;
 static int libRows[HR_COUNT], libRowCount;
 static int lib_rows_build(void) {
@@ -5481,6 +5557,10 @@ static int lib_rows_build(void) {
     libRows[libRowCount++] = HR_FULLSCREEN;
   libRows[libRowCount++] = HR_ROMS_FOLDER;
   libRows[libRowCount++] = HR_SAVES_FOLDER;
+#ifdef POCKET_CLOUD
+  if (cloud_host_available())
+    libRows[libRowCount++] = HR_CLOUD;
+#endif
   return libRowCount;
 }
 static int lib_row(int row) { return row >= 0 && row < libRowCount ? libRows[row] : row; }
@@ -5793,7 +5873,8 @@ static const char *lib_label(int row) {
                                        [HR_MUTE] = "MUTE GAME",       [HR_WEB] = "WEB COMPANION",
                                        [HR_KEYBOARD] = "KEYBOARD",    [HR_CONTROLLER] = "CONTROLLER",
                                        [HR_FULLSCREEN] = "FULLSCREEN",
-                                       [HR_ROMS_FOLDER] = "ROMS FOLDER", [HR_SAVES_FOLDER] = "SAVES FOLDER"};
+                                       [HR_ROMS_FOLDER] = "ROMS FOLDER", [HR_SAVES_FOLDER] = "SAVES FOLDER",
+                                       [HR_CLOUD] = "CLOUD SYNC"};
   return LABELS[lib_row(row)];
 }
 static const char *lib_group(int row) {
@@ -5802,7 +5883,7 @@ static const char *lib_group(int row) {
     return "FOLDERS";
   if (row == HR_VOLUME || row == HR_MUTE)
     return "SOUND";
-  if (row == HR_WEB)
+  if (row == HR_WEB || row == HR_CLOUD)
     return "APP";
   return row == HR_LCD || row == HR_FULLSCREEN ? "SCREEN" : row < HR_SHARED ? "FF / SPEED" : row == HR_SHARED ? "SAVES" : "CONTROLS";
 }
@@ -5828,6 +5909,10 @@ static void lib_value(int row, char *out, int len) {
     snprintf(out, (size_t)len, "%s", hostSet.swapAB ? "SWAPPED" : "NORMAL");
   else if (row == HR_FULLSCREEN)
     snprintf(out, (size_t)len, "%s", window_is_fullscreen() ? "ON" : "OFF");
+#ifdef POCKET_CLOUD
+  else if (row == HR_CLOUD)
+    cloud_host_value(out, len);
+#endif
   else if (row == HR_ROMS_FOLDER || row == HR_SAVES_FOLDER) {
     const char *custom = row == HR_ROMS_FOLDER ? hostSet.romDir : hostSet.saveDir;
     if (!custom[0]) {
@@ -5893,6 +5978,11 @@ static void lib_step(int row, int dir) {
   } else if (row == HR_CONTROLLER) {
     libraryController = true; // the loop opens the page over the list
     return;
+#ifdef POCKET_CLOUD
+  } else if (row == HR_CLOUD) {
+    libraryCloud = true; // the loop opens the page over the list
+    return;
+#endif
   } else {
     libraryKeyboard = true; // the loop opens the page over the list
     return;
@@ -5951,6 +6041,9 @@ static void library_reopen(void) {
   sharedFound = shared_saves_find() || hostSet.sharedSaves;
   libraryHost.settings = lib_rows_build();
   library_open(libPaths, libCount, root, savesDir, &libraryHost);
+#ifdef POCKET_CLOUD
+  cloud_host_library(libPaths, libCount, savesDir); // signed in: every game brought in step, in the background
+#endif
   for (int i = 0; i < libCount; i++)
     free(libPaths[i]);
   libCount = 0;
@@ -6343,6 +6436,9 @@ int main(int argc, char **argv) {
     if (SDL_IsGameController(i))
       controller_added(i);
   SDL_Joystick *js = !controller && rawTrimui && SDL_NumJoysticks() ? SDL_JoystickOpen(0) : NULL;
+#ifdef POCKET_CLOUD
+  cloud_host_init(root, savesDir, POCKET_VERSION, cloud_backup);
+#endif
   if (rom)
     run_game(rom, frames, shot, false);
   else {
@@ -6391,7 +6487,12 @@ int main(int argc, char **argv) {
       // START + SELECT (dev's quit chord) asks to close as START or Menu do.
       if ((down(START) && (held >> SELECT & 1)) || (down(SELECT) && (held >> START & 1)))
         libDown = (libDown & ~(unsigned)LIB_SELECT) | LIB_START;
-      if (keyPage || ctlPage || folderPage) // those pages have the keys
+      bool cloudPage = false;
+#ifdef POCKET_CLOUD
+      cloud_host_tick();
+      cloudPage = cloud_host_page_open();
+#endif
+      if (keyPage || ctlPage || folderPage || cloudPage) // those pages have the keys
         libDown = 0;
       if (library_ra_prompt()) {
         int k = lastKey;
@@ -6409,6 +6510,14 @@ int main(int argc, char **argv) {
         pressed = held = 0; // the A that opened the browser isn't the browser's own
         libraryClick = false;
       }
+#ifdef POCKET_CLOUD
+      if (libraryCloud) {
+        libraryCloud = false;
+        cloud_host_open();
+        pressed = held = 0; // the A that opened the page isn't the page's own
+        libraryClick = false;
+      }
+#endif
       if (libraryKeyboard) {
         libraryKeyboard = false;
         keyPage = true;
@@ -6537,6 +6646,33 @@ int main(int argc, char **argv) {
         kb_menu_build();
         libraryClick = false;
         libraryWheel = 0;
+      } else if (cloudPage) {
+#ifdef POCKET_CLOUD
+        struct pd_menu *cp = cloud_host_page();
+        int px = 0, py = 0;
+        bool onPage = libraryClick && key_page_pointer(&px, &py);
+        if (down(UP))
+          pd_menu_move(cp, -1);
+        if (down(DOWN))
+          pd_menu_move(cp, 1);
+        if (libraryWheel)
+          pd_menu_move(cp, libraryWheel > 0 ? -1 : 1);
+        if (down(A))
+          cloud_host_pick(cp->selected);
+        else if (down(B) || down(MENU))
+          cloud_host_back();
+        else if (onPage) {
+          pd_menu_touch(cp, px, py, true);
+          const int row = pd_menu_touch(cp, px, py, false);
+          if (row >= 0) {
+            cp->selected = row;
+            cloud_host_pick(row);
+          }
+        } else if (libraryClick)
+          cloud_host_back(); // a click beside the page closes it
+#endif
+        libraryClick = libraryMenuClick = false;
+        libraryWheel = 0;
       } else if (folderPage) {
         folder_page_keys();
         folder_page_wheel(libraryWheel);
@@ -6590,7 +6726,12 @@ int main(int argc, char **argv) {
         libraryWheel = 0;
         library_played(picked);
       }
-      library_present(folderPage ? &folderMenu : ctlPage ? &ctlMenu : keyPage ? &kbMenu : library_ra_page());
+      struct pd_menu *overList = folderPage ? &folderMenu : ctlPage ? &ctlMenu : keyPage ? &kbMenu : NULL;
+#ifdef POCKET_CLOUD
+      if (!overList && cloud_host_page_open())
+        overList = cloud_host_page();
+#endif
+      library_present(overList ? overList : library_ra_page());
       if (frames && ++ticks >= frames) {
         if (shot && !capture(shot))
           appError = 1;
@@ -6615,6 +6756,9 @@ int main(int argc, char **argv) {
     SDL_DestroyTexture(lcdTexture);
 #ifdef PD_RETROACHIEVEMENTS
   pd_ra_shutdown();
+#endif
+#ifdef POCKET_CLOUD
+  cloud_host_quit(); // a save just sent up finishes going
 #endif
   if (windowedHost)
     host_save(); // the window's size, place and maximized state, as the player left them

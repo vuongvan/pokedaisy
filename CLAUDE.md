@@ -87,6 +87,9 @@ states (the user's call). Sign-in: Google (Credential Manager) or a code (`/link
 rules sheet the app sends from the player's ROM (`Gen3WebSheet` / `cloud/CloudRules.kt`) and draws sprites from the sheet the app sends
 (`cloud/CloudArt.kt`): what the app sends and how the cloud repo's JavaScript reads it change together (docs/DEVELOPMENT.md's "Cloud sync"
 lists what must stay in step).
+The Linux / Windows host syncs too (`linux/cloud*.c`, 2026-12-02, players' most asked missing piece: phone + PC / Steam Deck): the
+app's client ported to C over the same REST calls, `-DPOCKET_CLOUD=ON` + the keys (off by default), USE A CODE only; keep `cloud.c` /
+`cloud_plan.c` in step with `FirebaseCloudApi` / `SyncPlanner` (`linux-cloud-test`, the cloud repo's `test/e2e/pc-client.test.js`).
 **More cloud** (2026-11-25, the user's picks of the low-risk ones): SETTINGS on the app's CLOUD SYNC page (the SETTINGS FILE's text;
 `cloud_*` prefs never travel), and **FRIENDS** (by code only: no search, no public profile, no free text between players) with **trades**
 between friends' Gen 3 saves, PC to PC by the games' rules; in the app, CLOUD SYNC > FRIENDS (`CloudFriendsPages.kt`, `cloud/CloudTrades.kt`,

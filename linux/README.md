@@ -226,6 +226,26 @@ On the Brick (Cortex-A53) the packaged cores run FireRed at 4.2 ms a frame (armG
 executable has run under QEMU with SDL's offscreen driver. Physical TrimUI testing still needs to check
 controls, readable display, audio, in-game saves, state load, exit and firmware power behavior there.
 
+## Cloud sync
+
+The app's CLOUD SYNC (docs/DEVELOPMENT.md's "Cloud sync") on this host and on Windows: `cloud.c` is the app's cloud
+client (CloudAuth, FirebaseCloudApi, CloudSync, SyncState) ported to C over the same REST calls, `cloud_plan.c` its rule
+(SyncPlanner, SaveFacts; `linux-cloud-test` runs SyncPlannerTest's cases), `cloud_http.c` the requests (Linux: the
+system's `curl`, the URL, headers and any text body on its stdin, never its command line; Windows: WinHTTP) and
+`cloud_host.c` the worker thread and the pages. Off by default, like the app's `FeatureFlags.cloudSync`: build with
+`-DPOCKET_CLOUD=ON` and the project's keys (`-DPOCKET_CLOUD_API_KEY=... -DPOCKET_CLOUD_PROJECT=... -DPOCKET_CLOUD_BUCKET=...`,
+build secrets, never committed); without them there is no CLOUD SYNC row. Sign-in is USE A CODE only (approved on
+pokedaisy.com/link or another device's ADD A DEVICE); the device registers as platform `linux` / `windows`. The session
+is DATA/cloud/session (mode 0600; DPAPI-encrypted on Windows), each account's baselines DATA/cloud/<uid>/state.json, ROM
+keys (the ROM's SHA-1, the one inside a .zip) DATA/cloud/keys.tsv. A save is written only after `save_backup`'s copy in
+the saves folder's pokedaisy-backups. Not synced: `--save FILE`, GameCube memory cards, PC games and the opt-in
+DSperate build's `.nds` loop (its own event loop).
+
+`pokedaisy-cloud-cli DATA link|status|confirm|sync|keep-local|keep-cloud|lease|hold|drop|heads|signout` drives the same
+client from a shell. The private cloud repo's end-to-end test runs it against the Firebase emulators
+(`PD_CLOUD_CLI=<path> npm run test:e2e`: sign-in by code, upload, download, conflicts both ways, the lease); the `POCKET_CLOUD_*`
+environment variables (API key, project, bucket, and each service's base URL) point it there.
+
 ## Tests and CI artifacts
 
 CTest runs the save-mapping and error-injection tests, the package and PortMaster launcher checks and, with

@@ -733,7 +733,7 @@ change to any of the places listed under "Where it's decided" updates its rows h
     towns, no gender case, and GetMonData two numbers past vanilla's. FLY, PC anywhere and the flight; flown headless.
     Then Quetzal Alpha 9.0 / 9v1, English and Spanish (◐: Hoenn's towns; its other regions' FLY has handlers of its own): agbcc
     pokeemerald grown into its own engine, so retail's table ported the same way. Its gate is the game's own: the party menu
-    checks the current region's badge for a field move through its own function (FLY's entry 0xD9), used as FLY's flag check;
+    checks the current region's badge for a field move through its own function (asked with MOVE_FLY, 19), used as FLY's flag check;
     its objects keep the sprite id at +0x23 (24 slots, 16-bit graphics ids); 9v1 creates the bird through a field-effect
     helper of its own (template from that helper's table). Emerald Rogue: no FLY at all - its party menu refuses FLY, Dig,
     Teleport and Secret Power always (party_menu.c's CursorCb_FieldMove), so no flight either.

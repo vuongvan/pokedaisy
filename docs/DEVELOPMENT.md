@@ -3242,7 +3242,7 @@ every frame by `pk_flight_tick` (native, so mgba_dump runs the same code headles
   Mariomon's builds share a kind and code: `fieldItemsCandidatesForGame` lets the CRCs pick, like SoulGold's.
 - **Quetzal Alpha 9** (`FIELD_ITEMS_QUETZAL(_ES)(_V1)`): agbcc code (`adds rX, rY, #0` moves), so retail Emerald's table is
   the source, not an expansion or modern build. Its field-move gate is its own (`flagGet` = its region-badge check, `badgeFlag`
-  = FLY's entry in its table), its ObjectEvent keeps the sprite id at +0x23 (with the wrong offset the held movement was set
+  = MOVE_FLY, 19: its per-region tables are keyed by move), its ObjectEvent keeps the sprite id at +0x23 (with the wrong offset the held movement was set
   but never ran: the flight drove another sprite), its Fly warp is a function of its own (Hoenn's table and Emerald's
   specials replayed; its other regions not). Its saves: the Spanish one (Jagged Pass) loads in every Alpha 9 build.
 - **Emerald Rogue** has no FLY: its party menu refuses it, so `flightAllowed` never sees a table there.

@@ -545,6 +545,20 @@ fun SkikoComposeUiTest.pressKeys(vararg keys: Int, release: Boolean = false) {
     waitForIdle()
 }
 
+/** The floating jobs ([com.pokedaisy.app.companion.ui.BackgroundTasks]): the covers pass halfway and a cloud sync, or ended. */
+fun SkikoComposeUiTest.previewBackgroundTasks(finished: Boolean = false) {
+    val tasks = com.pokedaisy.app.companion.ui.BackgroundTasks
+    runOnIdle {
+        tasks.start(tasks.COVERS, com.pokedaisy.app.companion.i18n.tr("FETCHING COVERS")).progress(12, 40, "Pokémon FireRed")
+        if (!finished) tasks.start(tasks.CLOUD, com.pokedaisy.app.companion.i18n.tr("CLOUD SYNC")).progress(3, 9, "Pokémon Emerald")
+    }
+    mainClock.advanceTimeBy(1500)
+    if (finished) {
+        runOnIdle { tasks.tasks.first().let { tasks.finish(it, com.pokedaisy.app.companion.i18n.tr("DONE — {0} ROM(S) CHECKED, {1} NEW COVER(S)", 40, 31)) } }
+        mainClock.advanceTimeBy(100)
+    }
+}
+
 /** The device's BACK for the shot being rendered; the `*-back` shots press it. */
 var previewBack = com.pokedaisy.app.companion.ui.CompanionBack()
 
@@ -3392,6 +3406,10 @@ fun main(args: Array<String>) {
         },
         Shot("library-tools-phone", 1080, 2400, 2.625f, activity { platformLibrary(); LibraryActivity() }),
         Shot("library-tools-phone-open", 1080, 2400, 2.625f, activity { platformLibrary(); LibraryActivity().apply { toolsOpen = true } }),
+        // Jobs that go on whatever page is open, floating at the bottom with the note that the app can still be used.
+        Shot("library-background-tasks", tw, th, td, activity { platformLibrary(); LibraryActivity() }) { previewBackgroundTasks() },
+        Shot("library-background-tasks-phone", 1080, 2400, 2.625f, activity { platformLibrary(); LibraryActivity() }) { previewBackgroundTasks() },
+        Shot("settings-background-tasks", tw, th, td, activity { SettingsActivity() }) { previewBackgroundTasks(finished = true) },
         // LINK PLAY's setup list (LinkActivity can't render here): one game picked, ADD A GAME as a button under it.
         Shot("link-slots", tw, th, td, {
             {
@@ -4724,6 +4742,7 @@ fun main(args: Array<String>) {
             Prefs(android.content.Context()).setBetaUpdates(false) // only settings-beta-updates-on turns it on
             com.pokedaisy.app.companion.WildPins.endPreview() // only the WILD PIN shots set it
             customizeEnd() // the CUSTOMIZE shots' picks and invented game put back
+            com.pokedaisy.app.companion.ui.BackgroundTasks.clear() // only the background-tasks shots start any
             val content = shot.content()
             runSkikoComposeUiTest(Size(shot.w.toFloat(), shot.h.toFloat()), Density(shot.density)) {
                 // Manual clock: the party icons / map highlight animate forever,

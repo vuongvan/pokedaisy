@@ -217,6 +217,10 @@ Signed in to [ScreenScraper](#game-media-from-screenscraper), its box art comes 
 
 A game with no cover shows what kind of game it is instead, in pixel letters on its own colour: `GB` (grey) for a Game Boy game, `GBC` (yellow) for a Game Boy Color only one, `GBA` (purple) for a Game Boy Advance game, `NDS` (teal) for a DS game, or `HACK` (red) for a ROM hack.
 
+### While covers are fetched
+
+Fetching covers for a whole library takes a while. A small window at the bottom of the screen shows how many games are done and which one it's on, on every page of the library and Settings, so you can go on browsing, playing or changing settings while it runs in the background. It says how it went when it's done. Tap its `X` to hide it: the fetching goes on. Cloud sync shows its progress the same way.
+
 ### Pick another cover
 
 Don't like the cover a game got? Open its menu and tap `REPLACE COVER`. The picker shows every icon it found for the game; tap one to use it. If the game isn't found under its name, type another name in the search box and tap `SEARCH`. You need a key saved for the picker to find anything.

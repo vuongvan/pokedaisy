@@ -564,7 +564,7 @@ class LibraryActivity : ComponentActivity() {
         if (!updated) prefs.whatsNewSeen = BuildConfig.VERSION_NAME
 
         setContent {
-            AppTheme { com.pokedaisy.app.companion.ui.SnowOver { com.pokedaisy.app.companion.ui.CompactTextOnSmallWindows {
+            AppTheme { com.pokedaisy.app.companion.ui.SnowOver { com.pokedaisy.app.companion.ui.CompactTextOnSmallWindows { com.pokedaisy.app.companion.ui.BackgroundTasksOver {
                 // The library's windows (INFO, RENAME, the pick-lists...) register their BACK here, as on the companion.
                 androidx.compose.runtime.CompositionLocalProvider(com.pokedaisy.app.companion.ui.LocalCompanionBack provides libraryBack) {
                     val s = setup
@@ -574,7 +574,7 @@ class LibraryActivity : ComponentActivity() {
                         else -> LibraryScreen()
                     }
                 }
-            } } }
+            } } } }
         }
 
         // Once ever, from the third open on and two days after the install: may we send crash reports?
@@ -2779,7 +2779,7 @@ class LibraryActivity : ComponentActivity() {
     internal val ssLogin by lazy { ScreenScraperLogin.of(prefs) }
 
     /** The library's media pass after a ScreenScraper sign-in (the popup shows its progress). */
-    internal val mediaSync = CoverSync()
+    internal val mediaSync = CoverSync.shared
 
     private fun startMediaSync(sync: CoverSync = mediaSync) {
         sync.start(this, prefs, replace = false) {

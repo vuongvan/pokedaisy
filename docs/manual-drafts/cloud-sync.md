@@ -58,6 +58,9 @@ You don't have to do anything. Cloud sync works around your games:
 - **While you play**, a copy goes up every few minutes.
 - **When the library opens**, every game is brought up to date.
 
+When that takes more than a moment (a big library, a slow connection), a small window at the bottom of the library and
+Settings shows how far it is. You can keep using the app meanwhile: it goes on in the background. Tap its `X` to hide it.
+
 With no connection your games play from this device as always, and sync later.
 
 ## When two devices disagree

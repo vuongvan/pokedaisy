@@ -20,7 +20,7 @@ import com.pokedaisy.app.companion.data.TurnOrder
 import com.pokedaisy.app.companion.data.battleSpeed
 import com.pokedaisy.app.companion.data.TurnOutcome
 import com.pokedaisy.app.companion.data.coachPlan
-import com.pokedaisy.app.companion.data.foeThreat
+import com.pokedaisy.app.companion.data.hardestHit
 import com.pokedaisy.app.companion.data.moveWhatIf
 import com.pokedaisy.app.companion.data.switchRank
 import com.pokedaisy.app.companion.data.turnOrder
@@ -61,7 +61,7 @@ internal fun oneTapNumbers(you: MonView, foe: MonView, party: List<MonView>, act
     // SPOILERS: the foe's moves and Speed stay hidden, so no threat, no turn order, and a plan from your side only.
     val seen = foeForPreview(foe)
     val order = if (Spoilers.hiding) null else turnOrder(you, foe)
-    val threat = foeThreat(seen, you)?.second?.takeIf { it.maxPct > 0 }?.let { damageWords(it) }
+    val threat = threatWords(foe, you)
     val plan = coachPlan(you, seen)
     // The party's best is a switch only when it beats staying in on the same race (staying takes no free hit).
     val stay = switchRank(you, seen, staying = true)
@@ -74,6 +74,10 @@ internal fun oneTapNumbers(you: MonView, foe: MonView, party: List<MonView>, act
     val speeds = if (Spoilers.hiding) null else battleSpeed(you)?.let { a -> battleSpeed(foe)?.let { b -> a to b } }
     return OneTapNumbers(order, threat, plan?.let { coachWords(it, switchTo) }, outcomes, switchTo, foe, speeds)
 }
+
+/** The foe's hardest hit on [you] in words ("40-47% 3HKO"), as SPOILERS lets it be seen; null when it does nothing. */
+internal fun threatWords(foe: MonView, you: MonView): String? =
+    hardestHit(foeForPreview(foe), you)?.second?.takeIf { it.maxPct > 0 }?.let { damageWords(it) }
 
 /** [plan] in words: which move, how many hits, and who wins the race; a losing race names the better switch-in. */
 internal fun coachWords(plan: CoachPlan, switchTo: MonView? = null): String {
@@ -119,10 +123,9 @@ private val CoachBulbLit = Color(0xFFF8C800)
 @Composable
 internal fun OneTapStrip(n: OneTapNumbers, modifier: Modifier = Modifier, compact: Boolean = false) {
     val m = rememberGbaTextMetrics(if (compact) 0.75f else 1f)
-    @Composable fun Order() = TurnOrderPill(n.order)
     if (compact) {
         Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(m.u * 3)) {
-            Order()
+            CoachOrderPill(n.order)
             n.threat?.let { GbaText(tr("ITS BEST HIT ON YOU {0}", it), OptionColors.onBackdrop, OptionColors.onBackdropShadow, m, maxLines = 1) }
         }
         return
@@ -140,7 +143,7 @@ internal fun OneTapStrip(n: OneTapNumbers, modifier: Modifier = Modifier, compac
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(m.u * 3)) {
-                Order()
+                CoachOrderPill(n.order)
                 n.threat?.let { GbaText(tr("ITS BEST HIT ON YOU {0}", it), OptionColors.value, OptionColors.valueShadow, m) }
             }
         }
@@ -149,7 +152,7 @@ internal fun OneTapStrip(n: OneTapNumbers, modifier: Modifier = Modifier, compac
 
 /** Who moves first, as the strip's tag (nothing where the foe's Speed is hidden or unread). */
 @Composable
-internal fun TurnOrderPill(order: TurnOrder?) = when (order) {
+internal fun CoachOrderPill(order: TurnOrder?) = when (order) {
     TurnOrder.YOU_FIRST -> VerdictPill(tr("YOU MOVE FIRST"), verdictColor(200))
     TurnOrder.FOE_FIRST -> VerdictPill(tr("IT MOVES FIRST"), verdictColor(50))
     TurnOrder.TIE -> VerdictPill(tr("SPEED TIE"), VerdictGrey)

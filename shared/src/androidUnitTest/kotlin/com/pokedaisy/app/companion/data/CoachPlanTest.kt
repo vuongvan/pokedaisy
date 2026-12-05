@@ -6,7 +6,7 @@ import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
 
-/** The BATTLE page's coach line ([coachPlan]) and threat ([foeThreat]), on BattleNumbersTest's hand-worked numbers. */
+/** The BATTLE page's coach line ([coachPlan]) and threat ([hardestHit]), on BattleNumbersTest's hand-worked numbers. */
 class CoachPlanTest {
     private var prior = activeGame
     @Before fun setUp() { prior = activeGame; activeGame = GameKind.FIRERED }
@@ -61,10 +61,10 @@ class CoachPlanTest {
 
     @Test
     fun `the threat is the foe's hardest hit`() {
-        val (move, range) = foeThreat(mon(100, 60, listOf(pound, tackle)), mon(100, 80, emptyList()))!!
+        val (move, range) = hardestHit(mon(100, 60, listOf(pound, tackle)), mon(100, 80, emptyList()))!!
         assertEquals("TACKLE", move.name)
         assertEquals(23, range.minPct)
         assertEquals(28, range.maxPct)
-        assertNull(foeThreat(mon(100, 60, emptyList()), mon(100, 80, emptyList())))
+        assertNull(hardestHit(mon(100, 60, emptyList()), mon(100, 80, emptyList())))
     }
 }

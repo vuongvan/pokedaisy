@@ -73,6 +73,8 @@ import com.pokedaisy.app.companion.ui.theme.pixelFontFamily
 import com.pokedaisy.app.companion.data.isGen2
 import com.pokedaisy.app.companion.data.isGen1
 import com.pokedaisy.app.companion.data.DamageRange
+import com.pokedaisy.app.companion.data.TurnOutcome
+import com.pokedaisy.app.companion.data.battleHasBag
 import com.pokedaisy.app.companion.ui.theme.gbaFocusRing
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -236,7 +238,7 @@ fun BattleControlsScreen(
                                 onCancel = if (battleInputState == BATTLE_INPUT_ACTION_SELECT) ({ choosingMove = false }) else null,
                             )
                             if (opened < 1f) ActionButtons(
-                                activeMon, battleInput, busy, showHints, oneTapMoves, numbersFoe = numbersFoe, party = party, active = active, coach = coachNumbers,
+                                activeMon, battleInput, busy, showHints, oneTapMoves, numbersFoe = numbersFoe, coach = coachNumbers,
                                 // HIDE BATTLE MENU: the game's own FIGHT / POKéMON, so the D-pad, A and B act on what's shown.
                                 onFight = if (movesKnown && !menuOnCompanion) ({ choosingMove = true }) else null,
                                 onPokemon = if (canSwitch && !menuOnCompanion) ({ choosingMon = true }) else null,
@@ -400,18 +402,15 @@ private fun ActionButtons(
     modifier: Modifier = Modifier,
     /** 0..1: how far the buttons have slid off, each by its nearest edge (FIGHT opening the moves). */
     out: Float = 0f,
-    /** ONE-TAP MOVES' cards: the single battle's foe for their numbers ([rememberMoveNumbers]). */
+    /** ONE-TAP MOVES' cards: the single battle's foe for their coach ([rememberMoveNumbers]). */
     numbersFoe: MonView? = null,
-    /** ONE-TAP MOVES' switch-in pick on POKéMON ([oneTapNumbers]): the party and who's out. */
-    party: List<MonView> = emptyList(),
-    active: List<MonView> = emptyList(),
-    /** BATTLE COACH's numbers (null = off): the strip over ONE-TAP MOVES' cards, their turn results, the switch-in on POKéMON. */
+    /** BATTLE COACH's coach (null = off): the strip over ONE-TAP MOVES' cards, their turn results, the switch-in on POKéMON. */
     coach: OneTapNumbers? = null,
 ) {
     val enabled = battleInput != null && !busy
     if (gen1Buttons) return Gen1ActionButtons(activeMon, battleInput, enabled, onPokemon, modifier.graphicsLayer { alpha = 1f - out })
     val cursor = rememberBattleCursor(battleInput).takeIf { !busy } ?: -1
-    val hasBag = com.pokedaisy.app.companion.data.battleHasBag
+    val hasBag = battleHasBag
     val side = PaddingValues(horizontal = 4.dp)
     @Composable fun Bag(place: Modifier, label: TextUnit = 36.sp) = PlatinumButton(
         fill = HgOrange, frame = HgOrangeLow,
@@ -438,13 +437,12 @@ private fun ActionButtons(
     }
     if (oneTapMoves) {
         val (damage, best) = rememberMoveNumbers(activeMon?.moves.orEmpty(), activeMon, numbersFoe, showHints)
-        val numbers = coach
         androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxSize()) {
-        val strip = stripShown(numbers)
+        val strip = stripShown(coach)
         val compact = stripCompact(maxHeight, LocalShortCompanion.current)
         Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 12.dp)) {
         // Over the moves: the foe, who moves first and its hardest hit (one line where the pane is short).
-        if (strip) numbers?.let { OneTapStrip(it, compact = compact) }
+        if (strip) coach?.let { OneTapStrip(it, compact = compact) }
     // ONE-TAP MOVES: the moves themselves where FIGHT was - a tap opens FIGHT and picks
     // the move in one go (BattleInput.selectMove from the action menu).
         Column(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -452,7 +450,7 @@ private fun ActionButtons(
                 for (col in 0..1) {
                     val idx = row * 2 + col
                     MoveCard(activeMon?.moves?.getOrNull(idx), battleInput, idx, busy, showHints, modifier = Modifier.focusStart(idx == 0).weight(1f).fillMaxHeight(), compact = true,
-                        damage = damage.getOrNull(idx), best = idx == best, outcome = numbers?.outcomes?.getOrNull(idx))
+                        damage = damage.getOrNull(idx), best = idx == best, outcome = coach?.outcomes?.getOrNull(idx))
                 }
             }
         }
@@ -463,7 +461,7 @@ private fun ActionButtons(
                 if (hasBag) Bag(Modifier.weight(1f).fillMaxHeight(), if (compact) 28.sp else 36.sp)
                 Run(Modifier.weight(1f).fillMaxHeight(), if (compact) 28.sp else 36.sp)
                 // With LAST BALL's square in the row, POKéMON's word takes a step down to fit.
-                Pokemon(Modifier.weight(1f).fillMaxHeight(), if (battleInput?.lastBall != null || compact) 24.sp else 30.sp, suggest = numbers?.switchTo)
+                Pokemon(Modifier.weight(1f).fillMaxHeight(), if (battleInput?.lastBall != null || compact) 24.sp else 30.sp, suggest = coach?.switchTo)
             }
         }
         }
@@ -750,7 +748,7 @@ internal fun MoveCard(
     damage: DamageRange? = null,
     best: Boolean = false,
     /** ONE-TAP MOVES' turn result ([oneTapNumbers]): a tag by BEST, before PP. */
-    outcome: com.pokedaisy.app.companion.data.TurnOutcome? = null,
+    outcome: TurnOutcome? = null,
 ) {
     val enabled = mv != null && mv.pp > 0 && battleInput != null && !busy
     // Whole-card color keyed by move type (fill stays a constant pale card

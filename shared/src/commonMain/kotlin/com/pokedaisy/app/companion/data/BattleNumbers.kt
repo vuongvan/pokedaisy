@@ -152,8 +152,10 @@ fun bestPick(mon: MonView, foe: MonView): Pair<MoveView, DamageRange>? {
     return damageRange(aimed, foe, mv)?.let { mv to it }
 }
 
-/** [attacker]'s move that does the most to [defender] at the highest roll, with its range. */
-internal fun hardestHit(attacker: MonView, defender: MonView): Pair<MoveView, DamageRange>? =
+/** [attacker]'s move that does the most to [defender] at the highest roll, with its range (the coach's threat line: the
+ *  foe's hardest hit on you; pass the foe through Spoilers first, hidden moves aren't counted). Null when the moves or
+ *  the stats weren't read. */
+fun hardestHit(attacker: MonView, defender: MonView): Pair<MoveView, DamageRange>? =
     attacker.moves.filter { it.pp != 0 }.mapNotNull { mv ->
         val aimed = against(mv, defender)
         damageRange(attacker, defender, aimed)?.let { aimed to it }
@@ -231,10 +233,6 @@ fun switchRank(mate: MonView, foe: MonView, staying: Boolean = false): SwitchRan
 /*
  * ONE-TAP MOVES' strip: the foe's threat and the coach's plan over the moves.
  */
-
-/** The foe's hardest hit on [you] (the strip's threat line): its move, with the range of your HP. Null when the foe's
- *  moves or the stats weren't read. Pass the foe through Spoilers first: hidden moves aren't counted. */
-fun foeThreat(foe: MonView, you: MonView): Pair<MoveView, DamageRange>? = hardestHit(foe, you)
 
 /** How the race of hits looks with the coach's move. */
 enum class CoachVerdict {

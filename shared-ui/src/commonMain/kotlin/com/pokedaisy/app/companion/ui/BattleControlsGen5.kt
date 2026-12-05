@@ -919,27 +919,23 @@ private fun g5Metrics(g: G5, k: Float): GbaTextMetrics {
 
 /** BATTLE COACH's strip (GBA's one-line form): who moves first and the foe's hardest hit, in the band's white words. */
 @Composable
-private fun StripBand(g: G5, n: OneTapNumbers, centreY: Float) {
-    val density = LocalDensity.current
-    val m = g5Metrics(g, 0.75f)
-    val bandH = g.len(14f)
-    Box(
-        Modifier.fillMaxWidth().height(with(density) { bandH.toDp() })
-            .offset { IntOffset(0, (g.y(centreY) - bandH / 2).roundToInt()) }
-            .padding(horizontal = with(density) { g.len(8f).toDp() }),
-        contentAlignment = Alignment.Center,
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(with(density) { g.len(4f).toDp() })) {
-            TurnOrderPill(n.order)
-            n.threat?.let { GbaText(tr("ITS BEST HIT ON YOU {0}", it), Color.White, MsgShadow, m, maxLines = 1) }
-        }
-    }
+private fun StripBand(g: G5, n: OneTapNumbers, centreY: Float) = CoachBandRow(g, centreY, gap = 4f) { m ->
+    CoachOrderPill(n.order)
+    n.threat?.let { GbaText(tr("ITS BEST HIT ON YOU {0}", it), Color.White, MsgShadow, m, maxLines = 1) }
 }
 
 /** BATTLE COACH's line across the field under the plates, in the band's white words; [endInset] game pixels kept free
  *  at its end. */
 @Composable
-private fun CoachBand(g: G5, text: String, centreY: Float, endInset: Float = 0f) {
+private fun CoachBand(g: G5, text: String, centreY: Float, endInset: Float = 0f) = CoachBandRow(g, centreY, gap = 3f, endInset) { m ->
+    CoachBulb(MsgShadow, m, cell = with(LocalDensity.current) { g.len(0.75f).toDp() })
+    GbaText(text, Color.White, MsgShadow, m, maxLines = 1)
+}
+
+/** A band of BATTLE COACH's words across the field, 14 game pixels tall at [centreY], its [content] in a centred row
+ *  [gap] game pixels apart; [endInset] game pixels kept free at its end. */
+@Composable
+private fun CoachBandRow(g: G5, centreY: Float, gap: Float, endInset: Float = 0f, content: @Composable (GbaTextMetrics) -> Unit) {
     val density = LocalDensity.current
     val m = g5Metrics(g, 0.75f)
     val bandH = g.len(14f)
@@ -949,9 +945,8 @@ private fun CoachBand(g: G5, text: String, centreY: Float, endInset: Float = 0f)
             .padding(start = with(density) { g.len(8f).toDp() }, end = with(density) { (g.len(8f) + g.x(endInset)).toDp() }),
         contentAlignment = Alignment.Center,
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(with(density) { g.len(3f).toDp() })) {
-            CoachBulb(MsgShadow, m, cell = with(density) { g.len(0.75f).toDp() })
-            GbaText(text, Color.White, MsgShadow, m, maxLines = 1)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(with(density) { g.len(gap).toDp() })) {
+            content(m)
         }
     }
 }

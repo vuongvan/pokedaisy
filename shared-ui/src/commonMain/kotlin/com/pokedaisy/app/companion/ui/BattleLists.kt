@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import com.pokedaisy.app.companion.Spoilers
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -39,7 +40,6 @@ import com.pokedaisy.app.companion.data.DamageRange
 import com.pokedaisy.app.companion.data.TurnOrder
 import com.pokedaisy.app.companion.data.bestMoveIndex
 import com.pokedaisy.app.companion.data.damageRange
-import com.pokedaisy.app.companion.data.foeThreat
 import com.pokedaisy.app.companion.i18n.tr
 import com.pokedaisy.app.companion.ui.theme.AppColors
 import kotlin.math.floor
@@ -79,9 +79,8 @@ internal fun BattleMoveList(
     Box(Modifier.width(width)) {
     Column(Modifier.width(width), verticalArrangement = Arrangement.spacedBy(gap)) {
         // Its hardest hit on you beside who moves first (BATTLE HINTS; SPOILERS hides its moves, so none then).
-        val threat = androidx.compose.runtime.remember(you, foe, showHints, com.pokedaisy.app.companion.Spoilers.hiding) {
-            if (!showHints || you == null || foe == null) null
-            else foeThreat(foeForPreview(foe), you)?.second?.takeIf { it.maxPct > 0 }?.let { damageWords(it) }
+        val threat = remember(you, foe, showHints, Spoilers.hiding) {
+            if (showHints && you != null && foe != null) threatWords(foe, you) else null
         }
         if ((order != null || threat != null) && foe != null) TurnOrderRow(foe, order, threat, rowH * TURN_ORDER_ROW, edge, gen5)
         for (i in 0 until 4) {
@@ -196,12 +195,7 @@ private fun TurnOrderRow(foe: MonView, order: TurnOrder?, threat: String?, h: Dp
             GbaText(tr("HITS YOU {0}", it), if (gen5) Gen5Threat else MoveThreat, if (gen5) Gen5RowShadow else MoveTextShadow, small,
                 Modifier.padding(end = u * 3), maxLines = 1)
         }
-        when (order) {
-            TurnOrder.FOE_FIRST -> ListPill(tr("FASTER"), verdictColor(50), small)
-            TurnOrder.YOU_FIRST -> ListPill(tr("SLOWER"), verdictColor(200), small)
-            TurnOrder.TIE -> ListPill(tr("SPEED TIE"), VerdictGrey, small)
-            null -> {}
-        }
+        order?.let { val (words, color) = turnOrderTag(it); ListPill(words, color, small) }
     }
 }
 

@@ -142,7 +142,7 @@ Hold `BACK` to leave the game, as always.
 
 ## Phones held upright
 
-Hold a phone upright and the game sits across the top of the screen, with the companion docked below it and the touch controls under that. It's open until you hide it: there's nothing to slide in. In a DS game the touch screen takes the companion's place, between the top screen and the buttons.
+Hold a phone upright and the game sits across the top of the screen, with the companion docked below it and the touch controls under that. It's open until you hide it: there's nothing to slide in. In a DS game the touch screen takes the companion's place, between the top screen and the buttons. On a phone with a camera hole or rounded corners at the top, the game starts just below them, so none of it is hidden.
 
 - **Change its height:** drag the grip on the companion's top edge up or down. It snaps to the default size (the shape of the Thor's bottom screen) and to the largest size (everything under the game).
 - **Step through sizes:** tap the grip to go from small, to the default, to everything under the game, then to hidden, and round again. When the space under the game only fits the smallest size, a tap switches between shown and hidden.

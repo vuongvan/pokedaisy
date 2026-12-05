@@ -2206,7 +2206,9 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             if (coopCheatsRefuse(on)) return
             gameCheats()?.setEnabled(index, on)
         }
-        override val gameName get() = romBlocked?.title ?: com.pokedaisy.app.companion.data.activeGame.displayName()
+        // The game's own name as the library has it: the engine's family read Pokemon Diamond as Platinum and every
+        // HeartGold hack as HeartGold (Discord, 2026-12-05).
+        override val gameName get() = romBlocked?.title ?: libraryTitle ?: com.pokedaisy.app.companion.data.activeGame.displayName()
         override val gameBlocked get() = romBlocked != null
         // SETTINGS FOR: this game's own settings (GameSettings.kt). Made only here, never in the top screen's Settings.
         override val gameSettings get() = gameSettingsKey?.takeIf { com.pokedaisy.app.companion.FlaggedFeatures.gameSettings }?.let {
@@ -2462,8 +2464,12 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
     /** The game's name and a spinner over its screen until it draws ([GameStartCover]). */
     private val startCover by lazy { GameStartCover(this) }
 
+    /** The running game's library name (the status bar's), taken as it starts: off composition, which reads [gameName]. */
+    @Volatile private var libraryTitle: String? = null
+
     private fun showStartCover(romFile: File?) {
         val name = romFile?.let { runCatching { GameTitles.label(this, Prefs(this), it) }.getOrNull() }
+        libraryTitle = name?.takeIf { it.isNotBlank() }
         startCover.show(name) { gameFrames() }
     }
 

@@ -209,4 +209,17 @@ class SwitchRankTest {
         assertEquals(true, stay > switchRank(weak, fireFoe)!!)
         assertEquals(true, stay.tier >= 1)
     }
+
+    @Test
+    fun `a move out of PP never runs the race`() {
+        val stats = listOf(100, 100, 100, 100, 100)
+        val fireFoe = mon(listOf("Fire"), stats, moves = listOf(tackle))
+        // Only TACKLE can be used: its race is a loss; a big hit with no PP left mustn't turn it into a win.
+        val big = MoveView("B", "Normal", 0, 250, vs = emptyList(), id = 34)
+        val mate = mon(listOf("Normal"), listOf(100, 100, 80, 100, 100), hp = 40, moves = listOf(tackle))
+        val r = switchRank(mate, fireFoe)!!
+        assertEquals(r, switchRank(mate.copy(moves = listOf(tackle, big)), fireFoe))
+        // Nothing usable at all: no rank.
+        assertNull(switchRank(mate.copy(moves = listOf(big)), fireFoe))
+    }
 }

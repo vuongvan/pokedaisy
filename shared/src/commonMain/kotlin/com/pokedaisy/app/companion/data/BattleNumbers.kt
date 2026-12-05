@@ -201,7 +201,8 @@ fun switchRank(mate: MonView, foe: MonView, staying: Boolean = false): SwitchRan
     if (mate.hp <= 0 || mate.isEgg) return null
     val battler = asBattler(mate) ?: return null
     val dealt = bestPick(battler, foe)?.second
-        ?: battler.moves.mapNotNull { damageRange(battler, foe, against(it, foe)) }.maxByOrNull { it.maxPct }
+        // One damaging move: no choice, but only a move it can still use (a move out of PP can't win a race).
+        ?: battler.moves.filter { it.pp != 0 }.mapNotNull { damageRange(battler, foe, against(it, foe)) }.maxByOrNull { it.maxPct }
         ?: return null
     if (dealt.maxPct <= 0 || dealt.hitsMax <= 0) return null
     // Hits to win at the lowest rolls: the safe count.

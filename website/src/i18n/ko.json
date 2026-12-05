@@ -225,6 +225,7 @@
   "The builds the companion knows": "컴패니언이 아는 빌드",
   "The companion knows this exact version of {title}. Party, battles, map and more, on a second screen or beside the game.": "컴패니언이 이 버전의 {title}에 정확히 맞춰져 있어요. 파티, 배틀, 지도 등을 두 번째 화면이나 게임 옆에 보여 줘요.",
   "The companion reads {title}. Party, battles, map and more, on a second screen or beside the game.": "컴패니언이 {title}의 데이터를 읽어요. 파티, 배틀, 지도 등을 두 번째 화면이나 게임 옆에 보여 줘요.",
+  "The companion reads {title} in the Android app. On Linux and Windows it plays without the companion for now.": "컴패니언은 Android 앱에서 {title}의 데이터를 읽어요. Linux와 Windows에서는 아직 컴패니언 없이 플레이해요.",
   "The companion's {tab}": "컴패니언의 {tab}",
   "The companion's {tab} on {game}": "{game}에서 본 컴패니언의 {tab}",
   "The game and its version (the ROM check shows both).": "게임과 버전(ROM 확인에서 둘 다 볼 수 있어요).",

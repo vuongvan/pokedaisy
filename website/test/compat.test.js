@@ -111,7 +111,7 @@ test('DS: Origin HeartGold by its code word; without it, a Japanese HeartGold', 
     return b;
   };
   const check = (bytes) => verdict(data, { ...readHeader(bytes), size: bytes.length, sha1: '0'.repeat(40), dsHack: dsHackOf(data, readHeader(bytes), bytes) });
-  assert.deepEqual(check(cart(hack.word)), { status: 'supported', title: 'Pokémon Origin HeartGold', version: hack.version, family: 'Nintendo DS' });
+  assert.deepEqual(check(cart(hack.word)), { status: 'supported', title: 'Pokémon Origin HeartGold', version: hack.version, family: 'Nintendo DS', androidOnly: true });
   const japanese = { status: 'supported', title: 'ポケットモンスター ハートゴールド', family: 'Nintendo DS' };
   assert.deepEqual(check(cart(0)), japanese);
   assert.deepEqual(check(nds('IPKJ', 0)), japanese);
@@ -126,7 +126,7 @@ test('DS: Renegade Platinum by its code word, retail Platinum by its header', ()
     return b;
   };
   const check = (bytes) => verdict(data, { ...readHeader(bytes), size: bytes.length, sha1: '0'.repeat(40), dsHack: dsHackOf(data, readHeader(bytes), bytes) });
-  assert.deepEqual(check(cart(hack.word)), { status: 'supported', title: 'Pokémon Renegade Platinum', version: 'v1.3.0', family: 'Nintendo DS' });
+  assert.deepEqual(check(cart(hack.word)), { status: 'supported', title: 'Pokémon Renegade Platinum', version: 'v1.3.0', family: 'Nintendo DS', androidOnly: true });
   assert.deepEqual(check(cart(0)), { status: 'supported', title: 'Pokémon Platinum', family: 'Nintendo DS' });
 });
 
@@ -140,7 +140,7 @@ test('DS: Blaze Black 2 / Volt White 2 Redux by their code word, retail Black 2 
       return b;
     };
     const check = (bytes) => verdict(data, { ...readHeader(bytes), size: bytes.length, sha1: '0'.repeat(40), dsHack: dsHackOf(data, readHeader(bytes), bytes) });
-    assert.deepEqual(check(cart(hack.word)), { status: 'supported', title, version: 'v1.4.1', family: 'Nintendo DS' });
+    assert.deepEqual(check(cart(hack.word)), { status: 'supported', title, version: 'v1.4.1', family: 'Nintendo DS', androidOnly: true });
     assert.deepEqual(check(cart(0)), { status: 'supported', title: retail, family: 'Nintendo DS' });
   }
 });

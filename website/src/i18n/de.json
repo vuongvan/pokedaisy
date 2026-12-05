@@ -225,6 +225,7 @@
   "The builds the companion knows": "Die Builds, die der Assistent kennt",
   "The companion knows this exact version of {title}. Party, battles, map and more, on a second screen or beside the game.": "Der Assistent kennt genau diese Version von {title}. Team, Kämpfe, Karte und mehr, auf einem zweiten Bildschirm oder neben dem Spiel.",
   "The companion reads {title}. Party, battles, map and more, on a second screen or beside the game.": "Der Assistent liest {title}. Team, Kämpfe, Karte und mehr, auf einem zweiten Bildschirm oder neben dem Spiel.",
+  "The companion reads {title} in the Android app. On Linux and Windows it plays without the companion for now.": "Der Assistent liest {title} in der Android-App. Unter Linux und Windows läuft es vorerst ohne Assistent.",
   "The companion's {tab}": "{tab} im Assistenten",
   "The companion's {tab} on {game}": "{tab} im Assistenten, in {game}",
   "The game and its version (the ROM check shows both).": "Das Spiel und seine Version (der ROM-Check zeigt beides).",

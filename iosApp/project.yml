@@ -76,8 +76,9 @@ targets:
           - UIInterfaceOrientationPortrait
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
-        # Compose draws through Metal on its own; it wants this off (CADisableMinimumFrameDurationOnPhone: 120 Hz).
-        CADisableMinimumFrameDurationOnPhone: true
+        # No CADisableMinimumFrameDurationOnPhone: without it an iPhone's ProMotion screen stays at 60 Hz for us. With it,
+        # Compose redrew the companion's running animations 120 times a second over a 60 fps game, and an iPhone 14 Pro
+        # got hot within minutes (a player's report, 2026-12-05). The games are 60 fps (the MTKView asks for 60).
     dependencies:
       - framework: ../shared/build/pkcore/angle/libEGL.xcframework
         embed: true

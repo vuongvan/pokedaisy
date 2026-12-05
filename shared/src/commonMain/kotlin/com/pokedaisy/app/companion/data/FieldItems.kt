@@ -523,6 +523,12 @@ val FIELD_ITEMS_LAZARUS = FieldItemFns(
         partyMenuSlotId = 0x0201B685L, destinations = 0x08CE479CL, firstMapsec = 0, count = 122,
         codeCrcs = listOf(0x6DE8DF3FL, 0x75E3EFAEL, 0xCA58413CL, 0x4F62D78CL, 0x824C20A1L, 0x3DB7411FL, 0xBC4A086AL, 0x06BC9D2AL, 0xE8CC9227L),
         flyTypes = setOf(2, 4), extraMapsecs = listOf(), monMoveField = 20, monEggField = 52,
+        // Its party menu (0x08198A40's field-move list) also offers FLY to a Pokémon that doesn't know it: its species can
+        // learn it (CanLearnTeachableMove, 0x081C704C), FLAG 0x86D, HM02 (0x2AB) in the bag (CheckBagHasItem 0x0815CA84).
+        withoutMove = FlyWithoutMove(
+            emptyList(), hmItem = 0x2AB, canLearn = 0x081C704CL, canLearnCrc = 0xBA81CFABL, bySpecies = true, speciesField = 0x12,
+            badge = 0x86D, checkBagHasItem = 0x0815CA84L, checkBagHasItemCrc = 0x1D407291L,
+        ),
         healWarp = HealWarp(
             toHealLocation = 0x0818F0B8L, toMapWarp = 0x0818F040L, returnToField = 0x0812E4D0L,
             saveBlock2Ptr = 0x03003668L, special = mapOf(),

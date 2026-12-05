@@ -37,7 +37,7 @@ object MoveSplit {
     /**
      * Reads the categories of [moves]' ids from gMovesInfo at [base] ([stride] bytes an entry): null when there's no
      * table ([base] 0), the read fails, or under 90% of the entries checked have the type and power [moves] has for
-     * them (too few to check: under [MIN_CHECKED]).
+     * them (too few to check: under [MIN_CHECKED]). An entry that disagrees is left unknown ([kind] null).
      */
     fun read(reader: MemoryReader, base: Long, stride: Int, moves: Map<Int, MoveInfo>): ByteArray? {
         if (base <= 0L || stride < BITS_OFF + 2 || moves.isEmpty()) return null
@@ -50,9 +50,11 @@ object MoveSplit {
             if (id !in 1 until count) continue
             val at = id * stride + BITS_OFF
             val bits = (records[at].toInt() and 0xFF) or ((records[at + 1].toInt() and 0xFF) shl 8)
-            out[id] = ((bits ushr 5) and 3).toByte()
             checked++
-            if ((bits and 0x1F) == info.type && (bits ushr 7) == info.power) agree++
+            // An entry whose type or power disagrees with the move table is left unknown: its category is no surer.
+            if ((bits and 0x1F) != info.type || (bits ushr 7) != info.power) continue
+            out[id] = ((bits ushr 5) and 3).toByte()
+            agree++
         }
         return out.takeIf { checked >= MIN_CHECKED && agree * 10 >= checked * 9 }
     }

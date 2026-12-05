@@ -54,6 +54,21 @@ class MoveSplitTest {
     }
 
     @Test
+    fun `an entry that disagrees with the move table has no category`() {
+        val base = 0x08700000L
+        // Move 4's record says power 99, the move table 4: the table still holds (59 of 60 agree), but move 4's
+        // category isn't taken from a record that doesn't match it.
+        val odd = rows + (4 to Triple(rows.getValue(4).first, 1, 99))
+        val cats = MoveSplit.read(reader(base, table(0x34, odd)), base, 0x34, moves)
+        assertNotNull(cats)
+        MoveSplit.use(cats)
+        assertNull(MoveSplit.kind(4))
+        assertEquals(MoveKind.SPECIAL, MoveSplit.kind(1))
+        // So no numbers for it: no guess at its kind.
+        assertNull(moveKind(MoveView("M4", "Fighting", 10, 4, id = 4)))
+    }
+
+    @Test
     fun `a table at the wrong place is turned down`() {
         val base = 0x08700000L
         // A stride a byte off reads other fields: the types and powers don't agree.

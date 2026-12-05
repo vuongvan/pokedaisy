@@ -61,5 +61,16 @@ class ExpansionMoveEffectsTest {
         assertEquals(MoveCondition.NOT_HIT_FIRST, e(264)!!.condition)
         // The later games' rules: a move that faints its user doesn't halve the Defense any more.
         assertEquals(9, battleGeneration)
+        // Explosion out-hits Tackle by far, but faints its user: never BEST, never the coach's plan.
+        val vs = listOf(MoveVsFoe("F", "1x", 100))
+        val explosion = MoveView("EXPLOSION", "Normal", 5, 250, vs = vs, id = 153)
+        val tackle = MoveView("TACKLE", "Normal", 35, 40, vs = vs, id = 33)
+        val pound = MoveView("POUND", "Normal", 35, 40, vs = vs, id = 1)
+        fun mon(moves: List<MoveView>) =
+            MonView(1, "X", 50, 60, 60, "", listOf("Normal"), null, moves = moves, battleStats = listOf(100, 100, 100, 100, 100))
+        val you = mon(listOf(explosion, pound, tackle))
+        val foe = mon(listOf(tackle))
+        assertTrue(bestMoveIndex(you, foe) != 0)
+        assertTrue(coachPlan(you, foe)!!.move != "EXPLOSION")
     }
 }

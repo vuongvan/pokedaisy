@@ -235,8 +235,8 @@ object PokeDaisyHost {
                             action == com.pokedaisy.app.companion.QuickAction.FLIGHT && fly?.canFreeFlight() == true ||
                             action == com.pokedaisy.app.companion.QuickAction.TOUCH_SCREEN && panels.dsFloats ||
                             action == com.pokedaisy.app.companion.QuickAction.TURBO ||
-                            // The GBA and Game Boy games' own reset (Android's rule: a DS game resets with others).
-                            action == com.pokedaisy.app.companion.QuickAction.SOFT_RESET && !nds
+                            // The game's own reset: A + B + START + SELECT, a DS game's L + R + START + SELECT.
+                            action == com.pokedaisy.app.companion.QuickAction.SOFT_RESET
                     override fun run(action: com.pokedaisy.app.companion.QuickAction) {
                         if (action == com.pokedaisy.app.companion.QuickAction.COMPANION) panels.toggleCompanion()
                         if (action == com.pokedaisy.app.companion.QuickAction.TOUCH_SCREEN) panels.toggleDsTouch()

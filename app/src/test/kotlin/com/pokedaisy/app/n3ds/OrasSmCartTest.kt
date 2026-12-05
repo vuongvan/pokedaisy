@@ -185,6 +185,19 @@ class SmReaderTest {
         assertEquals(null, Gen6Reader.sceneOf("TitleMenu", null, c))
     }
 
+    /** The X menu from the field only after an X press: a text box or a door sets its byte too (Sun on an RP5). */
+    @Test fun theMenuNeedsX() {
+        val m = Gen6Reader.Scene.MENU
+        val f = Gen6Reader.Scene.FIELD
+        assertEquals(f, Gen6Reader.menuFromX(c, f, m, sinceX = 60_000))
+        assertEquals(m, Gen6Reader.menuFromX(c, f, m, sinceX = 300))
+        assertEquals(m, Gen6Reader.menuFromX(c, Gen6Reader.Scene.SCREEN, m, sinceX = 60_000))   // back from the bag
+        assertEquals(m, Gen6Reader.menuFromX(c, m, m, sinceX = 60_000))                          // staying in it
+        assertEquals(f, Gen6Reader.menuFromX(c, f, f, sinceX = 300))
+        // X / Y read their menu another way: left as it is.
+        assertEquals(m, Gen6Reader.menuFromX(Gen6Reader.POKEMON_X_USA, f, m, sinceX = 60_000))
+    }
+
     @Test fun battleMenusFromTheirBytes() {
         assertEquals(com.pokedaisy.app.companion.data.BATTLE_INPUT_ACTION_SELECT, Gen6Reader.battleInputSm(5, 0))
         assertEquals(com.pokedaisy.app.companion.data.BATTLE_INPUT_MOVE_SELECT, Gen6Reader.battleInputSm(2, 1))

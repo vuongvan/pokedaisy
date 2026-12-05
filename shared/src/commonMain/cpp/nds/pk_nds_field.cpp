@@ -543,25 +543,34 @@ static int pageIn(const PkNdsTouchApp* apps, int n, uint32_t (*read32)(uint32_t)
     return 0;
 }
 
-// HeartGold / SoulSilver: a script's menu on the touch screen (the PC's DEPOSIT / WITHDRAW / MOVE, a move tutor's list:
-// scrcmd's MenuExec; a field move's YES / NO, "Would you like to cut it?": GetMenuChoice). The field's touch screen is a
-// SysTask at FieldSystem +0xD8 (ov01_021F6B00: its data's first byte the mode, 3 while a script holds the touch screen);
-// its data +4 is the script's own SysTask (ov27_0225C434), whose data's first word is its state (ov27_0225D4D4's table):
-// 1 idle / a text box, 3 GetMenuChoice's YES / NO being set up, 4 it waiting for a tap, 5 the tapped button's press
-// (then 6: the answer handed back), 7 MenuExec's menu being set up, 8 it waiting for a pick (headless: the PC job on the
-// player's save, 0 on the field, 1 / 8 / 1 at its text, its menu and the boxes). Struct offsets, not addresses: the same
-// in every language. A SysTask's data is at +0x10 (sys_task.h).
+// HeartGold / SoulSilver: a script's screen on the touch screen. The field's touch screen is a SysTask at FieldSystem
+// +0xD8 (ov01_021F69C0); its data's first byte is the mode, the second its phase: 1 up and running, 2-5 the previous
+// mode's screen going (the mode byte still names it), 6-7 the new one coming in. Its modes (ov01_02206C60's table, and
+// who asks for each: ov01_021F6A9C's callers in pret/pokeheartgold): 0 the X menu, 1 SAVE (from the X menu, which its
+// own rule covers), 2 a Poke Mart's list (shop_menu.c: the items and CANCEL all on the touch screen, the top screen only
+// the field), 3 a script's menu (below), 4 the Dowsing Machine, 5 the bank's amount (ScrCmd_BankTransaction: a number
+// pad, BACK / CONFIRM / QUIT), 6 and 7 screens that stay up while the player walks (7 the Union Room's), 8 the
+// Pokegear's. Mode 3: the script's own SysTask at data +4 (ov27_0225C434), whose data's first word is its state
+// (ov27_0225D4D4's table): 1 idle / a text box, 3 GetMenuChoice's YES / NO being set up ("Would you like to cut it?"),
+// 4 it waiting for a tap, 5 the tapped button's press (then 6: the answer handed back), 7 MenuExec's menu being set up
+// (the PC's DEPOSIT / WITHDRAW / MOVE, a move tutor's list), 8 it waiting for a pick, 9 the picked button's press (12
+// frames: headless, SEE YA! in the PC job's menu), 10 the pick handed back. A Mart and the bank were headless on the
+// player's HeartGold save (their scripts run through nds_dump): mode 2 / 5 at phase 1 while the list / the pad waits.
+// Struct offsets, not addresses: the same in every language. A SysTask's data is at +0x10 (sys_task.h).
 static int fieldScriptMenu(const PkNdsTouchRules* t, uint32_t (*read32)(uint32_t), uint32_t fs)
 {
     if (!t->offFieldTouch) return 0;
     uint32_t task = read32(fs + t->offFieldTouch);
     uint32_t data = inMainRam(task) ? read32(task + 0x10) : 0;
-    if (!inMainRam(data) || (read32(data) & 0xFF) != 3) return 0;
+    if (!inMainRam(data)) return 0;
+    const uint32_t head = read32(data), mode = head & 0xFF, phase = (head >> 8) & 0xFF;
+    if (mode == 2 || mode == 5) return phase == 1;
+    if (mode != 3) return 0;
     uint32_t sub = read32(data + 4);
     uint32_t subData = inMainRam(sub) ? read32(sub + 0x10) : 0;
     if (!inMainRam(subData)) return 0;
     uint32_t state = read32(subData);
-    return (state >= 3 && state <= 5) || state == 7 || state == 8;
+    return (state >= 3 && state <= 5) || (state >= 7 && state <= 9);
 }
 
 // [child]'s app is on a page all on the touch screen.
@@ -1470,8 +1479,9 @@ int pk_nds_field_state(const PkNdsFieldGame* g, uint32_t (*read32)(uint32_t), vo
     }
     // The X menu (HeartGold / SoulSilver: on the touch screen): its field task.
     if (touch && touch->startMenuTask && inMainRam(task) && read32(task + 4) == touch->startMenuTask) bits |= PK_NDS_FIELD_TOUCH;
-    // A script's menu on the touch screen (the PC's, a move tutor's, a field move's YES / NO): it floats in like the X menu
-    // (players' reports: PC anywhere's DEPOSIT / WITHDRAW, and Cut's "cut it?", never came up on one screen).
+    // A script's screen on the touch screen (the PC's menu, a move tutor's, a field move's YES / NO, a Poke Mart's list,
+    // the bank's number pad): it floats in like the X menu (players' reports: PC anywhere's DEPOSIT / WITHDRAW, and Cut's
+    // "cut it?", never came up on one screen).
     else if (touch && task && running && fieldScriptMenu(touch, read32, fs)) bits |= PK_NDS_FIELD_TOUCH;
     // WILD ENCOUNTERS: the current map's rates, held at 0 while it's off.
     uint32_t data = read32(fs + g->offMapHeaderData);

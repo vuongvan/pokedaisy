@@ -1011,7 +1011,7 @@ HG / SS clears the leaders' trainer flags for rematches; `readGen4Progress` adds
 where `DevicePerformance.looksWeak` or a 32-bit process: `companion/DsCoreSettings.kt`). `nds/pk_nds_core.cpp` hands pk_nds.h's
 calls to `pk_nds.cpp` (`pk_ndsm_*`) or `pk_nds_dsp.cpp` (`pk_ndsd_*`); a new pk_nds call goes in `pk_nds_cores.h`'s list and
 both cores. `nds/dsperate.cmake` makes the NDK fixes in the build directory, never in the submodule (the Linux port builds it
-unmodified; a moved line fails the configure). On DSperate EXPAND, DS RESOLUTION, PC / FLY calls, STEADY and DS CPU BOOST are
+unmodified; a moved line fails the configure). On DSperate EXPAND, DS RESOLUTION, PC / FLY calls and DS CPU BOOST are
 off and greyed out (`PokeDaisyActivity.dsperate`). States never cross cores (`pk_nds_state_matches_save` 2; the other core's
 resume is parked, `SaveStates.parkedResume`). Headless: `native-capture/dsp_dump` (nds_dump's commands, arm64 Linux only), which
 can't show 32-bit ARM's alignment faults: a byte buffer cast to `u16*` / `u32*` in DSperate's NEON code faulted on a Galaxy Tab A
@@ -1113,7 +1113,7 @@ step). The cover carries `DsLoader` (three dots; after 160 ms). **Menu transitio
 one-screen DS stage only): from a menu flow's first faded frame (`pkNdsFade`: master brightness, read right after the
 frame and before it's published) until the touch screen has been lit 12 frames with no fade, both screens keep their last
 picture (`NdsBottomFrame.held`, the top's `holdFrame`), the window keeps its layout (the activity latches the flows), shaded
-with the dots (`DsLoader(ball = false)`), and the game runs flat out, its music from STEADY's DS copy (GitHub #1143; silent on DSperate, which has no copy; at FF's speed with its music while FF is on) - but only once
+with the dots (`DsLoader(ball = false)`), and the game runs flat out, its music from STEADY's DS copy (GitHub #1143; DSperate has its own since 2026-12-06, `pk_nds_dsp.cpp`'s `Music`; silent on BananaDS, which has none; at FF's speed with its music while FF is on) - but only once
 the top screen fades or goes dark too (`DsTransitionHold.fast`): a fade of the touch screen alone (Black's X menu, GitHub #840) keeps the
 game's speed and sound behind the held pictures, else the music cut on every menu,
 drawing every 4th frame, keys and taps held back; the held picture then crossfades out. Never in a battle (its own rules).
@@ -2793,7 +2793,7 @@ window's cost 160 ms a frame) - `pixelClip` (smooth while LIGHT COMPANION is on)
 instead of clipping. Composition must not touch the disk or a system service (`MonArt.available` is cached, `secondScreen()` kept half a
 second): SETTINGS' getters run row by row. The touch pad (and, with LIGHT COMPANION, the companion window) sits in an offscreen layer
 the renderer keeps. A view over the stage keeps a fixed size (`WRAP_CONTENT` with changing text re-measured the whole stage). The
-`benchmark` build is profileable from adb; profile a debug build with simpleperf's `app_profiler.py` (`-e task-clock` on that tablet). **The Retroid Pocket Classic** (2026-11-22): a pixel
+`benchmark` build is profileable from adb; per-frame work for the UI only when its picture changed (the DS touch screen: `NdsBottomFrame.publish` skips an unchanged frame, it was redrawn ~47 times a second; check with `dumpsys gfxinfo`'s frame count) and no GPU readback on a timer (a 3DS screenshot waits for the whole GPU on the game's thread: the field picture only where it shows, `wantsFieldShots`); a weak device starts 3DS games at 1x (`n3dsResolutionDefault`); `docs/plans/weak-devices.md` has the S9's numbers and what's next; profile a debug build with simpleperf's `app_profiler.py` (`-e task-clock` on that tablet). **The Retroid Pocket Classic** (2026-11-22): a pixel
 staircase drawn as a path is painted into a mask on the CPU and uploaded (77 MB of them in SETTINGS): `drawPixelRoundRect` / `Frame`
 draw rows of rectangles (`Stairs`, PixelShapes.kt) - never `drawPath` a big staircase. `DaisyBackdrop` moves 4 times a second in an
 offscreen layer (at 60 it repainted the screen behind still menus). SETTINGS' home lists are lazy (`GroupedRows(groupTabs, lazy)`;

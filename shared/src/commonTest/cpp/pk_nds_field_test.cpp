@@ -487,6 +487,45 @@ void testKeptItcmPutBackAfterAJob() {
 
 } // namespace
 
+// HeartGold / SoulSilver's field touch task (FieldSystem +0xD8): a Poke Mart's list and the bank's number pad float the
+// touch screen in while up (phase 1), a script menu through its picked button's press (state 9), never the Dowsing
+// Machine nor a screen on its way out. The modes / phases / states as headless on the player's save (pk_nds_field.cpp).
+void testHgssFieldTouchScreens() {
+    const PkNdsFieldGame* hg = pk_nds_field_game("IPKE", 0);
+    CHECK(hg != nullptr, "expected HeartGold field game");
+    if (!hg) return;
+    clearMem();
+    const uint32_t fs = 0x02100000u, pm = 0x02101000u, parent = 0x02102000u, task = 0x02103000u;
+    const uint32_t touchTask = 0x02104000u, data = 0x02105000u, sub = 0x02106000u, subData = 0x02107000u;
+    write32(hg->fieldSystemPtr, fs);
+    write32(fs + hg->offProcessManager, pm);
+    write32(pm, parent);
+    write32(fs + hg->offTask, task);   // a script holds the field
+    write32(fs + hg->offRunningFieldMap, 1);
+    write32(fs + 0xD8, touchTask);
+    write32(touchTask + 0x10, data);
+    write32(data + 4, sub);
+    write32(sub + 0x10, subData);
+    auto touchUp = [&](uint32_t mode, uint32_t phase, uint32_t state) {
+        write32(data, mode | (phase << 8));
+        write32(subData, state);
+        return (pk_nds_field_state(hg, read32, write32, /*wildOff=*/0) & PK_NDS_FIELD_TOUCH) != 0;
+    };
+    CHECK(touchUp(2, 1, 0), "a Mart's list should float the touch screen in");
+    CHECK(!touchUp(2, 3, 0), "a Mart's list on its way out shouldn't");
+    CHECK(!touchUp(2, 6, 0), "a Mart's list still coming in shouldn't yet");
+    CHECK(touchUp(5, 1, 0), "the bank's pad should float the touch screen in");
+    CHECK(!touchUp(4, 1, 0), "the Dowsing Machine shouldn't");
+    CHECK(!touchUp(7, 1, 0), "the Union Room's screen shouldn't");
+    CHECK(touchUp(3, 1, 4), "a script's YES / NO should");
+    CHECK(touchUp(3, 1, 8), "a script's menu should");
+    CHECK(touchUp(3, 1, 9), "a script menu's picked button should keep it up");
+    CHECK(!touchUp(3, 1, 10), "a script menu's pick handed back shouldn't");
+    CHECK(!touchUp(3, 1, 1), "a script's text box shouldn't");
+    write32(fs + hg->offTask, 0);
+    CHECK(!touchUp(2, 1, 0), "no script, no Mart: a mode left behind shouldn't");
+}
+
 int main() {
     testKitPortIsItsBasesPort();
     testGen4FullExpRestoredOnFreshCoreWhenOffOrSplit();
@@ -496,6 +535,7 @@ int main() {
     testGen4ActionCancelUnhooksArmedJobBeforeStateCapture();
     testDisarmLoadedRestoresArmedHookFromSavestateOnFreshCore();
     testKeptItcmPutBackAfterAJob();
+    testHgssFieldTouchScreens();
     if (failures) {
         fprintf(stderr, "pk_nds_field_test: %d failure(s)\n", failures);
         return 1;

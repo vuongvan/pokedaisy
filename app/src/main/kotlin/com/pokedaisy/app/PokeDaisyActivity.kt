@@ -1933,9 +1933,10 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
                 if (::touchControls.isInitialized) touchControls.ffOn = on
             } else if (::engine.isInitialized) engine.setFastForwardToggled(on)
         }
-        // A DS game on DSperate has no STEADY (no second core to render the music: it plays SPED-UP), so it isn't offered
+        // A DS game on BananaDS has no STEADY (no second core to render the music: it plays SPED-UP), so it isn't offered
         // there and the row shows what plays (a 1.6.2 report: STEADY picked, sped-up heard). The saved pick stays.
-        private val noSteady get() = romIsNds && dsperate
+        // DSperate has its own copy (pk_nds_dsp.cpp's Music).
+        private val noSteady get() = romIsNds && dsCoreId == DsCore.CORE_BANANADS
         override val ffMusicModes get() = if (noSteady) FfMusicMode.entries - FfMusicMode.STEADY else FfMusicMode.entries
         override val ffMusicMode get() = stored.ffMusicMode.let { if (noSteady && it == FfMusicMode.STEADY) FfMusicMode.SPED_UP else it }
         override fun setFfMusicMode(mode: FfMusicMode) {
@@ -4435,6 +4436,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             onScene = { onN3dsScene(it) },
             onBattle = { onN3dsBattle(it) },
             onFieldShot = { n3dsFieldShot.value = it.asImageBitmap() },
+            wantsFieldShots = { n3dsStageOn },
             onFieldHeld = { n3dsFieldHeld.value = it },
         )
         session.setResolution(Prefs(this).n3dsResolution)
@@ -4645,7 +4647,12 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
     private val n3dsStacked: Boolean
         get() = n3ds?.let { if (it.started) it.oneSurface else !(dsStageOn || n3dsTouchOnSecond) } ?: false
 
+    /** The 3DS stage is up (one screen held sideways): only there does a game screen of its own show the field behind
+     * it, so only then does the session take the field's picture. */
+    @Volatile private var n3dsStageOn = false
+
     private fun syncN3dsStage(on: Boolean, layout: com.pokedaisy.app.companion.DsLayout) {
+        n3dsStageOn = on
         // Both screens on the one surface: its box shaped for them stacked, the width of an upright phone (in the top
         // screen's 5:3 they came out a third of it, at the top: a player's report, 1.7.0 beta 1).
         stage.viewport.aspect = if (n3dsStacked) com.pokedaisy.app.companion.DsLayouts.N3DS_STACKED_ASPECT

@@ -39,8 +39,10 @@ class N3dsSession(
     private val onScene: (Gen6Reader.Scene) -> Unit = {},
     /** The battle's state changed ([battle]: its menu, the battlers), on the UI thread. */
     private val onBattle: (Gen6Reader.Battle?) -> Unit = {},
-    /** The top screen in the field, about once a second (the backdrop of the game's own screens), on the UI thread. */
+    /** The top screen in the field, every few seconds (the backdrop of the game's own screens), on the UI thread. */
     private val onFieldShot: (android.graphics.Bitmap) -> Unit = {},
+    /** Whether that backdrop can show now (one screen held sideways): no picture is taken otherwise. Any thread. */
+    private val wantsFieldShots: () -> Boolean = { true },
     /** [fieldHeld] changed (the UI thread). */
     private val onFieldHeld: (Boolean) -> Unit = {},
 ) {
@@ -261,7 +263,7 @@ class N3dsSession(
 
     /** 3DS RESOLUTION: the game drawn at this many times the console's own (Azahar's resolution factor). Set before the
      * game starts ([setResolution] changes it while it runs: Azahar reads the factor as it draws). */
-    @Volatile var resolution: Int = RESOLUTION
+    @Volatile var resolution: Int = com.pokedaisy.app.companion.n3dsResolutionDefault()
         private set
 
     fun setResolution(scale: Int) {
@@ -361,6 +363,7 @@ class N3dsSession(
         var seen: Gen6Reader.Scene? = null
         var streak = 0
         var pass = 0
+        var fieldReads = 0
         while (running && config != null && config.staticModule != 0) {
             if (!paused) {
                 val modules = N3dsNative.modules(config.staticModule)
@@ -399,7 +402,12 @@ class N3dsSession(
                     zoomable = canZoom
                     readBattle(config, if (modules.split('\n').contains(config.battleModule)) modules else null)
                 }
-                if (pass++ % FIELD_SHOT_EVERY == 0 && scene == Gen6Reader.Scene.FIELD) fieldShot()
+                // Each picture makes Azahar render the frame again and wait for the whole GPU on the game's thread (a
+                // hitch on a weak GPU): taken only where it can show, a second after the field came back, then every
+                // FIELD_SHOT_EVERY reads.
+                if (scene == Gen6Reader.Scene.FIELD) fieldReads++ else fieldReads = 0
+                if (fieldReads > 0 && (fieldReads == FIELD_SHOT_FIRST || fieldReads % FIELD_SHOT_EVERY == 0) && wantsFieldShots()) fieldShot()
+                pass++
                 if (com.pokedaisy.app.BuildConfig.DEBUG) debugCommands(pass % FIELD_SHOT_EVERY == 1)
             }
             try { Thread.sleep(SCENE_MS) } catch (_: InterruptedException) { break }
@@ -1058,8 +1066,6 @@ class N3dsSession(
         private const val CAMERA_PITCH_HIGHEST = -12f
         /** Which way the circle pad turns with a positive camera turn (checked on the RP6). */
         private const val STICK_TURN_SIGN = -1f
-        /** The 3D picture at 3x the 3DS's (the Thor / RP6 show the top screen at about 4x); a setting later. */
-        private const val RESOLUTION = com.pokedaisy.app.companion.N3DS_RESOLUTION_DEFAULT
         /** Azahar's Default layout: only used if the touch screen's surface were missing at boot (it never is here). */
         private const val ONE_SURFACE_LAYOUT = 0
         private const val BOOT_WAIT_MS = 60_000L
@@ -1069,8 +1075,10 @@ class N3dsSession(
         private const val SCENE_MS = 100L
         /** [findBattleUi] at most this often while a battle hasn't shown its controller. */
         private const val BATTLE_UI_SEARCH_MS = 1000L
-        /** The field's picture every this many scene reads (a second), at the 3DS's own top-screen size. */
-        private const val FIELD_SHOT_EVERY = 10
+        /** The field's picture every this many scene reads (5 s; it was every second, each one a GPU wait on the game's
+         * thread), at the 3DS's own top-screen size; the first this many reads after the field comes back. */
+        private const val FIELD_SHOT_EVERY = 50
+        private const val FIELD_SHOT_FIRST = 10
         /** Scene reads the field must hold coming out of one of the game's screens (see the scene thread). */
         private const val SCREEN_TO_FIELD_READS = 11
         /** [screenshot]'s tries, a frame or so apart. */

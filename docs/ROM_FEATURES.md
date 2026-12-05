@@ -535,8 +535,13 @@ change to any of the places listed under "Where it's decided" updates its rows h
     there). The yes / no prompt (scrcmd's YesNo) is drawn on the top screen (the main engine's BG3) and needs nothing, but a
     field move's (Cut's "Would you like to cut it?", Rock Smash's...: TouchscreenMenuHide + GetMenuChoice) is on the touch
     screen, the same sub task in states 3 / 4 / 5 (set up, waiting for a tap, the button pressed; ov27's state table at
-    0x0225D4D4), so those float it in too (2026-12-05, a Discord report: Cut's YES / NO never came up). The older
-    multichoice (SCRIPTENV_MENU_WINDOW's) and the shops weren't reached.
+    0x0225D4D4), so those float it in too (2026-12-05, a Discord report: Cut's YES / NO never came up). A menu's picked
+    button (state 9, 12 frames) keeps it up through the press, as YES / NO's 5 does. The field touch task's other modes
+    (its data's first byte; the second its phase, 1 = up): a Poke Mart's list (2) and the bank's number pad (5) are touch
+    screen only, so they float it in at phase 1 (2026-12-06: both reached headless on the player's US HeartGold save with
+    their own script commands, MartBuy and BankTransaction, through nds_dump; the touch screen gone as each closed); SAVE
+    (1) runs inside the X menu's task, already covered; the Dowsing Machine (4), the Union Room's (7) and mode 6 stay up
+    while the player walks and never float it in. The older multichoice (SCRIPTENV_MENU_WINDOW's) wasn't reached.
 27. Black / White's battle panels (no decomp: headless in White's Route 1 wild battle on the player's save, frame by frame):
     client 0 -> btlv_core (+0x54) -> btlv_scd (+0x180) -> btlv_input (+0xB0); the panel's kind at input +0x58 (1 the
     commands, 2 the moves, 4 a prompt), its slide task at input +0x08 (a tap lands only once it's NULL: the moves 10 frames

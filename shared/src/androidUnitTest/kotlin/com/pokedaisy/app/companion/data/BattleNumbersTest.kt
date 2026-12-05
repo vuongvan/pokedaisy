@@ -123,6 +123,31 @@ class WhatIfTest {
     }
 
     @Test
+    fun `each reply counts on its own, a protecting move first and a slower KO`() {
+        val mine = tackle.copy(vs = listOf(MoveVsFoe("F", "1x", 100)))
+        // PROTECT (182) goes first at +3 and does no damage; the foe's lethal move comes after yours.
+        val protect = MoveView("P", "Normal", 10, 0, id = 182)
+        val big = MoveView("B", "Normal", 15, 200, id = 34)
+        val foe = mon(20, moves = listOf(protect, big))
+        // Faster and a sure KO: the big hit never lands; the worst is a protected turn, which you live through.
+        assertEquals(TurnOutcome.SURVIVE, moveWhatIf(mon(20, speed = 120), foe, mine)!!.outcome)
+        // Slower: the big hit comes first and faints you.
+        assertEquals(TurnOutcome.FAINT, moveWhatIf(mon(20, speed = 80), foe, mine)!!.outcome)
+    }
+
+    @Test
+    fun `with the foe's Speed hidden, KO FIRST comes from priority alone`() {
+        val mine = tackle.copy(vs = listOf(MoveVsFoe("F", "1x", 100)))
+        val quick = MoveView("Q", "Normal", 30, 40, vs = listOf(MoveVsFoe("F", "1x", 100)), id = 98)
+        // SPOILERS hide the foe's moves and Speed: faster or not, a plain KO says nothing about who's first.
+        val hidden = mon(20, moves = emptyList())
+        assertEquals(null, moveWhatIf(mon(20, speed = 120), hidden, mine, speedKnown = false)!!.outcome)
+        assertEquals(TurnOutcome.KO_FIRST, moveWhatIf(mon(20, speed = 120), hidden, mine)!!.outcome)
+        // A quick move is first by priority whatever the Speeds.
+        assertEquals(TurnOutcome.KO_FIRST, moveWhatIf(mon(20, speed = 80), hidden, quick, speedKnown = false)!!.outcome)
+    }
+
+    @Test
     fun `a teammate switching in takes the hit and hits back`() {
         val foe = mon(100)
         // A party Pokémon: stats from the summary's (HP, Attack, Defense, Speed, Sp. Atk, Sp. Def), no battle stats.

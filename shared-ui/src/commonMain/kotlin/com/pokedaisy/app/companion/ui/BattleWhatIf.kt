@@ -117,7 +117,7 @@ internal fun Modifier.holdRow(enabled: Boolean, index: Int, held: MutableState<I
 @Composable
 internal fun MoveWhatIfCard(moves: List<MoveView>, index: Int, you: MonView, foe: MonView, m: GbaTextMetrics, modifier: Modifier = Modifier) {
     val mv = moves.getOrNull(index) ?: return
-    val w = remember(mv, you, foe, Spoilers.hiding) { moveWhatIf(you, foeForPreview(foe), mv) } ?: return
+    val w = remember(mv, you, foe, Spoilers.hiding) { moveWhatIf(you, foeForPreview(foe), mv, speedKnown = !Spoilers.hiding) } ?: return
     WhatIfCard(mv.name, w, m, modifier)
 }
 

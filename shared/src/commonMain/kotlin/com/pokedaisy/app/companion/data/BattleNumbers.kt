@@ -83,19 +83,30 @@ data class WhatIf(
 )
 
 /**
- * Using [move] on [foe]: the foe's hardest hit back on [you] and whether you live through the turn. A move that faints
- * the foe for sure ([DamageRange.knocksOut]) when you move first (its priority over every move of the foe's, or the same
- * priority and [turnOrder]) ends
- * the turn before it hits back. Null when nothing of the foe's moves could be worked out (its moves or stats unread).
+ * Using [move] on [foe]: the foe's hardest hit back on [you] and how the turn ends, worst case over each move the foe could
+ * reply with. A move that faints the foe for sure ([DamageRange.knocksOut]) before a reply lands (a higher priority than
+ * it, or the same and faster by [turnOrder]) ends the turn before that reply; a reply that goes first (a protecting move,
+ * a quick attack) is counted for what it does itself. [speedKnown] false (SPOILERS hiding the foe's Speed): only priority
+ * says who's first, so KO FIRST never gives the Speeds away. Null when nothing of the foe's moves could be worked out
+ * (its moves or stats unread).
  */
-fun moveWhatIf(you: MonView, foe: MonView, move: MoveView): WhatIf? {
+fun moveWhatIf(you: MonView, foe: MonView, move: MoveView, speedKnown: Boolean = true): WhatIf? {
     val dealt = damageRange(you, foe, move)
-    // First: a higher priority than any of the foe's moves, or the same and faster.
     val mine = moveStats(move.id)?.priority ?: 0
-    val theirs = foe.moves.filter { it.pp != 0 }.maxOfOrNull { moveStats(it.id)?.priority ?: 0 } ?: 0
-    val first = mine > theirs || (mine == theirs && turnOrder(you, foe) == TurnOrder.YOU_FIRST)
-    val back = hardestHit(foe, you) ?: return dealt?.let { WhatIf(null, null, it, if (first && it.knocksOut) TurnOutcome.KO_FIRST else null) }
-    val outcome = if (first && dealt?.knocksOut == true) TurnOutcome.KO_FIRST else outcomeOf(back.second)
+    val order = if (speedKnown) turnOrder(you, foe) else null
+    val ko = dealt?.knocksOut == true
+    fun firstOver(priority: Int) = mine > priority || (mine == priority && order == TurnOrder.YOU_FIRST)
+    val replies = foe.moves.filter { it.pp != 0 }
+    val back = hardestHit(foe, you) ?: return dealt?.let {
+        // The foe's moves unread: first by priority over a plain move's 0.
+        val first = if (replies.isEmpty()) firstOver(0) else replies.all { r -> firstOver(moveStats(r.id)?.priority ?: 0) }
+        WhatIf(null, null, it, if (first && ko) TurnOutcome.KO_FIRST else null)
+    }
+    // Each reply on its own: its priority against yours, its own damage (a status move's none).
+    val outcome = replies.maxOfOrNull { r ->
+        if (ko && firstOver(moveStats(r.id)?.priority ?: 0)) TurnOutcome.KO_FIRST
+        else damageRange(foe, you, against(r, you))?.let(::outcomeOf) ?: TurnOutcome.SURVIVE
+    } ?: outcomeOf(back.second)
     return WhatIf(back.second, back.first.name, dealt, outcome)
 }
 

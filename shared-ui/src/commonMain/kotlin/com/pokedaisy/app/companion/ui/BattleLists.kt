@@ -39,6 +39,7 @@ import com.pokedaisy.app.companion.data.DamageRange
 import com.pokedaisy.app.companion.data.TurnOrder
 import com.pokedaisy.app.companion.data.bestMoveIndex
 import com.pokedaisy.app.companion.data.damageRange
+import com.pokedaisy.app.companion.data.foeThreat
 import com.pokedaisy.app.companion.i18n.tr
 import com.pokedaisy.app.companion.ui.theme.AppColors
 import kotlin.math.floor
@@ -77,7 +78,12 @@ internal fun BattleMoveList(
     val (held, shown) = rememberHeldRow(canPreview, previewHeld)
     Box(Modifier.width(width)) {
     Column(Modifier.width(width), verticalArrangement = Arrangement.spacedBy(gap)) {
-        if (order != null && foe != null) TurnOrderRow(foe, order, rowH * TURN_ORDER_ROW, edge, gen5)
+        // Its hardest hit on you beside who moves first (BATTLE HINTS; SPOILERS hides its moves, so none then).
+        val threat = androidx.compose.runtime.remember(you, foe, showHints, com.pokedaisy.app.companion.Spoilers.hiding) {
+            if (!showHints || you == null || foe == null) null
+            else foeThreat(foeForPreview(foe), you)?.second?.takeIf { it.maxPct > 0 }?.let { damageWords(it) }
+        }
+        if ((order != null || threat != null) && foe != null) TurnOrderRow(foe, order, threat, rowH * TURN_ORDER_ROW, edge, gen5)
         for (i in 0 until 4) {
             val rowMod = Modifier.focusStart(i == 0).fillMaxWidth().height(rowH).holdRow(canPreview && moves.getOrNull(i) != null, i, held)
             if (gen5) {
@@ -173,9 +179,10 @@ internal fun rememberMoveNumbers(
 internal fun damageWords(d: DamageRange): String =
     d.hitsLabel?.let { "${d.label} $it" } ?: d.label
 
-/** The move list's first row, [TURN_ORDER_ROW] of a move row: the foe and who moves first (FASTER / SLOWER / SPEED TIE). */
+/** The move list's first row, [TURN_ORDER_ROW] of a move row: the foe, its hardest hit on you ([threat], "40-47% 3HKO")
+ *  and who moves first (FASTER / SLOWER / SPEED TIE). */
 @Composable
-private fun TurnOrderRow(foe: MonView, order: TurnOrder, h: Dp, edge: Dp, gen5: Boolean) {
+private fun TurnOrderRow(foe: MonView, order: TurnOrder?, threat: String?, h: Dp, edge: Dp, gen5: Boolean) {
     val m = rememberGbaTextMetrics(1f)
     val small = rememberGbaTextMetrics(0.75f)
     val u = m.u
@@ -185,12 +192,23 @@ private fun TurnOrderRow(foe: MonView, order: TurnOrder, h: Dp, edge: Dp, gen5: 
         verticalAlignment = Alignment.CenterVertically,
     ) {
         GbaText(foe.shownName, if (gen5) Color.White else AppColors.text, if (gen5) Gen5RowShadow else MoveTextShadow, small, Modifier.weight(1f), maxLines = 1)
-        val (words, color) = turnOrderTag(order)
-        ListPill(words, color, small)
+        threat?.let {
+            GbaText(tr("HITS YOU {0}", it), if (gen5) Gen5Threat else MoveThreat, if (gen5) Gen5RowShadow else MoveTextShadow, small,
+                Modifier.padding(end = u * 3), maxLines = 1)
+        }
+        when (order) {
+            TurnOrder.FOE_FIRST -> ListPill(tr("FASTER"), verdictColor(50), small)
+            TurnOrder.YOU_FIRST -> ListPill(tr("SLOWER"), verdictColor(200), small)
+            TurnOrder.TIE -> ListPill(tr("SPEED TIE"), VerdictGrey, small)
+            null -> {}
+        }
     }
 }
 
 private val Gen5RowFill = Color(0xFF2C2C30)
+/** [TurnOrderRow]'s threat words: the move cards' damage red, lighter on GEN 5's dark row. */
+private val MoveThreat = Color(0xFFC0302A)
+private val Gen5Threat = Color(0xFFFF8A80)
 private val Gen5RowShadow = Color(0xFF101010)
 
 /** [TurnOrderRow]'s height, as a share of a move row. */

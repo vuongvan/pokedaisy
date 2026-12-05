@@ -125,6 +125,8 @@ fun hasepConfig(s: HasepSymbols, read: (Long, Int) -> ByteArray): NativeConfig {
             trainers = s["gTrainers[DIFFICULTY_NORMAL]"],
             wildHeaders = s["gWildMonHeaders"],
             mapGroups = s["gMapGroups"],
+            // Its clock from its own table (Heart and Soul's address is another build's); without it HERE shows the day.
+            timeOfDayWild = if (s.has("gLocalTime")) TimeOfDayWild.HEART_AND_SOUL.copy(hourAddr = s["gLocalTime"] + 2) else null,
         ),
         fieldItems = hasepFieldItems(s, read),
     ).let { c ->

@@ -55,6 +55,7 @@ import com.pokedaisy.app.companion.data.GuideContext
 import com.pokedaisy.app.companion.data.GuideEntry
 import com.pokedaisy.app.companion.data.GuidePage
 import com.pokedaisy.app.companion.data.GuideRomSource
+import com.pokedaisy.app.companion.data.isNightSet
 import com.pokedaisy.app.companion.data.otherTimeSetOf
 import com.pokedaisy.app.companion.data.wildSetOf
 import com.pokedaisy.app.companion.data.GuideSection
@@ -177,7 +178,7 @@ fun GuideScreen(source: GuideSource, ui: GuideUiState, snapshot: SnapshotView, m
         if (value == null && t != null) value = withContext(Dispatchers.IO) { EvolutionSource.table(t) }
     }
     val live = source.live
-    // The map's wild set the save picks (Emerald Legacy's per-map vars, Lazarus's clock); 0 everywhere else.
+    // The map's wild set the save picks (Emerald Legacy's per-map vars, Lazarus's / Heart and Soul's clock); 0 everywhere else.
     val wildSet = live?.wildSetOf(snapshot.mapGroup, snapshot.mapNum, snapshot.progress) ?: 0
     val here by produceState(
         live?.let { GuideRomSource.cachedEncounters(it, snapshot.mapGroup, snapshot.mapNum, wildSet) },
@@ -224,7 +225,7 @@ fun GuideScreen(source: GuideSource, ui: GuideUiState, snapshot: SnapshotView, m
 
     val pages = buildList {
         if (live != null || world != null || hasAreaGuide(source.id)) {
-            val night = otherSet?.let { wildSet == 1 }
+            val night = otherSet?.let { live?.isNightSet(wildSet) == true }
             add(herePage(
                 snapshot, worldHere ?: here, dex, live != null || world != null, source.text, source.id, ctx,
                 world?.clockNote(snapshot.progress) ?: night?.let { if (it) "NIGHT" else "DAY" },

@@ -142,8 +142,7 @@ private fun formulaDamage(attacker: MonView, defender: MonView, mv: MoveView, fx
     // A move whose power the battle decides carries 1 in the data: its rule gives it.
     val ruled = rule == PowerRule.FLAIL || rule == PowerRule.MAGNITUDE
     if (mv.power <= 1 && !ruled) return null
-    val kind = moveKind(mv)?.takeIf { it != MoveKind.STATUS || ruled } ?: return null
-    if (kind == MoveKind.STATUS) return null
+    val kind = moveKind(mv)?.takeIf { it != MoveKind.STATUS } ?: return null
     val a = attacker.battleStats ?: return null
     val d = defender.battleStats ?: return null
     // Future Sight's damage lands typeless (no matchup, no same-type bonus) up to Gen 4.
@@ -161,9 +160,8 @@ private fun formulaDamage(attacker: MonView, defender: MonView, mv: MoveView, fx
         if (!typeless && sameTypeBonus(mv, attacker)) base = base * 3 / 2
         return base * pct / 100
     }
-    val base = mv.power
-    val lowPower = ruledPower(rule, base, use, attacker, defender, low = true)
-    val highPower = ruledPower(rule, base, use, attacker, defender, low = false)
+    val lowPower = ruledPower(rule, mv.power, use, attacker, defender, low = true)
+    val highPower = ruledPower(rule, mv.power, use, attacker, defender, low = false)
     // Every hit of a use rolled on its own: the fewest hits at the lowest roll, the most at the highest. Triple Kick's
     // three grow by the move's power each.
     return if (fx?.tripleKick == true) {
@@ -180,7 +178,7 @@ private fun formulaDamage(attacker: MonView, defender: MonView, mv: MoveView, fx
  * stops them.
  */
 private fun fixedDamage(attacker: MonView, defender: MonView, mv: MoveView, fx: MoveEffect): UseDamage {
-    if ((mv.vs.firstOrNull()?.pct ?: typeMultiplierPct(mv, defender)) == 0) return UseDamage(0, 0)
+    if ((mv.vs.firstOrNull()?.pct ?: chartPct(mv, defender)) == 0) return UseDamage(0, 0)
     val level = attacker.level.toLong()
     val hp = defender.hp.toLong()
     return when (fx.fixed) {
@@ -196,7 +194,7 @@ private fun fixedDamage(attacker: MonView, defender: MonView, mv: MoveView, fx: 
 
 /** A one-hit KO: the whole HP left, or nothing when the user is the lower level (or the type can't touch it). */
 private fun ohkoRange(attacker: MonView, defender: MonView, mv: MoveView, fx: MoveEffect): DamageRange {
-    if (attacker.level < defender.level || (mv.vs.firstOrNull()?.pct ?: typeMultiplierPct(mv, defender)) == 0)
+    if (attacker.level < defender.level || (mv.vs.firstOrNull()?.pct ?: chartPct(mv, defender)) == 0)
         return DamageRange(0, 0, false, effect = fx)
     return DamageRange(100, 100, knocksOut = false, mayKnockOut = defender.hp > 0, hitsMin = 1, hitsMax = Int.MAX_VALUE, effect = fx)
 }
@@ -211,8 +209,9 @@ internal fun afterUse(user: MonView, fx: MoveEffect?): MonView {
     return user.copy(statStages = stages)
 }
 
-/** [mv]'s matchup on [defender] by the running game's chart, for a move whose [MoveView.vs] wasn't worked out. */
-private fun typeMultiplierPct(mv: MoveView, defender: MonView): Int {
+/** [mv]'s matchup on [defender] by the running game's chart (percent; 100 for a typeless move): for a move whose
+ *  [MoveView.vs] wasn't worked out, and [against]'s. */
+internal fun chartPct(mv: MoveView, defender: MonView): Int {
     val atk = typeIdOf(mv.type).takeIf { it != TYPE_NONE } ?: return 100
     val d = defender.types.map(::typeIdOf)
     return moveMultiplierPct(mv.name, atk, d.getOrElse(0) { TYPE_NONE }, d.getOrElse(1) { TYPE_NONE }, d.getOrElse(2) { TYPE_NONE })

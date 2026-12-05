@@ -58,7 +58,7 @@ internal fun race(you: MonView, yourMove: MoveView, foe: MonView, foeMove: MoveV
         if (dealt > 0) defender.hitThisTurn = true
         var hp = attacker.mon.hp.toLong()
         if (fx?.selfFaint == true) hp = 0
-        if ((fx?.recoilDiv ?: 0) > 0 && dealt > 0) hp -= (dealt / fx!!.recoilDiv).coerceAtLeast(1)
+        fx?.recoilDiv?.takeIf { it > 0 && dealt > 0 }?.let { hp -= (dealt / it).coerceAtLeast(1) }
         if (fx?.drains == true && dealt > 0) hp = (hp + (dealt / 2).coerceAtLeast(1)).coerceAtMost(attacker.mon.maxHp.toLong())
         attacker.mon = afterUse(attacker.mon.copy(hp = hp.coerceAtLeast(0).toInt()), fx)
         if ((fx?.recharge ?: 0) > 0 && defender.mon.hp > 0) attacker.resting = true

@@ -165,20 +165,19 @@ fun hardestHit(attacker: MonView, defender: MonView): Pair<MoveView, DamageRange
     }.maxByOrNull { it.second.maxPct }
 
 /**
- * The foe's best move in a race over turns: the fewest turns to faint you at the highest rolls ([turns]; [turnsMax] at
- * the lowest), then the biggest hit. A move that faints its user counts only where it can knock you out in one go
+ * The foe's best move in a race over turns: the fewest turns to faint you at the highest rolls ([turns]), then the biggest hit. A move that faints its user counts only where it can knock you out in one go
  * (else it spends the foe for a dent); a one-hit KO's gamble and Endeavor don't race.
  */
-internal class RaceThreat(val move: MoveView, val range: DamageRange, val turns: Int, val turnsMax: Int, val uses: Int)
+internal class RaceThreat(val move: MoveView, val range: DamageRange, val turns: Int, val uses: Int)
 
 internal fun raceThreat(attacker: MonView, defender: MonView): RaceThreat? =
     attacker.moves.filter { it.pp != 0 }.mapNotNull { mv ->
         val aimed = against(mv, defender)
         val d = damageRange(attacker, defender, aimed)?.takeIf { it.maxPct > 0 } ?: return@mapNotNull null
         when {
-            d.racing -> RaceThreat(aimed, d, d.turnsMin, d.turnsMax, d.hitsMin)
-            d.effect?.selfFaint == true && d.knocksOut -> RaceThreat(aimed, d, 1, 1, 1)
-            d.effect?.selfFaint == true && d.mayKnockOut -> RaceThreat(aimed, d, 1, Int.MAX_VALUE, 1)
+            d.racing -> RaceThreat(aimed, d, d.turnsMin, d.hitsMin)
+            d.effect?.selfFaint == true && d.knocksOut -> RaceThreat(aimed, d, 1, 1)
+            d.effect?.selfFaint == true && d.mayKnockOut -> RaceThreat(aimed, d, 1, 1)
             else -> null
         }
     }.minWithOrNull(compareBy<RaceThreat> { it.turns }.thenByDescending { it.range.maxPct })
@@ -235,7 +234,7 @@ fun switchRank(mate: MonView, foe: MonView, staying: Boolean = false): SwitchRan
     val back = raceThreat(foe, battler)?.takeIf { it.range.maxPct > 0 }
         ?: return SwitchRank(2, 0, hits, dealt.maxPct)
     // It faints from the foe's hit as it comes in (none for the one staying in).
-    if (!staying && back.turns <= 1 && (back.range.knocksOut || back.range.mayKnockOut) && back.range.effect?.charge.let { it == null || it == 0 })
+    if (!staying && back.turns <= 1 && (back.range.knocksOut || back.range.mayKnockOut) && (back.range.effect?.charge ?: 0) == 0)
         return SwitchRank(0, back.turns - 1, hits, dealt.maxPct)
     // The race played out: the foe's free hit as it comes in, then turn by turn, its worst case and its best.
     val first = moveGoesFirst(battler, move, foe, back.move)

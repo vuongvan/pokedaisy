@@ -82,6 +82,10 @@ pick from the touch screen, a "save the game?" question. When the game shows a s
 the bag, both screens show side by side. Bring the touch screen in by hand with `L2`, the HUD's `TOUCH` or the quick
 menu's `TOUCH SCREEN`, and tap beside it to send it away.
 
+**On a phone held upright**, both screens show one over the other, as wide as the phone, and you tap the lower one
+where the game wants the stylus. Turn the phone while you play and the game takes a few seconds to come back the
+other way, right where you were.
+
 On the field you can move the game's own camera:
 
 - The `ZOOM` hotkey pulls the camera back in steps, so you see more of the map. Each game keeps its own.

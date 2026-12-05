@@ -282,6 +282,21 @@ class N3dsSession(
         Thread { val ok = N3dsNative.loadState(file.absolutePath); ui.post { done(ok) } }.start()
     }
 
+    /** [loadState] once the game has booted (Azahar takes no state before that): tried every [RETRY_MS] for up to
+     * [BOOT_WAIT_MS]; [done] on the UI thread. For a game restarted where it was ([PokeDaisyActivity]'s turn). */
+    fun loadStateWhenUp(file: File, done: (Boolean) -> Unit) {
+        if (!file.isFile) return done(false)
+        Thread {
+            val until = android.os.SystemClock.uptimeMillis() + BOOT_WAIT_MS
+            var ok = false
+            while (!ok && !retired && android.os.SystemClock.uptimeMillis() < until) {
+                ok = started && running && N3dsNative.loadState(file.absolutePath)
+                if (!ok) Thread.sleep(RETRY_MS)
+            }
+            ui.post { done(ok) }
+        }.start()
+    }
+
     // ---- the game's scene (what its touch screen shows) -----------------------------------------------------------
 
     /** What the game's screens show now ([Gen6Reader.sceneOf]), read ten times a second; [onScene] hears a change. */
@@ -849,6 +864,8 @@ class N3dsSession(
         private const val RESOLUTION = 3
         /** Azahar's Default layout: only used if the touch screen's surface were missing at boot (it never is here). */
         private const val ONE_SURFACE_LAYOUT = 0
+        private const val BOOT_WAIT_MS = 60_000L
+        private const val RETRY_MS = 250L
         private const val STICK_DEAD = 0.12f
         private const val SAMPLE_MS = 1000L
         private const val SCENE_MS = 100L

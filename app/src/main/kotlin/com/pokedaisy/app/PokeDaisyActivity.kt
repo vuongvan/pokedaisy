@@ -3963,6 +3963,8 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             newConfig.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK == android.content.res.Configuration.UI_MODE_NIGHT_YES
         if (::sidePanel.isInitialized) syncSingleScreen(singleScreen)
         followDisplay()
+        // A 3DS game turned: its surfaces may have to change (a moment later, once the turn has settled).
+        if (romIs3ds) window.decorView.let { it.removeCallbacks(n3dsTurnCheck); it.postDelayed(n3dsTurnCheck, N3DS_TURN_DELAY_MS) }
     }
 
     /**
@@ -4178,9 +4180,58 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         Prefs(this).gameAspect.let { if (it == GameAspect.WIDE && wideGame == WideScreen.OFF) GameAspect.ORIGINAL else it }
 
     private val dsStageOn: Boolean
+        get() = dsStageWanted && !(romIs3ds && n3ds?.let { it.started && it.oneSurface } == true)
+
+    /** [dsStageOn] but for a 3DS game that started on one surface ([switchN3dsSurfaces] restarts it). */
+    private val dsStageWanted: Boolean
         get() = (romIsNds || romIs3ds) && secondScreen() == null && !debugMirror && !companionOverGame.value && foldActive == null &&
-            resources.configuration.orientation != android.content.res.Configuration.ORIENTATION_PORTRAIT &&
-            !(romIs3ds && n3ds?.let { it.started && it.oneSurface } == true)
+            resources.configuration.orientation != android.content.res.Configuration.ORIENTATION_PORTRAIT
+
+    /**
+     * A 3DS game whose surfaces no longer fit the way the phone is held: started upright (both screens on one surface,
+     * for good) and turned sideways, where DS LAYOUT wants the touch screen on a surface of its own, or the other way
+     * round. Azahar can't add or drop a surface in a running game, so it was left stacked (Discord, 2026-12-05: ONE
+     * SCREEN did nothing on Pokemon X). Now it's restarted with the right surfaces where it was: a state taken, the
+     * session started again, the state loaded, under the start cover. Only on one screen, a moment after a turn.
+     */
+    private fun checkN3dsSurfaces() {
+        val s = n3ds ?: return
+        if (!s.started || n3dsSwitching || isFinishing || secondScreen() != null || n3dsTouchOnSecond) return
+        if (!lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) return
+        if (s.oneSurface != dsStageWanted) return
+        if (gameFrames() < N3DS_TURN_MIN_FRAMES) return // still booting: nothing to keep yet
+        switchN3dsSurfaces(s)
+    }
+
+    private var n3dsSwitching = false
+    private val n3dsTurnCheck = Runnable { checkN3dsSurfaces() }
+
+    private fun switchN3dsSurfaces(s: com.pokedaisy.app.n3ds.N3dsSession) {
+        val r = rom ?: return
+        val file = File(cacheDir, "n3ds-turn.state")
+        n3dsSwitching = true
+        var restored = false
+        startCover.show(libraryTitle) { if (restored) gameFrames() else 0L }
+        s.saveState(file) { ok ->
+            if (n3ds !== s || isFinishing || !ok) {
+                n3dsSwitching = false
+                startCover.hide()
+                file.delete()
+                return@saveState
+            }
+            CrashReports.breadcrumb("3DS game restarted for the new orientation")
+            endN3ds()
+            load3ds(r)
+            startGame()
+            val fresh = n3ds ?: run { n3dsSwitching = false; startCover.hide(); return@saveState }
+            fresh.loadStateWhenUp(file) { loaded ->
+                restored = true
+                n3dsSwitching = false
+                file.delete()
+                if (!loaded && n3ds === fresh) showHud(com.pokedaisy.app.companion.i18n.tr("Couldn't pick up where you were: the game started from its save."))
+            }
+        }
+    }
 
     /**
      * SETTINGS > DS LAYOUT onto the stage ([GameScreenView.dsArrange]): where the game and its touch screen go, the
@@ -6385,6 +6436,9 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         private const val N3DS_FLOAT_WIDTH = 0.94f
         /** FF in a 3DS game: Azahar's frame limit, percent. */
         private const val N3DS_FF_PERCENT = 300
+        /** A 3DS game turned: its surfaces checked this long after ([checkN3dsSurfaces]), once it has drawn this many frames. */
+        private const val N3DS_TURN_DELAY_MS = 700L
+        private const val N3DS_TURN_MIN_FRAMES = 120L
         /** The overworld's picture over the black between a menu and the field fades out over this once the game is back. */
         const val DS_COVER_FADE_MS = 150
 

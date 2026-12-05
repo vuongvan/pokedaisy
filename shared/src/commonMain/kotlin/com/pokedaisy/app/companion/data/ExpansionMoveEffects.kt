@@ -149,21 +149,17 @@ object ExpansionMoveEffects {
     fun read(reader: MemoryReader, base: Long, stride: Int, count: Int): Array<MoveEffect?>? {
         if (base <= 0L || stride < 0x10 || count <= 0) return null
         val n = count.coerceAtMost(MAX_MOVES)
-        val records = runCatching { reader.readCoreMemory(base, n * stride) }.getOrNull() ?: return null
-        val learned = learn(records, stride, n) { addr, len -> runCatching { reader.readCoreMemory(addr, len) }.getOrNull() } ?: return null
-        return build(records, stride, n, learned) { addr, len -> runCatching { reader.readCoreMemory(addr, len) }.getOrNull() }
+        val rom = { addr: Long, len: Int -> runCatching { reader.readCoreMemory(addr, len) }.getOrNull() }
+        val records = rom(base, n * stride) ?: return null
+        val learned = learn(records, stride, n, rom) ?: return null
+        return build(records, stride, n, learned, rom)
     }
 
     /** What the table says about its own layout, from [ANCHORS] and the moves' flags. */
     fun learn(records: ByteArray, stride: Int, n: Int, rom: (Long, Int) -> ByteArray?): Learned? {
         fun has(id: Int) = id in 1 until n
-        fun eff(id: Int) = u16(records, id * stride + EFFECT_OFF)
-        fun bit(id: Int, b: Int) = (records[id * stride + b / 8].toInt() ushr (b % 8)) and 1
-        fun field(id: Int, b: Int, w: Int): Int {
-            var v = 0
-            for (i in 0 until w) v = v or (bit(id, b + i) shl i)
-            return v
-        }
+        fun eff(id: Int) = u16le(records, id * stride + EFFECT_OFF)
+        fun field(id: Int, b: Int, w: Int) = bitField(records, id * stride, b, w)
         if (!has(33) || eff(1) != eff(33)) return null
         val plain = eff(1)
         val bits = stride * 8
@@ -171,7 +167,6 @@ object ExpansionMoveEffects {
         val argOffset = (0x0C until stride).singleOrNull { o ->
             has(82) && records[49 * stride + o].toInt() == 20 && records[82 * stride + o].toInt() == 40 && records[33 * stride + o].toInt() == 0
         } ?: -1
-        fun arg(id: Int) = if (argOffset < 0) 0 else records[id * stride + argOffset].toInt() and 0xFF
 
         // Effect numbers: every anchor sharing one must mean the same; the plain hit's never counts.
         val byNumber = HashMap<Int, MutableList<Pair<Int, Anchor>>>()
@@ -195,8 +190,8 @@ object ExpansionMoveEffects {
         fun flag(positives: List<Int>, maxOthers: Int, negatives: List<Int> = emptyList()): Int {
             val pos = positives.filter(::has)
             if (pos.size < 2) return -1
-            val found = (0 until bits).filter { b -> pos.all { bit(it, b) == 1 } && (PLAIN + negatives).filter(::has).none { bit(it, b) == 1 } }
-                .map { b -> b to (1 until n).count { it !in pos && bit(it, b) == 1 } }.filter { it.second <= maxOthers }
+            val found = (0 until bits).filter { b -> pos.all { field(it, b, 1) == 1 } && (PLAIN + negatives).filter(::has).none { field(it, b, 1) == 1 } }
+                .map { b -> b to (1 until n).count { it !in pos && field(it, b, 1) == 1 } }.filter { it.second <= maxOthers }
             val best = found.minOfOrNull { it.second } ?: return -1
             return found.filter { it.second == best }.singleOrNull()?.first ?: -1
         }
@@ -218,14 +213,14 @@ object ExpansionMoveEffects {
         // physical hits without one: Tackle, Pound).
         val withAdd = listOf(63, 315, 85, 53, 58, 7, 8, 9, 52, 59).filter(::has)
         val addPtrOffset = (0x0C..stride - 4 step 4).singleOrNull { o ->
-            withAdd.all { u32(records, it * stride + o) in 0x08000000L..0x09FFFFFFL } && u32(records, 33 * stride + o) == 0L && u32(records, 1 * stride + o) == 0L
+            withAdd.all { u32le(records, it * stride + o) in 0x08000000L..0x09FFFFFFL } && u32le(records, 33 * stride + o) == 0L && u32le(records, 1 * stride + o) == 0L
         } ?: -1
         // Of the fields that fit, the one whose count goes with a pointer most often (the table's tail past its last move
         // is other data, so not always).
         val addCountBit = if (addPtrOffset < 0) -1 else (0..bits - 2).filter { b ->
             withAdd.all { field(it, b, 2) == 1 } && NO_ADD.filter(::has).all { field(it, b, 2) == 0 } &&
                 TWO_ADDS.filter(::has).all { field(it, b, 2) == 2 }
-        }.map { b -> b to (1 until n).count { id -> field(id, b, 2) != 0 && u32(records, id * stride + addPtrOffset) !in 0x08000000L..0x09FFFFFFL } }
+        }.map { b -> b to (1 until n).count { id -> field(id, b, 2) != 0 && u32le(records, id * stride + addPtrOffset) !in 0x08000000L..0x09FFFFFFL } }
             .let { c -> val best = c.minOfOrNull { it.second }; c.filter { it.second == best }.singleOrNull()?.first } ?: -1
         // Each additional effect: its move effect in the low half, and somewhere a bit that puts it on the user, learned
         // as the one set in every self anchor's entry and in none of the foe-side ones (paralysis, burns, freezing, flinching).
@@ -234,7 +229,7 @@ object ExpansionMoveEffects {
         if (addCountBit >= 0) {
             fun entry(id: Int): Long? {
                 if (!has(id) || field(id, addCountBit, 2) != 1) return null
-                return rom(u32(records, id * stride + addPtrOffset), ADD_ENTRY)?.let { u32(it, 0) }
+                return rom(u32le(records, id * stride + addPtrOffset), ADD_ENTRY)?.let { u32le(it, 0) }
             }
             val selfs = SELF_ANCHORS.keys.mapNotNull(::entry)
             val foes = listOf(85, 53, 58, 252).mapNotNull(::entry)
@@ -260,17 +255,12 @@ object ExpansionMoveEffects {
 
     /** Each move's effect by what [l] learned. */
     fun build(records: ByteArray, stride: Int, n: Int, l: Learned, rom: (Long, Int) -> ByteArray?): Array<MoveEffect?> {
-        fun bit(id: Int, b: Int) = b >= 0 && (records[id * stride + b / 8].toInt() ushr (b % 8)) and 1 == 1
-        fun field(id: Int, b: Int, w: Int): Int {
-            if (b < 0) return 0
-            var v = 0
-            for (i in 0 until w) v = v or ((if (bit(id, b + i)) 1 else 0) shl i)
-            return v
-        }
+        fun field(id: Int, b: Int, w: Int) = bitField(records, id * stride, b, w)
+        fun bit(id: Int, b: Int) = field(id, b, 1) == 1
         return Array(n) { id ->
             if (id == 0) return@Array null
             val arg = if (l.argOffset < 0) 0 else records[id * stride + l.argOffset].toInt() and 0xFF
-            var fx = (l.byId[id] ?: l.numbers[u16(records, id * stride + EFFECT_OFF)])?.fx?.invoke(arg)
+            var fx = (l.byId[id] ?: l.numbers[u16le(records, id * stride + EFFECT_OFF)])?.fx?.invoke(arg)
             fun edit(f: (MoveEffect) -> MoveEffect) { fx = f(fx ?: MoveEffect()) }
             if (bit(id, l.faintBit) && id != MIND_BLOWN) edit { it.copy(selfFaint = true) }
             if (bit(id, l.multiHitBit)) edit { it.copy(hitsMin = 2, hitsMax = 5) }
@@ -282,9 +272,9 @@ object ExpansionMoveEffects {
             if (bit(id, l.alwaysCritBit)) edit { it.copy(alwaysCrit = true, highCrit = true) }
             val adds = field(id, l.addCountBit, 2)
             if (adds > 0 && l.selfEffects.isNotEmpty()) {
-                val list = rom(u32(records, id * stride + l.addPtrOffset), adds * ADD_ENTRY)
+                val list = rom(u32le(records, id * stride + l.addPtrOffset), adds * ADD_ENTRY)
                 if (list != null) for (k in 0 until adds) {
-                    val v = u32(list, k * ADD_ENTRY)
+                    val v = u32le(list, k * ADD_ENTRY)
                     if ((v ushr l.selfBit) and 1L == 0L) continue
                     val e = l.selfEffects[addKey(v, l.selfBit)] ?: continue
                     edit { it.copy(recharge = maxOf(it.recharge, e.recharge), selfDrops = it.selfDrops + e.selfDrops, selfDropBy = maxOf(it.selfDropBy, e.selfDropBy)) }
@@ -297,7 +287,11 @@ object ExpansionMoveEffects {
     /** An additional effect's move effect: the entry's low half without the self bit. */
     private fun addKey(entry: Long, selfBit: Int): Int = ((entry and 0xFFFF) and (1L shl selfBit).inv()).toInt()
 
-    private fun u16(b: ByteArray, o: Int) = (b[o].toInt() and 0xFF) or ((b[o + 1].toInt() and 0xFF) shl 8)
-    private fun u32(b: ByteArray, o: Int): Long =
-        (u16(b, o).toLong()) or (u16(b, o + 2).toLong() shl 16)
+    /** [w] bits from bit [b] of the record at [at], low bit first; 0 for a bit that wasn't found (-1). */
+    private fun bitField(records: ByteArray, at: Int, b: Int, w: Int): Int {
+        if (b < 0) return 0
+        var v = 0
+        for (i in 0 until w) v = v or (((records[at + (b + i) / 8].toInt() ushr ((b + i) % 8)) and 1) shl i)
+        return v
+    }
 }

@@ -481,11 +481,12 @@ class TelemetrySampler {
             if (kind != null && !moveSplitChosen) {
                 moveSplitChosen = true
                 val cfg = nativeCfg
-                MoveSplit.use(cfg?.let { MoveSplit.read(reader, it.movesInfoBase, it.movesInfoStride, activeMoveData) })
+                val split = cfg?.let { MoveSplit.read(reader, it.movesInfoBase, it.movesInfoStride, activeMoveData) }
+                MoveSplit.use(split)
                 // ... and each move's effect, learned from the same table (only where its categories checked out).
-                ExpansionMoveEffects.use(MoveSplit.categories?.let { c ->
-                    cfg?.let { ExpansionMoveEffects.read(reader, it.movesInfoBase, it.movesInfoStride, c.size) }
-                })
+                ExpansionMoveEffects.use(
+                    if (cfg != null && split != null) ExpansionMoveEffects.read(reader, cfg.movesInfoBase, cfg.movesInfoStride, split.size) else null
+                )
             }
 
             val telemetry = when (kind) {

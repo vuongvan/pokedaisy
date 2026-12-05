@@ -379,7 +379,19 @@ private fun decodeGen5BattleMon(b: ByteArray, o: Int, maxSpecies: Int): BattleMo
     )
 }
 
-private class Gen5BattleRead(val mons: List<BattleMon>, val foes: List<Mon>, val foeActive: Int, val trainer: Boolean, val doubles: Boolean)
+/** [own]: the player's battle Pokemon by their place in the save's party ([GEN5_POKE_ID]): the game writes the save's
+ * party only when the battle ends, so a Pokemon fainted or levelled up in it read as before until then. */
+private class Gen5BattleRead(
+    val mons: List<BattleMon>, val foes: List<Mon>, val foeActive: Int, val trainer: Boolean, val doubles: Boolean,
+    val own: Map<Int, BattleMon> = emptyMap(),
+)
+
+/** [party] with the battle's own HP, max HP and level where a slot's species is the battle's (Boundless Black 2's companion
+ * showed Pokemon fainted in the battle at full HP: Discord, 2026-12-04). Not where the battle set the level lower: a
+ * facility's level 50 (the Battle Subway's) keeps the save's Pokemon, its stats and level together. */
+private fun List<Mon>.withBattle(own: Map<Int, BattleMon>): List<Mon> = mapIndexed { i, m ->
+    own[i]?.takeIf { it.species == m.species && it.maxHp > 0 && it.level >= m.level }?.let { b -> m.copy(level = b.level, hp = b.hp, maxHp = b.maxHp) } ?: m
+}
 
 /** BTL_POKEPARAM's id: its place in the party it came from, plus 6 for each step to its side (the player's 0-5, the foe's
  * 12-17 in the captures). The battle's own array reorders on a switch; this doesn't. */
@@ -448,7 +460,14 @@ private fun readGen5Battle(r: MemoryReader, b: Gen5Battle, maxSpecies: Int): Gen
         val raw = r.readCoreMemory(foeParty + 8, PARTY_SIZE * GEN5_MON_SIZE)
         (0 until count).mapNotNull { decodeGen4PartyMon(raw, it * GEN5_MON_SIZE, maxSpecies, GEN5_MON_SIZE, nicknameTransform = Gen5Text::nickname) }
     } else emptyList()
-    return Gen5BattleRead(mons, foes, foeOut.takeIf { it in foes.indices } ?: -1, competitor != 0, doubles)
+    val own = HashMap<Int, BattleMon>()
+    for (i in 0 until PARTY_SIZE) {
+        val m = member(0, i) ?: continue
+        val raw = r.readCoreMemory(m, 0x140)
+        val id = u8(raw, GEN5_POKE_ID)
+        if (id < PARTY_SIZE) decodeGen5BattleMon(raw, 0, maxSpecies).takeIf { it.species != 0 }?.let { own[id] = it }
+    }
+    return Gen5BattleRead(mons, foes, foeOut.takeIf { it in foes.indices } ?: -1, competitor != 0, doubles, own)
 }
 
 fun readGen5Telemetry(r: MemoryReader, cfg: Gen5Config): Telemetry {
@@ -518,7 +537,7 @@ fun readGen5Telemetry(r: MemoryReader, cfg: Gen5Config): Telemetry {
         y = (live?.let { u32(it, 0xC) } ?: u32(saved, 0x18)).toInt() shr 16,
         facingDirection = u16(saved, 8),
         partyCount = party.size,
-        party = party,
+        party = battle?.let { party.withBattle(it.own) } ?: party,
         // The foe out is shiny when its party record is (its battle struct carries no personality).
         battleMons = battle?.let { bt ->
             if (bt.foes.getOrNull(bt.foeActive)?.shiny == true) bt.mons.mapIndexed { i, m -> if (i == BATTLE_POS_OPPONENT_LEFT) m.copy(shiny = true) else m }

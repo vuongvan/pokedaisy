@@ -520,8 +520,17 @@ class LibraryActivity : ComponentActivity() {
         // Next to roms/ (same volume, so accepting an import is a rename).
         importDir = File(AppStorage.root(this), "import").apply { mkdirs() }
 
-        // If launched via VIEW (open a .gba with the app), import + play it.
-        if (intent?.action == Intent.ACTION_VIEW) {
+        // If launched via VIEW (open a .gba with the app), import + play it. A 3DS game is played where it is, never copied
+        // (gigabytes, past the import's cap): LaunchActivity, as from a frontend. Cocoon's player override sends VIEW here,
+        // and its 3DS games opened the library and nothing else (Discord, 2026-12-04).
+        if (intent?.action == Intent.ACTION_VIEW && intent.data?.let { is3dsUri(it) } == true) {
+            startActivity(
+                Intent(intent).setClass(this, LaunchActivity::class.java)
+                    .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION),
+            )
+            finish()
+            return
+        } else if (intent?.action == Intent.ACTION_VIEW) {
             intent.data?.let { startImport(it, play = true) }
         } else if (LaunchActivity.romUri(intent) != null) {
             // A frontend that only knows the app (its launcher intent) plus a ROM:
@@ -2059,6 +2068,12 @@ class LibraryActivity : ComponentActivity() {
                 .putExtra(SettingsActivity.EXTRA_KIT_FILE, file.absolutePath),
         )
     }
+
+    /** [uri] names a 3DS cart (`.3ds` / `.cci`), by its path or its display name. */
+    private fun is3dsUri(uri: Uri): Boolean = FeatureFlags.n3ds() && runCatching {
+        val name = RomUris.originalPath(this, uri) ?: RomUris.displayName(this, uri) ?: uri.lastPathSegment.orEmpty()
+        name.substringAfterLast('.', "").lowercase() in com.pokedaisy.app.n3ds.N3dsCart.EXTENSIONS
+    }.getOrDefault(false)
 
     private fun startImport(uri: Uri, play: Boolean) {
         // VIEW is exported: any app can point it anywhere. Never this app's own files (RomIntake).

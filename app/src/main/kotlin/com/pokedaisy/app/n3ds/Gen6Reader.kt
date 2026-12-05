@@ -357,6 +357,20 @@ object Gen6Reader {
         return if (names.all { it in c.notScreens }) null else Scene.SCREEN
     }
 
+    /** How recent an X press must be for Sun / Moon to enter the X menu from the field ([menuFromX]). */
+    const val X_MENU_MS = 2000L
+
+    /**
+     * Sun / Moon's X menu read from [sceneOf] ([now]), kept only when it can be the menu: the menu's byte is set by a text
+     * box and a door too, and the hold byte doesn't always say so, so on one screen the touch screen floated in while
+     * talking or walking through a door (Discord, 2026-12-03: Sun on an RP5, Moon on a Retroid Nova). From the field (or a
+     * battle) the menu needs the player's X within [X_MENU_MS] ([sinceX], ms); back from one of its own screens it doesn't.
+     * Other games' reads stand as they are.
+     */
+    fun menuFromX(c: Config, from: Scene, now: Scene?, sinceX: Long): Scene? =
+        if (now == Scene.MENU && c.fieldMenuWord != 0 && (from == Scene.FIELD || from == Scene.BATTLE) && sinceX > X_MENU_MS)
+            Scene.FIELD else now
+
     // ---- battles (found on the RP6 with heap dumps, 2026-11-15: a wild battle at its command menu, its move list,
     // mid-turn, its bag and party) ----------------------------------------------------------------------------------
 

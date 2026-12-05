@@ -203,6 +203,8 @@ class N3dsSession(
     // The input every 4 ms: Azahar's HID reads our bits once a frame, the app's input has no listener of its own. A
     // press the hotkeys held back and let go (START / SELECT of a chord: GbaInput.tapMask) lasts a number of game frames,
     // so it's ticked once a 60 Hz frame here (every 4th pass), as the GBA / DS engine ticks it once a frame.
+    /** When X last went down ([Gen6Reader.menuFromX]: Sun / Moon's X menu needs it). */
+    @Volatile private var xPressedAt = 0L
     @Volatile private var stickX = 0f
     @Volatile private var stickY = 0f
     private var lastPadX = Float.NaN
@@ -215,7 +217,11 @@ class N3dsSession(
         while (running) {
             if (pass++ % 4 == 0) tap = input.tapMask()
             val now = buttons(input.mask or hatBits or tap)
-            if (now != last) { N3dsNative.setButtons(now); last = now }
+            if (now != last) {
+                if (now and N3dsNative.Button.X != 0 && (last == -1 || last and N3dsNative.Button.X == 0)) xPressedAt = android.os.SystemClock.uptimeMillis()
+                N3dsNative.setButtons(now)
+                last = now
+            }
             // The circle pad turned as the camera is ([stickTurn]): up walks away from it, as in a modern game.
             val turn = Math.toRadians((stickTurn * STICK_TURN_SIGN).toDouble())
             val c = kotlin.math.cos(turn).toFloat()
@@ -333,7 +339,8 @@ class N3dsSession(
                     if (modules != lastModules) { Log.d(TAG, "modules: ${modules.replace('\n', ',')}"); lastModules = modules }
                     val onField = modules.split('\n').contains(config.fieldModule)
                     val menu = if (onField) fieldMenu(config) else null
-                    val now = Gen6Reader.sceneOf(modules, menu, config)
+                    val now = Gen6Reader.menuFromX(config, scene, Gen6Reader.sceneOf(modules, menu, config),
+                        android.os.SystemClock.uptimeMillis() - xPressedAt)
                     streak = if (now == seen) streak + 1 else 1
                     val needed = when {
                         scene == Gen6Reader.Scene.SCREEN && now == Gen6Reader.Scene.FIELD -> SCREEN_TO_FIELD_READS

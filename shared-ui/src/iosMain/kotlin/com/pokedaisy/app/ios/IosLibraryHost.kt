@@ -102,7 +102,8 @@ internal class IosLibraryHost(
     private enum class AddChoice(val label: String) { ROM("ADD A ROM FILE"), PATCH("PATCH A ROM"), KIT("ADD A GAME KIT") }
     private var choosingAdd by mutableStateOf(false)
     private var choosingSaveGame by mutableStateOf(false)
-    private var choosingExportSaveGame by mutableStateOf(false)
+    /** EXPORT SAVE's pick-list: the games with a save when the tool opened (null = closed). */
+    private var exportChoices by mutableStateOf<List<String>?>(null)
     private var exportingSave by mutableStateOf(false)
     private var restorePath by mutableStateOf<String?>(null)
 
@@ -492,9 +493,10 @@ internal class IosLibraryHost(
                 open = { if (paths.isEmpty()) library.selectSection(LibrarySection.GAMES) else choosingSaveGame = true }),
             LibraryTool("export_save", "EXPORT SAVE", "Copy a game's save file somewhere safe", NewFeatures.badge(NewFeatures.EXPORT_SAVE),
                 open = {
+                    val withSaves = paths.filter { it in savedGames }
                     if (paths.isEmpty()) library.selectSection(LibrarySection.GAMES)
-                    else if (paths.none { it in savedGames }) notice = tr("EXPORT SAVE") to tr("None of your games have a save yet")
-                    else choosingExportSaveGame = true
+                    else if (withSaves.isEmpty()) notice = tr("EXPORT SAVE") to tr("None of your games have a save yet")
+                    else exportChoices = withSaves
                 }),
             LibraryTool("EDIT", "SAVE EDITOR", "Change a game's Pokémon, bag and Pokédex",
                 dsToolsBadge ?: NewFeatures.badge(NewFeatures.IOS_SAVE_EDITOR), open = { choosingEditSave = true }),
@@ -1018,15 +1020,10 @@ internal class IosLibraryHost(
                 gameKits.Dialogs(m)
                 if (choosingSaveGame && paths.isNotEmpty()) OptionSelector(tr("LOAD SAVE"), paths, paths.first(), ::label, m,
                     onPick = { choosingSaveGame = false; pickSave(it) }, onDismiss = { choosingSaveGame = false })
-                if (choosingExportSaveGame) {
-                    val exportable = paths.filter { it in savedGames }
-                    if (exportable.isEmpty()) {
-                        choosingExportSaveGame = false
-                    } else {
-                        OptionSelector(tr("EXPORT SAVE"), exportable, exportable.first(), ::label, m,
-                            onPick = { choosingExportSaveGame = false; exportSave(it, scope) },
-                            onDismiss = { choosingExportSaveGame = false })
-                    }
+                exportChoices?.let { games ->
+                    OptionSelector(tr("EXPORT SAVE"), games, games.first(), ::label, m,
+                        onPick = { exportChoices = null; exportSave(it, scope) },
+                        onDismiss = { exportChoices = null })
                 }
                 restorePath?.let { game ->
                     var files by remember(game) { mutableStateOf<List<Pair<Path, String>>?>(null) }
@@ -1089,7 +1086,7 @@ internal class IosLibraryHost(
                     state = intros,
                     prefs = iosPreferences,
                     blocked = setup != null || customizeWizard != null || notice != null || coverPickerFor != null || deleting != null ||
-                        infoPath != null || renaming != null || choosingAdd || choosingSaveGame || choosingExportSaveGame || restorePath != null,
+                        infoPath != null || renaming != null || choosingAdd || choosingSaveGame || exportChoices != null || restorePath != null,
                     m = m,
                     small = small,
                     onOpenUrl = ::openUrl,
@@ -1343,18 +1340,17 @@ internal class IosLibraryHost(
                 PokeDaisyHost.stageSaveForExport(rom, NSTemporaryDirectory().toPath())
             }
             exportingSave = false
+            fun say(message: String) { notice = tr("EXPORT SAVE") to message }
             when (result) {
-                is GameSaves.ExportFileResult.Failed -> notice = tr("EXPORT SAVE") to result.reason
+                is GameSaves.ExportFileResult.Failed -> say(result.reason)
                 is GameSaves.ExportFileResult.Ready -> {
-                    val tmpPath = result.file.toString()
-                    val presented = RomPicker.exportFile(host, tmpPath) { ok ->
-                        runCatching { result.file.delete() }
-                        if (ok) notice = tr("EXPORT SAVE") to tr("Save exported")
+                    // The staged copy goes once the picker is done with it, or at once if it never opened.
+                    val discard = { runCatching { result.file.delete() } }
+                    val presented = RomPicker.exportFile(host, result.file.toString()) { ok ->
+                        discard()
+                        if (ok) say(tr("Save exported"))
                     }
-                    if (!presented) {
-                        runCatching { result.file.delete() }
-                        notice = tr("EXPORT SAVE") to tr("Can't export the save")
-                    }
+                    if (!presented) { discard(); say(tr("Can't export the save")) }
                 }
             }
         }

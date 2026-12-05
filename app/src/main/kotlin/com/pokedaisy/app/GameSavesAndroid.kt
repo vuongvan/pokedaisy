@@ -36,10 +36,10 @@ fun GameSaves.exportFile(context: Context, prefs: Prefs, rom: File): File =
 fun GameSaves.exportFile(rom: File, n3dsRoot: File, battery: () -> File): File =
     n3dsTitleId(rom)?.let { com.pokedaisy.app.n3ds.N3dsSaves.mainFile(n3dsRoot, it) } ?: battery()
 
-fun GameSaves.export(context: androidx.activity.ComponentActivity, prefs: Prefs, rom: File, destination: Uri): GameSaves.ExportResult {
+/** EXPORT SAVE: [save] (from [exportFile], worked out when the picker opened) copied to the picked [destination]. */
+fun GameSaves.export(context: Context, save: File, destination: Uri): GameSaves.ExportResult {
     if (!SaveFileEdits.recover(context)) return GameSaves.ExportResult.Failed(ClosedSaveEdits.recoveryError())
-    val current = exportFile(context, prefs, rom)
     val sink = runCatching { context.contentResolver.openOutputStream(destination)?.sink() }.getOrNull()
         ?: return GameSaves.ExportResult.Failed(tr("Can't write the file"))
-    return export(current.toOkioPath(), sink)
+    return export(save.toOkioPath(), sink)
 }

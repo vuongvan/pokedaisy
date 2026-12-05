@@ -61,7 +61,6 @@ object N3dsSaves {
     }
 
     /** The game's save file, the archive's `main` (EXPORT SAVE copies it out; LOAD SAVE writes it). */
-    fun mainFile(context: Context, titleId: Long): File = mainFile(root(context), titleId)
     fun mainFile(root: File, titleId: Long): File = File(saveFolder(root, titleId), "main")
 
     /** The size of each game's save file, `main` (the save archive's one file; X / Y's checked on Citra saves). */

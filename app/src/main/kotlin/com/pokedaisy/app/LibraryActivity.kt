@@ -382,15 +382,15 @@ class LibraryActivity : ComponentActivity() {
         }
     }
 
-    /** EXPORT SAVE's game, while the system's "save as" picker is up. */
+    /** EXPORT SAVE's save file, while the system's "save as" picker is up. */
     private var exportSaveTarget: File? = null
     private val exportSaveFile = registerForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
-        val rom = exportSaveTarget
+        val save = exportSaveTarget
         exportSaveTarget = null
         when {
             uri == null -> Unit // cancelled
-            rom != null -> exportSave(rom, uri)
-            // The picker made the file but the game it was for is gone: don't leave an empty file behind silently.
+            save != null -> exportSave(save, uri)
+            // The picker made the file but the save it was for is gone: don't leave an empty file behind silently.
             else -> {
                 deleteExportDocument(uri)
                 Toast.makeText(this, tr("Can't export the save"), Toast.LENGTH_LONG).show()
@@ -501,7 +501,7 @@ class LibraryActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // EXPORT SAVE's game, if the activity was recreated while its picker was up (the result comes after this).
+        // EXPORT SAVE's save file, if the activity was recreated while its picker was up (the result comes after this).
         savedInstanceState?.getString(STATE_EXPORT_SAVE)?.let { exportSaveTarget = File(it) }
         // Opened on the bottom screen: start over on the top one, so the app uses both (the launcher's media below).
         if (Screens.reopenOnMainDisplay(this)) return
@@ -1944,19 +1944,24 @@ class LibraryActivity : ComponentActivity() {
 
     private fun startExportSave(rom: File) {
         if (preparing != null || saveImports.importing != null) return
-        // A 3DS game's is Azahar's `main`, not a battery file beside the ROM.
-        val save = GameSaves.exportFile(this, prefs, rom)
-        if (!save.isFile || save.length() == 0L) {
-            Toast.makeText(this, tr("This game has no save yet"), Toast.LENGTH_LONG).show()
-            return
-        }
-        exportSaveTarget = rom
-        exportSaveFile.launch(save.name)
+        Thread({
+            // A 3DS game's is Azahar's `main`, not a battery file beside the ROM. Worked out once, off the UI thread.
+            val save = GameSaves.exportFile(this, prefs, rom)
+            val hasSave = save.isFile && save.length() > 0L
+            runOnUiThread {
+                if (!hasSave) {
+                    Toast.makeText(this, tr("This game has no save yet"), Toast.LENGTH_LONG).show()
+                } else {
+                    exportSaveTarget = save
+                    exportSaveFile.launch(save.name)
+                }
+            }
+        }, "pokedaisy-export-save").apply { isDaemon = true; start() }
     }
 
-    private fun exportSave(rom: File, uri: Uri) {
+    private fun exportSave(save: File, uri: Uri) {
         Thread({
-            val result = runCatching { GameSaves.export(this, prefs, rom, uri) }
+            val result = runCatching { GameSaves.export(this, save, uri) }
                 .getOrElse { GameSaves.ExportResult.Failed(tr("Can't export the save")) }
             // A failed copy leaves the picker's new file empty: take it away again.
             if (result is GameSaves.ExportResult.Failed) deleteExportDocument(uri)
@@ -3058,7 +3063,7 @@ class LibraryActivity : ComponentActivity() {
         const val EXTRA_ROM = "rom"
         /** Who opened the game, for crash reports ([CrashReports.gameStarted]): the library, or the app that sent it. */
         const val EXTRA_LAUNCHED_FROM = "launchedFrom"
-        /** EXPORT SAVE's game across a recreation while its picker is up. */
+        /** EXPORT SAVE's save file across a recreation while its picker is up. */
         private const val STATE_EXPORT_SAVE = "exportSaveTarget"
         /** Keys the launcher's menu swallows (the launcher's own), so they don't act behind it. */
         private val LAUNCHER_KEYS = setOf(

@@ -179,7 +179,7 @@ object GameSaves {
     }
 
     sealed class ExportResult {
-        class Exported(val bytes: ByteArray, val fileName: String) : ExportResult()
+        class Exported(val fileName: String) : ExportResult()
         class Failed(val reason: String) : ExportResult()
     }
 
@@ -188,53 +188,40 @@ object GameSaves {
         class Failed(val reason: String) : ExportFileResult()
     }
 
-    /** Read [current] for export without touching it. Rejects missing, empty or oversized files. */
-    fun readForExport(current: Path, fs: FileSystem = FileSystem.SYSTEM): ExportResult {
+    /** Why [current] can't be exported (missing, empty, or too big for a game save), else null. Only its metadata. */
+    private fun exportProblem(current: Path, fs: FileSystem): String? {
         val meta = fs.metadataOrNull(current)
-        if (meta?.isRegularFile != true) return ExportResult.Failed(tr("This game has no save yet"))
-        val size = meta.size ?: 0L
-        if (size <= 0L) return ExportResult.Failed(tr("This game has no save yet"))
-        if (size > MAX_BYTES.toLong()) return ExportResult.Failed(tr("That isn't a game save"))
-        val bytes = runCatching { fs.read(current) { readByteArray() } }.getOrNull()
-            ?: return ExportResult.Failed(tr("Couldn't read {0}", current.name))
-        if (bytes.isEmpty() || bytes.size > MAX_BYTES) return ExportResult.Failed(tr("That isn't a game save"))
-        return ExportResult.Exported(bytes, current.name)
+        val size = meta?.size ?: 0L
+        return when {
+            meta?.isRegularFile != true || size <= 0L -> tr("This game has no save yet")
+            size > MAX_BYTES -> tr("That isn't a game save")
+            else -> null
+        }
     }
 
-    /** Write [current]'s bytes to [destination], always closing [destination]. */
-    fun export(current: Path, destination: Sink, fs: FileSystem = FileSystem.SYSTEM): ExportResult {
-        return destination.use { sink ->
-            when (val read = readForExport(current, fs)) {
-                is ExportResult.Failed -> read
-                is ExportResult.Exported -> try {
-                    sink.buffer().use { it.write(read.bytes) }
-                    read
-                } catch (_: Exception) {
-                    ExportResult.Failed(tr("Can't write the file"))
-                }
-            }
+    /** Copy [current] to [destination] as it is (streamed, never touching [current]), always closing [destination]. */
+    fun export(current: Path, destination: Sink, fs: FileSystem = FileSystem.SYSTEM): ExportResult = destination.use { sink ->
+        exportProblem(current, fs)?.let { return@use ExportResult.Failed(it) }
+        val source = runCatching { fs.source(current) }.getOrElse { return@use ExportResult.Failed(tr("Couldn't read {0}", current.name)) }
+        try {
+            source.use { src -> sink.buffer().use { it.writeAll(src) } }
+            ExportResult.Exported(current.name)
+        } catch (_: Exception) {
+            ExportResult.Failed(tr("Can't write the file"))
         }
     }
 
     /** Stage a copy of [current] in [destinationDir] under [current]'s filename (for system export pickers). */
     fun exportTo(current: Path, destinationDir: Path, fs: FileSystem = FileSystem.SYSTEM): ExportFileResult {
-        return when (val read = readForExport(current, fs)) {
-            is ExportResult.Failed -> ExportFileResult.Failed(read.reason)
-            is ExportResult.Exported -> try {
-                fs.createDirectories(destinationDir)
-                val out = destinationDir / read.fileName
-                val tmp = destinationDir / "${read.fileName}.tmp"
-                try {
-                    fs.write(tmp) { write(read.bytes) }
-                    fs.atomicMove(tmp, out)
-                } catch (e: Exception) {
-                    runCatching { fs.delete(tmp) }
-                    throw e
-                }
-                ExportFileResult.Ready(out)
-            } catch (_: Exception) {
-                ExportFileResult.Failed(tr("Can't write the file"))
-            }
+        exportProblem(current, fs)?.let { return ExportFileResult.Failed(it) }
+        val out = destinationDir / current.name
+        return try {
+            fs.createDirectories(destinationDir)
+            fs.copy(current, out)
+            ExportFileResult.Ready(out)
+        } catch (_: Exception) {
+            runCatching { fs.delete(out) }
+            ExportFileResult.Failed(tr("Can't write the file"))
         }
     }
 }

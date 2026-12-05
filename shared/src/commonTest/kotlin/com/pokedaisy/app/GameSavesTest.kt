@@ -179,7 +179,6 @@ class GameSavesTest {
         val exported = assertIs<GameSaves.ExportResult.Exported>(GameSaves.export(save, sink))
         assertTrue(closed)
         assertEquals("Diagnostic.sav", exported.fileName)
-        assertContentEquals(payload, exported.bytes)
         assertContentEquals(payload, buffer.readByteArray())
         assertContentEquals(payload, bytes(save))
     }

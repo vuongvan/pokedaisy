@@ -171,7 +171,8 @@ internal fun ruledPower(rule: PowerRule?, base: Int, use: Int, user: MonView, ta
     PowerRule.ECHOED_VOICE -> (base * use).coerceAtMost(200)
 }
 
-/** [mon]'s Speed at its stage, as [speedOf] in the battle's numbers; null where it isn't read. */
+/** [mon]'s Speed at its stage for the moves whose power comes from it (the turn order's [battleSpeed] also quarters it
+ *  under paralysis); null where it isn't read. */
 private fun speedOf(mon: MonView): Long? {
     val s = mon.battleStats?.getOrNull(2)?.takeIf { it > 0 } ?: return null
     return staged(s, mon.statStages?.getOrNull(2) ?: 0)
@@ -197,9 +198,9 @@ private val GEN3_EFFECT_NUMBERS = mapOf(
  * A DS move's effect from its record in the cart ([DsMoveStats]): [effect] the record's effect number (the original
  * games' numbering to 213, then Gen 4's and Gen 5's own, read off Platinum's and Black 2's moves); [hits] (Gen 5 only)
  * the record's hit count, most in the high half, fewest in the low; [drain] (Gen 5 only) the record's share of the
- * damage, recoil below 0 and draining above; [crit] (Gen 5 only) its critical hit stage (6 = always).
+ * damage, recoil below 0 and draining above.
  */
-internal fun dsMoveEffect(effect: Int, hits: Int = 0, drain: Int = 0, crit: Int = 0): MoveEffect? {
+internal fun dsMoveEffect(effect: Int, hits: Int = 0, drain: Int = 0): MoveEffect? {
     // Past Gen 4's last (276) the numbers are Gen 5's: a Gen 4 hack's own (hg-engine) mean something else.
     if (effect > LAST_GEN4_EFFECT && battleGeneration < 5) return null
     var fx = GEN3_EFFECT_NUMBERS[effect]?.let { moveEffectOf(it) } ?: when (effect) {
@@ -236,8 +237,6 @@ internal fun dsMoveEffect(effect: Int, hits: Int = 0, drain: Int = 0, crit: Int 
     if (hi > 1 && lo in 1..hi && fx?.tripleKick != true) fx = (fx ?: MoveEffect()).copy(hitsMin = lo, hitsMax = hi)
     if (drain < 0) fx = (fx ?: MoveEffect()).copy(recoilDiv = (100 / -drain).coerceAtLeast(1))
     if (drain > 0 && fx?.fixed == null) fx = (fx ?: MoveEffect()).copy(drains = true)
-    if (crit >= 6) fx = (fx ?: MoveEffect()).copy(alwaysCrit = true, highCrit = true)
-    else if (crit > 0) fx = (fx ?: MoveEffect()).copy(highCrit = true)
     return fx
 }
 

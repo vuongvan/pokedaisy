@@ -143,7 +143,7 @@ private fun formulaDamage(attacker: MonView, defender: MonView, mv: MoveView, fx
     val ruled = rule in POWER_FROM_BATTLE
     if (mv.power <= 1 && !ruled) return null
     val kind = moveKind(mv)?.takeIf { it != MoveKind.STATUS } ?: return null
-    val a = attacker.battleStats ?: return null
+    if (attacker.battleStats == null) return null
     val d = defender.battleStats ?: return null
     // Future Sight's damage lands typeless (no matchup, no same-type bonus) up to Gen 4.
     val typeless = fx?.delayed == true && battleGeneration <= 4
@@ -163,9 +163,8 @@ private fun formulaDamage(attacker: MonView, defender: MonView, mv: MoveView, fx
         if (!typeless && sameTypeBonus(mv, attacker)) base = base * 3 / 2
         return base * pct / 100
     }
-    val base = mv.power
-    val lowPower = ruledPower(rule, base, use, attacker, defender, low = true)
-    val highPower = ruledPower(rule, base, use, attacker, defender, low = false)
+    val lowPower = ruledPower(rule, mv.power, use, attacker, defender, low = true)
+    val highPower = ruledPower(rule, mv.power, use, attacker, defender, low = false)
     // A power the battle decides from what isn't read (Gyro Ball without the Speeds): no number.
     if (lowPower <= 0 || highPower <= 0) return null
     // Every hit of a use rolled on its own: the fewest hits at the lowest roll, the most at the highest. Triple Kick's

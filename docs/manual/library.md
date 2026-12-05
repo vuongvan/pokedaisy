@@ -186,7 +186,7 @@ Long-press a game, in the list or the grid, to open its menu. In list view, the 
 | `LOAD SAVE` | Puts another save file into the game. Your current save is kept as a dated copy. |
 | `EXPORT SAVE` | Copies the game's save file to a folder or storage location you pick. |
 | `RESTORE BACKUP` | Brings back one of the automatic save backups. |
-| `SAVE FOLDER` | Gives this game its own save folder, such as another emulator's. |
+| `SAVE FOLDER` | Gives this game its own save folder, such as another emulator's. Not on 3DS games, whose save always stays in PokeDaisy's folders: use `LOAD SAVE` (see [3DS games](3ds-games.md#saves-and-backups)). |
 | `DEFAULT SAVE FOLDER` | Goes back to the usual save folders. Only shows after you set a `SAVE FOLDER`. |
 | `CHEATS` | Opens the game's cheat codes in Settings. See [Cheats](cheats.md). |
 | `TEXTURE PACK` | A 3DS game's replacement pictures: add, replace or remove a texture pack. See [Texture packs](3ds-games.md#texture-packs). |

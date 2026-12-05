@@ -393,7 +393,7 @@ It works in the original FireRed, LeafGreen, Emerald, Ruby and Sapphire, in ever
 
 Where it can't work the row shows `N/A`. Turning it off puts the game back as it was: nothing in your save changes either way.
 
-On the DS it works in the US Platinum, HeartGold and SoulSilver and the English Black, White, Black 2 and White 2, when the game runs on melonDS (`DS CORE`). Walk up to the tree, the rock, the boulder, the water or the waterfall and press A, as above. A move a game lists in its party menu only for a Pokémon that knows it stays that way there; the companion's `FLY` takes anyone.
+On the DS it works in the US Platinum, HeartGold and SoulSilver and the English Black, White, Black 2 and White 2, when the game runs on melonDS (`DS CORE`). Walk up to the tree, the rock, the boulder, the water or the waterfall and press A, as above. A move a game lists in its party menu only for a Pokémon that knows it stays that way there; the companion's `FLY` takes anyone. Black, White, Black 2 and White 2 ask for no badge before these moves, so there your bag has to hold the move's HM instead: once you've been given the HM, any Pokémon can do it, as with a badge in the other games.
 
 ## External controllers
 

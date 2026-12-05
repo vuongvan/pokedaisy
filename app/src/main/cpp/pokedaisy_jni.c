@@ -1227,6 +1227,13 @@ Java_com_pokedaisy_app_MgbaCore_pkNdsKitPort(JNIEnv* env, jobject thiz, jint bas
     return ok ? JNI_TRUE : JNI_FALSE;
 }
 
+// A game kit's Boundless Black 2 build: its header's ARM9 size for the native header check (0 clears it). Before the game
+// starts.
+JNIEXPORT void JNICALL
+Java_com_pokedaisy_app_MgbaCore_pkNdsKitArm9(JNIEnv* env, jobject thiz, jint size) {
+    pk_nds_set_kit_arm9((uint32_t) size);
+}
+
 JNIEXPORT void JNICALL
 Java_com_pokedaisy_app_MgbaCore_pkNdsSetDraw(JNIEnv* env, jobject thiz, jboolean draw, jboolean drawNext) {
     if (pk_nds_active()) pk_nds_set_draw(draw == JNI_TRUE, drawNext == JNI_TRUE);

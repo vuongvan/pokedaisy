@@ -179,7 +179,8 @@ like `gamedata/`), but only our private key can sign one, and any change to a si
   hold the key.
   - The site lists a game with an official kit (the user's call, 2026-11-27): the APK runs it once the kit is in,
     so the site's rule holds. Its row says "with an official kit".
-- **Lifecycle.** A built-in config always wins over a kit for the same game. When a release adds the game, the
+- **Lifecycle.** A kit naming the exact ROM wins over the app's own support for it (since 1.7.1, the user's call: below,
+  "Kits for supported games"); a game code alone never takes over. When a release adds the game, the
   official kit gets a `retiredIn` version in the index, and the app drops the kit on that version. Official beats a
   player's kit by default; a player can still pick their own in PLAYS AS.
 - **Rules official kits keep.** An official kit is our support, under our own rules. It never matches a blocked game:
@@ -313,7 +314,7 @@ record shapes as new named readers, and raw ROM patches (inside the emulator, wi
   by its CRC32 (32 bytes) and then by the finder's own shape there (`WildEncounters.findAt`, `InstantText.findAt`,
   `ReusableTms.findAt`, `HmFree.locateAt`, `ExpShare` / `LevelCap.find(at)`, `QuietPatches.findAt`,
   `PokemonCenter.findAt`), never searched elsewhere. `GameOptions.start(kit)` gets the kit's from the activity, only for
-  a game the kit reads (not one the app supports itself; a blocked game keeps them off). `kit_check.py` checks the table
+  a game the kit reads (since 1.7.1 also one the app supports, when a kit names it; a blocked game keeps them off). `kit_check.py` checks the table
   and the CRCs (`--place` prints one). `KitFeaturesTest` (retail Emerald / FireRed / Ruby: each place gives what the
   search does). Hyper Emerald needs none: the search finds the rest, and its own EXP code and reusable TMs are its own.
 - **DS kits** (2026-11-28): `engine` heartgold / platinum / black / black2, `revision`, `crc32` (no SHA-1: a DS cart
@@ -351,6 +352,28 @@ record shapes as new named readers, and raw ROM patches (inside the emulator, wi
     AUTO (`auto`). Only the kit id and the way are counted (sharded `downloadCounts/<n>.kits.<id>.<via>`); count.json's
     `kits` sums them, apart from the release total. The site's GA4 adds `kit_download` (kit id, where). The index itself
     is still read straight from the bucket. The project hub reads count.json's `kits`.
+
+- **Kits for supported games, PC / FLY / USE, Boundless builds** (2026-12-06, for 1.7.1; the user's request: "load kit
+  for a game it already supports and also give game kits more options to support features like PC, FLY or bag USE").
+  - **Which wins.** A kit naming the exact ROM (SHA-1 / CRC32) wins over the app's own support, official or a player's:
+    the player added it and can turn it off in GAME KITS. The Poller's `sampleUntagged` tries `useKit` before anything
+    else (a blocked game too, as before) and clears the built-in reads' leftovers (`retailEngine`, `randomizedRom`,
+    `mappedText`); `CompanionSupport.verdict` and INFO show KIT for it; the activity passes the kit's `[features]`. EXPAND
+    keeps the app's own row (a kit's `[wide]` is used only for a CRC the app doesn't know).
+  - **PC / FLY / USE.** `[config.fieldItems]` is a record the kit spells out (`record = 'gen3_field_items'` in the schema;
+    KitConfigsGen's builders for FieldItemFns / PartyItemFns / PcFns / FlyFns / HealWarp, a `base` naming any table a
+    config uses, Epsilon Emerald's builds included). `KitFieldChecks` refuses one that isn't whole: a CRC per function
+    (the runtime checks zip functions with CRCs and would skip an unpaired one), functions in ROM, the RAM the app writes
+    in work RAM, small indexes, no `nativeMenu`. The runtime checks (`fieldItemCodeMatches`, `pcCodeMatches`,
+    `flyCodeMatches`) are unchanged and still run on every start. FREE FLIGHT stays by identity (`flightAllowed`).
+    `kit_check.py` checks the tables (and their CRCs on `--rom`, `--crcs` prints a list); `kit_draft.py` adds the retail
+    game's table with its ROM tables followed.
+  - **Boundless Black 2 builds.** A DS kit's `[boundless]` (`KitBoundless`: `base` a built-in build, then arm9Crc,
+    arm9Size and the table offsets) instead of `[ds]`, for code IMWE only: the one supported DS cart a kit can add to.
+    The activity puts the kit's build in `BoundlessBlack2.kitBuilds` (checked before `BUILDS` in `buildOf`) and its
+    ARM9 size on the native side (`pkNdsKitArm9` -> `pk_nds_set_kit_arm9` -> `pk_nds_field_set_kit_arm9`, BananaDS's copy
+    too); `gen5BoundlessConfig` makes a config for a ram shift no built-in build has, `isBoundless` goes by the extra
+    dex's magic. Other supported DS carts stay refused for `[ds]` (a port row over a US cart isn't what that cart is).
 
 **Not done (follow-ups):**
 - Spelling out new layouts (WildLayout, BattleMonLayout, SaveBank, bag layouts) as tables; a kit names the built-in

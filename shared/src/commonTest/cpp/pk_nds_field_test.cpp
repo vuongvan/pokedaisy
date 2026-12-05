@@ -526,8 +526,30 @@ void testHgssFieldTouchScreens() {
     CHECK(!touchUp(2, 1, 0), "no script, no Mart: a mode left behind shouldn't");
 }
 
+// Boundless Black 2's header: its builds' ARM9 sizes, and a game kit's build's (pk_nds_field_set_kit_arm9) while set.
+void testBoundlessKitBuildsArm9Size() {
+    static uint8_t head[0x30];
+    memcpy(head, "POKEMON B2", 10);
+    memcpy(head + 0xC, "IMWE", 4);
+    auto put = [](int at, uint32_t v) { for (int i = 0; i < 4; i++) head[at + i] = (uint8_t) (v >> (8 * i)); };
+    put(0x20, 0x1D0DA000u);
+    put(0x2C, 0x902A4u);
+    CHECK(pk_nds_boundless_black2(head, sizeof head), "v1.0.9's ARM9 size is a build's");
+    put(0x2C, 0x90400u);
+    CHECK(!pk_nds_boundless_black2(head, sizeof head), "an ARM9 size no build has gets no table");
+    pk_nds_field_set_kit_arm9(0x90400u);
+    CHECK(pk_nds_boundless_black2(head, sizeof head), "a kit's build's ARM9 size is taken");
+    CHECK(pk_nds_field_game_rom(head, sizeof head) != nullptr, "and runs on Black 2's table");
+    pk_nds_field_set_kit_arm9(0x10u);
+    CHECK(!pk_nds_boundless_black2(head, sizeof head), "a size out of range clears it");
+    pk_nds_field_set_kit_arm9(0x90400u);
+    pk_nds_field_set_kit_arm9(0);
+    CHECK(!pk_nds_boundless_black2(head, sizeof head), "cleared, it's gone");
+}
+
 int main() {
     testKitPortIsItsBasesPort();
+    testBoundlessKitBuildsArm9Size();
     testGen4FullExpRestoredOnFreshCoreWhenOffOrSplit();
     testGen5FullExpRestoredOnFreshCoreWhenOff();
     testGen4WildRatesRestoredAfterStateLoadResetOnSameMap();

@@ -102,6 +102,11 @@ object BoundlessBlack2 {
         itemIconGapCount = 287, newMachines = 0xB0B52, itcmInArm9 = 0xBBBB4, ramShift = 0x74, arm9Size = 0x902A4L)
     val BUILDS = listOf(V1_0, V1_0_8, V1_0_9)
 
+    /** Builds the player's game kits describe (a kit's `[boundless]` table, GameKit.kt), looked at before [BUILDS]: a
+     * kit naming the cart wins over the app's own row, like any kit for a game the app supports. Set by the activity when a
+     * kit for the cart is found, emptied for any other game. */
+    @Volatile var kitBuilds: List<Build> = emptyList()
+
     /** The build [read] (cart offset, length) is, or null for anything else. */
     fun buildOf(read: (Long, Int) -> ByteArray?): Build? {
         val head = read(0, 0x30)?.takeIf { it.size == 0x30 } ?: return null
@@ -109,7 +114,7 @@ object BoundlessBlack2 {
             asciiString(head, 0, TITLE.length) != TITLE ||
             u32le(head, SIG_OFFSET.toInt()) != SIG_ARM9_OFFSET) return null
         val size = u32le(head, 0x2C)
-        val sized = BUILDS.filter { it.arm9Size == size }.ifEmpty { return null }
+        val sized = (kitBuilds + BUILDS).filter { it.arm9Size == size }.ifEmpty { return null }
         val arm9 = read(SIG_ARM9_OFFSET, size.toInt())?.takeIf { it.size == size.toInt() } ?: return null
         val crc = crc32(arm9)
         return sized.firstOrNull { it.arm9Crc == crc }

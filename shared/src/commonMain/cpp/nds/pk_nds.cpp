@@ -880,6 +880,14 @@ int pk_nds_set_kit_port(int base, const char code[4], int revision, const uint32
     return ok;
 }
 
+void pk_nds_set_kit_arm9(uint32_t size)
+{
+    pk_nds_field_set_kit_arm9(size);
+#ifdef PK_NDS_MULTI_CORE
+    pk_ndsb_set_kit_arm9(size);   // BananaDS's own copy of the field read
+#endif
+}
+
 void pk_nds_keep_itcm(uint32_t addr, const uint8_t* bytes, uint32_t len)
 {
     pk_nds_call_keep_itcm(addr, bytes, len);

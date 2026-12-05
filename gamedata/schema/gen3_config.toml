@@ -425,6 +425,7 @@ default = -1
 [field.fieldItems]
 kotlin = 'FieldItemFns?'
 type = 'ref'
+record = 'gen3_field_items'
 default = 'none'
 
 # LEVEL UP ALL's storage, name and move tables (LevelUpAll.kt); null = the game doesn't offer it.

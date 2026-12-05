@@ -93,3 +93,8 @@ internal fun asBattler(mon: MonView): MonView? {
     val s = mon.stats?.stats?.takeIf { it.size >= 6 } ?: return null
     return mon.copy(battleStats = listOf(s[STAT_ATK], s[STAT_DEF], s[STAT_SPEED], s[STAT_SPATK], s[STAT_SPDEF]), statStages = null)
 }
+
+/** [mon] with the stats it would battle on: its own battle stats, else its party stats ([asBattler]), else as it is. A foe
+ *  from the FOE TEAM strip (one tapped, or the one coming in next) has only its party record, and without this its
+ *  damage numbers had nothing to work from. */
+fun withBattleStats(mon: MonView): MonView = asBattler(mon) ?: mon

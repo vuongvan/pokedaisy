@@ -641,7 +641,7 @@ class N3dsSession(
                 val panel = Gen6Reader.commandPanel(ui)
                 val (player, foe) = if (panel != 0) battlers(config, panel + config.panelPlayer, panel + config.panelFoe)
                     else battle?.player to battle?.foe
-                Gen6Reader.Battle(Gen6Reader.battleInput(ui, config.bagUiAt), player, foe)
+                Gen6Reader.Battle(Gen6Reader.battleInput(ui, config.bagUiAt, config.screensAt), player, foe)
             }
             config.battleMenu != 0 -> {
                 val menuAt = Gen6Reader.chained(config.battleMenu, config.battleMenuPath, ::readInt)

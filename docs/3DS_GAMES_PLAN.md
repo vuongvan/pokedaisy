@@ -222,6 +222,14 @@ were checked through this path (2026-11-15).
   2026-12-02); the party has none and its 2 is cleared once a move is picked. The nickname keyboard after a catch
   (`DllStrInput`, loaded beside `DllBattle`) is a screen of its own (`Gen6Reader.BATTLE_SCREENS`); the Pokedex page
   before it (`DllCaptureRegister`, `DllZukan`) is on the top screen and stays the battle.
+  The touch screen's other battle screens set neither the bag's 1 nor the party's 2, so nothing floated in for them
+  and the player was stuck (Discord, Pokemon Y on a Retroid Pocket Nova): each is a heap pointer in the controller while
+  it's up, zero once it closes (`Gen6Reader.XY_SCREENS`, `Config.screensAt`, read as the party): +0x1C0 the two big
+  buttons (USE NEXT POKéMON / RUN after a faint, FORGET / KEEP OLD MOVES), +0x114 the party a fainted Pokemon's place is
+  picked from (the command menu's own party leaves it zero), +0x1F0 the move to forget's list and its page. Pokemon Y
+  headless, 2026-12-06: the Citra test save `1c male post mom` walked to Route 2, the party's encrypted records edited
+  in memory (the lead at 1 HP, Froakie one EXP short of Lv 8 with four moves) so a Pidgey's Tackle and a level up showed
+  them. The trainer's switch question wasn't reached (no trainer near that save).
 - Two displays: the touch surface moves into the bottom display's `NdsBottomHost` (`screen`), the companion behind its
   COMPANION switch, as for a DS game; hidden by translationX there too. Checked on the Thor (2026-11-15, the player's
   own Italian save): the top screen fills the top display (5:3), the touch screen the bottom one at 4:3 over the

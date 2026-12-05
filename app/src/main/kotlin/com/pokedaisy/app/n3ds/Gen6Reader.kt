@@ -47,6 +47,9 @@ object Gen6Reader {
         /** Where [battleUi] holds the battle bag's own screen while it's up (a heap pointer, zero once it closes), 0 = not
          * mapped: the bag's 1 at +0x10 is left set after the bag closes ([battleInput]). */
         val bagUiAt: Int = 0,
+        /** Where [battleUi] holds the touch screen's other screens of a battle while one is up (heap pointers, zero
+         * otherwise; [battleInput] reads them as the party, so the touch screen floats in for them): see [XY_SCREENS]. */
+        val screensAt: IntArray = IntArray(0),
         /** Sun / Moon's battle instead of [battleUi] ([battleInputSm]): a byte for the menu up ([battleMenu]: 5 the
          * command menu, 2 the moves, 1 the bag or the party, 3 a turn playing, 0 out of battle), a byte telling the
          * bag (3) from the party (2) ([battleSubmenu]), and words pointing at the player's and the foe's battler
@@ -133,6 +136,17 @@ object Gen6Reader {
      * player's report on 1.7.0 beta 2). */
     val BATTLE_SCREENS = setOf("DllStrInput")
 
+    /**
+     * X / Y's battle screens of the touch screen besides the bag and the party, each a heap pointer in the controller
+     * ([Config.screensAt]) while it's up and zero once it closes; none sets the party's 2 at +0x10, so on one screen
+     * nothing floated in and the player was stuck (Discord, Pokemon Y on a Retroid Pocket Nova). Pokemon Y headless,
+     * 2026-12-06 (n3ds_dump, a wild battle on Route 2): +0x1C0 the two big buttons (USE NEXT POKéMON / RUN after a
+     * faint, FORGET / KEEP OLD MOVES on a level up), +0x114 the party a fainted Pokemon's place is picked from (its
+     * SWITCH page too; the command menu's own party leaves it zero), +0x1F0 the move to forget's list and its page.
+     * All zero at the command menu, the move list, the bag, the party and through a turn.
+     */
+    val XY_SCREENS = intArrayOf(0x114, 0x1C0, 0x1F0)
+
     /** The modules that are the title and the start menu, and the field's: a screen is any other. */
     val NOT_SCREENS = setOf("DllTitle", "DllBackGround", "DllSequence", "DllStartMenu")
 
@@ -171,6 +185,7 @@ object Gen6Reader {
         // Pokemon Y headless, 2026-12-02 (n3ds_dump, New 3DS mode): +0x170 to +0x17C heap pointers with the bag up, zero
         // at the command menu and from the moment a Poke Ball is thrown (the bag's 1 at +0x10 stays through the catch).
         bagUiAt = 0x170,
+        screensAt = XY_SCREENS,
         camera = Camera(root = 0x08C54044, path = intArrayOf(0xD8, 0x21C, 0xB0C), setupAt = CAMERA_SETUP, pitch = 0x4, yaw = 0x8, distance = CAMERA_DISTANCE),
         // Headless, 2026-12-04: every block of the player's save file looked up in a dump of X on the field with it
         // (PlayTime 0x08C682C4, Misc 0x08C6A694, the boxes' layout 0x08C6A7D8, EventWork 0x08C7A3C8, Zukan 0x08C7A8D0, the boxes 0x08C861B8, each
@@ -203,6 +218,7 @@ object Gen6Reader {
         fieldHold = POKEMON_X_USA.fieldHold + 0x10,
         battleUi = 0x08515B00,
         bagUiAt = POKEMON_X_USA.bagUiAt,
+        screensAt = POKEMON_X_USA.screensAt,
         camera = POKEMON_X_USA.camera,
     )
 
@@ -411,25 +427,30 @@ object Gen6Reader {
     const val BATTLE_UI_BYTES = 0x18
 
     /** What to read at [Config.battleUi] for [battleInput] in [c]'s game. */
-    fun battleUiBytes(c: Config): Int = maxOf(BATTLE_UI_BYTES, if (c.bagUiAt != 0) c.bagUiAt + 4 else 0)
+    fun battleUiBytes(c: Config): Int =
+        maxOf(BATTLE_UI_BYTES, if (c.bagUiAt != 0) c.bagUiAt + 4 else 0, (c.screensAt.maxOrNull() ?: -4) + 4)
     /** What [battleMon] reads of a battler's record (to its last move). */
     const val BATTLE_MON_BYTES = 0x150
 
     /**
      * The battle's state from its touch-screen controller: +0 / +4 the command and move panels, +0xC the one up, +0x10
      * the bag (1) or the party (2) while those are open (the panels zero then; left as it was once they close), +0x17
-     * 1 at the command menu, 2 at the move list, 0 otherwise. As the companion's BATTLE_INPUT_* values.
+     * 1 at the command menu, 2 at the move list, 0 otherwise. As the companion's BATTLE_INPUT_* values. The touch
+     * screen's other screens ([screensAt], [XY_SCREENS]) read as the party: like it, they're the game's own, so the
+     * touch screen floats in for them.
      */
-    fun battleInput(ui: ByteArray?, bagUiAt: Int = 0): Int {
+    fun battleInput(ui: ByteArray?, bagUiAt: Int = 0, screensAt: IntArray = IntArray(0)): Int {
         if (ui == null || ui.size < BATTLE_UI_BYTES) return com.pokedaisy.app.companion.data.BATTLE_INPUT_NONE
         val b = ByteBuffer.wrap(ui).order(ByteOrder.LITTLE_ENDIAN)
         // The bag only while its own screen is there ([Config.bagUiAt]): its 1 stays through the turn after an item and a
         // whole catch, which floated the touch screen in after a Poke Ball was thrown (a player's report, 1.7.0 beta 2).
         fun bagUp() = bagUiAt == 0 || (ui.size >= bagUiAt + 4 && inHeap(b.getInt(bagUiAt)))
+        fun screenUp() = screensAt.any { ui.size >= it + 4 && inHeap(b.getInt(it)) }
         return when (ui[0x17].toInt()) {
             1 -> com.pokedaisy.app.companion.data.BATTLE_INPUT_ACTION_SELECT
             2 -> com.pokedaisy.app.companion.data.BATTLE_INPUT_MOVE_SELECT
-            else -> if (b.getInt(0) == 0 && b.getInt(4) == 0 && b.getInt(0xC) == 0) when (b.getInt(0x10)) {
+            else -> if (screenUp()) com.pokedaisy.app.companion.data.BATTLE_INPUT_PARTY_OPEN
+            else if (b.getInt(0) == 0 && b.getInt(4) == 0 && b.getInt(0xC) == 0) when (b.getInt(0x10)) {
                 1 -> if (bagUp()) com.pokedaisy.app.companion.data.BATTLE_INPUT_BAG_OPEN else com.pokedaisy.app.companion.data.BATTLE_INPUT_NONE
                 2 -> com.pokedaisy.app.companion.data.BATTLE_INPUT_PARTY_OPEN
                 else -> com.pokedaisy.app.companion.data.BATTLE_INPUT_NONE

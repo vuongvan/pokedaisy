@@ -598,6 +598,60 @@ class Gen6Test {
         assertEquals(listOf(0x08515B00 + 0x1240), Gen6Reader.battleUiCandidates(window, from))
     }
 
+    /**
+     * Pokemon Y headless (2026-12-06, n3ds_dump, a wild battle on Route 2): the touch screen's screens that aren't the
+     * bag or the command menu's party read as the party ([Gen6Reader.XY_SCREENS]), so on one screen the touch screen
+     * floats in for them: the faint's USE NEXT POKéMON / RUN, the party picked from after it (and its SWITCH page), a
+     * level up's FORGET / KEEP OLD MOVES, the move to forget's list and its page. The controller's words as dumped, the
+     * first 0x20 bytes and from 0x100 on (what's read); the ones in between are the same at every step.
+     */
+    @Test fun touchScreenPromptsFloatIn() {
+        val c = Gen6Reader.configFor(N3dsCart.POKEMON_Y_USA)!!
+        assertArrayEquals(intArrayOf(0x114, 0x1C0, 0x1F0), c.screensAt)
+        assertArrayEquals(c.screensAt, Gen6Reader.configFor(N3dsCart.POKEMON_X_LEGACY)!!.screensAt)
+        assertEquals(0x1F4, Gen6Reader.battleUiBytes(c))
+        fun ui(vararg words: Pair<Int, Int>): ByteArray = ByteArray(Gen6Reader.battleUiBytes(c)).also { a ->
+            val b = ByteBuffer.wrap(a).order(ByteOrder.LITTLE_ENDIAN)
+            for ((at, v) in words) b.putInt(at, v)
+        }
+        fun input(vararg words: Pair<Int, Int>) = Gen6Reader.battleInput(ui(*words), c.bagUiAt, c.screensAt)
+        val tail = arrayOf(0x134 to 0x00070304, 0x144 to 0x00020000, 0x158 to 0x007807CC, 0x15C to 0x083E60B8,
+            0x160 to 0x08515904, 0x1A8 to 0x00020000, 0x1B4 to 0x0077FA00, 0x1B8 to 0x083E60B8, 0x1BC to 0x08515904)
+        // The command menu, a turn playing, the command menu's own party: as before.
+        assertEquals(com.pokedaisy.app.companion.data.BATTLE_INPUT_ACTION_SELECT,
+            input(0x0 to 0x0856BF94, 0x4 to 0x0856C0F0, 0xC to 0x0856BF94, 0x14 to 0x01000000, *tail, 0x1C8 to 0x00020000, 0x1E8 to 0x00000700))
+        assertEquals(com.pokedaisy.app.companion.data.BATTLE_INPUT_NONE,
+            input(0x10 to 0x00000100, *tail, 0x1C8 to 0x00020000, 0x1E8 to 0x00000700))
+        assertEquals(com.pokedaisy.app.companion.data.BATTLE_INPUT_PARTY_OPEN,
+            input(0x10 to 0x00000002, *tail, 0x1C8 to 0x00020000, 0x1E8 to 0x00000700))
+        // The faint: USE NEXT POKéMON / RUN, then the party ("Battle using which Pokémon?") and a Pokemon's SWITCH page.
+        assertEquals(com.pokedaisy.app.companion.data.BATTLE_INPUT_PARTY_OPEN,
+            input(0x10 to 0x00000100, *tail, 0x1C0 to 0x0853C170, 0x1C4 to 0x0853C170, 0x1C8 to 0x00020001, 0x1CC to 0x00000001, 0x1E8 to 0x00000700))
+        val chosen = arrayOf(0x104 to 0x0820B4A0, 0x10C to 0x00000001, 0x138 to 0x00010002, 0x140 to 0x00000001,
+            0x148 to 0x0820B4A0, 0x150 to 0x00000001, 0x1C8 to 0x00000100, 0x1CC to 0x00000001, 0x1E8 to 0x00000700)
+        assertEquals(com.pokedaisy.app.companion.data.BATTLE_INPUT_PARTY_OPEN,
+            input(0x10 to 0x00000100, *tail, *chosen, 0x114 to 0x0853C170, 0x118 to 0x0853C170, 0x11C to 0x0853C46C))
+        assertEquals(com.pokedaisy.app.companion.data.BATTLE_INPUT_PARTY_OPEN,
+            input(0x10 to 0x00000100, *tail, *chosen, 0x114 to 0x0853C46C, 0x118 to 0x0853C170, 0x11C to 0x0853C46C))
+        // Switched in: the party's pointers gone (its +0x104 stays), back to the battle.
+        assertEquals(com.pokedaisy.app.companion.data.BATTLE_INPUT_NONE, input(*tail, *chosen))
+        // A level up with four moves: FORGET / KEEP OLD MOVES, the moves' list, a move's page with FORGET; once it's
+        // forgotten ("1, 2, and... Poof!") the list's other words stay a moment, its +0x1F0 gone.
+        val learned = arrayOf(*chosen, 0x1CC to 0x00000003)
+        assertEquals(com.pokedaisy.app.companion.data.BATTLE_INPUT_PARTY_OPEN,
+            input(*tail, *learned, 0x1C0 to 0x085425CC, 0x1C4 to 0x085425CC, 0x1C8 to 0x00000001))
+        val list = arrayOf(0x1D0 to 0x083E5FE4, 0x1D4 to 0x145E5CD4, 0x1D8 to 0x084E6094, 0x1E0 to 0x08204350, 0x1E4 to 0x00000062)
+        assertEquals(com.pokedaisy.app.companion.data.BATTLE_INPUT_PARTY_OPEN,
+            input(*tail, *learned, *list, 0x1EC to 0x085425CC, 0x1F0 to 0x085425CC))
+        assertEquals(com.pokedaisy.app.companion.data.BATTLE_INPUT_PARTY_OPEN,
+            input(*tail, *learned, *list, 0x1E8 to 0x01030700, 0x1EC to 0x085426F8, 0x1F0 to 0x085425CC))
+        assertEquals(com.pokedaisy.app.companion.data.BATTLE_INPUT_NONE,
+            input(*tail, *learned, *list, 0x1E8 to 0x01030301, 0x1EC to 0x085426F8))
+        // Without the offsets (another game's controller) none of it counts.
+        assertEquals(com.pokedaisy.app.companion.data.BATTLE_INPUT_NONE,
+            Gen6Reader.battleInput(ui(0x10 to 0x00000100, 0x1C0 to 0x0853C170), c.bagUiAt))
+    }
+
     /** Pokemon Y headless (2026-12-02, n3ds_dump, a wild battle on Route 2): the bag counts as open only while its own
      * screen is at the controller's +0x170 (the bag's 1 at +0x10 stays through a whole catch), and the nickname keyboard
      * after a catch is a screen of its own, not the battle; the Pokedex page before it stays the battle (its touch screen

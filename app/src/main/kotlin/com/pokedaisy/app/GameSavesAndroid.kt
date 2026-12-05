@@ -27,9 +27,18 @@ fun GameSaves.load(context: Context, prefs: Prefs, rom: File, picked: ByteArray)
 fun n3dsTitleId(rom: File): Long? =
     if (rom.extension.lowercase() in com.pokedaisy.app.n3ds.N3dsCart.EXTENSIONS) com.pokedaisy.app.n3ds.N3dsCart.header(rom)?.titleId else null
 
+/** The file EXPORT SAVE copies out: a 3DS game's Azahar `main` (never a same-name battery file beside the ROM), else the
+ * battery save LOAD SAVE would replace. */
+fun GameSaves.exportFile(context: Context, prefs: Prefs, rom: File): File =
+    exportFile(rom, com.pokedaisy.app.n3ds.N3dsSaves.root(context)) { SavesLocation.saveFor(context, prefs, rom) }
+
+/** [exportFile] with Azahar's folder [n3dsRoot] given: [battery] is asked only for a game that isn't a 3DS cart. */
+fun GameSaves.exportFile(rom: File, n3dsRoot: File, battery: () -> File): File =
+    n3dsTitleId(rom)?.let { com.pokedaisy.app.n3ds.N3dsSaves.mainFile(n3dsRoot, it) } ?: battery()
+
 fun GameSaves.export(context: androidx.activity.ComponentActivity, prefs: Prefs, rom: File, destination: Uri): GameSaves.ExportResult {
     if (!SaveFileEdits.recover(context)) return GameSaves.ExportResult.Failed(ClosedSaveEdits.recoveryError())
-    val current = SavesLocation.saveFor(context, prefs, rom)
+    val current = exportFile(context, prefs, rom)
     val sink = runCatching { context.contentResolver.openOutputStream(destination)?.sink() }.getOrNull()
         ?: return GameSaves.ExportResult.Failed(tr("Can't write the file"))
     return export(current.toOkioPath(), sink)

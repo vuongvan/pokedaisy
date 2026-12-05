@@ -387,7 +387,15 @@ class LibraryActivity : ComponentActivity() {
     private val exportSaveFile = registerForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
         val rom = exportSaveTarget
         exportSaveTarget = null
-        if (rom != null && uri != null) exportSave(rom, uri)
+        when {
+            uri == null -> Unit // cancelled
+            rom != null -> exportSave(rom, uri)
+            // The picker made the file but the game it was for is gone: don't leave an empty file behind silently.
+            else -> {
+                deleteExportDocument(uri)
+                Toast.makeText(this, tr("Can't export the save"), Toast.LENGTH_LONG).show()
+            }
+        }
     }
 
     /** The GitHub update check / offer (internal for the ui-preview harness). */
@@ -493,6 +501,8 @@ class LibraryActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // EXPORT SAVE's game, if the activity was recreated while its picker was up (the result comes after this).
+        savedInstanceState?.getString(STATE_EXPORT_SAVE)?.let { exportSaveTarget = File(it) }
         // Opened on the bottom screen: start over on the top one, so the app uses both (the launcher's media below).
         if (Screens.reopenOnMainDisplay(this)) return
         RomFolder.useBestEffortStore(this)
@@ -573,6 +583,11 @@ class LibraryActivity : ComponentActivity() {
         // Every app open looks for a newer GitHub release. Not in debug builds: a
         // release APK can't install over a debug-signed one (Settings > VERSION still checks).
         if (savedInstanceState == null && !BuildConfig.DEBUG) updates.check()
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        exportSaveTarget?.let { outState.putString(STATE_EXPORT_SAVE, it.path) }
     }
 
     override fun onStart() {
@@ -1929,7 +1944,8 @@ class LibraryActivity : ComponentActivity() {
 
     private fun startExportSave(rom: File) {
         if (preparing != null || saveImports.importing != null) return
-        val save = SavesLocation.saveFor(this, prefs, rom)
+        // A 3DS game's is Azahar's `main`, not a battery file beside the ROM.
+        val save = GameSaves.exportFile(this, prefs, rom)
         if (!save.isFile || save.length() == 0L) {
             Toast.makeText(this, tr("This game has no save yet"), Toast.LENGTH_LONG).show()
             return
@@ -1942,6 +1958,8 @@ class LibraryActivity : ComponentActivity() {
         Thread({
             val result = runCatching { GameSaves.export(this, prefs, rom, uri) }
                 .getOrElse { GameSaves.ExportResult.Failed(tr("Can't export the save")) }
+            // A failed copy leaves the picker's new file empty: take it away again.
+            if (result is GameSaves.ExportResult.Failed) deleteExportDocument(uri)
             runOnUiThread {
                 val msg = when (result) {
                     is GameSaves.ExportResult.Exported -> tr("Save exported")
@@ -1950,6 +1968,10 @@ class LibraryActivity : ComponentActivity() {
                 Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
             }
         }, "pokedaisy-export-save").apply { isDaemon = true; start() }
+    }
+
+    private fun deleteExportDocument(uri: Uri) {
+        runCatching { android.provider.DocumentsContract.deleteDocument(contentResolver, uri) }
     }
 
     /** Takes [rom] out of the library, keeping the file, its name, cover and saves;
@@ -3036,6 +3058,8 @@ class LibraryActivity : ComponentActivity() {
         const val EXTRA_ROM = "rom"
         /** Who opened the game, for crash reports ([CrashReports.gameStarted]): the library, or the app that sent it. */
         const val EXTRA_LAUNCHED_FROM = "launchedFrom"
+        /** EXPORT SAVE's game across a recreation while its picker is up. */
+        private const val STATE_EXPORT_SAVE = "exportSaveTarget"
         /** Keys the launcher's menu swallows (the launcher's own), so they don't act behind it. */
         private val LAUNCHER_KEYS = setOf(
             KeyEvent.KEYCODE_BUTTON_L1, KeyEvent.KEYCODE_BUTTON_R1,

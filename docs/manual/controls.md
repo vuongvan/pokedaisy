@@ -335,7 +335,9 @@ The battle starts over the same way, so try something different. Going back is a
 
 `UNDO TURN` takes back a turn of a battle: a wrong move, a switch you regret. Turn it on in the companion's `GAMEPLAY` > `QUALITY OF LIFE`, and each time the battle's menu comes up for a new turn PokeDaisy keeps a save state of that moment, apart from your `STATES` slots. From a turn's menu you can go up to two turns back.
 
-Once a turn has gone by, the companion's `BATTLE` page shows a purple button with a back arrow and how many turns you can go back. Tap it and the battle is back at that turn's menu, ready for a different choice. With `BATTLE BUTTONS` on one screen, an `UNDO` key sits under `RUN`. Tap again to go back one more turn.
+Once a turn has gone by, the companion's `BATTLE` page shows a purple button with a back arrow and how many turns you can go back. Tap it and the battle is back at that turn's menu, ready for a different choice. With `BATTLE BUTTONS` on one screen, an `UNDO` key sits under `RUN`. Tap again to go back one more turn. In `GEN 5` it's a small `UNDO` plate between `INFO` and `SUGGESTIONS`, or at the end of the row under your moves with `ONE-TAP MOVES` on.
+
+A turn starts when the game hands you its menu after the battle has played out, so a `RUN` the game refuses in a trainer's battle doesn't count as one. Holding `REWIND` clears the turns kept so far, since they belong to the moments you rewound away; new ones are kept from the next turn on.
 
 The luck can come out differently the second time: a miss may hit, a critical hit may not happen. Going back is a state load like any other, so [`UNDO LOAD`](controls.md#hotkeys) takes you back to where you were. Your save file is never touched, and `BOSS RETRY` still goes back to the battle's start.
 

@@ -384,7 +384,7 @@ internal fun PbrBattleControls(
                         PbrPage.PARTY -> {
                             val cancel: () -> Unit = { if (battleInputState == BATTLE_INPUT_PARTY_OPEN) battleInput?.back() else choosingMon = false }
                             CompanionBackHandler(enabled = enabled) { cancel() }
-                            val best = remember(party, foe, active) { recommendedSwitch(party, foe, active) }?.takeIf { showHints }
+                            val best = remember(party, foe, active, showHints) { if (showHints) recommendedSwitch(party, foe, active) else null }
                             Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.Bottom) {
                                 PbrPartyGrid(
                                     party, Modifier.weight(1f).fillMaxHeight(),

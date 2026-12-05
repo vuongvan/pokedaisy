@@ -37,6 +37,8 @@ import com.pokedaisy.app.companion.data.activeTypeIdByName
 import com.pokedaisy.app.companion.data.DamageRange
 import com.pokedaisy.app.companion.data.bestPick
 import com.pokedaisy.app.companion.data.pickDamage
+import com.pokedaisy.app.companion.data.SwitchRank
+import com.pokedaisy.app.companion.data.switchRank
 import com.pokedaisy.app.companion.ui.theme.AppColors
 
 /**
@@ -254,19 +256,19 @@ private data class Suggestion(
     val movePct: Int,
     val effectivePower: Int,
     val defenseRiskPct: Int,
-    /** The switch-in race in real damage ([com.pokedaisy.app.companion.data.switchRank]); null where it can't be worked out. */
-    val rank: com.pokedaisy.app.companion.data.SwitchRank? = null,
+    /** The switch-in race in real damage ([switchRank]); null where it can't be worked out. */
+    val rank: SwitchRank? = null,
     /** Already out: ranked as staying in. */
     val out: Boolean = false,
 )
 
-/** Ranks living party mons by the switch-in race in real damage ([com.pokedaisy.app.companion.data.switchRank]), and
+/** Ranks living party mons by the switch-in race in real damage ([switchRank]), and
  * where that can't be worked out by (best usable move's effective power against
  * the foe) minus (the foe's own worst-case multiplier against that mon) -
  * favoring a hard-hitting attacker that doesn't just faint to a resisted
  * counter-hit. Mons with no usable damaging move (status-only sets, or every
  * damaging move at 0 PP) are left out - there's nothing to suggest for them. */
-private fun rankSuggestions(party: List<MonView>, foe: MonView, active: List<MonView> = emptyList()): List<Suggestion> {
+private fun rankSuggestions(party: List<MonView>, foe: MonView, active: List<MonView>): List<Suggestion> {
     val foeTypes = foe.types.filter { it.isNotEmpty() }
     return party.mapNotNull { mon ->
         if (mon.hp <= 0) return@mapNotNull null
@@ -278,7 +280,7 @@ private fun rankSuggestions(party: List<MonView>, foe: MonView, active: List<Mon
         val risk = foeTypes.maxOfOrNull { ft -> defenseRiskFor(mon, ft) } ?: 100
         // The one out ranks as itself in battle (its stats, its stages), staying in: no free hit to take.
         val battler = active.firstOrNull { isOut(mon, listOf(it)) }
-        val rank = com.pokedaisy.app.companion.data.switchRank(battler ?: mon, foeForPreview(foe), staying = battler != null)
+        val rank = switchRank(battler ?: mon, foeForPreview(foe), staying = battler != null)
         Suggestion(mon, best, pct, best.power * pct / 100, risk, rank, out = battler != null)
     }.sortedWith(
         // The real race first (switchRank: damage both ways, the free hit coming in, who's faster); where it can't be

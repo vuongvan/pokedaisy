@@ -166,6 +166,8 @@ fun BattleControlsScreen(
             if (coach != null) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 CoachRow(coach, Modifier.weight(1f))
                 if (foeParty.isNotEmpty()) PartyBallRow(foeParty, ball = 22.dp, mirrored = true)
+                // A wild shiny foe keeps its plate beside the coach's line, as it has beside the party balls.
+                else if (foe?.shiny == true) ShinyPlate()
             }
             // In every other sub-state (action-select, move-select, ...) -
             // matches the in-game reference, where these strips never

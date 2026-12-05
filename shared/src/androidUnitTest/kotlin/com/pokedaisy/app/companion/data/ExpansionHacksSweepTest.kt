@@ -55,7 +55,7 @@ class ExpansionHacksSweepTest {
     }
 
     @Test fun `SoulGold v1_2_1`() {
-        val fx = effects("Pokemon SoulGold (v1.2.1) (Alt 1).gba", GameKind.SOULGOLD, NATIVE_SOULGOLD_V1_2_1) ?: return
+        val fx = effects("Pokemon SoulGold (v1.2.1).gba", GameKind.SOULGOLD, NATIVE_SOULGOLD_V1_2_1) ?: return
         // Its one-hit KO moves are plain 150-power hits in its table (an additional effect of their own on top), so
         // they're worked out as the hits the table says.
         common("SoulGold", fx, ohko = emptyList())

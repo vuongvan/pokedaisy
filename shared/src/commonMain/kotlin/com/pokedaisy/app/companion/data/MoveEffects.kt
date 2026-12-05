@@ -153,7 +153,8 @@ internal fun ruledPower(rule: PowerRule?, base: Int, use: Int, user: MonView, ta
     PowerRule.SMELLINGSALT -> if (target.status == "PAR") base * 2 else base
     // Rollout doubles over five turns in a row, then starts over; Fury Cutter doubles until it's used 5 times.
     PowerRule.ROLLOUT -> base shl ((use - 1) % 5)
-    PowerRule.FURY_CUTTER -> base shl (use - 1).coerceAtMost(4)
+    // Its power never passes 160, whatever it starts at (10 in Gen 3 / 4, 20 in Gen 5, 40 later).
+    PowerRule.FURY_CUTTER -> (base shl (use - 1).coerceAtMost(4)).coerceAtMost(160)
     PowerRule.WAKE_UP_SLAP -> if (target.status == "SLP") base * 2 else base
     PowerRule.BRINE -> if (target.maxHp > 0 && target.hp * 2 <= target.maxHp) base * 2 else base
     PowerRule.WRING_OUT -> if (target.maxHp <= 0) 1 else (120 * target.hp / target.maxHp + (if (battleGeneration <= 4) 1 else 0)).coerceAtLeast(1)
@@ -244,10 +245,10 @@ internal fun dsMoveEffect(effect: Int, hits: Int = 0, drain: Int = 0): MoveEffec
     return fx
 }
 
-/** Flail / Reversal: the less HP left, the harder (Gen 4's thresholds, 64ths of the HP; 48ths before). */
+/** Flail / Reversal: the less HP left, the harder (Gen 4's thresholds, 64ths of the HP; 48ths before and after). */
 private fun flailPower(user: MonView): Int {
     if (user.maxHp <= 0) return 20
-    return if (battleGeneration >= 4) {
+    return if (battleGeneration == 4) {
         val p = 64 * user.hp / user.maxHp
         when { p <= 1 -> 200; p <= 5 -> 150; p <= 12 -> 100; p <= 21 -> 80; p <= 42 -> 40; else -> 20 }
     } else {

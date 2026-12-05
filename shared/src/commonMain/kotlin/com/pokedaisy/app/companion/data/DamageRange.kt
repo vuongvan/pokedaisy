@@ -162,9 +162,11 @@ private fun formulaDamage(attacker: MonView, defender: MonView, mv: MoveView, fx
     // One hit at [power] with the [roll] (85 lowest, 100 highest), in the engine's order and rounding.
     fun hit(power: Int, roll: Int): Long {
         var base = ((2L * attacker.level / 5 + 2) * power * atk / def) / 50 + 2
-        if (fx?.alwaysCrit == true) base *= 2
+        // A critical hit is 2x up to Gen 5, 1.5x after (an expansion game).
+        if (fx?.alwaysCrit == true) base = if (battleGeneration >= 6) base * 3 / 2 else base * 2
         return when (formula) {
-            DamageFormula.GEN3 -> (if (stab) base * 3 / 2 else base) * pct / 100 * roll / 100
+            // Gen 3 never rounds a hit that lands down to 0 (ModulateDmgByType / the roll keep 1).
+            DamageFormula.GEN3 -> ((if (stab) base * 3 / 2 else base) * pct / 100 * roll / 100).coerceAtLeast(1)
             DamageFormula.EXPANSION -> expansionRoll(base, roll, stab, pct)
         }
     }

@@ -28,7 +28,8 @@ fun turnOrder(you: MonView, foe: MonView): TurnOrder? {
 fun battleSpeed(mon: MonView): Long? {
     val speed = mon.battleStats?.getOrNull(2)?.takeIf { it > 0 } ?: return null
     val staged = staged(speed, mon.statStages?.getOrNull(2) ?: 0)
-    return if (mon.status == "PAR") staged / 4 else staged
+    // Paralysis quarters Speed up to Gen 6 and halves it after (an expansion game runs the later rule).
+    return if (mon.status == "PAR") (if (battleGeneration >= 7) staged / 2 else staged / 4) else staged
 }
 
 /**
@@ -95,7 +96,8 @@ fun moveWhatIf(you: MonView, foe: MonView, move: MoveView, speedKnown: Boolean =
     val mine = moveStats(move.id)?.priority ?: 0
     val order = if (speedKnown) turnOrder(you, foe) else null
     // A charging move does nothing on its first turn: never a KO before the foe moves.
-    val ko = (dealt?.effect?.charge ?: 0) == 0 && dealt?.knocksOut == true
+    // A delayed hit (Future Sight) lands turns later: never a KO before the foe moves either.
+    val ko = (dealt?.effect?.charge ?: 0) == 0 && dealt?.effect?.delayed != true && dealt?.knocksOut == true
     fun firstOver(priority: Int) = mine > priority || (mine == priority && order == TurnOrder.YOU_FIRST)
     val replies = foe.moves.filter { it.pp != 0 }
     val back = hardestHit(foe, you) ?: return dealt?.let {

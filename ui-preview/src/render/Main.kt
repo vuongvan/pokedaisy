@@ -210,7 +210,7 @@ class FakeSettings(showHintsInitially: Boolean = true, initialTabs: List<String>
     override val battleSuggestionsFirst get() = battleSuggestionsFirstOn
     override fun setBattleSuggestionsFirst(on: Boolean) { battleSuggestionsFirstOn = on }
     override fun setOneTapMoves(on: Boolean) { oneTapOn = on }
-    // BATTLE COACH follows ONE-TAP MOVES here, as it does for anyone who had the old BATTLE COCKPIT on.
+    // The preview turns BATTLE COACH on with ONE-TAP MOVES, so the one-tap shots show both (in the app they are apart).
     private var coachOn = oneTap
     override val battleCoach get() = coachOn
     override fun setBattleCoach(on: Boolean) { coachOn = on }
@@ -1480,7 +1480,7 @@ fun activity(expandIntro: Boolean = false, start: Boolean = false, battleStyleIn
         look.changeSideBars(com.pokedaisy.app.companion.ui.theme.SideBars.DEFAULT)
         look.changeTabIcons(false)
         look.changeTabBar(com.pokedaisy.app.companion.ui.theme.TabBarPlace.BOTTOM, false)
-        look.changeMenuBar(com.pokedaisy.app.companion.ui.theme.MenuBarPlace.AUTO, false)
+        look.changeMenuBar(com.pokedaisy.app.companion.ui.theme.MenuBarPlace.AUTO, com.pokedaisy.app.companion.ui.theme.MenuBarSize.AUTO)
         look.previewApp = null; look.previewCompanion = null; look.previewBars = null
         previewBoxMove = false
     }
@@ -3388,7 +3388,7 @@ fun main(args: Array<String>) {
         Shot("library-tools-open", tw, th, td, activity { platformLibrary(); LibraryActivity().apply { toolsOpen = true } }),
         // MENU BAR SIZE COMPACT: the rail's icons alone.
         Shot("library-tools-compact", tw, th, td, activity { platformLibrary(); LibraryActivity().apply { toolsOpen = true } }) {
-            com.pokedaisy.app.companion.ui.theme.CustomLook.changeMenuBar(compact = true)
+            com.pokedaisy.app.companion.ui.theme.CustomLook.changeMenuBar(size = com.pokedaisy.app.companion.ui.theme.MenuBarSize.COMPACT)
         },
         Shot("library-tools-phone", 1080, 2400, 2.625f, activity { platformLibrary(); LibraryActivity() }),
         Shot("library-tools-phone-open", 1080, 2400, 2.625f, activity { platformLibrary(); LibraryActivity().apply { toolsOpen = true } }),
@@ -4416,9 +4416,9 @@ fun main(args: Array<String>) {
         Shot("library-my-look", tw, th, td, activity { withMyLook(picture = true, wearTheme = true); LibraryActivity() }),
         // MENU BAR: GAMES / TOOLS / SETTINGS down the right, along the top compact; Settings' HOME with it on the right.
         Shot("library-menu-right", tw, th, td, activity { com.pokedaisy.app.companion.ui.theme.CustomLook.changeMenuBar(com.pokedaisy.app.companion.ui.theme.MenuBarPlace.RIGHT); LibraryActivity() }),
-        Shot("library-menu-top-compact", tw, th, td, activity { com.pokedaisy.app.companion.ui.theme.CustomLook.changeMenuBar(com.pokedaisy.app.companion.ui.theme.MenuBarPlace.TOP, compact = true); LibraryActivity() }),
+        Shot("library-menu-top-compact", tw, th, td, activity { com.pokedaisy.app.companion.ui.theme.CustomLook.changeMenuBar(com.pokedaisy.app.companion.ui.theme.MenuBarPlace.TOP, com.pokedaisy.app.companion.ui.theme.MenuBarSize.COMPACT); LibraryActivity() }),
         Shot("library-menu-compact-modern", tw, th, td, activity {
-            com.pokedaisy.app.companion.ui.theme.CustomLook.changeMenuBar(compact = true)
+            com.pokedaisy.app.companion.ui.theme.CustomLook.changeMenuBar(size = com.pokedaisy.app.companion.ui.theme.MenuBarSize.COMPACT)
             com.pokedaisy.app.companion.ui.theme.AppViews.override = com.pokedaisy.app.companion.ui.theme.AppView.MODERN; LibraryActivity()
         }),
         // A theme of two colours with its own text colour (EDIT THEME's TEXT COLOR / SECOND COLOR), worn on Settings.

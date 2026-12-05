@@ -156,6 +156,9 @@ class OriginHeartGoldTest {
     // showed one foe and never the player's second Pokemon (a player's report from the Thor, Vermilion City).
     @Test
     fun `battle - a double, both sides and the one asked`() {
+        // Game RAM is never committed: these dumps stay on the machine that made them (the next test builds the same read).
+        assumeTrue("no origin_heartgold_double fixtures",
+            listOf("origin_heartgold_double", "origin_heartgold_double_second").all { it in FixtureMemoryReader.keys() })
         val first = battle("origin_heartgold_double")
         assertTrue(first.isDoubleBattle)
         assertEquals(true, first.isTrainerBattle)

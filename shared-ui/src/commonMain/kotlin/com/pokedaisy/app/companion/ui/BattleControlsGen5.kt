@@ -847,6 +847,9 @@ private fun MovePlate(
     val type = mv?.let { AppColors.typeColors[it.type] } ?: EmptyRim
     val m = g5Metrics(g, 1f)
     val small = g5Metrics(g, 0.75f)
+    // BATTLE COACH's strip leaves a plate ~41 game pixels, too short for three rows: two there ([short]).
+    val short = rect.height < 46 * d
+    val gap = with(LocalDensity.current) { (d * (if (short) 1 else 2)).toDp() }
     Box(Modifier.fillMaxSize().alpha(if (mv == null || usable) 1f else 0.5f)) {
         Gen5Button(
             g, rect, enabled = usable && battleInput != null && !busy, pressesGame = true, focusFirst = index == 0, highlighted = highlighted, hold = hold,
@@ -870,20 +873,33 @@ private fun MovePlate(
                 verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                FitText(g, mv.name, PlateText, PlateTextShadow, 1f)
-                Spacer(Modifier.size(with(LocalDensity.current) { (d * 2).toDp() }))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    TypeTag(mv.type, small, d)
-                    Spacer(Modifier.width(with(LocalDensity.current) { (d * 4).toDp() }))
-                    GbaText(tr("PP {0}", mv.pp), PlateText, PlateTextShadow, m)
-                    if (best) { Spacer(Modifier.width(with(LocalDensity.current) { (d * 4).toDp() })); Gen5Tag(tr("BEST"), SuggestGold, small, d) }
-                }
-                Spacer(Modifier.size(with(LocalDensity.current) { (d * 2).toDp() }))
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(with(LocalDensity.current) { (d * 3).toDp() })) {
-                    if (damage != null) GbaText(damageWords(damage), PlateText, PlateTextShadow, small, maxLines = 1)
-                    else GbaText(tr("PWR {0}", powerLabel(mv.power)), PlateMuted, PlateTextShadow, small)
-                    if (outcome != null) Gen5Tag(outcomeTagWords(outcome), outcomeColor(outcome), small, d, padY = 0f)
-                    else if (showHints) mv.vs.forEach { v -> MultiplierChip(v.label, v.pct, fontSize = 16.sp) }
+                val spaced = Arrangement.spacedBy(with(LocalDensity.current) { (d * 3).toDp() })
+                if (short) {
+                    // Two rows: the name, then PP, the turn's result (else the verdicts) and BEST; the rim carries the type.
+                    FitText(g, mv.name, PlateText, PlateTextShadow, 0.8f)
+                    Spacer(Modifier.size(gap))
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = spaced) {
+                        GbaText(tr("PP {0}", mv.pp), PlateText, PlateTextShadow, small)
+                        if (outcome != null) Gen5Tag(outcomeTagWords(outcome), outcomeColor(outcome), small, d, padY = 0f)
+                        else if (showHints) mv.vs.forEach { v -> MultiplierChip(v.label, v.pct, fontSize = 16.sp) }
+                        if (best) Gen5Tag(tr("BEST"), SuggestGold, small, d)
+                    }
+                } else {
+                    FitText(g, mv.name, PlateText, PlateTextShadow, 1f)
+                    Spacer(Modifier.size(gap))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        TypeTag(mv.type, small, d)
+                        Spacer(Modifier.width(with(LocalDensity.current) { (d * 4).toDp() }))
+                        GbaText(tr("PP {0}", mv.pp), PlateText, PlateTextShadow, m)
+                        if (best) { Spacer(Modifier.width(with(LocalDensity.current) { (d * 4).toDp() })); Gen5Tag(tr("BEST"), SuggestGold, small, d) }
+                    }
+                    Spacer(Modifier.size(gap))
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = spaced) {
+                        if (damage != null) GbaText(damageWords(damage), PlateText, PlateTextShadow, small, maxLines = 1)
+                        else GbaText(tr("PWR {0}", powerLabel(mv.power)), PlateMuted, PlateTextShadow, small)
+                        if (outcome != null) Gen5Tag(outcomeTagWords(outcome), outcomeColor(outcome), small, d, padY = 0f)
+                        else if (showHints) mv.vs.forEach { v -> MultiplierChip(v.label, v.pct, fontSize = 16.sp) }
+                    }
                 }
             }
         }
@@ -929,13 +945,14 @@ private fun StripBand(g: G5, n: OneTapNumbers, centreY: Float) = CoachBandRow(g,
 @Composable
 private fun CoachBand(g: G5, text: String, centreY: Float, endInset: Float = 0f) = CoachBandRow(g, centreY, gap = 3f, endInset) { m ->
     CoachBulb(MsgShadow, m, cell = with(LocalDensity.current) { g.len(0.75f).toDp() })
-    GbaText(text, Color.White, MsgShadow, m, maxLines = 1)
+    // One line in the band: a long line (a translation, "It hits N% of the time.") narrows its letters rather than being cut.
+    FittedGbaText(text, Color.White, MsgShadow, m, Modifier.weight(1f, fill = false))
 }
 
 /** A band of BATTLE COACH's words across the field, 14 game pixels tall at [centreY], its [content] in a centred row
  *  [gap] game pixels apart; [endInset] game pixels kept free at its end. */
 @Composable
-private fun CoachBandRow(g: G5, centreY: Float, gap: Float, endInset: Float = 0f, content: @Composable (GbaTextMetrics) -> Unit) {
+private fun CoachBandRow(g: G5, centreY: Float, gap: Float, endInset: Float = 0f, content: @Composable androidx.compose.foundation.layout.RowScope.(GbaTextMetrics) -> Unit) {
     val density = LocalDensity.current
     val m = g5Metrics(g, 0.75f)
     val bandH = g.len(14f)

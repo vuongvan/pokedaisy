@@ -48,6 +48,10 @@ class GameBattleUndo(private val prefs: Prefs) {
      *  trainer's battle: the game says no and opens the same turn's menu again, no new turn. */
     private var actionCursor = -1
     private var refusedRun = false
+    /** A turn's state is being written ([service]): [take] waits for the next tap. */
+    private var capturing = false
+    /** The ring before [take] picked (head, depth, at the newest's menu), for [loadFailed] to put back. */
+    private var beforeTake: Triple<Int, Int, Boolean>? = null
 
     fun refresh() {
         enabled = prefs.battleUndo
@@ -100,10 +104,12 @@ class GameBattleUndo(private val prefs: Prefs) {
             }
             if (!pending) return
             pending = false
+            capturing = true
             (head + 1).mod(MAX_TURNS)
         }
         val ok = runCatching { capture(slot) }.getOrDefault(false)
         synchronized(lock) {
+            capturing = false
             if (!ok || !enabled) return
             head = slot
             depth = (depth + 1).coerceAtMost(MAX_TURNS)
@@ -117,7 +123,10 @@ class GameBattleUndo(private val prefs: Prefs) {
      * the newest's menu), or null with nothing to go back to. The host loads it and then [afterLoad] keeps the ring.
      */
     fun take(): Int? = synchronized(lock) {
-        if (turns <= 0) return null
+        // A turn's state still being written (iOS: the tap on the main thread, the write on the emulator's): the ring
+        // would move under the pick, so this tap does nothing.
+        if (turns <= 0 || capturing) return null
+        beforeTake = Triple(head, depth, atNewest)
         if (atNewest) {
             head = (head - 1).mod(MAX_TURNS)
             depth--
@@ -142,8 +151,9 @@ class GameBattleUndo(private val prefs: Prefs) {
     fun loadFailed() = synchronized(lock) {
         ownLoad = false
         loading = false
-        // The picked state stays the newest; we're no longer at its menu.
-        atNewest = false
+        // The ring as it was before the pick: the game is still where it was, so no turn is lost to the next write.
+        beforeTake?.let { (h, d, newest) -> head = h; depth = d; atNewest = newest }
+        beforeTake = null
         update()
     }
 
@@ -157,6 +167,7 @@ class GameBattleUndo(private val prefs: Prefs) {
     }
 
     private fun clearLocked() {
+        beforeTake = null
         head = -1
         depth = 0
         atNewest = false

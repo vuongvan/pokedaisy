@@ -760,6 +760,7 @@ val LEGACY_NATIVE_SOULGOLD = LEGACY_NATIVE_EMERALD.copy(
 // ROM tables shifted a few KB - their contents are v1.1.4's but TM75 (Agility,
 // was Swords Dance; see ActiveTables' soulGoldV12).
 val LEGACY_NATIVE_SOULGOLD_V1_2 = LEGACY_NATIVE_SOULGOLD.copy(
+    movesInfoBase = 0L,
     itemDescs = ItemDescTable(0x08753834L, 0x2C, -8), // its own TM75 text included
     guideTables = GUIDE_TABLES_SOULGOLD_V1_2,
     playerParty = 0x02039024L,

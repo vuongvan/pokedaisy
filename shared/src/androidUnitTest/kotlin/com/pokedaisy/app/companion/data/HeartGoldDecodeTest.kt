@@ -2,6 +2,7 @@ package com.pokedaisy.app.companion.data
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 
 /** Pokémon HeartGold / SoulSilver (Nintendo DS) on the player's own saves - see the heartgold / soulsilver fixtures'
@@ -115,6 +116,8 @@ class HeartGoldDecodeTest {
     // fixtures' READMEs: a trainer's two CATERPIE against CYNDAQUIL and PIKACHU).
     @Test
     fun `HeartGold - a double battle, both sides and the one asked`() {
+        // Game RAM is never committed: these dumps stay on the machine that made them, so the test skips elsewhere.
+        assumeTrue("no heartgold_double fixtures", listOf("heartgold_double", "heartgold_double_second").all { it in FixtureMemoryReader.keys() })
         val first = read(GameKind.HEARTGOLD, "heartgold_double", GEN4_HEARTGOLD_US)
         assertEquals(true, first.isDoubleBattle)
         assertEquals(listOf(155, 10, 25, 10), first.battleMons.map { it.species })   // CYNDAQUIL, CATERPIE, PIKACHU, CATERPIE

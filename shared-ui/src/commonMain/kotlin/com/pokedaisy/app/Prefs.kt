@@ -516,10 +516,9 @@ class Prefs(
         set(v) = p.edit().putBoolean("one_tap_moves", v).apply()
 
     /** BATTLE COACH: the battle controls' numbers on one page - the advice line, the foe card (HP, Speeds, who moves first, its
-     * hardest hit), each move's turn result and the better switch-in on POKéMON. Until it's set it follows [oneTapMoves], which
-     * carried all of it as BATTLE COCKPIT before the two were split. */
+     * hardest hit), each move's turn result and the better switch-in on POKéMON. Off by default, ONE-TAP MOVES or not. */
     var battleCoach: Boolean
-        get() = if (p.contains("battle_coach")) p.getBoolean("battle_coach", false) else oneTapMoves
+        get() = p.getBoolean("battle_coach", false)
         set(v) = p.edit().putBoolean("battle_coach", v).apply()
 
     /** BATTLE STYLE: the battle controls' look, a [com.pokedaisy.app.companion.BattleStyle] id (0 = GEN 4, the old one). */

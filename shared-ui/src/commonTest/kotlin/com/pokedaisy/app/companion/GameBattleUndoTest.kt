@@ -99,6 +99,31 @@ class GameBattleUndoTest {
     }
 
     @Test
+    fun aFailedLoadLosesNoTurnToTheNextWrite() {
+        val u = undo()
+        val written = mutableListOf<Int>()
+        repeat(3) { u.turn(written) }       // slots 0, 1, 2: the game at turn 3's menu
+        assertEquals(1, u.take())
+        u.loadFailed()
+        u.turn(written)                     // turn 4 goes in slot 0, turn 3 (slot 2) stays
+        assertEquals(2, u.turns)
+        assertEquals(2, u.take(), "UNDO from turn 4 goes back to turn 3, not past it.")
+    }
+
+    @Test
+    fun noPickWhileATurnIsBeingWritten() {
+        val u = undo()
+        val written = mutableListOf<Int>()
+        repeat(2) { u.turn(written) }
+        u.onState(BATTLE_INPUT_BUSY, true)
+        u.onState(BATTLE_INPUT_ACTION_SELECT, true)
+        var picked: Int? = -2
+        u.service { picked = u.take(); true }
+        assertNull(picked, "A tap during the write must not pick from the ring the write is about to move.")
+        assertEquals(2, u.turns)
+    }
+
+    @Test
     fun aRewindEmptiesTheRingAndWritesNoTurnUntilItStops() {
         val u = undo()
         val written = mutableListOf<Int>()

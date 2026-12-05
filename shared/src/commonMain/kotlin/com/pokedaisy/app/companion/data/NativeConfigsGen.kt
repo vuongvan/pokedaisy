@@ -4078,9 +4078,6 @@ val NATIVE_HEART_AND_SOUL = NATIVE_EMERALD.copy(
 // 0x0886F8F4 (the GF header's), gItemsInfo 0x08899918 (0x2C, icon +0x24). Names / types / moves / chart / map sections:
 // scripts/gen_expansion_tables.py hns_legends.
 val NATIVE_HNS_LEGENDS = NATIVE_EMERALD.copy(
-    // gMovesInfo (scripts/gen_expansion_tables.py's moves table): each move's category for the battle numbers.
-    movesInfoBase = 0x089B68F4L,
-    movesInfoStride = 0x44,
     itemDescs = ItemDescTable(0x0889992CL, 0x2C, -8),
     playerParty = 0x020002D8L,
     playerPartyCount = 0x020210B8L,
@@ -4191,6 +4188,10 @@ val NATIVE_HNS_LEGENDS_M8_1B = NATIVE_HNS_LEGENDS.copy(
 // 0x08945A10), the GF header's tables +0xABDEC (gMonIconPaletteTable 0x0891B6E0). Items, moves, chart, places and the map grid
 // are M9.16's byte for byte; its species are M9.16's plus 176 it switched on (the generator reads them from this build).
 val NATIVE_HNS_LEGENDS_M9_17F = NATIVE_HNS_LEGENDS.copy(
+    // gMovesInfo (scripts/gen_expansion_tables.py's moves table): each move's category for the battle numbers. This build's
+    // only: M9.16's and M8.1b's tables aren't here (MoveSplit's check turns them down), so those builds have none yet.
+    movesInfoBase = 0x089B68F4L,
+    movesInfoStride = 0x44,
     playerPartyCount = 0x020210C0L,
     gMain = 0x03003698L,
     saveBlock1Ptr = 0x03003610L,
@@ -6019,6 +6020,9 @@ val NATIVE_SOULGOLD = NATIVE_EMERALD.copy(
 // ROM tables shifted a few KB - their contents are v1.1.4's but TM75 (Agility,
 // was Swords Dance; see ActiveTables' soulGoldV12).
 val NATIVE_SOULGOLD_V1_2 = NATIVE_SOULGOLD.copy(
+    // Not v1.1.4's gMovesInfo (the rebuild moved its ROM data; MoveSplit's check turns that address down on all three v1.2
+    // builds): none until it's found (v1.2.1 has its own).
+    movesInfoBase = 0,
     itemDescs = ItemDescTable(0x08753834L, 0x2C, -8), // its own TM75 text included
     guideTables = GUIDE_TABLES_SOULGOLD_V1_2,
     playerParty = 0x02039024L,

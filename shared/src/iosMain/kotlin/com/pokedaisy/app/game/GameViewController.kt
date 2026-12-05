@@ -1195,7 +1195,7 @@ class GameViewController(
             val keys = if (suppressed) {
                 0
             } else {
-                val reset = if (softResetFrames > 0) { softResetFrames--; SOFT_RESET_KEYS } else 0
+                val reset = if (softResetFrames > 0) { softResetFrames--; if (ndsActive) DS_SOFT_RESET_KEYS else SOFT_RESET_KEYS } else 0
                 frameKeys(held) or reset
             }
             if (shouldYield() || !active || uiPaused) break
@@ -1447,5 +1447,11 @@ private const val SOFT_RESET_FRAMES = 8
 private const val SOFT_RESET_KEYS =
     com.pokedaisy.app.companion.data.CoreKey.A or
     com.pokedaisy.app.companion.data.CoreKey.B or
+    com.pokedaisy.app.companion.data.CoreKey.SELECT or
+    com.pokedaisy.app.companion.data.CoreKey.START
+/** Gen 4 / 5's soft reset: L + R + SELECT + START. */
+private const val DS_SOFT_RESET_KEYS =
+    com.pokedaisy.app.companion.data.CoreKey.L or
+    com.pokedaisy.app.companion.data.CoreKey.R or
     com.pokedaisy.app.companion.data.CoreKey.SELECT or
     com.pokedaisy.app.companion.data.CoreKey.START

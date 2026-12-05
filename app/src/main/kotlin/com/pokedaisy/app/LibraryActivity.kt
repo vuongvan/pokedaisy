@@ -1508,8 +1508,10 @@ class LibraryActivity : ComponentActivity() {
                     add(RomMenuItem(tr("SAVE TOOLS"), LibraryIcons.Inventory2, opens = true) { showSaveTools(rom, tools) })
                 }
             }
-            // This game's saves in a folder of its own (another emulator's), or back to the usual search.
-            add(RomMenuItem(tr("SAVE FOLDER"), LibraryIcons.Folder, opens = true) {
+            // This game's saves in a folder of its own (another emulator's), or back to the usual search. Not a 3DS game's:
+            // its save is Azahar's `main` in PokeDaisy's own folders (N3dsSaves), which LOAD SAVE fills; the folder picked
+            // there did nothing while the menu said it would save in it (Discord, 2026-12-04: X Legacy on an RP6).
+            if (rom.extension.lowercase() !in com.pokedaisy.app.n3ds.N3dsCart.EXTENSIONS) add(RomMenuItem(tr("SAVE FOLDER"), LibraryIcons.Folder, opens = true) {
                 if (!StorageAccess.hasAllFilesAccess(this@LibraryActivity)) {
                     StorageAccess.requestAllFilesAccess(this@LibraryActivity)
                     Toast.makeText(this@LibraryActivity, tr("Grant \"All files access\", then tap the button again"), Toast.LENGTH_LONG).show()

@@ -3601,6 +3601,28 @@ val NATIVE_EPSILON_EMERALD_V1_0_4 = NATIVE_EPSILON_EMERALD_V1_0_3.copy(
     fieldItems = FIELD_ITEMS_EPSILON_EMERALD_V1_0_4,
 )
 
+// Pokémon Epsilon Emerald v1.0.5 (sha1 1ee631fa…; the author's BPS over retail Emerald): v1.0.4's RAM (every RAM pool word's
+// count agrees with v1.0.4's), retail Emerald's save loads (`epsilon_emerald_v1_0_5`: the same six, money and ROUTE 114). Its
+// ROM moved again, each v1.0.4 address found by its bytes (pointers and BLs masked), a pointer table by what its pointers
+// point at: code +0x14..+0x1A4, data +0x50C / +0x54C / +0x1564 / +0x1778 / +0x1798 / +0x17B0. Its tables are v1.0.4's
+// (compared); it adds one map section, 0xF0 SEA SPIRIT'S DEN (GetMapsecType's switch one longer: a new CRC).
+val NATIVE_EPSILON_EMERALD_V1_0_5 = NATIVE_EPSILON_EMERALD_V1_0_4.copy(
+    itemDescs = ItemDescTable(0x08FF56C0L, 36, 0x14, count = 629),
+    monIconTable = 0x08FE76F0L,
+    monIconPaletteIndices = 0x08FE7FC4L,
+    monIconPaletteTable = 0x08FE820CL,
+    monIconPalettes = 0x08BE8034L,
+    itemIconTable = 0x090AA2F8L,
+    handleInputChooseAction = 0x08875D09L,
+    handleInputChooseMove = 0x08876799L,
+    completeWhenChoseItem = 0x08878871L,
+    waitForMonSelection = 0x088787B5L,
+    handleInputChooseTarget = 0x08876035L,
+    pokedex = POKEDEX_EPSILON_EMERALD_V1_0_5,
+    guideTables = GUIDE_TABLES_EPSILON_EMERALD_V1_0_5,
+    fieldItems = FIELD_ITEMS_EPSILON_EMERALD_V1_0_5,
+)
+
 // ---- gamedata/gen3/hacks/frlg_plus.toml ----
 
 // Pokémon FireRed & LeafGreen+ v1.5.1 (Deokishisu; BPRE rev 0, 16 MB, sha1 c34a4401…): a pokefirered fork built with agbcc,
@@ -6863,6 +6885,7 @@ internal fun kitBaseConfig(key: String): NativeConfig? = when (key) {
     "epsilon_emerald" -> NATIVE_EPSILON_EMERALD
     "epsilon_emerald_v1_0_3" -> NATIVE_EPSILON_EMERALD_V1_0_3
     "epsilon_emerald_v1_0_4" -> NATIVE_EPSILON_EMERALD_V1_0_4
+    "epsilon_emerald_v1_0_5" -> NATIVE_EPSILON_EMERALD_V1_0_5
     "frlg_plus" -> NATIVE_FRLG_PLUS
     "gaia_v3_2" -> NATIVE_GAIA_V3_2
     "gen3_evolved" -> NATIVE_GEN3_EVOLVED
@@ -7008,6 +7031,7 @@ internal val KIT_BASE_KEYS: List<String> = listOf(
     "epsilon_emerald",
     "epsilon_emerald_v1_0_3",
     "epsilon_emerald_v1_0_4",
+    "epsilon_emerald_v1_0_5",
     "frlg_plus",
     "gaia_v3_2",
     "gen3_evolved",

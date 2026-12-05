@@ -530,6 +530,13 @@ HACKS = [
          a=dict(VMAP=0x03004580, MAP_HEADER=0x02037F68, MAP_GROUPS=0x08E2BFC4, SAVE_BLOCK1_PTR=0x0300454C,
                 CAMERA_OFFSET=0x03000E20, OBJECT_EVENTS=0x02038020, SPRITES=0x020206B0, COORD_OFFSET=0x02021BBC,
                 COORD_OFFSET_Y=0x02021BBE, SPRITE_ORDER=0x020217F4, GMAIN=0x03002BE0, CONTROLS_LOCKED=0x03000F2C)),
+    # v1.0.5: v1.0.4's RAM (every RAM pool word's count agrees), its ROM moved (gMapGroups +0x1564, found by its bytes with the
+    # pointers masked; ScriptContext_SetupScript +0x48).
+    dict(name="Epsilon Emerald v1.0.5", sha1="1ee631faecf8aad1c7c12fe12cdb96d6e308a21b", family="EX32", save="epsilon_emerald_v1_0_5",
+         boot_file="epsilon_emerald.txt", script=0x088C6C2D,
+         a=dict(VMAP=0x03004580, MAP_HEADER=0x02037F68, MAP_GROUPS=0x08E2D528, SAVE_BLOCK1_PTR=0x0300454C,
+                CAMERA_OFFSET=0x03000E20, OBJECT_EVENTS=0x02038020, SPRITES=0x020206B0, COORD_OFFSET=0x02021BBC,
+                COORD_OFFSET_Y=0x02021BBE, SPRITE_ORDER=0x020217F4, GMAIN=0x03002BE0, CONTROLS_LOCKED=0x03000F2C)),
     # pokeemerald-expansion builds: scripts/find_wide_addrs.py's dumps (gMapHeader, gSaveBlock1Ptr and gMapGroups from
     # the app's NativeConfig / GuideTables), ScriptContext_SetupScript from their battle fixtures' READMEs.
     dict(name="Lazarus v2.0", sha1="7dcdc7e280bc4631487e13dd37e6e0cea04adea6", family="EX", save="lazarus_srm",

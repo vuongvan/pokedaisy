@@ -695,9 +695,9 @@ private fun gen5Boundless(build: BoundlessBlack2.Build) = GEN5_BLACK2.copy(
 val GEN5_BLACK2_BOUNDLESS = gen5Boundless(BoundlessBlack2.V1_0)
 val GEN5_BLACK2_BOUNDLESS_V1_0_8 = gen5Boundless(BoundlessBlack2.V1_0_8)
 
-/** The config for Boundless Black 2's [build]. */
+/** The config for Boundless Black 2's [build] (v1.0.9 keeps v1.0.8's buffers: the same [BoundlessBlack2.Build.ramShift]). */
 fun gen5BoundlessConfig(build: BoundlessBlack2.Build?): Gen5Config =
-    if (build === BoundlessBlack2.V1_0_8) GEN5_BLACK2_BOUNDLESS_V1_0_8 else GEN5_BLACK2_BOUNDLESS
+    if (build === BoundlessBlack2.V1_0_8 || build === BoundlessBlack2.V1_0_9) GEN5_BLACK2_BOUNDLESS_V1_0_8 else GEN5_BLACK2_BOUNDLESS
 
 /** Whether this is one of Boundless Black 2's configs. */
 val Gen5Config.isBoundless: Boolean get() = this === GEN5_BLACK2_BOUNDLESS || this === GEN5_BLACK2_BOUNDLESS_V1_0_8

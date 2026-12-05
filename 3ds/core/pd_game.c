@@ -723,6 +723,7 @@ static void identify(struct pd_game* g) {
     }
     g->shinyBelow = 0;
     g->retail = false;
+    g->guessed = false;
     for (const struct pd_shiny_rom* r = pd_shiny_roms; r->sha1; r++)
         if (!strcmp(r->sha1, g->sha1)) g->shinyBelow = r->below;
 
@@ -761,6 +762,7 @@ static void identify(struct pd_game* g) {
         g->guide = k->guide;
         g->hackMaps = false; // its names: pd_text.mapsecs / mapsecsRom, else its engine's retail ones (the app's activeMapSecData)
         g->unsupported = NULL;
+        g->guessed = strstr(k->title, "(unverified)") != NULL;
         return;
     }
     if (!g->kind || !g->cfg) return; // detect's verdict (a revision past 1, a big hack) stands

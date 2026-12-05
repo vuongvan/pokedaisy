@@ -156,8 +156,9 @@ fun bestPick(mon: MonView, foe: MonView): Pair<MoveView, DamageRange>? {
 }
 
 /** [attacker]'s move that does the most to [defender] at the highest roll this turn, with its range: a move that faints
- *  its user counts here (it lands this turn). For the race over several turns, [raceThreat]. */
-internal fun hardestHit(attacker: MonView, defender: MonView): Pair<MoveView, DamageRange>? =
+ *  its user counts here (it lands this turn). For the race over several turns, [raceThreat]. The coach's threat line
+ *  (the foe's hardest hit on you): pass the foe through Spoilers first, hidden moves aren't counted. */
+fun hardestHit(attacker: MonView, defender: MonView): Pair<MoveView, DamageRange>? =
     attacker.moves.filter { it.pp != 0 }.mapNotNull { mv ->
         val aimed = against(mv, defender)
         damageRange(attacker, defender, aimed)?.let { aimed to it }
@@ -184,10 +185,10 @@ internal fun raceThreat(attacker: MonView, defender: MonView): RaceThreat? =
 
 /** [mv] with its matchup against [defender] ([MoveView.vs]), worked out by the running game's chart. */
 internal fun against(mv: MoveView, defender: MonView): MoveView {
-    if (mv.power <= 1 && moveEffect(mv).let { it?.fixed == null && it?.ohko != true }) return mv
-    val atk = typeIdOf(mv.type).takeIf { it != TYPE_NONE } ?: return mv
-    val d = defender.types.map(::typeIdOf)
-    val pct = moveMultiplierPct(mv.name, atk, d.getOrElse(0) { TYPE_NONE }, d.getOrElse(1) { TYPE_NONE }, d.getOrElse(2) { TYPE_NONE })
+    val fx = moveEffect(mv)
+    if (mv.power <= 1 && fx?.fixed == null && fx?.ohko != true) return mv
+    if (typeIdOf(mv.type) == TYPE_NONE) return mv
+    val pct = chartPct(mv, defender)
     return mv.copy(vs = listOf(MoveVsFoe(defender.name, formatMultiplier(pct), pct)))
 }
 

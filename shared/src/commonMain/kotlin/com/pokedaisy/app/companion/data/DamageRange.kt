@@ -58,12 +58,11 @@ data class DamageRange(
         if (e != null && maxPct > 0 && turns > hitsMin && hitsMin <= MAX_HITS_SHOWN) {
             return if (hitsMin == hitsMax) tr("{0} TURNS", turns) else tr("{0} TURNS?", turns)
         }
-        val hits = when {
+        return when {
             hitsMin <= 1 || hitsMin > MAX_HITS_SHOWN -> null
             hitsMin == hitsMax -> tr("{0}HKO", hitsMin)
             else -> tr("{0}HKO?", hitsMin)
         }
-        return hits
     }
 }
 
@@ -127,7 +126,7 @@ private fun rangeOf(min: Long, max: Long, defender: MonView, fx: MoveEffect?, ca
  * stops them.
  */
 private fun fixedRange(attacker: MonView, defender: MonView, mv: MoveView, fx: MoveEffect): DamageRange? {
-    val immune = (mv.vs.firstOrNull()?.pct ?: typeMultiplierPct(mv, defender)) == 0
+    val immune = (mv.vs.firstOrNull()?.pct ?: chartPct(mv, defender)) == 0
     if (immune) return DamageRange(0, 0, false, effect = fx)
     val level = attacker.level.toLong()
     val hp = defender.hp.toLong()
@@ -159,8 +158,9 @@ private fun fixedRange(attacker: MonView, defender: MonView, mv: MoveView, fx: M
     }
 }
 
-/** [mv]'s matchup on [defender] by the running game's chart, for a move whose [MoveView.vs] wasn't worked out. */
-private fun typeMultiplierPct(mv: MoveView, defender: MonView): Int {
+/** [mv]'s matchup on [defender] by the running game's chart (percent; 100 for a typeless move): for a move whose
+ *  [MoveView.vs] wasn't worked out, and [against]'s. */
+internal fun chartPct(mv: MoveView, defender: MonView): Int {
     val atk = typeIdOf(mv.type).takeIf { it != TYPE_NONE } ?: return 100
     val d = defender.types.map(::typeIdOf)
     return moveMultiplierPct(mv.name, atk, d.getOrElse(0) { TYPE_NONE }, d.getOrElse(1) { TYPE_NONE }, d.getOrElse(2) { TYPE_NONE })

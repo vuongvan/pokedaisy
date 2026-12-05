@@ -479,11 +479,15 @@ object Cloud {
         }.also { main.postDelayed(it, CloudLimits.LEASE_BEAT_MS) }
     }
 
+    /** What was last sent of each game's RetroAchievements ([RaSnapshot.fingerprint]): an unchanged list isn't sent again. */
+    private val sentAchievements = java.util.concurrent.ConcurrentHashMap<String, String>()
+
     /**
      * The game's save was just finished: closed, put to sleep, or a copy while it's played ([stillOpen]). Sends it if it
-     * changed; never downloads here.
+     * changed; never downloads here. [achievements]: the game's RetroAchievements as they stand, sent beside it when
+     * they changed (CLOUD SYNC > ACHIEVEMENTS).
      */
-    fun afterPlay(context: Context, rom: File, stillOpen: Boolean, snapshot: ByteArray? = null) {
+    fun afterPlay(context: Context, rom: File, stillOpen: Boolean, snapshot: ByteArray? = null, achievements: RaSnapshot? = null) {
         if (!stillOpen && openRom == rom.absolutePath) openRom = null
         if (!allowedNow(context)) return
         if (!stillOpen) leaseBeat?.let(main::removeCallbacks)
@@ -496,6 +500,7 @@ object Cloud {
             val g = if (copy != null) real.copy(save = copy) else real
             val out = runCatching { e.afterPlay(g) }.getOrNull()
             copy?.delete()
+            if (achievements != null && Prefs(context).cloudAchievements) sendAchievements(e.api, real.gameKey, achievements)
             if (!stillOpen) {
                 if (openGame == real.gameKey) openGame = null
                 if (openRom == rom.absolutePath) openRom = null
@@ -503,6 +508,15 @@ object Cloud {
             }
             out?.let { tagLater(rom, tagFor(e, real, it)) }
         }
+    }
+
+    /** Worker thread. A refusal (the server's 10 s between two, offline) leaves it to the next time the save goes up. */
+    internal fun sendAchievements(api: CloudApi, gameKey: String, s: RaSnapshot) {
+        val print = s.fingerprint
+        if (sentAchievements[gameKey] == print) return
+        runCatching { api.putAchievements(gameKey, s) }
+            .onSuccess { sentAchievements[gameKey] = print; main.post { generation++ } }
+            .onFailure { Log.i("pokedaisy/cloud", "achievements not sent: ${it.message}") }
     }
 
     /** Whether the cloud moved on past this device's copy of [rom] while it was asleep (CLOSE AND LOAD?). */

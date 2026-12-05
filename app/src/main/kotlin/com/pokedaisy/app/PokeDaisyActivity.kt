@@ -3427,10 +3427,13 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         val r = rom ?: return
         if (closed) {
             cloudCheckedFor = null   // the next start checks again: another device may play meanwhile
-            com.pokedaisy.app.cloud.Cloud.afterPlay(this, r, stillOpen = false)
+            val achievements = engine.achievementsAtStop?.let(com.pokedaisy.app.cloud.RaSnapshot::of)
+            engine.achievementsAtStop = null
+            com.pokedaisy.app.cloud.Cloud.afterPlay(this, r, stillOpen = false, achievements = achievements)
         } else {
             val copy = cloudSave?.takeIf { it.isFile }?.let { runCatching { it.readBytes() }.getOrNull() } ?: return
-            com.pokedaisy.app.cloud.Cloud.afterPlay(this, r, stillOpen = true, snapshot = copy)
+            com.pokedaisy.app.cloud.Cloud.afterPlay(this, r, stillOpen = true, snapshot = copy,
+                achievements = com.pokedaisy.app.cloud.RaSnapshot.of(RetroAchievements.state.value))
         }
     }
 

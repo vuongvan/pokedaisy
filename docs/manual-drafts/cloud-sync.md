@@ -140,6 +140,17 @@ On the web, `Save history` has `Show what changed`: next to each save, what happ
 play time, a new badge, new Pokédex entries, a Pokémon that joined, evolved or leveled up. A play time that went back
 means an older save came in. `Account` has `Download every save`: the newest save of every game in your cloud, in one zip.
 
+## Your achievements in the cloud
+
+Signed in to RetroAchievements too? When you close a game, its achievements go up beside its save: which ones you have,
+when you got them, and your points. On the web each game's card shows how many you have, its `Overview` shows your
+progress, and its `Achievements` tab lists every one with its badge, newest first; `Unlocked` and `Locked` narrow the
+list. They're as you left them the last time you closed that game in PokeDaisy, from whichever device that was. In the
+app, `CLOUD SAVES` shows the count beside each game. `ACHIEVEMENTS` on the `CLOUD SYNC` page stops sending them.
+
+A game you show to friends shows them your count too, never the list. Computers and Linux handhelds send them the same
+way.
+
 ## A card to share
 
 A game's `Overview` on the web has `Share card`: your trainer, badges, play time, Pokédex count and party as a picture,
@@ -161,8 +172,8 @@ On the web, `Friends` has your friend code. Give it to someone you know; they ty
 friends on both sides. Nobody can find you any other way: there's no search and no public profile. `New code` stops the
 old one (friends you have stay), and `Friends see you as` is the name they see.
 
-A game's `Overview` has `Show to friends`. Your friends then see that game's trainer, badges, play time, Pokédex count and
-party, and nothing else of the save. It follows your newest save by itself. A friend's page shows the games they chose to
+A game's `Overview` has `Show to friends`. Your friends then see that game's trainer, badges, play time, Pokédex count,
+party and how many achievements you have, and nothing else of the save. It follows your newest save by itself. A friend's page shows the games they chose to
 show you; their Pokémon show with pictures from your own copy of the same game, when you have it.
 
 `Remove` ends a friendship on both sides. `Report` tells PokeDaisy and removes them too.

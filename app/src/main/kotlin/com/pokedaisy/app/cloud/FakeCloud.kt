@@ -20,6 +20,8 @@ class FakeCloud(var now: Long = 1_800_000_000_000L) {
     var artUploads = 0
     var keep = CloudLimits.KEEP_DEFAULT
     var settings: CloudSettings? = null
+    /** Each game's RetroAchievements and when they last came (the server takes them at most every 10 s). */
+    val achievements = linkedMapOf<String, Pair<RaSnapshot, CloudAchievementsInfo>>()
     // FRIENDS: this account's, the games each friend shows, and the trades both ways (functions/friends.js' steps).
     var friendCode = "K7QF2M9XAB"
     var friendName = "Trainer"
@@ -117,6 +119,14 @@ class FakeCloud(var now: Long = 1_800_000_000_000L) {
         override fun renameDevice(name: String, appVersion: String) {
             gate(); devices[deviceId]?.let { devices[deviceId] = it.copy(name = name, appVersion = appVersion, lastSeen = now) }
         }
+
+        override fun putAchievements(gameKey: String, snapshot: RaSnapshot) {
+            gate()
+            val before = achievements[gameKey]?.second
+            if (before != null && now - before.updatedAt < 10_000) throw CloudException(CloudException.Reason.REFUSED, "achievements: too soon")
+            achievements[gameKey] = snapshot to CloudAchievementsInfo(gameKey, snapshot.gameId, snapshot.counts, deviceName, now)
+        }
+        override fun achievements(): List<CloudAchievementsInfo> { gate(); return achievements.values.map { it.second } }
 
         override fun settings(): CloudSettings? { gate(); return settings }
         override fun putSettings(text: String, appVersion: String) {
@@ -225,6 +235,8 @@ class FakeCloud(var now: Long = 1_800_000_000_000L) {
             save(thor, "2".repeat(40), "Emerald", 600, 3, 3)
             save(thor, "3".repeat(40), "Crystal", 210, 2, 4)
             leases["2".repeat(40)] = CloudLease("phone", "Pixel 8", now)
+            val set = RaSnapshot(515, "FireRed", "red", List(80) { CloudAchievement(it + 1, "Achievement ${it + 1}", "", 5, if (it < 23) 1 else 0, 0, null) })
+            achievements["1".repeat(40)] = set to CloudAchievementsInfo("1".repeat(40), 515, set.counts, "AYN Thor", now)
         }
     }
 }

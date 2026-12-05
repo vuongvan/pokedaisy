@@ -42,6 +42,14 @@ void pd_ra_shutdown(void);
 void pd_ra_game_start(int console, const char *romPath);
 void pd_ra_game_stop(void);
 
+// The loaded game's set for CLOUD SYNC (its RetroAchievements id, title and the signed-in user), each achievement handed
+// to [each] (unlocked: rcheevos' bits, 1 softcore, 2 hardcore; at: Unix seconds, 0 = locked; badge: its name, "12345").
+// False = no set loaded, or signed out.
+typedef void (*pd_ra_each_fn)(void *ctx, uint32_t id, const char *title, const char *description, uint32_t points,
+                              int unlocked, long long at, const char *badge);
+bool pd_ra_game_set(uint32_t *gameId, char *title, size_t titleSize, char *user, size_t userSize, pd_ra_each_fn each,
+                    void *ctx);
+
 // Per emulated frame. paused = the game is not advancing (a rewind), so checks
 // are held back. Responses are always delivered.
 void pd_ra_frame(bool paused);

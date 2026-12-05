@@ -1235,6 +1235,32 @@ void pd_ra_game_start(int console, const char *romPath) {
     rc_client_begin_load_game(ra_client, ra_hash, ra_game_loaded_callback, NULL);
 }
 
+bool pd_ra_game_set(uint32_t *gameId, char *title, size_t titleSize, char *user, size_t userSize, pd_ra_each_fn each,
+                    void *ctx) {
+    if (!ra_client || !ra_game_active || !ra_game_id || !ra_user[0] || !rc_client_has_achievements(ra_client))
+        return false;
+    *gameId = ra_game_id;
+    snprintf(title, titleSize, "%s", ra_game_title);
+    snprintf(user, userSize, "%s", ra_user);
+    rc_client_achievement_list_t *list = rc_client_create_achievement_list(
+        ra_client, RC_CLIENT_ACHIEVEMENT_CATEGORY_CORE, RC_CLIENT_ACHIEVEMENT_LIST_GROUPING_LOCK_STATE);
+    if (!list)
+        return false;
+    for (uint32_t b = 0; b < list->num_buckets; b++) {
+        const rc_client_achievement_bucket_t *bucket = &list->buckets[b];
+        for (uint32_t i = 0; i < bucket->num_achievements; i++) {
+            const rc_client_achievement_t *a = bucket->achievements[i];
+            if (a->id >= 101000001u) // rc_client's own placeholders
+                continue;
+            int bits = a->unlocked & 3;
+            each(ctx, a->id, a->title ? a->title : "", a->description ? a->description : "", a->points, bits,
+                 bits ? (long long)a->unlock_time : 0, a->badge_name);
+        }
+    }
+    rc_client_destroy_achievement_list(list);
+    return true;
+}
+
 void pd_ra_game_stop(void) {
     if (!ra_client)
         return;

@@ -162,6 +162,21 @@ class FirebaseCloudApi(
         if (!r.ok) throw refusal(r)
     }
 
+    override fun putAchievements(gameKey: String, snapshot: RaSnapshot) {
+        val summary = snapshot.summaryFields() + mapOf("deviceId" to deviceId, "deviceName" to deviceName.take(40))
+        val r = commit(JSONArray()
+            .put(FirestoreJson.write("$userDoc/achievements/$gameKey", summary, mask = false, serverTime = listOf("updatedAt")))
+            .put(FirestoreJson.write("$userDoc/achievements/$gameKey/list/current", mapOf("items" to snapshot.itemFields()),
+                mask = false, serverTime = listOf("updatedAt"))))
+        if (!r.ok) throw refusal(r)
+    }
+
+    override fun achievements(): List<CloudAchievementsInfo> = list("$userUrl/achievements").map {
+        CloudAchievementsInfo(it.id, it.int("gameId") ?: 0,
+            RaCounts(it.int("total") ?: 0, it.int("unlocked") ?: 0, it.int("points") ?: 0, it.int("pointsUnlocked") ?: 0),
+            it.str("deviceName").orEmpty(), it.time("updatedAt") ?: 0)
+    }
+
     override fun settings(): CloudSettings? = get("$userUrl/settings/current")?.let {
         CloudSettings(it.str("text").orEmpty(), it.str("deviceId").orEmpty(), it.str("deviceName").orEmpty(), it.str("appVersion").orEmpty(), it.time("updatedAt") ?: 0)
     }

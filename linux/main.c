@@ -1746,6 +1746,40 @@ static bool cloud_backup(const char *save) {
   snprintf(dir, sizeof dir, "%s/pokedaisy-backups", savesDir);
   return save_backup(save, NULL, dir);
 }
+#ifdef PD_RETROACHIEVEMENTS
+/* The closing game's RetroAchievements for CLOUD SYNC (cloud_host_achievements): rcheevos' list, copied while its set
+ * is still loaded. */
+static void cloud_ach_add(void *ctx, uint32_t id, const char *title, const char *description, uint32_t points,
+                          int unlocked, long long at, const char *badge) {
+  struct cloud_ach_set *s = ctx;
+  if (s->count >= CLOUD_ACH_MAX)
+    return;
+  struct cloud_ach *a = &s->items[s->count++];
+  memset(a, 0, sizeof *a);
+  a->id = id;
+  a->points = points;
+  a->unlocked = unlocked;
+  a->at = at;
+  snprintf(a->title, sizeof a->title, "%s", title);
+  snprintf(a->desc, sizeof a->desc, "%s", description);
+  // a name only (the web builds the URL on RetroAchievements' own host): letters, digits, '_'
+  size_t n = 0;
+  for (const char *c = badge ? badge : ""; *c && n < sizeof a->badge - 1; c++)
+    if ((*c >= '0' && *c <= '9') || (*c >= 'a' && *c <= 'z') || (*c >= 'A' && *c <= 'Z') || *c == '_')
+      a->badge[n++] = *c;
+}
+static struct cloud_ach_set *cloud_ach_now(void) {
+  struct cloud_ach_set *s = calloc(1, sizeof *s);
+  if (!s || !(s->items = calloc(CLOUD_ACH_MAX, sizeof *s->items)) ||
+      !pd_ra_game_set(&s->gameId, s->title, sizeof s->title, s->user, sizeof s->user, cloud_ach_add, s) || !s->count) {
+    if (s)
+      free(s->items);
+    free(s);
+    return NULL;
+  }
+  return s;
+}
+#endif
 #endif
 /* The GameCube memory cards before a disc opens, as the battery saves are: Dolphin keeps them under the saves folder's
  * User/GC (a card file, or a folder of .gci saves per card), and each file there gets save_backup's copy into the same
@@ -5506,6 +5540,9 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
   const bool resumeSaved = hostSet.resume && !maxFrames && frames > 0 && state_file(resumeState, true);
   free(sramCopy.data);
 #ifdef POCKET_CLOUD
+#ifdef PD_RETROACHIEVEMENTS
+  cloud_host_achievements(cloud_ach_now()); // its RetroAchievements beside it, while the set is still loaded
+#endif
   cloud_host_after(); // the save as the game left it goes up, in the background
 #endif
   rewind_clear();

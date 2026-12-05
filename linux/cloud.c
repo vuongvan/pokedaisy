@@ -1381,6 +1381,120 @@ void cloud_hold_lease(const char *key) {
   jb_free(&w);
 }
 
+// ---- RetroAchievements beside the save ----
+
+void cloud_ach_counts(const struct cloud_ach_set *s, int *total, int *unlocked, long long *points, long long *pointsUnlocked) {
+  int t = 0, u = 0;
+  long long p = 0, pu = 0;
+  for (int i = 0; s && i < s->count && i < CLOUD_ACH_MAX; i++) {
+    t++;
+    p += s->items[i].points;
+    if (s->items[i].unlocked) {
+      u++;
+      pu += s->items[i].points;
+    }
+  }
+  // the rules' caps (achievementCounts): never more points than 100,000
+  *total = t;
+  *unlocked = u;
+  *points = p > 100000 ? 100000 : p;
+  *pointsUnlocked = pu > *points ? *points : pu;
+}
+
+uint64_t cloud_ach_fingerprint(const struct cloud_ach_set *s) {
+  uint64_t h = 1469598103934665603ULL; // FNV-1a over the game, the user and each achievement's unlocked bits
+  const unsigned char *u = (const unsigned char *)s->user;
+  h = (h ^ s->gameId) * 1099511628211ULL;
+  for (; *u; u++)
+    h = (h ^ *u) * 1099511628211ULL;
+  for (int i = 0; i < s->count; i++)
+    h = (h ^ ((uint64_t)s->items[i].id << 2 | (unsigned)(s->items[i].unlocked & 3))) * 1099511628211ULL;
+  return h;
+}
+
+// [in] cut to at most [max] bytes, never inside a UTF-8 character.
+static void utf8_cut(char *out, size_t size, const char *in, size_t max) {
+  size_t n = strlen(in);
+  if (n > max)
+    n = max;
+  if (n >= size)
+    n = size - 1;
+  while (n > 0 && n < strlen(in) && ((unsigned char)in[n] & 0xC0) == 0x80)
+    n--;
+  memcpy(out, in, n);
+  out[n] = 0;
+}
+
+bool cloud_put_achievements(const char *key, const struct cloud_ach_set *s, enum cloud_reason *why) {
+  enum cloud_reason no = CLOUD_OK;
+  if (!why)
+    why = &no;
+  *why = CLOUD_OK;
+  if (!sess.has || !key_ok(key) || !s || s->gameId == 0 || s->count <= 0) {
+    *why = CLOUD_REFUSED;
+    return false;
+  }
+  int total, unlocked;
+  long long points, pointsUnlocked;
+  cloud_ach_counts(s, &total, &unlocked, &points, &pointsUnlocked);
+  char name[200], full[600], dev[41], text[401];
+  short_name(dev);
+  struct jb w = {0};
+  snprintf(name, sizeof name, "achievements/%s", key);
+  doc_name(full, sizeof full, name);
+  jb_put(&w, "[{\"update\":{\"name\":");
+  jb_str(&w, full);
+  jb_put(&w, ",\"fields\":{");
+  bool f = true;
+  fs_field_int(&w, "gameId", s->gameId, &f);
+  utf8_cut(text, sizeof text, s->title, 120);
+  fs_field_str(&w, "title", text, &f);
+  if (s->user[0]) {
+    utf8_cut(text, sizeof text, s->user, 40);
+    fs_field_str(&w, "raUser", text, &f);
+  }
+  fs_field_int(&w, "total", total, &f);
+  fs_field_int(&w, "unlocked", unlocked, &f);
+  fs_field_int(&w, "points", points, &f);
+  fs_field_int(&w, "pointsUnlocked", pointsUnlocked, &f);
+  fs_field_str(&w, "deviceId", sess.did, &f);
+  fs_field_str(&w, "deviceName", dev, &f);
+  jb_put(&w, "}},\"updateTransforms\":[{\"fieldPath\":\"updatedAt\",\"setToServerValue\":\"REQUEST_TIME\"}]},");
+  // The list, in the same commit (the rules want both).
+  snprintf(name, sizeof name, "achievements/%s/list/current", key);
+  doc_name(full, sizeof full, name);
+  jb_put(&w, "{\"update\":{\"name\":");
+  jb_str(&w, full);
+  jb_put(&w, ",\"fields\":{\"items\":{\"arrayValue\":{\"values\":[");
+  for (int i = 0; i < s->count && i < CLOUD_ACH_MAX; i++) {
+    const struct cloud_ach *a = &s->items[i];
+    jb_put(&w, i ? ",{\"mapValue\":{\"fields\":{" : "{\"mapValue\":{\"fields\":{");
+    bool g = true;
+    fs_field_int(&w, "i", a->id, &g);
+    utf8_cut(text, sizeof text, a->title, 120);
+    fs_field_str(&w, "t", text, &g);
+    utf8_cut(text, sizeof text, a->desc, 400);
+    fs_field_str(&w, "d", text, &g);
+    fs_field_int(&w, "p", a->points > 10000 ? 10000 : a->points, &g);
+    fs_field_int(&w, "u", a->unlocked & 3, &g);
+    fs_field_int(&w, "at", a->unlocked && a->at > 0 ? a->at : 0, &g);
+    if (a->badge[0])
+      fs_field_str(&w, "b", a->badge, &g);
+    jb_put(&w, "}}}");
+  }
+  jb_put(&w, "]}}}},\"updateTransforms\":[{\"fieldPath\":\"updatedAt\",\"setToServerValue\":\"REQUEST_TIME\"}]}]");
+  struct cloud_resp r;
+  *why = w.bad ? CLOUD_REFUSED : commit(w.s, &r);
+  jb_free(&w);
+  if (*why)
+    return false;
+  bool ok = r.code >= 200 && r.code <= 299;
+  if (!ok)
+    *why = CLOUD_REFUSED; // too soon after the last (10 s), or not allowed: tried again next time
+  cloud_resp_free(&r);
+  return ok;
+}
+
 void cloud_drop_lease(const char *key) {
   char name[48];
   if (!sess.has || !key_ok(key) || cloud_lease_elsewhere(key, name))

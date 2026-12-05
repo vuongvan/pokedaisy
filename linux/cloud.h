@@ -11,6 +11,7 @@
 
 #include <stdbool.h>
 #include <stddef.h>
+#include <stdint.h>
 
 #include "cloud_plan.h"
 
@@ -117,6 +118,26 @@ bool cloud_heads(struct cloud_head **out, int *count, enum cloud_reason *why);
 // "Open on <device>": the lease another device holds on [key], if any and fresh (heartbeat in the last 6 minutes).
 bool cloud_lease_elsewhere(const char *key, char deviceName[48]);
 void cloud_hold_lease(const char *key);
+
+// A game's RetroAchievements as rcheevos holds them while it runs (the app's cloud/CloudAchievements.kt): written beside
+// its save as users/{uid}/achievements/{key} (the counts) and .../list/current (the list), together.
+struct cloud_ach {
+  uint32_t id, points;
+  int unlocked;       // rcheevos' bits: 1 softcore, 2 hardcore; 0 = locked
+  long long at;       // Unix seconds, 0 = locked or not known
+  char title[121], desc[401], badge[41];
+};
+struct cloud_ach_set {
+  uint32_t gameId;
+  char title[121], user[41];
+  int count;
+  struct cloud_ach *items;
+};
+#define CLOUD_ACH_MAX 1000
+// The set's counts and a fingerprint of what an unlock changes (an unchanged list isn't sent again).
+void cloud_ach_counts(const struct cloud_ach_set *s, int *total, int *unlocked, long long *points, long long *pointsUnlocked);
+uint64_t cloud_ach_fingerprint(const struct cloud_ach_set *s);
+bool cloud_put_achievements(const char *key, const struct cloud_ach_set *s, enum cloud_reason *why);
 void cloud_drop_lease(const char *key);
 
 // When this device last synced anything (server time, ms; 0 = never), and the last problem, for the status line.

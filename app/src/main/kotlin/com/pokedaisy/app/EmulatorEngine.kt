@@ -264,6 +264,8 @@ class EmulatorEngine(
      */
     @Volatile
     var onSaveSettled: ((closed: Boolean) -> Unit)? = null
+    /** RetroAchievements as the game closed (before its set is let go): CLOUD SYNC sends them with the save. */
+    @Volatile var achievementsAtStop: com.pokedaisy.app.companion.AchievementsState? = null
     /** How often [onSaveSettled] fires while the game runs (0 = never); the last time it did. */
     @Volatile var saveSettledEveryMs = 0L
     private var saveSettledAt = 0L
@@ -1185,6 +1187,7 @@ class EmulatorEngine(
             // RESTART GAME (or another ROM) kept the old song playing over the new one.
             runCatching { onFfMusicChanged?.invoke(null) }
             if (nds) runCatching { MgbaCore.pkNdsMusicStop() }
+            achievementsAtStop = RetroAchievements.state.value
             runCatching { RetroAchievements.onCoreStopping() }
             // The GL thread lets go of the frame buffer before pkDeinit frees it.
             endDsHold()

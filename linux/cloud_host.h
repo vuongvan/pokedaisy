@@ -42,6 +42,9 @@ struct cloud_host_ui {
 bool cloud_host_before(const char *rom, const char *playable, const char *save, const struct cloud_host_ui *ui);
 // While the game runs (each frame): a copy of the save goes up every 10 minutes if it changed, the lease is renewed.
 void cloud_host_playing(void);
+// The game is closing: its RetroAchievements ([set], heap-allocated, items too; taken over and freed) go up beside its
+// save when they changed since they last did. Before cloud_host_after, while the game is still the one playing.
+void cloud_host_achievements(struct cloud_ach_set *set);
 // The game closed (its save written): the save goes up in the background, the lease is let go.
 void cloud_host_after(void);
 

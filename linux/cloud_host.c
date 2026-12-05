@@ -33,11 +33,26 @@
 #define LEASE_BEAT_MS 120000
 #define PLAYING_UPLOAD_MS 600000
 
-enum job_kind { J_LINK_START, J_LINK_POLL, J_STATUS, J_PREVIEW, J_SYNC_ALL, J_SIGN_OUT, J_BEFORE, J_LOCAL, J_CLOUD, J_UPLOAD, J_HOLD, J_DROP };
+enum job_kind { J_LINK_START, J_LINK_POLL, J_STATUS, J_PREVIEW, J_SYNC_ALL, J_SIGN_OUT, J_BEFORE, J_LOCAL, J_CLOUD, J_UPLOAD, J_HOLD, J_DROP, J_ACH };
 struct job {
   enum job_kind kind;
   struct cloud_game g;
+  struct cloud_ach_set *ach; // J_ACH's, the job's own (freed once sent)
 };
+
+// What was last sent of each game's RetroAchievements (cloud_ach_fingerprint): an unchanged list isn't sent again.
+#define ACH_SENT 32
+static struct {
+  char key[41];
+  uint64_t print;
+} achSent[ACH_SENT];
+static int achSentNext;
+
+static void ach_free(struct cloud_ach_set *s) {
+  if (s)
+    free(s->items);
+  free(s);
+}
 
 static SDL_Thread *worker;
 static SDL_mutex *mx;
@@ -254,6 +269,7 @@ static void post(enum job_kind kind, const struct cloud_game *g) {
       j->g = *g;
     else
       memset(&j->g, 0, sizeof j->g);
+    j->ach = NULL;
     SDL_CondSignal(wake);
   }
   SDL_UnlockMutex(mx);
@@ -429,6 +445,26 @@ static void run(const struct job *j) {
   case J_DROP:
     cloud_drop_lease(j->g.key);
     break;
+  case J_ACH: {
+    if (!cloud_signed_in() || !cloud_confirmed() || !cloud_sync_on())
+      break; // the saves don't move either
+    uint64_t print = cloud_ach_fingerprint(j->ach);
+    int slot = -1;
+    for (int i = 0; i < ACH_SENT; i++)
+      if (!strcmp(achSent[i].key, j->g.key))
+        slot = i;
+    if (slot >= 0 && achSent[slot].print == print)
+      break;
+    if (cloud_put_achievements(j->g.key, j->ach, NULL)) {
+      if (slot < 0) {
+        slot = achSentNext;
+        achSentNext = (achSentNext + 1) % ACH_SENT;
+      }
+      snprintf(achSent[slot].key, sizeof achSent[slot].key, "%s", j->g.key);
+      achSent[slot].print = print;
+    }
+    break;
+  }
   }
 }
 
@@ -449,6 +485,7 @@ static int work(void *unused) {
     cloud_lock();
     run(&j);
     cloud_unlock();
+    ach_free(j.ach);
   }
 }
 
@@ -499,8 +536,10 @@ void cloud_host_quit(void) {
   int kept = 0;
   for (int i = 0; i < jobCount; i++) {
     struct job j = jobs[(jobHead + i) % MAX_JOBS];
-    if (j.kind == J_UPLOAD || j.kind == J_DROP)
+    if (j.kind == J_UPLOAD || j.kind == J_DROP || j.kind == J_ACH)
       jobs[(jobHead + kept++) % MAX_JOBS] = j;
+    else
+      ach_free(j.ach);
   }
   jobCount = kept;
   SDL_CondSignal(wake);
@@ -897,6 +936,24 @@ void cloud_host_playing(void) {
       post(J_UPLOAD, &playing);
     }
   }
+}
+
+void cloud_host_achievements(struct cloud_ach_set *set) {
+  if (!available || !playing.key[0] || !set || set->count <= 0) {
+    ach_free(set);
+    return;
+  }
+  SDL_LockMutex(mx);
+  if (jobCount < MAX_JOBS) {
+    struct job *j = &jobs[(jobHead + jobCount++) % MAX_JOBS];
+    j->kind = J_ACH;
+    j->g = playing;
+    j->ach = set;
+    set = NULL;
+    SDL_CondSignal(wake);
+  }
+  SDL_UnlockMutex(mx);
+  ach_free(set);
 }
 
 void cloud_host_after(void) {

@@ -973,7 +973,7 @@ object PokeDaisyHost {
             refreshOnBind = false,
         ).also { activeCheats = it }
         val currentBattle = battle!!
-        g.beforeRewind = { p.cancelFieldActions(); dsFields.cancel(); currentBattle.cancel(); g.ndsTaps.cancel() }
+        g.beforeRewind = { p.cancelFieldActions(); p.battleUndo.rewound(); dsFields.cancel(); currentBattle.cancel(); g.ndsTaps.cancel() }
         val currentOptions = p.options
         var lookScanStarted = false
         var achievementsAttached = false

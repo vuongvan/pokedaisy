@@ -2949,6 +2949,8 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             engine.rewindEntries = rewindEntries(p.rewind)
             applyFieldPrefs(engine)
             applyAutoZoom(view.camera, p)
+            // UNDO TURN reads its switch once: a reset per-game value must stop (or start) it here too.
+            engine.playback.battleUndo.refresh()
         }
         syncGameScreen()
     }

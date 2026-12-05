@@ -171,10 +171,10 @@ class GameRuntime(
     val battleRetry = GameBattleRetry(prefs)
     val battleUndo = GameBattleUndo(prefs).also { undo ->
         // The turn as the battle poll reads it: a GBA game's single battle, outside co-op and a NUZLOCKE run.
-        battle.turnObserved = { state ->
+        battle.turnObserved = { state, cursor ->
             val snap = telemetry.snapshot.value
             undo.onState(state, gba && !CoopGuards.battleActive() && !Nuzlocke.on &&
-                snap.battlePlayer.size <= 1 && snap.battleOpponent.size <= 1)
+                snap.battlePlayer.size <= 1 && snap.battleOpponent.size <= 1, trainer = snap.isTrainerBattle == true, cursor = cursor)
         }
         battle.undoTurnsOf = { undo.turns }
     }

@@ -42,6 +42,12 @@ class GameBattleUndo(private val prefs: Prefs) {
     private var loading = false
     /** The load that comes next is ours ([afterLoad] keeps the ring). */
     private var ownLoad = false
+    /** A rewind frame ran since the last [service]: its turns belong to a timeline that's gone, write none. */
+    private var rewound = false
+    /** The action menu's last cursor read (Gen 3's numbering, 3 = RUN), and whether the menu was left from RUN in a
+     *  trainer's battle: the game says no and opens the same turn's menu again, no new turn. */
+    private var actionCursor = -1
+    private var refusedRun = false
 
     fun refresh() {
         enabled = prefs.battleUndo
@@ -56,22 +62,29 @@ class GameBattleUndo(private val prefs: Prefs) {
 
     /**
      * The battle's input state as the host's poll reads it. [allowed]: UNDO TURN may work now (a GBA game, a single
-     * battle, no co-op battle, not a NUZLOCKE run); otherwise the ring empties.
+     * battle, no co-op battle, not a NUZLOCKE run); otherwise the ring empties. [trainer]: a trainer's battle, where RUN
+     * is refused; [cursor]: the action menu's cursor where the game's is known (Gen 3's numbering), else -1.
      */
-    fun onState(state: Int, allowed: Boolean) = synchronized(lock) {
+    fun onState(state: Int, allowed: Boolean, trainer: Boolean = false, cursor: Int = -1) = synchronized(lock) {
         if (!enabled || !allowed || state == BATTLE_INPUT_NONE) {
             if (depth > 0 || pending || turns > 0) clearLocked()
             lastState = state
             return
         }
+        if (state == BATTLE_INPUT_ACTION_SELECT && cursor >= 0) actionCursor = cursor
         if (state == BATTLE_INPUT_ACTION_SELECT && loading) {
             // The loaded turn's menu: that state is the newest already.
             loading = false
             atNewest = true
         } else if (state == BATTLE_INPUT_ACTION_SELECT && lastState !in MENUS) {
-            pending = true
+            // A refused RUN ("No! There's no running from a trainer battle!") comes back to the same turn's menu.
+            if (!refusedRun) pending = true
+            refusedRun = false
         } else if (state !in MENUS) {
-            atNewest = false
+            if (lastState == BATTLE_INPUT_ACTION_SELECT && trainer && actionCursor == RUN) refusedRun = true
+            else if (!refusedRun) atNewest = false
+        } else {
+            refusedRun = false
         }
         lastState = state
         update()
@@ -80,6 +93,11 @@ class GameBattleUndo(private val prefs: Prefs) {
     /** Writes a pending turn state, where the host may write one: [capture] writes ring slot i, true on success. */
     fun service(capture: (Int) -> Boolean) {
         val slot = synchronized(lock) {
+            if (rewound) {
+                rewound = false
+                pending = false
+                return
+            }
             if (!pending) return
             pending = false
             (head + 1).mod(MAX_TURNS)
@@ -131,6 +149,13 @@ class GameBattleUndo(private val prefs: Prefs) {
 
     fun clear() = synchronized(lock) { clearLocked() }
 
+    /** A rewind frame ran: the ring's turns are another timeline's (UNDO would go forward in time), so it empties, and no
+     *  turn is written until the rewind stops. The host calls it on every rewind frame. */
+    fun rewound() = synchronized(lock) {
+        clearLocked()
+        rewound = true
+    }
+
     private fun clearLocked() {
         head = -1
         depth = 0
@@ -138,6 +163,8 @@ class GameBattleUndo(private val prefs: Prefs) {
         pending = false
         loading = false
         ownLoad = false
+        refusedRun = false
+        actionCursor = -1
         update()
     }
 
@@ -148,6 +175,8 @@ class GameBattleUndo(private val prefs: Prefs) {
     companion object {
         /** How many turns back UNDO TURN reaches. */
         const val MAX_TURNS = 3
+        /** RUN's place on the action menu (Gen 3's numbering). */
+        private const val RUN = 3
         private val MENUS = setOf(BATTLE_INPUT_ACTION_SELECT, BATTLE_INPUT_MOVE_SELECT, BATTLE_INPUT_TARGET_SELECT,
             BATTLE_INPUT_PARTY_OPEN, BATTLE_INPUT_BAG_OPEN)
     }

@@ -97,4 +97,73 @@ class GameBattleUndoTest {
         assertEquals(2, u.turns)
         assertEquals(1, u.take())
     }
+
+    @Test
+    fun aRewindEmptiesTheRingAndWritesNoTurnUntilItStops() {
+        val u = undo()
+        val written = mutableListOf<Int>()
+        repeat(3) { u.turn(written) }
+        assertEquals(2, u.turns)
+        // Held REWIND: back across turn 3's start into turn 2. The ring's turn 3 is a timeline that's gone.
+        u.onState(BATTLE_INPUT_BUSY, true)
+        u.rewound()
+        assertEquals(0, u.turns)
+        assertNull(u.take(), "UNDO must never load a turn from the rewound-away timeline.")
+        // The battle poll still runs on rewind frames: a menu reached while rewinding writes nothing.
+        u.onState(BATTLE_INPUT_ACTION_SELECT, true)
+        u.rewound()
+        u.service { error("no turn is written while rewinding") }
+        // Once the rewind stops, turns count again.
+        u.turn(written)
+        u.turn(written)
+        assertEquals(1, u.turns)
+    }
+
+    @Test
+    fun aRefusedRunInATrainerBattleIsTheSameTurn() {
+        val u = undo()
+        val written = mutableListOf<Int>()
+        fun trainerTurn() {
+            u.onState(BATTLE_INPUT_BUSY, true, trainer = true)
+            u.onState(BATTLE_INPUT_ACTION_SELECT, true, trainer = true, cursor = 0)
+            u.service { written += it; true }
+        }
+        trainerTurn(); trainerTurn()
+        assertEquals(1, u.turns)
+        // RUN picked: "No! There's no running from a trainer battle!", then the same turn's menu again.
+        repeat(4) {
+            u.onState(BATTLE_INPUT_ACTION_SELECT, true, trainer = true, cursor = 3)
+            u.onState(BATTLE_INPUT_BUSY, true, trainer = true)
+            u.onState(BATTLE_INPUT_ACTION_SELECT, true, trainer = true, cursor = 3)
+            u.service { error("a refused RUN is no new turn") }
+        }
+        assertEquals(1, u.turns)
+        assertEquals(listOf(0, 1), written)
+        // The turn after it (FIGHT this time) counts again.
+        u.onState(BATTLE_INPUT_ACTION_SELECT, true, trainer = true, cursor = 0)
+        trainerTurn()
+        assertEquals(2, u.turns)
+        // In a wild battle a RUN that fails is a turn: the foe moves.
+        val wild = undo()
+        val w = mutableListOf<Int>()
+        wild.turn(w)
+        wild.onState(BATTLE_INPUT_ACTION_SELECT, true, cursor = 3)
+        wild.turn(w)
+        assertEquals(1, wild.turns)
+    }
+
+    @Test
+    fun refreshFollowsTheSwitchAsItIsNow() {
+        val prefs = Prefs(PrefsCompanionSettingsTest.Store())
+        val u = GameBattleUndo(prefs).also { it.set(true) }
+        val written = mutableListOf<Int>()
+        repeat(2) { u.turn(written) }
+        assertEquals(1, u.turns)
+        // A per-game value reset under it: the switch reads OFF now, and the tracker stops with it.
+        prefs.battleUndo = false
+        u.refresh()
+        assertEquals(0, u.turns)
+        u.turn(written)
+        assertEquals(0, u.turns)
+    }
 }

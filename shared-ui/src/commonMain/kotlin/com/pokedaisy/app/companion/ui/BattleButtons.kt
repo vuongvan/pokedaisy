@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import com.pokedaisy.app.companion.BattleInput
 import com.pokedaisy.app.companion.FieldHudLook
 import com.pokedaisy.app.companion.battleButtonsLane
+import com.pokedaisy.app.companion.undoKeyClear
 import com.pokedaisy.app.companion.battleButtonsRow
 import com.pokedaisy.app.companion.data.BATTLE_INPUT_ACTION_SELECT
 import com.pokedaisy.app.companion.data.BATTLE_INPUT_MOVE_SELECT
@@ -226,7 +227,13 @@ fun BattleButtons(
                 val undoH = maxOf(u * UNDO_KEY, height * 0.45f)
                 val ux = if (row == null) u * 2 else (width + gap) * 2
                 val uy = if (row == null) (height + gap) * 3 else height + gap
-                val fits = with(density) { placement.top + (uy + undoH).toPx() } <= boxH - with(density) { bottom.toPx() }
+                // Under the buttons, above the bottom's clear rows, and off every touch control (the lane / row only
+                // kept the three buttons clear of them).
+                val fits = with(density) {
+                    val left = placement.left + ux.toPx()
+                    val top = placement.top + uy.toPx()
+                    undoKeyClear(Rect(left, top, left + width.toPx(), top + undoH.toPx()), boxH - bottom.toPx(), avoid)
+                }
                 if (fits) {
                     Box(Modifier.align(Alignment.TopEnd).offset(x, y + uy).size(groupWidth, undoH)
                         .graphicsLayer { translationX = slide * (size.width + boxW - placement.right) }) {

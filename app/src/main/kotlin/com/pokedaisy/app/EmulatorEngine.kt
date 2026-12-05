@@ -1396,7 +1396,11 @@ class EmulatorEngine(
             rewinding = rewindHold.active && rewindWanted > 0
             // BOSS RETRY keeps the state it took as the battle began: a rewind within the battle doesn't retake it
             // there, and one back past the battle's start is out of battle at the next sample, which clears it.
-            if (rewinding) playback.cancelFieldActions()
+            if (rewinding) {
+                playback.cancelFieldActions()
+                // UNDO TURN: a rewind leaves the ring's turns in a timeline that's gone.
+                playback.battleUndo.rewound()
+            }
             MgbaCore.pkSetRewinding(rewinding)
             // TURBO A / B: pressed 2 frames, released 2, in game frames - so FF mashes faster too.
             val reset = if (softResetFrames > 0) { softResetFrames--; SOFT_RESET_KEYS } else 0
@@ -1555,7 +1559,7 @@ class EmulatorEngine(
                 lastBattleInputSample = nowMs
                 runCatching { battle.poll() }
                 // UNDO TURN: a turn's state as its action menu opens (between frames, never in a co-op battle).
-                runCatching { playback.battleUndo.service { !CoopGuards.battleActive() && slots.captureTurn(it) } }
+                if (!rewinding) runCatching { playback.battleUndo.service { !CoopGuards.battleActive() && slots.captureTurn(it) } }
             }
         }
 

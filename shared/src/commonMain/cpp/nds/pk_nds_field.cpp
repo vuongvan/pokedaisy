@@ -544,11 +544,13 @@ static int pageIn(const PkNdsTouchApp* apps, int n, uint32_t (*read32)(uint32_t)
 }
 
 // HeartGold / SoulSilver: a script's menu on the touch screen (the PC's DEPOSIT / WITHDRAW / MOVE, a move tutor's list:
-// scrcmd's MenuExec). The field's touch screen is a SysTask at FieldSystem +0xD8 (ov01_021F6B00: its data's first byte
-// the mode, 3 while a script holds the touch screen); its data +4 is the script's own SysTask, whose data's first word is
-// its state: 1 a text box, 7 MenuExec's menu being set up, 8 it waiting for a pick (headless: the PC job on the player's
-// save, 0 on the field, 1 / 8 / 1 at its text, its menu and the boxes). Struct offsets, not addresses: the same in
-// every language. A SysTask's data is at +0x10 (sys_task.h).
+// scrcmd's MenuExec; a field move's YES / NO, "Would you like to cut it?": GetMenuChoice). The field's touch screen is a
+// SysTask at FieldSystem +0xD8 (ov01_021F6B00: its data's first byte the mode, 3 while a script holds the touch screen);
+// its data +4 is the script's own SysTask (ov27_0225C434), whose data's first word is its state (ov27_0225D4D4's table):
+// 1 idle / a text box, 3 GetMenuChoice's YES / NO being set up, 4 it waiting for a tap, 5 the tapped button's press
+// (then 6: the answer handed back), 7 MenuExec's menu being set up, 8 it waiting for a pick (headless: the PC job on the
+// player's save, 0 on the field, 1 / 8 / 1 at its text, its menu and the boxes). Struct offsets, not addresses: the same
+// in every language. A SysTask's data is at +0x10 (sys_task.h).
 static int fieldScriptMenu(const PkNdsTouchRules* t, uint32_t (*read32)(uint32_t), uint32_t fs)
 {
     if (!t->offFieldTouch) return 0;
@@ -559,7 +561,7 @@ static int fieldScriptMenu(const PkNdsTouchRules* t, uint32_t (*read32)(uint32_t
     uint32_t subData = inMainRam(sub) ? read32(sub + 0x10) : 0;
     if (!inMainRam(subData)) return 0;
     uint32_t state = read32(subData);
-    return state == 7 || state == 8;
+    return (state >= 3 && state <= 5) || state == 7 || state == 8;
 }
 
 // [child]'s app is on a page all on the touch screen.
@@ -1468,8 +1470,8 @@ int pk_nds_field_state(const PkNdsFieldGame* g, uint32_t (*read32)(uint32_t), vo
     }
     // The X menu (HeartGold / SoulSilver: on the touch screen): its field task.
     if (touch && touch->startMenuTask && inMainRam(task) && read32(task + 4) == touch->startMenuTask) bits |= PK_NDS_FIELD_TOUCH;
-    // A script's menu on the touch screen (the PC's, a move tutor's): it floats in like the X menu (a player's report:
-    // PC anywhere's DEPOSIT / WITHDRAW never came up on one screen).
+    // A script's menu on the touch screen (the PC's, a move tutor's, a field move's YES / NO): it floats in like the X menu
+    // (players' reports: PC anywhere's DEPOSIT / WITHDRAW, and Cut's "cut it?", never came up on one screen).
     else if (touch && task && running && fieldScriptMenu(touch, read32, fs)) bits |= PK_NDS_FIELD_TOUCH;
     // WILD ENCOUNTERS: the current map's rates, held at 0 while it's off.
     uint32_t data = read32(fs + g->offMapHeaderData);

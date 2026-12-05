@@ -130,7 +130,9 @@ steps out of the way while the game is talking or playing a scene.
 
 **Battles on one screen**: the battle's buttons sit in the top screen's corner, in the game's own look. They press the
 game's own touch screen for you: FIGHT and a move, BAG, POKEMON and RUN. With `BATTLE HINTS` on, each move shows how
-well it works on the foe. The bag and the party float in as the game's own screens. With two screens, the battle's
+well it works on the foe. The bag and the party float in as the game's own screens. In X and Y, so do the game's
+questions on the touch screen: what to do after one of yours faints and the party you pick the next one from, whether to switch
+after a trainer's Pokémon faints, and picking a move to forget for a new one. With two screens, the battle's
 touch screen is right there on your bottom screen.
 
 With `SPOILERS` on `HIDE`, their `DEX`, `GUIDE`, `LEARN` and the `HUD`'s `WILD` list keep what you haven't met as "???", like the other games.

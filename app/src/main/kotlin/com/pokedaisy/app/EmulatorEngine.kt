@@ -1074,6 +1074,7 @@ class EmulatorEngine(
         }
         ndsScaleSet = -1
         MgbaCore.pkNdsSetCore(ndsCore)
+        MgbaCore.pkNdsSetLanguage(MgbaCore.dsFirmwareLanguage(com.pokedaisy.app.companion.i18n.L10n.language))
         if (!MgbaCore.pkInit(rom.absolutePath, save.absolutePath)) {
             loadError = "mGBA could not load ${rom.name}"
             gameSession.close()

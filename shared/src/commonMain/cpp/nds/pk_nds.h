@@ -26,6 +26,10 @@ bool pk_nds_is_rom(const char* path);
 void pk_nds_set_core(int core);
 // The core that's up, or -1 with no DS game.
 int pk_nds_core(void);
+// The console's language for the next pk_nds_init (the DS firmware's: 0 Japanese, 1 English, 2 French, 3 German,
+// 4 Italian, 5 Spanish; -1 = leave the generated firmware's English). A European cart with several languages shows the
+// one the console is set to: they all came up in English (Discord, 2026-12-04: Mystery Dungeon on a French setup).
+void pk_nds_set_language(int language);
 
 // Boots the ROM at romPath (FreeBIOS, generated firmware: no BIOS / firmware files) with the save at savePath
 // (read if it exists, written each time the game saves; NULL = none), audio resampled to sampleRate.

@@ -74,4 +74,15 @@ class RomFolderTest {
         assertFalse("/storage/emulated/0/ROMs/gba/Big Hack.gba" in kept)
         assertFalse("/storage/emulated/0/ROMs/gba/FireRed.gba" in kept)
     }
+
+    /** A blocked game in a linked folder stays in the library under its BLOCKED tag, kept off ("X") or not ("B"); a plain
+     * unsupported file ("U") doesn't. */
+    @Test fun blockedGamesStayListed() {
+        val listed = RomFolder.listedPaths(listOf(
+            "/storage/emulated/0/ROMs/gba/Blocked.gba\t1234\t1700000000000\tX",
+            "/storage/emulated/0/ROMs/gba/Blocked Debug.gba\t1234\t1700000000000\tB",
+            "/storage/emulated/0/ROMs/gba/Other.gba\t1234\t1700000000000\tU",
+        ))
+        assertEquals(setOf("/storage/emulated/0/ROMs/gba/Blocked.gba", "/storage/emulated/0/ROMs/gba/Blocked Debug.gba"), listed)
+    }
 }

@@ -55,7 +55,10 @@ object RomFolder {
         val kit: Boolean = false,
         val officialKit: Boolean = false,
     ) {
-        val listed get() = supported || partial || tryable || pokemon
+        // A blocked game is listed too, BLOCKED over its name: it still plays as a plain game, and its saves and
+        // backups stay in reach. Left out ("X"), it vanished from a linked folder (Discord / Reddit, 2026-12-03: a
+        // Recharged Yellow player couldn't find the game or its save and lost the run in another emulator).
+        val listed get() = supported || partial || tryable || pokemon || blocked
     }
 
     private fun entryOf(size: Long, modified: Long, f: File): Entry {
@@ -332,6 +335,10 @@ object RomFolder {
 
     /** The paths [load] keeps from a cache file's [lines], for tests: which answers stand after an app update. */
     internal fun cachedPaths(lines: List<String>): Set<String> = parseCache(lines).keys
+
+    /** The paths a cache file's [lines] list in the library, after this version's header lines (tests). */
+    internal fun listedPaths(lines: List<String>): Set<String> =
+        parseCache(listOf(SUPPORTED, BLOCKED) + lines).filterValues { it.listed }.keys
 
     private fun parseCache(lines: List<String>): Map<String, Entry> {
         // Written before a game got its companion (an app update): only SUPPORTED answers still stand.

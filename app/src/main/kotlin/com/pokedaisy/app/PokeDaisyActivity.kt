@@ -2583,6 +2583,8 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         // launch gets the reason here.
         if (nds && runCatching { RomIdentity.ndsSecureAreaEncrypted(r) }.getOrDefault(false))
             showHud(com.pokedaisy.app.companion.i18n.tr("This DS ROM is encrypted: use a decrypted copy"), millis = 8000)
+        else if (nds && runCatching { RomIdentity.ndsCutShort(r) }.getOrDefault(false))
+            showHud(com.pokedaisy.app.companion.i18n.tr("This DS ROM is incomplete: use a complete copy"), millis = 8000)
         dsCheatCode = ndsCode.takeIf { it.length == 4 }
         // Mystery Dungeon: Explorers (Sky C2S*, Time YFT*, Darkness YFY*): played on the DS's lower screen.
         romPmdExplorers = nds && ndsCode.take(3) in setOf("C2S", "YFT", "YFY")

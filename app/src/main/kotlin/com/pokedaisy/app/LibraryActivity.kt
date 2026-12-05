@@ -892,6 +892,19 @@ class LibraryActivity : ComponentActivity() {
                     },
                 )
             }
+            cutShortDs?.let { rom ->
+                OptionConfirm(
+                    title = tk("INCOMPLETE DS ROM"),
+                    message = tr("This DS ROM is smaller than the game inside it: part of the game is missing, so it would stop on a black screen. Use a complete copy of the game."),
+                    confirmLabel = tk("PLAY ANYWAY"),
+                    m = m,
+                    onDismiss = { cutShortDs = null },
+                    onConfirm = {
+                        cutShortDs = null
+                        play(rom)
+                    },
+                )
+            }
             encrypted3ds?.let {
                 OptionConfirm(
                     title = tk("ENCRYPTED 3DS GAME"),
@@ -1687,6 +1700,8 @@ class LibraryActivity : ComponentActivity() {
     /** A DS cart whose secure area is still encrypted (RomIdentity.ndsSecureAreaEncrypted): it would start on a white
      * screen, so the library says why first; a ROM checked and fine, or played anyway. */
     internal var encryptedDs by mutableStateOf<File?>(null)
+    /** A DS dump cut short (RomIdentity.ndsCutShort): it would stop on a black screen, so the library says why first. */
+    internal var cutShortDs by mutableStateOf<File?>(null)
     private var encryptedDsChecked: String? = null
     /** A 3DS cart whose contents are still encrypted (N3dsCart.Header.decrypted): it can't play, the library says why. */
     internal var encrypted3ds by mutableStateOf<File?>(null)
@@ -1716,10 +1731,15 @@ class LibraryActivity : ComponentActivity() {
             preparing = rom
             kotlin.concurrent.thread(name = "pokedaisy-ds-secure-area") {
                 val encrypted = runCatching { RomIdentity.ndsSecureAreaEncrypted(rom) }.getOrDefault(false)
+                val cutShort = !encrypted && runCatching { RomIdentity.ndsCutShort(rom) }.getOrDefault(false)
                 runOnUiThread {
                     preparing = null
                     encryptedDsChecked = rom.absolutePath
-                    if (encrypted) encryptedDs = rom else play(rom)
+                    when {
+                        encrypted -> encryptedDs = rom
+                        cutShort -> cutShortDs = rom
+                        else -> play(rom)
+                    }
                 }
             }
             return
@@ -2199,7 +2219,7 @@ class LibraryActivity : ComponentActivity() {
     /** Every window over the main screen (pass keys to them, not the launcher). */
     private val libraryDialogOpen
         get() = searching || pickingSort || addMenu || renaming != null || deleting != null || gameInfo != null || coverPickerFor != null ||
-            pendingImport != null || patcher.flow.step != null || texturePack != null || wiiKeysFor != null || encryptedDs != null || encrypted3ds != null || packView != null || saveImports.pending != null || saveImports.importing != null || backupPick != null || updates.release != null || crashAsk ||
+            pendingImport != null || patcher.flow.step != null || texturePack != null || wiiKeysFor != null || encryptedDs != null || cutShortDs != null || encrypted3ds != null || packView != null || saveImports.pending != null || saveImports.importing != null || backupPick != null || updates.release != null || crashAsk ||
             (expandIntro && !crashAsk) || customizeIntroShown || battleStyleIntroShown || ssIntroShown || whatsNewShown || supportShown || seasonalShown ||
             raProxyAskShown || saveToolsFor != null
 

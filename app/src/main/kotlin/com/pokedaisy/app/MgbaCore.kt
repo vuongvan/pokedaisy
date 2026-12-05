@@ -302,6 +302,15 @@ object MgbaCore {
      * ([dsFirmwareLanguage]); -1 = English. Emu thread. */
     external fun pkNdsSetLanguage(language: Int)
 
+    /** A 7z archive opened natively (pk_7z.c): [handle, SRes]; handle 0 on failure (SRes 2 = out of memory). */
+    external fun pk7zOpen(path: String): LongArray?
+    external fun pk7zCount(handle: Long): Int
+    external fun pk7zIsDir(handle: Long, index: Int): Boolean
+    external fun pk7zName(handle: Long, index: Int): String?
+    /** Entry [index] written to [outPath]: 0, an SRes (2 = out of memory) or -1 when the file couldn't be written. */
+    external fun pk7zExtract(handle: Long, index: Int, outPath: String): Int
+    external fun pk7zClose(handle: Long)
+
     /** The DS firmware's language for the app's: a European cart shows the console's (Portuguese, Korean: English). */
     fun dsFirmwareLanguage(lang: com.pokedaisy.app.companion.i18n.AppLanguage): Int = when (lang) {
         com.pokedaisy.app.companion.i18n.AppLanguage.JA -> 0

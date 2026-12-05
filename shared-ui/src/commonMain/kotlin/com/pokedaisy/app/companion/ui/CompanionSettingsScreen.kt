@@ -11,6 +11,7 @@ import kotlin.time.Clock
 import com.pokedaisy.app.companion.SkinSystem
 import com.pokedaisy.app.companion.DsCore
 import com.pokedaisy.app.companion.NewFeatures
+import com.pokedaisy.app.companion.Nuzlocke
 import com.pokedaisy.app.companion.zoomLabel
 import com.pokedaisy.app.companion.data.LookChar
 import com.pokedaisy.app.companion.ui.theme.DarkMode
@@ -1127,6 +1128,18 @@ private fun homeRows(
         ) {
             s.setBattleRetry(!s.battleRetry); changed()
         },
+        // A state as each turn of a single battle starts; the BATTLE tab's UNDO TURN goes back to one (GameBattleUndo).
+        SettingRow(
+            tk("UNDO TURN"), when {
+                !s.battleUndoSupported -> tk("N/A")
+                Nuzlocke.on -> tk("OFF IN A NUZLOCKE RUN")
+                else -> onOff(s.battleUndo)
+            }, setting = SharedSetting.UNDO_TURN,
+            enabled = s.battleUndoSupported && !Nuzlocke.on, labelBadge = s.battleUndoBadge ?: NewFeatures.badge(NewFeatures.UNDO_TURN),
+            subtitle = "Take back a turn of a battle",
+        ) {
+            if (s.battleUndoSupported && !Nuzlocke.on) { s.setBattleUndo(!s.battleUndo); changed() }
+        },
         // A shiny wild foe said out loud, FF and turbo stopped (ShinyHunt.kt); the subtitle counts the hunt's wild battles.
         SettingRow(
             tk("SHINY ALERT"), if (s.shinyAlertSupported) onOff(s.shinyAlert) else tk("N/A"), setting = SharedSetting.SHINY_ALERT,
@@ -1397,7 +1410,8 @@ private fun homeRows(
             tk("BATTLE INFO"), onOff(s.battleInfo), setting = SharedSetting.BATTLE_INFO, subtitle = "INFO, SUGGESTIONS and move ratings",
             labelBadge = NewFeatures.badge(NewFeatures.BATTLE_INFO),
         ) { s.setBattleInfo(!s.battleInfo); changed() },
-        SettingRow(tk("BATTLE HINTS"), onOff(s.showHints), setting = SharedSetting.BATTLE_HINTS, subtitle = "Move ratings and the best pick in battle") { s.setShowHints(!s.showHints); changed() }
+        SettingRow(tk("BATTLE HINTS"), onOff(s.showHints), setting = SharedSetting.BATTLE_HINTS, subtitle = "Move ratings and the best pick in battle",
+            labelBadge = NewFeatures.badge(NewFeatures.BATTLE_NUMBERS)) { s.setShowHints(!s.showHints); changed() }
             .takeIf { s.battleInfo },
         // The battle controls' action menu shows the moves: one tap picks FIGHT and the move.
         // What the BATTLE tab shows first: the battle buttons, or INFO (its own buttons lead back).
@@ -1415,7 +1429,12 @@ private fun homeRows(
                 })
             }.takeIf { s.battleInfo }
         },
-        SettingRow(tk("ONE-TAP MOVES"), onOff(s.oneTapMoves), setting = SharedSetting.ONE_TAP_MOVES, subtitle = "Your moves right on the battle menu") { s.setOneTapMoves(!s.oneTapMoves); changed() },
+        SettingRow(tk("ONE-TAP MOVES"), onOff(s.oneTapMoves), setting = SharedSetting.ONE_TAP_MOVES, subtitle = "Your moves on the battle menu, one tap each") { s.setOneTapMoves(!s.oneTapMoves); changed() },
+        // The battle numbers in one place (OneTapCoach.kt), with ONE-TAP MOVES or without.
+        SettingRow(
+            tk("BATTLE COACH"), onOff(s.battleCoach), setting = SharedSetting.BATTLE_COACH,
+            subtitle = "A plan, who moves first and the foe's hardest hit", labelBadge = NewFeatures.badge(NewFeatures.BATTLE_COACH),
+        ) { s.setBattleCoach(!s.battleCoach); changed() },
         // A ball button on the battle menu: the last ball thrown, in one tap, without the bag (BattleBall.kt).
         SettingRow(
             tk("LAST BALL"), onOff(s.lastBallButton), setting = SharedSetting.LAST_BALL, subtitle = "Throw your last ball in one tap",

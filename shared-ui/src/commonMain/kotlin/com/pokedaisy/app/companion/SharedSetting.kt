@@ -17,6 +17,7 @@ enum class SharedSetting {
     GAME_VOLUME,
     MUTE_GAME,
     ONE_TAP_MOVES,
+    BATTLE_COACH,
     BATTLE_INFO,
     BATTLE_STYLE,
     BATTLE_VIEW,
@@ -90,6 +91,7 @@ enum class SharedSetting {
     DS_LAYOUT,
     HIDE_BATTLE_MENU,
     QUICK_HATCH,
+    UNDO_TURN,
     /** SETTINGS FOR: ALL GAMES / THIS GAME. */
     SETTINGS_FOR,
     CUSTOMIZE,
@@ -115,7 +117,7 @@ enum class SharedSetting {
                     // A running game's own: SPOILERS is per ROM, WILD PIN / LEVEL UP ALL act on the game.
                     GAME_SPEED, FF, SPOILERS, WILD_PIN, LEVEL_UP_ALL -> running
                     CHEATS -> cheats
-                    BOSS_RETRY -> gba
+                    BOSS_RETRY, UNDO_TURN -> gba
                     else -> true
                 }
             }

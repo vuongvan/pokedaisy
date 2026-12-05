@@ -41,6 +41,7 @@ object PerGameSettings {
         SharedSetting.SHINY_ODDS to listOf("shiny_odds"),
         SharedSetting.SHINY_ALERT to listOf("shiny_alert"),
         SharedSetting.BOSS_RETRY to listOf("battle_retry"),
+        SharedSetting.UNDO_TURN to listOf("battle_undo"),
         SharedSetting.LOW_HP_BEEP to listOf("low_hp_beep"),
         SharedSetting.FIELD_POISON to listOf("field_poison"),
         SharedSetting.RUNNING_SHOES to listOf("running_shoes"),
@@ -57,6 +58,7 @@ object PerGameSettings {
         SharedSetting.DS_LAYOUT to listOf("ds_layout"),
         SharedSetting.BATTLE_STYLE to listOf("battle_style"),
         SharedSetting.ONE_TAP_MOVES to listOf("one_tap_moves"),
+        SharedSetting.BATTLE_COACH to listOf("battle_coach"),
         SharedSetting.HIDE_BATTLE_MENU to listOf("hide_battle_menu"),
         SharedSetting.BATTLE_BUTTONS to listOf("battle_buttons"),
     )

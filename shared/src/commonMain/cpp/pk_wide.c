@@ -4853,8 +4853,12 @@ static void cacheDraw(const struct Snap* s, const uint32_t* frame, uint32_t* out
     }
     memset(tileWritten[tileSide ^ 1], 0, sizeof(tileWritten[0]));
     // The rows: the map either side of the frame.
+    // A window looked far enough round (the right stick) can miss the frame altogether: then it's all ring, never a
+    // negative length (a memcpy of one wrote over memory until it faulted, and the game froze: Discord, 2026-12-04).
     int left = v.x < 0 ? -v.x : 0, mid = PK_WIDE_W - (v.x > 0 ? v.x : 0);
+    if (left > v.w) left = v.w;
     if (mid > v.w - left) mid = v.w - left;
+    if (mid < 0) mid = 0;
     for (int j = 0; j < v.h; j++) {
         int Y = v.y + j;
         uint32_t* row = out + j * v.w;

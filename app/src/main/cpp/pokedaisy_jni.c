@@ -1305,6 +1305,12 @@ Java_com_pokedaisy_app_MgbaCore_pkNdsHmFree(JNIEnv* env, jobject thiz, jboolean 
     if (pk_nds_active()) pk_nds_set_hm_free(on == JNI_TRUE);
 }
 
+// NO HMS NEEDED in Black / White and their sequels: the HMs the bag holds (DsHmFree.ownedMask). Any thread.
+JNIEXPORT void JNICALL
+Java_com_pokedaisy_app_MgbaCore_pkNdsHmOwned(JNIEnv* env, jobject thiz, jint mask) {
+    pk_nds_set_hm_owned((uint32_t) mask);
+}
+
 // DS LAYOUT's transition hold (EmulatorEngine.dsHold): the two screens' brightness fade (pk_nds_fade). Emu thread, after a frame.
 JNIEXPORT jint JNICALL
 Java_com_pokedaisy_app_MgbaCore_pkNdsFade(JNIEnv* env, jobject thiz) {

@@ -288,6 +288,8 @@ object MgbaCore {
 
     /** NO HMS NEEDED on Platinum / HeartGold / SoulSilver (melonDS): the party move checks' hooks in or out. Emu thread. */
     external fun pkNdsHmFree(on: Boolean)
+    /** NO HMS NEEDED in Gen 5: the HMs the bag holds ([com.pokedaisy.app.companion.data.DsHmFree.ownedMask]). */
+    external fun pkNdsHmOwned(mask: Int)
 
     /** A DS game's screens fading by master brightness (towards black or white): the factor 0-16, the top screen's in
      * bits 0-7, the touch screen's in 8-15; 0 = no fade. Emu thread, after [pkRunFrame]. */

@@ -33,6 +33,7 @@ import com.pokedaisy.app.companion.i18n.tk
 import com.pokedaisy.app.companion.i18n.tr
 import com.pokedaisy.app.companion.data.showsBattle
 import com.pokedaisy.app.companion.data.isBw2
+import com.pokedaisy.app.companion.data.isGen5
 import com.pokedaisy.app.companion.data.isHgss
 import com.pokedaisy.app.companion.data.wildSetOf
 import com.pokedaisy.app.companion.data.isGen2
@@ -252,6 +253,16 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         val on = companionSettings.hmFree && dsHmKnown()
         com.pokedaisy.app.companion.data.HmFree.dsActive = on
         host?.dsHmFree = on
+    }
+
+    /** The HMs the bag holds, for Gen 5's NO HMS NEEDED ([com.pokedaisy.app.companion.data.DsHmFree.ownedMask]). */
+    @Volatile private var dsHmOwned = com.pokedaisy.app.companion.data.DsHmFree.ALL
+
+    private fun updateDsHmOwned(snap: com.pokedaisy.app.companion.data.SnapshotView) {
+        val mask = com.pokedaisy.app.companion.data.DsHmFree.ownedMask(snap.game.isGen5, snap.items.map { it.itemId })
+        if (mask == dsHmOwned) return
+        dsHmOwned = mask
+        MgbaCore.pkNdsHmOwned(mask)
     }
 
     private fun syncExpShareAchievements(active: Boolean) {
@@ -1408,8 +1419,12 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         /** The first party Pokémon that knows FLY (not an egg): its slot and the snapshot's personality for it. */
         private fun dsFlyer(): Pair<Int, Long>? = telemetry.snapshot.value.party.withIndex().let { party ->
             party.firstOrNull { (_, m) -> !m.isEgg && m.moves.any { it.id == com.pokedaisy.app.companion.data.GEN4_MOVE_FLY } }
-                // NO HMS NEEDED: the first that isn't an egg (the game's FLY check still wants the badge)
-                ?: party.firstOrNull { (_, m) -> !m.isEgg }?.takeIf { com.pokedaisy.app.companion.data.HmFree.active }
+                // NO HMS NEEDED: the first that isn't an egg (the game's FLY check still wants the badge; Gen 5, which has
+                // none, the HM in the bag)
+                ?: party.firstOrNull { (_, m) -> !m.isEgg }?.takeIf {
+                    com.pokedaisy.app.companion.data.HmFree.active &&
+                        com.pokedaisy.app.companion.data.DsHmFree.owns(dsHmOwned, com.pokedaisy.app.companion.data.GEN4_MOVE_FLY)
+                }
         }?.let { (i, m) -> i to m.personality }
 
         /** The game's own FLY check (the party menu's), then which spots are unlocked, as [targets] answers it. */
@@ -2783,6 +2798,8 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
                 }
                 // AUTO REFILL: another REPEL on before the one working runs out.
                 updateRepelRefill(snap)
+                // NO HMS NEEDED in Gen 5: stands in only for the HMs the bag holds (the games have no badge check).
+                if (romIsNds && snap.connected) updateDsHmOwned(snap)
                 playback.battleRetry.observe(snap, !CoopGuards.battleActive(), ::captureRetry)
                 // WILD ENCOUNTERS on a Game Boy game is held by the engine, frame by frame.
                 if (snap.connected && romIsGameBoy) gameBoyFields()

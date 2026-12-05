@@ -1058,7 +1058,7 @@ bool pk_nds_call_hm_supported(const PkNdsFieldGame* game)
     return hmFnsFor(game) != nullptr;
 }
 
-int pk_nds_call_hm_free(const PkNdsCallMemory& mem, const PkNdsFieldGame* game, bool on, uint32_t changed[8])
+int pk_nds_call_hm_free(const PkNdsCallMemory& mem, const PkNdsFieldGame* game, bool on, uint32_t owned, uint32_t changed[8])
 {
     const HmFns* h = hmFnsFor(game);
     if (!h) return 0;
@@ -1069,9 +1069,18 @@ int pk_nds_call_hm_free(const PkNdsCallMemory& mem, const PkNdsFieldGame* game, 
         u8 have[sizeof(PK_NDS_HM_CODE)];
         itcmRead(mem, PK_NDS_HM_ADDR, have, sizeof(have));
         if (memcmp(have, PK_NDS_HM_CODE, sizeof(have))) itcmWrite(mem, PK_NDS_HM_ADDR, PK_NDS_HM_CODE, sizeof(have));
+        // Gen 5 has no badge check before a field move: only the HMs the bag holds ([owned], bit i = hms[i]) are stood in
+        // for, else NO HMS NEEDED let the player Surf from the start (DsHmFree.ownedMask). Gen 4's badges stay the gate.
+        PkNdsHm want = h->hm;
+        if (game->gen == 5) {
+            int k = 0;
+            for (int i = 0; i < 12 && h->hm.hms[i]; i++)
+                if (owned & (1u << i)) want.hms[k++] = h->hm.hms[i];
+            for (; k < 12; k++) want.hms[k] = 0;
+        }
         PkNdsHm args;
         itcmRead(mem, PK_NDS_HM_ARGS, &args, sizeof(args));
-        if (memcmp(&args, &h->hm, sizeof(args))) itcmWrite(mem, PK_NDS_HM_ARGS, &h->hm, sizeof(args));
+        if (memcmp(&args, &want, sizeof(args))) itcmWrite(mem, PK_NDS_HM_ARGS, &want, sizeof(args));
     }
     int n = 0;
     for (const HmSite& site : h->sites) {

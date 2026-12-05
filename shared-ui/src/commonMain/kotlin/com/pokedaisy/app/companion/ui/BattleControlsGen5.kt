@@ -72,6 +72,7 @@ import com.pokedaisy.app.companion.data.GENDER_SYMBOL_MALE
 import com.pokedaisy.app.companion.data.MonView
 import com.pokedaisy.app.companion.data.MoveView
 import com.pokedaisy.app.companion.data.typeLabel
+import com.pokedaisy.app.companion.data.DamageRange
 import com.pokedaisy.app.companion.i18n.tr
 import com.pokedaisy.app.companion.ui.theme.AppColors
 import com.pokedaisy.app.companion.ui.theme.pixelFontFamily
@@ -778,7 +779,7 @@ private fun MovePlates(
 @Composable
 private fun MovePlate(
     g: G5, rect: Rect, mv: MoveView?, battleInput: BattleInput?, index: Int, busy: Boolean, showHints: Boolean, highlighted: Boolean = false,
-    damage: com.pokedaisy.app.companion.data.DamageRange? = null, best: Boolean = false,
+    damage: DamageRange? = null, best: Boolean = false,
 ) {
     val d = g.d
     val usable = mv != null && mv.pp > 0
@@ -1344,7 +1345,7 @@ internal fun Gen5MoveRow(
     mv: MoveView?, u: Dp, edge: Dp, enabled: Boolean, pressesGame: Boolean, cursor: Boolean, showHints: Boolean,
     modifier: Modifier,
     /** BATTLE HINTS' numbers: the share of the foe's HP in PWR's place, and the BEST tag before PP. */
-    damage: com.pokedaisy.app.companion.data.DamageRange? = null, best: Boolean = false,
+    damage: DamageRange? = null, best: Boolean = false,
     onClick: () -> Unit,
 ) {
     val d = hudD(u)

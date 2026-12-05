@@ -50,6 +50,11 @@ import com.pokedaisy.app.companion.data.natureName
 import com.pokedaisy.app.companion.data.typeIdOf
 import com.pokedaisy.app.companion.data.typeMultiplierPct
 import com.pokedaisy.app.companion.data.withMovesVs
+import com.pokedaisy.app.companion.data.DamageRange
+import com.pokedaisy.app.companion.data.TurnOrder
+import com.pokedaisy.app.companion.data.bestMoveIndex
+import com.pokedaisy.app.companion.data.turnOrder
+import com.pokedaisy.app.companion.Spoilers
 import com.pokedaisy.app.companion.i18n.tk
 import com.pokedaisy.app.companion.i18n.tr
 import com.pokedaisy.app.companion.ui.theme.LocalGameFont
@@ -443,7 +448,7 @@ private fun BattlerCards(
     sideColor: Color? = null,
     sideShadow: Color? = null,
     /** The foe's card: who moves first against your battler ([infoTurnOrder]). */
-    order: com.pokedaisy.app.companion.data.TurnOrder? = null,
+    order: TurnOrder? = null,
 ) {
     val side = heading.substringBefore(" · ")
     val state = heading.substringAfter(" · ", "")
@@ -471,7 +476,7 @@ internal fun BattlerCard(
     sideColor: Color? = null,
     sideShadow: Color? = null,
     /** Who moves first (the foe's card, BATTLE HINTS on): its pill where the player's card has its [ThreatPill]. */
-    order: com.pokedaisy.app.companion.data.TurnOrder? = null,
+    order: TurnOrder? = null,
 ) {
     val u = m.u
     val icon = if (compact) 22 else 36
@@ -546,11 +551,6 @@ private fun MovesColumn(
 ) {
     val single = player.size <= 1
     val foeCount = opponent.size
-    // Against one foe, with BATTLE HINTS on: each move's damage as a share of its HP (DamageRange).
-    fun damage(mon: MonView, mv: MoveView?) =
-        if (showHints && foeCount == 1 && mv != null) com.pokedaisy.app.companion.data.damageRange(mon, opponent[0], mv) else null
-    // ... and the one that faints it soonest, tagged BEST.
-    fun best(mon: MonView) = if (showHints && foeCount == 1) com.pokedaisy.app.companion.data.bestMoveIndex(mon, opponent[0]) else null
     Column(if (single) modifier else modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(if (single) 0.dp else m.u * 2)) {
         if (player.isEmpty()) GbaText("-", OptionColors.muted, OptionColors.mutedShadow, small)
         player.forEach { mon ->
@@ -560,7 +560,8 @@ private fun MovesColumn(
             val rowMod = if (single) cappedRow(m.u).fillMaxWidth() else Modifier.fillMaxWidth().height(m.u * 56)
             val count = if (single) 4 else mon.moves.size
             val cells = OptionColors.cells
-            val bestMove = best(mon)
+            // Against one foe, with BATTLE HINTS on: each move's damage as a share of its HP, and the BEST one.
+            val (damage, bestMove) = rememberMoveNumbers(mon.moves, mon, opponent.singleOrNull(), showHints)
             for (i in 0 until count) {
                 if (striped && cells != null) {
                     // A block of connected move cells (HG's / Black's move boxes), in turns of the two fills.
@@ -568,13 +569,13 @@ private fun MovesColumn(
                     MoveCell(
                         mon.moves.getOrNull(i), m, small,
                         rowMod.cell(if (i % 2 == 0) cells.a else cells.b, cells.line, m.u, top = i == 0 && !headed, bottom = i == count - 1),
-                        oneLine = short, best = i == bestMove, showPower = damage(mon, mon.moves.getOrNull(i)) == null,
+                        oneLine = short, best = i == bestMove, showPower = damage.getOrNull(i) == null,
                     ) { mv ->
                         if (showHints && foeCount >= 1) MoveVerdict(mv, foeCount, short = foeCount > 1 || short) else MoveKindIcon(mv, m)
                         // A short companion's one-line cell keeps the name's room: the range, no hit count.
-                        damage(mon, mv)?.let { DamageLabel(it, small, hits = !short) }
+                        damage.getOrNull(i)?.let { DamageLabel(it, small, hits = !short) }
                     }
-                } else BattleMoveRow(mon.moves.getOrNull(i), showHints, foeCount, m, small, rowMod, damage = damage(mon, mon.moves.getOrNull(i)),
+                } else BattleMoveRow(mon.moves.getOrNull(i), showHints, foeCount, m, small, rowMod, damage = damage.getOrNull(i),
                     best = i == bestMove)
             }
         }
@@ -590,8 +591,8 @@ internal fun BattleMoveRow(
     /** Just the multiplier beside the name (FOE DETAILS' half-width grid). */
     shortVerdict: Boolean = false,
     /** Its damage as a share of the foe's HP, before PWR (INFO against one foe). */
-    damage: com.pokedaisy.app.companion.data.DamageRange? = null,
-    /** The BEST pick against the foe ([com.pokedaisy.app.companion.data.bestMoveIndex]). */
+    damage: DamageRange? = null,
+    /** The BEST pick against the foe ([bestMoveIndex]). */
     best: Boolean = false,
 ) {
     val u = m.u
@@ -701,7 +702,7 @@ internal fun MoveCell(
 /** A move's damage range ("40-47%"; "KO" in the value colour when even the lowest roll finishes the foe, "KO?" when
  *  only a high roll does), beside its verdict. */
 @Composable
-internal fun DamageLabel(d: com.pokedaisy.app.companion.data.DamageRange, small: GbaTextMetrics, hits: Boolean = true) {
+internal fun DamageLabel(d: DamageRange, small: GbaTextMetrics, hits: Boolean = true) {
     Spacer(Modifier.width(small.u * 4))
     val ko = d.knocksOut || d.mayKnockOut
     GbaText(d.label, if (ko) OptionColors.value else OptionColors.muted,
@@ -721,19 +722,23 @@ internal fun BestMoveTag(modifier: Modifier = Modifier) {
 
 /** Who moves first, on the foe's card: FASTER (red: it acts before you), SLOWER (green), SPEED TIE (grey, a coin flip). */
 @Composable
-internal fun TurnOrderPill(order: com.pokedaisy.app.companion.data.TurnOrder) {
-    when (order) {
-        com.pokedaisy.app.companion.data.TurnOrder.FOE_FIRST -> VerdictPill(tr("FASTER"), verdictColor(50))
-        com.pokedaisy.app.companion.data.TurnOrder.YOU_FIRST -> VerdictPill(tr("SLOWER"), verdictColor(200))
-        com.pokedaisy.app.companion.data.TurnOrder.TIE -> VerdictPill(tr("SPEED TIE"), VerdictGrey)
-    }
+internal fun TurnOrderPill(order: TurnOrder) {
+    val (words, color) = turnOrderTag(order)
+    VerdictPill(words, color)
+}
+
+/** [TurnOrderPill]'s words and colour, shared with the FIGHT list's first row. */
+internal fun turnOrderTag(order: TurnOrder): Pair<String, Color> = when (order) {
+    TurnOrder.FOE_FIRST -> tr("FASTER") to verdictColor(50)
+    TurnOrder.YOU_FIRST -> tr("SLOWER") to verdictColor(200)
+    TurnOrder.TIE -> tr("SPEED TIE") to VerdictGrey
 }
 
 /** Who moves first against a single foe, where BATTLE HINTS is on and its Speed may be shown (SPOILERS keeps a foe's
  * stats hidden). */
-internal fun infoTurnOrder(player: List<MonView>, opponent: List<MonView>, showHints: Boolean): com.pokedaisy.app.companion.data.TurnOrder? =
-    if (!showHints || player.size != 1 || opponent.size != 1 || com.pokedaisy.app.companion.Spoilers.hiding) null
-    else com.pokedaisy.app.companion.data.turnOrder(player[0], opponent[0])
+internal fun infoTurnOrder(player: List<MonView>, opponent: List<MonView>, showHints: Boolean): TurnOrder? =
+    if (!showHints || player.size != 1 || opponent.size != 1 || Spoilers.hiding) null
+    else turnOrder(player[0], opponent[0])
 
 /** How [mv] fares: one plain-words pill against a single foe, a "NAME 2x"
  * chip per foe in a double battle. Status moves ignore the type chart. */

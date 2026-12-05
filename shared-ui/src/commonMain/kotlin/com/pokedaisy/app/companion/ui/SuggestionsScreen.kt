@@ -34,6 +34,9 @@ import com.pokedaisy.app.companion.data.formatMultiplier
 import com.pokedaisy.app.companion.data.moveMultiplierPct
 import com.pokedaisy.app.companion.data.moveTypeFor
 import com.pokedaisy.app.companion.data.activeTypeIdByName
+import com.pokedaisy.app.companion.data.DamageRange
+import com.pokedaisy.app.companion.data.bestPick
+import com.pokedaisy.app.companion.data.pickDamage
 import com.pokedaisy.app.companion.ui.theme.AppColors
 
 /**
@@ -185,7 +188,7 @@ private fun SuggestionRow(
     /** The table has a heading cell over its first row. */
     headed: Boolean = false,
     /** BATTLE HINTS' numbers: the pick's move (BEST's) and what it does ([suggestionDamage]). */
-    numbered: Pair<MoveView, com.pokedaisy.app.companion.data.DamageRange>? = null,
+    numbered: Pair<MoveView, DamageRange>? = null,
 ) {
     val damage = numbered?.second
     val move = numbered?.first
@@ -222,12 +225,12 @@ private fun SuggestionRow(
  * pick one, else the type chart's pick with its damage. The one out at its battle stats, the others at their party stats.
  */
 @Composable
-private fun suggestionDamage(s: Suggestion, foe: MonView, active: List<MonView>, numbers: Boolean): Pair<MoveView, com.pokedaisy.app.companion.data.DamageRange>? {
+private fun suggestionDamage(s: Suggestion, foe: MonView, active: List<MonView>, numbers: Boolean): Pair<MoveView, DamageRange>? {
     if (!numbers) return null
     val battler = active.firstOrNull { isOut(s.mon, listOf(it)) } ?: s.mon
     return remember(battler, foe, s.bestMove) {
-        com.pokedaisy.app.companion.data.bestPick(battler, foe)
-            ?: com.pokedaisy.app.companion.data.pickDamage(battler, foe, s.bestMove)?.let { s.bestMove to it }
+        bestPick(battler, foe)
+            ?: pickDamage(battler, foe, s.bestMove)?.let { s.bestMove to it }
     }
 }
 

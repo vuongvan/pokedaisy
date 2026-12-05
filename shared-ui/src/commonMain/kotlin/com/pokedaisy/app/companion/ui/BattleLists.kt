@@ -35,6 +35,10 @@ import com.pokedaisy.app.companion.data.GENDER_SYMBOL_MALE
 import com.pokedaisy.app.companion.data.MonView
 import com.pokedaisy.app.companion.data.MoveView
 import com.pokedaisy.app.companion.data.activeGame
+import com.pokedaisy.app.companion.data.DamageRange
+import com.pokedaisy.app.companion.data.TurnOrder
+import com.pokedaisy.app.companion.data.bestMoveIndex
+import com.pokedaisy.app.companion.data.damageRange
 import com.pokedaisy.app.companion.i18n.tr
 import com.pokedaisy.app.companion.ui.theme.AppColors
 import kotlin.math.floor
@@ -62,7 +66,7 @@ internal fun BattleMoveList(
     /** A single battle's two battlers, for the numbers (BATTLE HINTS on): each move's damage and hits to faint the foe,
      *  the BEST one, and [order] - who moves first - over the rows (a [TURN_ORDER_ROW] tall row more). */
     you: MonView? = null, foe: MonView? = null,
-    order: com.pokedaisy.app.companion.data.TurnOrder? = null,
+    order: TurnOrder? = null,
 ) {
     CompanionBackHandler(enabled = (battleInput != null || onPick != null) && !busy, onBack = onCancel)
     val (damage, best) = rememberMoveNumbers(moves, you, foe, showHints)
@@ -93,7 +97,7 @@ internal fun BattleMoveList(
 private fun MoveListRow(
     mv: MoveView?, index: Int, battleInput: BattleInput?, busy: Boolean, showHints: Boolean, edge: Dp, modifier: Modifier,
     onPick: ((Int) -> Unit)? = null, cursor: Boolean = false,
-    damage: com.pokedaisy.app.companion.data.DamageRange? = null, best: Boolean = false,
+    damage: DamageRange? = null, best: Boolean = false,
 ) {
     val m = rememberGbaTextMetrics(1f)
     val small = rememberGbaTextMetrics(0.75f)
@@ -138,7 +142,6 @@ private fun MoveListRow(
     }
 }
 
-/** A move list's damage words: "41-49% 2HKO", "KO", "KO?". */
 /**
  * BATTLE HINTS' numbers for [moves] against [foe] in a single battle (both battlers given): each move's damage and hits to
  * faint it, and the index of the BEST one. Empty / null without hints or a battler. The FIGHT lists over the game and the
@@ -147,21 +150,21 @@ private fun MoveListRow(
 @Composable
 internal fun rememberMoveNumbers(
     moves: List<MoveView>, you: MonView?, foe: MonView?, showHints: Boolean,
-): Pair<List<com.pokedaisy.app.companion.data.DamageRange?>, Int?> {
-    val numbers = showHints && you != null && foe != null
-    val damage = remember(moves, you, foe, numbers) {
-        if (numbers) moves.map { mv -> com.pokedaisy.app.companion.data.damageRange(you!!, foe!!, mv) } else emptyList()
+): Pair<List<DamageRange?>, Int?> {
+    val damage = remember(moves, you, foe, showHints) {
+        if (showHints && you != null && foe != null) moves.map { mv -> damageRange(you, foe, mv) } else emptyList()
     }
-    val best = remember(you, foe, numbers) { if (numbers) com.pokedaisy.app.companion.data.bestMoveIndex(you!!, foe!!) else null }
+    val best = remember(you, foe, showHints) { if (showHints && you != null && foe != null) bestMoveIndex(you, foe) else null }
     return damage to best
 }
 
-internal fun damageWords(d: com.pokedaisy.app.companion.data.DamageRange): String =
+/** A move list's damage words: "41-49% 2HKO", "KO", "KO?". */
+internal fun damageWords(d: DamageRange): String =
     d.hitsLabel?.let { "${d.label} $it" } ?: d.label
 
 /** The move list's first row, [TURN_ORDER_ROW] of a move row: the foe and who moves first (FASTER / SLOWER / SPEED TIE). */
 @Composable
-private fun TurnOrderRow(foe: MonView, order: com.pokedaisy.app.companion.data.TurnOrder, h: Dp, edge: Dp, gen5: Boolean) {
+private fun TurnOrderRow(foe: MonView, order: TurnOrder, h: Dp, edge: Dp, gen5: Boolean) {
     val m = rememberGbaTextMetrics(1f)
     val small = rememberGbaTextMetrics(0.75f)
     val u = m.u
@@ -171,11 +174,8 @@ private fun TurnOrderRow(foe: MonView, order: com.pokedaisy.app.companion.data.T
         verticalAlignment = Alignment.CenterVertically,
     ) {
         GbaText(foe.shownName, if (gen5) Color.White else AppColors.text, if (gen5) Gen5RowShadow else MoveTextShadow, small, Modifier.weight(1f), maxLines = 1)
-        when (order) {
-            com.pokedaisy.app.companion.data.TurnOrder.FOE_FIRST -> ListPill(tr("FASTER"), verdictColor(50), small)
-            com.pokedaisy.app.companion.data.TurnOrder.YOU_FIRST -> ListPill(tr("SLOWER"), verdictColor(200), small)
-            com.pokedaisy.app.companion.data.TurnOrder.TIE -> ListPill(tr("SPEED TIE"), VerdictGrey, small)
-        }
+        val (words, color) = turnOrderTag(order)
+        ListPill(words, color, small)
     }
 }
 

@@ -72,6 +72,7 @@ import com.pokedaisy.app.companion.ui.theme.AppColors
 import com.pokedaisy.app.companion.ui.theme.pixelFontFamily
 import com.pokedaisy.app.companion.data.isGen2
 import com.pokedaisy.app.companion.data.isGen1
+import com.pokedaisy.app.companion.data.DamageRange
 import com.pokedaisy.app.companion.ui.theme.gbaFocusRing
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -650,7 +651,7 @@ internal fun MoveCard(
     /** The game's cursor is on this move ([rememberBattleCursor]). */
     highlighted: Boolean = false,
     /** BATTLE HINTS' numbers: the share of the foe's HP (and hits to faint it) in PWR's place, and the BEST tag. */
-    damage: com.pokedaisy.app.companion.data.DamageRange? = null,
+    damage: DamageRange? = null,
     best: Boolean = false,
 ) {
     val enabled = mv != null && mv.pp > 0 && battleInput != null && !busy

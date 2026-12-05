@@ -292,7 +292,7 @@ The library works without touching the screen. Move with the D-pad; the selected
 
 If you use a frontend like **ES-DE**, **iiSU** or **Cocoon** to browse all your games, it can start your games straight in PokeDaisy, skipping the library. When you leave the game (hold `BACK`, or the exit hotkey), you're back in the frontend.
 
-Cocoon already knows PokeDaisy for GBA, Game Boy, Game Boy Color and DS games, zipped ones too. If it isn't offered, or Cocoon says `Incompatible Player` for a zipped game, refresh Cocoon's platforms (in its settings, under Library & Data) and pick PokeDaisy as the player.
+Cocoon already knows PokeDaisy for GBA, Game Boy, Game Boy Color and DS games, zipped ones too. If it isn't offered, or Cocoon says `Incompatible Player` for a zipped game, refresh Cocoon's platforms (in its settings, under Library & Data) and pick PokeDaisy as the player. For 3DS games, pick PokeDaisy as the game's player in Cocoon's edit menu, and allow PokeDaisy All files access: a 3DS game is always played where it is.
 
 In other frontends, add PokeDaisy as a custom or standalone emulator for each system with these values:
 

@@ -240,7 +240,7 @@ fun BattleButtons(
                         Box(Modifier.offset(x = ux).size(width, undoH)) {
                             ActionButton(
                                 tr("UNDO"), u * 16, { PixelArt(PixelIcons.arrowBack, UNDO_ICON, Modifier.size(u * 16)) },
-                                UndoPurple, UndoPurpleDark, m, undoH, gen5, Gen5Word.CANCEL,
+                                UndoFace, UndoFrame, m, undoH, gen5, Gen5Word.CANCEL,
                                 enabled = enabled, pressesGame = false, edge = edge,
                             ) { battleInput?.undoTurn() }
                         }
@@ -388,10 +388,8 @@ private fun BattleList(
     }
 }
 
-/** UNDO TURN's key under RUN: its least height (GBA pixels) and its colours. */
+/** UNDO TURN's key under RUN: its least height (GBA pixels). */
 private const val UNDO_KEY = 30
-private val UndoPurple = Color(0xFF8C78C0)
-private val UndoPurpleDark = Color(0xFF584888)
 private val UNDO_ICON = mapOf('1' to Color.White)
 
 /** How long the buttons and the lists take to slide (ms). */

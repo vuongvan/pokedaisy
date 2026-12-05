@@ -551,8 +551,8 @@ internal fun UndoTurnButton(turns: Int, enabled: Boolean, modifier: Modifier, on
     }
 }
 
-private val UndoFace = Color(0xFF8C78C0)
-private val UndoFrame = Color(0xFF584888)
+internal val UndoFace = Color(0xFF8C78C0)
+internal val UndoFrame = Color(0xFF584888)
 
 /** LAST BALL's size in the HeartGold layout, in DS pixels: a corner of the panel round FIGHT. */
 private const val LAST_BALL_SIZE = 38

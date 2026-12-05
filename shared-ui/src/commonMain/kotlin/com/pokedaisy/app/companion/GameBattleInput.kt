@@ -26,8 +26,8 @@ class GameBattleInput(
     private var frames = 0
     private var lastState: Pair<Int, Int>? = null
     var stateObserved: (Int) -> Unit = {}
-    /** Every polled battle input state, beside [stateObserved] (UNDO TURN's turns: [GameBattleUndo.onState]). */
-    /** The battle input state each poll, with the action menu's cursor ([BattleInputController.menuCursor]). */
+    /** UNDO TURN's turns ([GameBattleUndo.onState]): the battle input state each poll, with the action menu's cursor
+     *  ([BattleInputController.menuCursor]). */
     var turnObserved: (state: Int, cursor: Int) -> Unit = { _, _ -> }
     /** UNDO TURN's count and button ([GameRuntime.battleUndo]); the host wires them. */
     var undoTurnsOf: () -> Int = { 0 }

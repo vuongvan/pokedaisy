@@ -29,6 +29,8 @@ The app shows every license below in full under Settings > LICENSES.
   contributors, Mozilla Public License 2.0 - https://github.com/mgba-emu/mgba
   (source: https://github.com/mgba-emu/mgba/tree/0.10.5). Built with two of
   its bundled libraries: blip_buf (GNU LGPL 2.1) and inih (BSD).
+  The Android app also builds the 7-Zip LZMA SDK's 7z decoder from mGBA's copy
+  (src/third-party/lzma, by Igor Pavlov, public domain) to unpack 3DS hack patch sets.
   shared/src/commonMain/cpp/pk_rewind.c is adapted from mGBA's src/core/rewind.c and
   stays under the MPL 2.0 (its header says so).
 - 3DS build only: armGBA (third_party/armgba), Copyright (c) 2026 Magnominus and the armGBA 3DS

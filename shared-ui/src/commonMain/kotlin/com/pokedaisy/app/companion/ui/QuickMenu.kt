@@ -784,7 +784,10 @@ private fun PickList(
     val list = rememberLazyListState()
     LaunchedEffect(state.pickIndex) { if (rows.isNotEmpty()) list.animateScrollToItem(state.pickIndex.coerceIn(0, rows.lastIndex)) }
     GbaText(title, ink.text, ink.shadow, m)
-    LazyColumn(Modifier.width(u * if (notes != null) 190 else 150).heightIn(max = u * 110), state = list) {
+    // Arrows at the list's right edge while rows sit above / below it: five rows show, and a list scrolled by touch to a
+    // row that happened to fill the window read as the whole list (FLY's towns past SOOTOPOLIS: a player's report).
+    Box(Modifier.width(u * if (notes != null) 190 else 150)) {
+    LazyColumn(Modifier.fillMaxWidth().heightIn(max = u * 110), state = list) {
         itemsIndexed(rows) { i, text ->
             Row(
                 Modifier.fillMaxWidth()
@@ -800,6 +803,9 @@ private fun PickList(
                 notes?.getOrNull(i)?.let { GbaText(it, ink.muted, ink.shadow, rememberGbaTextMetrics(0.75f)) }
             }
         }
+    }
+    if (list.canScrollBackward) ShadowedPixelIcon(PixelIcons.arrowUp, ink.text, ink.shadow, m, Modifier.align(Alignment.TopEnd).padding(end = u * 2))
+    if (list.canScrollForward) ShadowedPixelIcon(PixelIcons.arrowDown, ink.text, ink.shadow, m, Modifier.align(Alignment.BottomEnd).padding(end = u * 2))
     }
 }
 

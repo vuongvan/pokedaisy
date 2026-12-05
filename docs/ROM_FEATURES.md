@@ -532,8 +532,11 @@ change to any of the places listed under "Where it's decided" updates its rows h
     (`pk_nds_field.cpp`'s `fieldScriptMenu`). Struct offsets only: checked headless with the PC job on the player's save in
     US, Europe rev 10, German, French, Spanish, Italian and Japanese HeartGold, US, German and Japanese SoulSilver and Origin
     HeartGold (its own save), each 1 / 8 / 1 at the text, the menu and the boxes. Korean wasn't (the save doesn't load
-    there). The yes / no prompt (scrcmd's YesNo) is drawn on the top screen (the main engine's BG3) and needs nothing. The
-    older multichoice (SCRIPTENV_MENU_WINDOW's) and the shops weren't reached.
+    there). The yes / no prompt (scrcmd's YesNo) is drawn on the top screen (the main engine's BG3) and needs nothing, but a
+    field move's (Cut's "Would you like to cut it?", Rock Smash's...: TouchscreenMenuHide + GetMenuChoice) is on the touch
+    screen, the same sub task in states 3 / 4 / 5 (set up, waiting for a tap, the button pressed; ov27's state table at
+    0x0225D4D4), so those float it in too (2026-12-05, a Discord report: Cut's YES / NO never came up). The older
+    multichoice (SCRIPTENV_MENU_WINDOW's) and the shops weren't reached.
 27. Black / White's battle panels (no decomp: headless in White's Route 1 wild battle on the player's save, frame by frame):
     client 0 -> btlv_core (+0x54) -> btlv_scd (+0x180) -> btlv_input (+0xB0); the panel's kind at input +0x58 (1 the
     commands, 2 the moves, 4 a prompt), its slide task at input +0x08 (a tap lands only once it's NULL: the moves 10 frames

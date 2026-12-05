@@ -165,7 +165,7 @@ private fun statusIconIndex(mon: MonView): Int = when {
         "SLP" -> 2
         "FRZ" -> 3
         "BRN" -> 4
-        else -> -1
+        else -> if (mon.partyAilment == "PKRS") 5 else -1
     }
 }
 

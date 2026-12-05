@@ -65,6 +65,8 @@ data class Mon(
     val nickname: String? = null,
     // Shiny, where the game's party menu shows it ([PartyMonLayout.shinyBelow]: SoulGold's own icon palettes).
     val shiny: Boolean = false,
+    // Pokérus' byte (strain << 4 | days left) where it's read (Gen 3's encrypted records); 0 = none or not read.
+    val pokerus: Int = 0,
 )
 
 // What FireRed's party menu shows next to the level. UNKNOWN = a source that can't tell.

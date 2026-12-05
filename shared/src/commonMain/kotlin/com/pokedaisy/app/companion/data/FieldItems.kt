@@ -523,6 +523,12 @@ val FIELD_ITEMS_LAZARUS = FieldItemFns(
         partyMenuSlotId = 0x0201B685L, destinations = 0x08CE479CL, firstMapsec = 0, count = 122,
         codeCrcs = listOf(0x6DE8DF3FL, 0x75E3EFAEL, 0xCA58413CL, 0x4F62D78CL, 0x824C20A1L, 0x3DB7411FL, 0xBC4A086AL, 0x06BC9D2AL, 0xE8CC9227L),
         flyTypes = setOf(2, 4), extraMapsecs = listOf(), monMoveField = 20, monEggField = 52,
+        // Its party menu (0x08198A40's field-move list) also offers FLY to a Pokémon that doesn't know it: its species can
+        // learn it (CanLearnTeachableMove, 0x081C704C), FLAG 0x86D, HM02 (0x2AB) in the bag (CheckBagHasItem 0x0815CA84).
+        withoutMove = FlyWithoutMove(
+            emptyList(), hmItem = 0x2AB, canLearn = 0x081C704CL, canLearnCrc = 0xBA81CFABL, bySpecies = true, speciesField = 0x12,
+            badge = 0x86D, checkBagHasItem = 0x0815CA84L, checkBagHasItemCrc = 0x1D407291L,
+        ),
         healWarp = HealWarp(
             toHealLocation = 0x0818F0B8L, toMapWarp = 0x0818F040L, returnToField = 0x0812E4D0L,
             saveBlock2Ptr = 0x03003668L, special = mapOf(),
@@ -738,8 +744,11 @@ val FIELD_ITEMS_MARIOMON_V1_5_2 = FieldItemFns(
 /**
  * Quetzal Alpha 9.0 (English): agbcc pokeemerald grown into its own engine, so retail Emerald's verified table ported by
  * masked code, callers and pool words (its RAM landing on NATIVE_QUETZAL's). FLY's gate is the game's own: its party menu
- * checks the current region's badge for a field move through its own function (0x08293CAC, FLY's entry 0xD9 in its table at
- * 0x092C2430), used here as [FlyFns.flagGet] / [FlyFns.badgeFlag]; SetUpFieldMove_Fly from its field-move callback table.
+ * checks the current region's badge for a field move through its own function (0x08293CAC), used here as [FlyFns.flagGet]
+ * with [FlyFns.badgeFlag] = MOVE_FLY (19): it takes the move, which a table per region turns into that region's badge
+ * (CUT 15, FLY 19, SURF 57 and the other field moves; anything else 0xFF = no badge, so FLY's
+ * menu entry 0xD9, asked until 1.7.1, said NO BADGE to everyone: a player's report). SetUpFieldMove_Fly from its
+ * field-move callback table.
  * Its Fly warp replays Hoenn's 50-row table and Emerald's specials (Littleroot fixed at heal location 12); its other regions'
  * towns have handlers of their own, not offered here. Vanilla MON_DATA. gSpecials[63] = the PC. The bird's palette loaded
  * first (index 0x1A). Flown headless on the Spanish save from Jagged Pass.
@@ -756,7 +765,7 @@ val FIELD_ITEMS_QUETZAL = FieldItemFns(
     bagActions = false,
     pc = PcFns(0x080DB9CCL, 63, 0x082AC36CL, 0x081046C1L, listOf(0xEF3698BAL, 0x16040B9DL)),
     fly = FlyFns(
-        flagGet = 0x08293CACL, badgeFlag = 0xd9, setUpFieldMoveFly = 0x0822A68CL, getMapsecType = 0x0818B970L,
+        flagGet = 0x08293CACL, badgeFlag = 19, setUpFieldMoveFly = 0x0822A68CL, getMapsecType = 0x0818B970L,
         fadeScreen = 0x080FC36CL, lockControls = 0x080DB928L, unlockControls = 0x080DB934L, setFlyWarpDestination = 0,
         partyMenuSlotId = 0x0203EA05L, destinations = 0x0922B1C8L, firstMapsec = 0, count = 50,
         codeCrcs = listOf(0x033909CDL, 0x835A5257L, 0xB58C94D7L, 0x5C7A97CFL, 0x17AEE52BL, 0x1E62A823L, 0xFC0F5150L, 0x2F1D18CAL, 0x21B04BE8L),
@@ -801,7 +810,7 @@ val FIELD_ITEMS_QUETZAL_ES = FieldItemFns(
     bagActions = false,
     pc = PcFns(0x080DB9E4L, 63, 0x082AC1CCL, 0x081046D9L, listOf(0xEF3698BAL, 0xE364C232L)),
     fly = FlyFns(
-        flagGet = 0x08293AF0L, badgeFlag = 0xd9, setUpFieldMoveFly = 0x0822A5A4L, getMapsecType = 0x0818B858L,
+        flagGet = 0x08293AF0L, badgeFlag = 19, setUpFieldMoveFly = 0x0822A5A4L, getMapsecType = 0x0818B858L,
         fadeScreen = 0x080FC384L, lockControls = 0x080DB940L, unlockControls = 0x080DB94CL, setFlyWarpDestination = 0,
         partyMenuSlotId = 0x0203EA05L, destinations = 0x0922E444L, firstMapsec = 0, count = 50,
         codeCrcs = listOf(0x033909CDL, 0xEF35D490L, 0xB58C94D7L, 0x5C7A97CFL, 0x17AEE52BL, 0x1E62A823L, 0x24F1FF1FL, 0x2F1D18CAL, 0x8522F30DL),
@@ -826,7 +835,7 @@ val FIELD_ITEMS_QUETZAL_V1 = FieldItemFns(
     bagActions = false,
     pc = PcFns(0x080DE340L, 63, 0x082BF49CL, 0x0810750DL, listOf(0xEF3698BAL, 0x89BF90F8L)),
     fly = FlyFns(
-        flagGet = 0x082A169CL, badgeFlag = 0xd9, setUpFieldMoveFly = 0x08236558L, getMapsecType = 0x08196A40L,
+        flagGet = 0x082A169CL, badgeFlag = 19, setUpFieldMoveFly = 0x08236558L, getMapsecType = 0x08196A40L,
         fadeScreen = 0x080FF0BCL, lockControls = 0x080DE29CL, unlockControls = 0x080DE2A8L, setFlyWarpDestination = 0,
         partyMenuSlotId = 0x0203EA05L, destinations = 0x09235750L, firstMapsec = 0, count = 50,
         codeCrcs = listOf(0x6F3F5BC8L, 0xE2D711E9L, 0x159A48E5L, 0x5C7A97CFL, 0x17AEE52BL, 0x1E62A823L, 0x0F85E929L, 0x2F1D18CAL, 0x9052E6DDL),
@@ -851,7 +860,7 @@ val FIELD_ITEMS_QUETZAL_ES_V1 = FieldItemFns(
     bagActions = false,
     pc = PcFns(0x080DE358L, 63, 0x082BF354L, 0x08107525L, listOf(0xEF3698BAL, 0x757E410DL)),
     fly = FlyFns(
-        flagGet = 0x082A1548L, badgeFlag = 0xd9, setUpFieldMoveFly = 0x082364D8L, getMapsecType = 0x08196990L,
+        flagGet = 0x082A1548L, badgeFlag = 19, setUpFieldMoveFly = 0x082364D8L, getMapsecType = 0x08196990L,
         fadeScreen = 0x080FF0D4L, lockControls = 0x080DE2B4L, unlockControls = 0x080DE2C0L, setFlyWarpDestination = 0,
         partyMenuSlotId = 0x0203EA05L, destinations = 0x09238A14L, firstMapsec = 0, count = 50,
         codeCrcs = listOf(0x6F3F5BC8L, 0x7E186EC3L, 0x159A48E5L, 0x5C7A97CFL, 0x17AEE52BL, 0x1E62A823L, 0x034546A5L, 0x2F1D18CAL, 0x3DE8C9E7L),

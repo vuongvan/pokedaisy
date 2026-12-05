@@ -1403,7 +1403,7 @@ class EmulatorEngine(
             }
             MgbaCore.pkSetRewinding(rewinding)
             // TURBO A / B: pressed 2 frames, released 2, in game frames - so FF mashes faster too.
-            val reset = if (softResetFrames > 0) { softResetFrames--; SOFT_RESET_KEYS } else 0
+            val reset = if (softResetFrames > 0) { softResetFrames--; if (nds) DS_SOFT_RESET_KEYS else SOFT_RESET_KEYS } else 0
             var keys = input.mask or reset or input.tapMask() or (if ((frame++ / 2) % 2 == 0L) input.turboMask else 0)
             // AUTO-RUN: B flipped while walking on the player's own field (holding it walks) - never in a script, a
             // battle, a menu screen (B leaves it) or on a bike (the Acro Bike's wheelie is B). Nor with A held: the
@@ -2386,6 +2386,8 @@ class EmulatorEngine(
 
         private const val SOFT_RESET_FRAMES = 10
         private const val SOFT_RESET_KEYS = CoreKey.A or CoreKey.B or CoreKey.SELECT or CoreKey.START
+        /** Gen 4 / 5's soft reset: L + R + SELECT + START (A + B did nothing there: Discord, 2026-12-05). */
+        private const val DS_SOFT_RESET_KEYS = CoreKey.L or CoreKey.R or CoreKey.SELECT or CoreKey.START
 
         /** The GBA's (and Game Boy's) frame rate: 16777216 Hz / 280896 cycles per frame. */
         const val GBA_FPS = FramePacer.FPS

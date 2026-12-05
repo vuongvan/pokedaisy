@@ -4197,7 +4197,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
     private fun checkN3dsSurfaces() {
         val s = n3ds ?: return
         if (!s.started || n3dsSwitching || isFinishing || secondScreen() != null || n3dsTouchOnSecond) return
-        if (!lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) return
+        if (s.pausedNow) return // the activity in the background (onPause pauses the game)
         if (s.oneSurface != dsStageWanted) return
         if (gameFrames() < N3DS_TURN_MIN_FRAMES) return // still booting: nothing to keep yet
         switchN3dsSurfaces(s)

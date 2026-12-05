@@ -127,6 +127,9 @@ class N3dsSession(
         camera.start()
     }
 
+    /** Paused by the activity ([setPaused]): it's in the background. */
+    val pausedNow get() = paused
+
     fun setPaused(p: Boolean) {
         paused = p
         if (started) N3dsNative.setPaused(p)

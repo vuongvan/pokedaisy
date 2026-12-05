@@ -1164,7 +1164,7 @@ private fun PartySlot(palette: PartyPalette, mon: MonView?, selected: Boolean, o
         GbaText(mon.shownName, text, textShadow, nameM, density.at(textX, g.nameMid, nameM).width(textWidth))
         if (!showHp) return@BoxWithConstraints
 
-        val status = if (mon.hp == 0) "FNT" else mon.status
+        val status = mon.partyAilment
         if (status.isNotEmpty()) {
             StatusChip(status, u, chipText, Modifier.offset { IntOffset((textX + 6 * u).toInt(), (g.levelMid - 5 * u).toInt()) })
         } else {

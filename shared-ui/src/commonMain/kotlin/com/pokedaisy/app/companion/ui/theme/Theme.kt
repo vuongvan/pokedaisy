@@ -376,6 +376,8 @@ object AppColors {
     fun statusColor(label: String): Color = when (label) {
         "SLP" -> statusSlp; "PSN" -> statusPsn; "BRN" -> statusBrn
         "PAR" -> statusPar; "FRZ" -> statusFrz; "TOX" -> statusTox
+        // FireRed's party menu PKRS icon's magenta.
+        "PKRS" -> Color(0xFFC048B0)
         else -> muted
     }
 

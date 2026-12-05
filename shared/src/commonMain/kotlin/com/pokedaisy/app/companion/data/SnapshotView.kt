@@ -53,7 +53,18 @@ data class MonView(
     val nickname: String? = null,
     /** Shiny (the battle screen's and INFO's SHINY marks). */
     val shiny: Boolean = false,
+    /** Party mons: Pokérus' byte ([Mon.pokerus]); 0 = none or not read. */
+    val pokerus: Int = 0,
 ) {
+    /** What the game's party menu shows by the level (GetMonAilment): FNT, the status, else PKRS while Pokérus' days
+     * still count (CheckPartyPokerus: the byte's low nibble); "" = nothing. */
+    val partyAilment: String get() = when {
+        hp == 0 -> "FNT"
+        status.isNotEmpty() -> status
+        pokerus and 0xF != 0 -> "PKRS"
+        else -> ""
+    }
+
     /** What the game's party menu prints: the nickname where it was read, else the species ([name]). */
     val shownName: String get() = nickname ?: name
 
@@ -432,6 +443,7 @@ fun partyMonView(m: Mon): MonView {
         heldItemId = m.heldItem,
         nickname = if (isEgg) null else m.nickname,
         shiny = m.shiny && !isEgg,
+        pokerus = if (isEgg) 0 else m.pokerus,
         weaknesses = matchups.weaknesses,
         resistances = matchups.resistances,
         immunities = matchups.immunities,

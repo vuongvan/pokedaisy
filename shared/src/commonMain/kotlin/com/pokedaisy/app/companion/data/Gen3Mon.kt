@@ -319,6 +319,7 @@ fun decodePartyMon(raw: ByteArray, off: Int, layout: PartyMonLayout = VANILLA_PA
         stats = if (layout.hasStats) monStats(raw, off, layout, evs, ivWord) else null,
         heldItem = heldItem,
         nickname = gen3Nickname(raw, off, layout, dec?.nicknameTail),
+        pokerus = dec?.pokerus ?: 0,
         shiny = layout.shinyBelow > 0 &&
             (shinyValue(u32(raw, off), u32(raw, off + 4)) < layout.shinyBelow) !=
             (layout.shinyModifier > 0 && raw[off + layout.shinyModifier].toInt() and 0x40 != 0),
@@ -522,6 +523,8 @@ private fun monStats(raw: ByteArray, off: Int, layout: PartyMonLayout, evs: List
 private class Gen3Substructs(
     val species: Int, val exp: Long, val moves: IntArray, val pp: IntArray,
     val evs: List<Int>, val ivWord: Long, val heldItem: Int, val nicknameTail: Int = 0xFFFF,
+    /** Misc's first byte: Pokérus' strain (high nibble) and days left (low). */
+    val pokerus: Int = 0,
 )
 
 private fun decryptGen3Substructs(raw: ByteArray, off: Int, monomyth: Boolean = false): Gen3Substructs? {
@@ -566,7 +569,7 @@ private fun decryptGen3Substructs(raw: ByteArray, off: Int, monomyth: Boolean = 
     // EVs: HP, ATK, DEF, SPEED, SP.ATK, SP.DEF bytes. Misc: pokerus, met location, origin, then the IV word.
     val evs = List(6) { block[evsOff + it].toInt() and 0xFF }
     val ivWord = u32(block, miscOff + 4)
-    return Gen3Substructs(species, exp, moves, pp, evs, ivWord, heldItem, nicknameTail)
+    return Gen3Substructs(species, exp, moves, pp, evs, ivWord, heldItem, nicknameTail, block[miscOff].toInt() and 0xFF)
 }
 
 /**

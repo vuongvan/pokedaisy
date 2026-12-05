@@ -76,7 +76,7 @@ If you want to skip the `FIGHT` step, turn on `ONE-TAP MOVES` in SETTINGS (the `
 - **Each move card** says how the turn would end if you used it: `KO FIRST` (you knock the foe out before it moves), `SAFE` (you live through its hardest hit), `MAY FAINT` (only its high rolls knock you out) or `FAINTS`. It's the same answer "Hold to preview" gives, without holding.
 - **`POKéMON`** (with `ONE-TAP MOVES` on) shows the icon of a Pokémon in your party that would do better than the one out, when there is one. It's worked out the same way as `SUGGESTIONS`.
 
-The line of advice shows on every screen. On a lower screen, such as a phone's, the card shrinks to one line (who moves first and the foe's hardest hit) and the buttons under the moves get a little shorter, so the cards stay readable. In `GEN 5` the advice sits on the red half above `FIGHT!` (under the moves with `ONE-TAP MOVES` on, in place of the party's balls), and the better Pokémon is named there rather than on `POKéMON`. With `SPOILERS` on, the card and the move cards leave out the foe's Speed and moves, as `INFO` does.
+The line of advice shows on every screen. On a lower screen, such as a phone's, the card shrinks to one line (who moves first and the foe's hardest hit) and the buttons under the moves get a little shorter, so the cards stay readable. In `GEN 5` the advice sits on the red half above `FIGHT!` (under the moves with `ONE-TAP MOVES` on, in place of the party's balls), and the better Pokémon is named there rather than on `POKéMON`. Who moves first and the foe's hardest hit go in one line above the moves. With `SPOILERS` on, the card and the move cards leave out the foe's Speed and moves, as `INFO` does.
 
 ### LAST BALL
 

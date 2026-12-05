@@ -36,6 +36,16 @@ class CoachPlanTest {
     }
 
     @Test
+    fun `a move that faints its user is never the plan, even the only one with PP`() {
+        // EXPLOSION (153): the only damaging move with PP left, and a sure KO moving first. Still no plan: it costs you
+        // the battler.
+        val explosion = MoveView("EXPLOSION", "Normal", 5, 250, vs = listOf(MoveVsFoe("F", "1x", 100)), id = 153)
+        assertNull(coachPlan(mon(100, 80, listOf(explosion, tackle.copy(pp = 0))), mon(20, 60, listOf(tackle))))
+        // With TACKLE usable again, TACKLE is the plan.
+        assertEquals("TACKLE", coachPlan(mon(100, 80, listOf(explosion, tackle)), mon(20, 60, listOf(tackle)))!!.move)
+    }
+
+    @Test
     fun `a sure knockout moving first, and what's left unsaid`() {
         assertEquals(CoachVerdict.KO_NOW, coachPlan(mon(100, 80, listOf(pound, tackle)), mon(20, 60, listOf(tackle)))!!.verdict)
         // Slower, it hits first, but it can't faint you before.

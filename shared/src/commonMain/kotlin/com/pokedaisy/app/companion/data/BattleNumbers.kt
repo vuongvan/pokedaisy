@@ -260,7 +260,10 @@ data class CoachPlan(val moveIndex: Int, val move: String, val hits: Int, val fo
 fun coachPlan(you: MonView, foe: MonView): CoachPlan? {
     // The BEST move, or the only damaging one with PP (no choice to make, but the race still says who wins).
     val i = bestMoveIndex(you, foe)
-        ?: you.moves.indices.singleOrNull { you.moves[it].pp > 0 && (damageRange(you, foe, you.moves[it])?.maxPct ?: 0) > 0 }
+        // (A move that faints its user is never the plan, whatever else is left: as BEST, it's out.)
+        ?: you.moves.indices.singleOrNull {
+            you.moves[it].pp > 0 && moveStats(you.moves[it].id)?.effect != "EXPLOSION" && (damageRange(you, foe, you.moves[it])?.maxPct ?: 0) > 0
+        }
         ?: return null
     val mv = you.moves[i]
     val d = damageRange(you, foe, mv) ?: return null

@@ -194,11 +194,18 @@ internal fun Gen5BattleControls(
                             }
                             PartyBalls(g, party, centreY = 119f, small = false)
                         } else {
-                            MovePlates(g, activeMon, battleInput, busy, showHints, top = 3f, height = 96f, foe = numbersFoe, previewHeld = previewHeld,
+                            // BATTLE COACH: who moves first and the foe's hardest hit over the plates (they move down for it).
+                            val strip = oneTap?.takeIf(::stripShown)
+                            strip?.let { StripBand(g, it, centreY = 9f) }
+                            MovePlates(g, activeMon, battleInput, busy, showHints, top = if (strip != null) 17f else 3f,
+                                height = if (strip != null) 82f else 96f, foe = numbersFoe, previewHeld = previewHeld,
                                 outcomes = oneTap?.outcomes.orEmpty())
-                            // The coach's line in the party balls' place (it names the better switch-in when there is one).
+                            // The coach's line in the party balls' place (it names the better switch-in when there is one), short
+                            // of UNDO TURN's plate at that row's end.
                             val coach = oneTap?.coach
-                            if (coach != null) CoachBand(g, coach, centreY = 108f) else PartyBalls(g, party, centreY = 108f, small = false)
+                            val undoShown = (battleInput?.undoTurns ?: 0) > 0 && battleInputState == BATTLE_INPUT_ACTION_SELECT
+                            if (coach != null) CoachBand(g, coach, centreY = 108f, endInset = if (undoShown) GEN5_UNDO_ROOM else 0f)
+                            else PartyBalls(g, party, centreY = 108f, small = false)
                         }
                         ActionDiscs(
                             g, live, enabled, canSwitch, actionCursor,
@@ -219,7 +226,11 @@ internal fun Gen5BattleControls(
                     Gen5Page.MOVES -> {
                         val cancel: (() -> Unit)? = if (battleInputState == BATTLE_INPUT_ACTION_SELECT) ({ choosingMove = false }) else null
                         CompanionBackHandler(enabled = enabled) { cancel?.invoke() ?: battleInput?.back() }
-                        MovePlates(g, activeMon, battleInput, busy, showHints, top = 5f, height = 112f, cursor = moveCursor, foe = numbersFoe, previewHeld = previewHeld,
+                        // BATTLE COACH: who moves first and the foe's hardest hit over the plates (they move down for it).
+                        val strip = oneTap?.takeIf(::stripShown)
+                        strip?.let { StripBand(g, it, centreY = 10f) }
+                        MovePlates(g, activeMon, battleInput, busy, showHints, top = if (strip != null) 19f else 5f,
+                            height = if (strip != null) 98f else 112f, cursor = moveCursor, foe = numbersFoe, previewHeld = previewHeld,
                             outcomes = oneTap?.outcomes.orEmpty())
                         PartyBalls(g, party, centreY = 126f, small = false)
                         BackDisc(g, enabled, pressesGame = cancel == null) { cancel?.invoke() ?: battleInput?.back() }
@@ -260,6 +271,9 @@ internal fun Gen5BattleControls(
 internal fun gen5UndoPlate(g: G5, oneTap: Boolean): Rect =
     if (!oneTap) Rect(g.x(78f), g.len(3f), g.x(138f), g.len(3f) + g.len(21f))
     else Rect(g.w - g.len(3f) - g.x(64f), g.y(100f), g.w - g.len(3f), g.y(100f) + g.len(17f))
+
+/** What the coach's band leaves at its end for the ONE-TAP UNDO plate (game pixels: the plate's 64 and a gap). */
+internal const val GEN5_UNDO_ROOM = 66f
 
 /** The dark strip the tab bar sits on under GEN 5's edge-to-edge screen (CompanionScreen): the party screen's band. */
 internal val Gen5Dock = Color(0xFF181818)
@@ -903,9 +917,9 @@ private fun g5Metrics(g: G5, k: Float): GbaTextMetrics {
     }
 }
 
-/** ONE-TAP MOVES' coach line across the field under the plates, in the band's white words. */
+/** BATTLE COACH's strip (GBA's one-line form): who moves first and the foe's hardest hit, in the band's white words. */
 @Composable
-private fun CoachBand(g: G5, text: String, centreY: Float) {
+private fun StripBand(g: G5, n: OneTapNumbers, centreY: Float) {
     val density = LocalDensity.current
     val m = g5Metrics(g, 0.75f)
     val bandH = g.len(14f)
@@ -913,6 +927,26 @@ private fun CoachBand(g: G5, text: String, centreY: Float) {
         Modifier.fillMaxWidth().height(with(density) { bandH.toDp() })
             .offset { IntOffset(0, (g.y(centreY) - bandH / 2).roundToInt()) }
             .padding(horizontal = with(density) { g.len(8f).toDp() }),
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(with(density) { g.len(4f).toDp() })) {
+            TurnOrderPill(n.order)
+            n.threat?.let { GbaText(tr("ITS BEST HIT ON YOU {0}", it), Color.White, MsgShadow, m, maxLines = 1) }
+        }
+    }
+}
+
+/** BATTLE COACH's line across the field under the plates, in the band's white words; [endInset] game pixels kept free
+ *  at its end. */
+@Composable
+private fun CoachBand(g: G5, text: String, centreY: Float, endInset: Float = 0f) {
+    val density = LocalDensity.current
+    val m = g5Metrics(g, 0.75f)
+    val bandH = g.len(14f)
+    Box(
+        Modifier.fillMaxWidth().height(with(density) { bandH.toDp() })
+            .offset { IntOffset(0, (g.y(centreY) - bandH / 2).roundToInt()) }
+            .padding(start = with(density) { g.len(8f).toDp() }, end = with(density) { (g.len(8f) + g.x(endInset)).toDp() }),
         contentAlignment = Alignment.Center,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(with(density) { g.len(3f).toDp() })) {

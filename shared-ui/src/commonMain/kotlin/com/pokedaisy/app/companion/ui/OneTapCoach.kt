@@ -119,12 +119,7 @@ private val CoachBulbLit = Color(0xFFF8C800)
 @Composable
 internal fun OneTapStrip(n: OneTapNumbers, modifier: Modifier = Modifier, compact: Boolean = false) {
     val m = rememberGbaTextMetrics(if (compact) 0.75f else 1f)
-    @Composable fun Order() = when (n.order) {
-        TurnOrder.YOU_FIRST -> VerdictPill(tr("YOU MOVE FIRST"), verdictColor(200))
-        TurnOrder.FOE_FIRST -> VerdictPill(tr("IT MOVES FIRST"), verdictColor(50))
-        TurnOrder.TIE -> VerdictPill(tr("SPEED TIE"), VerdictGrey)
-        null -> {}
-    }
+    @Composable fun Order() = TurnOrderPill(n.order)
     if (compact) {
         Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(m.u * 3)) {
             Order()
@@ -150,6 +145,15 @@ internal fun OneTapStrip(n: OneTapNumbers, modifier: Modifier = Modifier, compac
             }
         }
     }
+}
+
+/** Who moves first, as the strip's tag (nothing where the foe's Speed is hidden or unread). */
+@Composable
+internal fun TurnOrderPill(order: TurnOrder?) = when (order) {
+    TurnOrder.YOU_FIRST -> VerdictPill(tr("YOU MOVE FIRST"), verdictColor(200))
+    TurnOrder.FOE_FIRST -> VerdictPill(tr("IT MOVES FIRST"), verdictColor(50))
+    TurnOrder.TIE -> VerdictPill(tr("SPEED TIE"), VerdictGrey)
+    null -> {}
 }
 
 /** The strip shows wherever it has something to say; [stripCompact] picks its one-line form. */

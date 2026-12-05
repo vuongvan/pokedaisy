@@ -390,6 +390,8 @@ object NewFeatures {
     const val SIDE_BARS = "side_bars"
     /** The companion's HOME tab and SETTINGS > HOME TAB (docs/plans/companion-home.md). */
     const val HOME_TAB = "home_tab"
+    /** HUD > LAYOUT > WINGS: the game a size smaller, the party, the map and a battle's matchup in the room round it. */
+    const val HUD_WINGS = "hud_wings"
     /** SETTINGS > MAP OPENS ON (AreaMapChoice.mode): AREA map, region map or each place's own default. */
     const val MAP_OPENS_ON = "map_opens_on"
     /** SETTINGS > MAP ITEMS (AreaMapChoice.items): item balls and hidden items on the AREA map and the minimap, off by default. */
@@ -519,7 +521,7 @@ object NewFeatures {
         TAB_BAR_PLACE, THEME_COLORS, SETTINGS_FILE, STATES_FOLDER, GAME_SETTINGS, SHINY_HUNT, SPOILER_FREE,
         WILD_PIN, QUICK_HATCH, FOLLOWER_GOLD_SILVER, FOLLOWER_RED_BLUE, HOME_TAB, MISSIONS_TAB,
         CLOUD_SYNC, BUG_REPORTS, RA_PROXY, PC_ITEMS, MAP_OPENS_ON, MAP_ITEMS, QUICK_SOFT_RESET, HUNT_STEP, PC_GAMES,
-        SHINY_ODDS_GIFTS, EXPAND_MENUS, AUTO_ZOOM_SCREENS, EXPORT_SAVE, BATTLE_NUMBERS, BATTLE_COACH,
+        SHINY_ODDS_GIFTS, EXPAND_MENUS, AUTO_ZOOM_SCREENS, EXPORT_SAVE, BATTLE_NUMBERS, BATTLE_COACH, HUD_WINGS,
     )
 
     private const val DAYS = 7

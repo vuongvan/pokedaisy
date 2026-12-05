@@ -929,7 +929,9 @@ static void hud_page(struct pd_ui* ui, struct pd_canvas* c) {
     enum { N = 4 + PD_HUD_PARTS };
     const struct pd_settings* s = ui->settings;
     const char* labels[N] = { "HUD", "LAYOUT", "LOOK", "SIZE" };
-    const char* values[N] = { NULL, pd_hud_layout_name(s->hudLayout), pd_hud_look_name(s->hudLook),
+    // WINGS where the host doesn't draw it reads as what's drawn: CORNERS.
+    const int layout = s->hudLayout == PD_HUD_WINGS && !ui->hudWingsOffered ? PD_HUD_CORNERS : s->hudLayout;
+    const char* values[N] = { NULL, pd_hud_layout_name(layout), pd_hud_look_name(s->hudLook),
                               pd_hud_size_name(s->hudSize) };
     bool on[N] = { s->hud, true, true, true }, muted[N] = { false, !s->hud, !s->hud, !s->hud };
     if (ui->hudLayoutFixed) {

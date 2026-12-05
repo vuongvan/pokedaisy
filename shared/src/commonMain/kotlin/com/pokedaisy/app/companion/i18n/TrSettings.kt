@@ -881,6 +881,8 @@ internal val trSettings: Map<String, Tr> = mapOf(
     "LARGE" to Tr(ja = "おおきい", fr = "GRAND", de = "GROSS", it = "GRANDE", es = "GRANDE", br = "GRANDE", pt = "GRANDE", ko = "크게"),
     "CORNERS" to Tr(ja = "すみ", fr = "COINS", de = "ECKEN", it = "ANGOLI", es = "ESQUINAS", br = "CANTOS", pt = "CANTOS", ko = "모서리"),
     "RAILS" to Tr(ja = "りょうはし", fr = "CÔTÉS", de = "SEITEN", it = "LATI", es = "LADOS", br = "LATERAIS", pt = "LATERAIS", ko = "레일"),
+    "WINGS" to Tr(ja = "ウイング", fr = "AILES", de = "FLÜGEL", it = "ALI", es = "ALAS", br = "ASAS", pt = "ASAS", ko = "날개"),
+    "Off while the HUD's LAYOUT is WINGS" to Tr(ja = "HUDの はいち が ウイング の あいだは オフ", fr = "Désactivé quand la DISPOSITION du HUD est sur AILES", de = "Aus, solange das LAYOUT des HUD auf FLÜGEL steht", it = "Spento finché il LAYOUT dell'HUD è su ALI", es = "Apagado mientras el DISEÑO del HUD está en ALAS", br = "Desligado enquanto o LAYOUT do HUD está em ASAS", pt = "Desligado enquanto o LAYOUT do HUD está em ASAS", ko = "HUD 배치가 날개일 땐 꺼져요"),
     "DOCK" to Tr(ja = "した", fr = "BARRE", de = "LEISTE", it = "BARRA", es = "BARRA", br = "BARRA", pt = "BARRA", ko = "독"),
     "GLASS" to Tr(ja = "ガラス", fr = "VERRE", de = "GLAS", it = "VETRO", es = "CRISTAL", br = "VIDRO", pt = "VIDRO", ko = "유리"),
     "WHITE GLASS" to Tr(ja = "しろい ガラス", fr = "VERRE BLANC", de = "WEISSGLAS", it = "VETRO BIANCO", es = "CRISTAL BLANCO", br = "VIDRO BRANCO", pt = "VIDRO BRANCO", ko = "흰 유리"),

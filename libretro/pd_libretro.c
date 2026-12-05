@@ -51,6 +51,7 @@
 #include "pd_settings.h"
 #include "pd_ui.h"
 #include "pd_ui_internal.h"
+#include "pd_wings.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -233,7 +234,20 @@ static uint32_t *webPixels; // the companion the web page shows, 0xRRGGBB
 static int webW, webH;
 static bool webWasDown;
 static uint16_t *out565;  // what the frontend gets
+static size_t canvasCap = (size_t)CANVAS_MAX_W * CANVAS_MAX_H; // what cvs / out565 / ovPixels / ovScratch hold, in pixels
 static struct pd_canvas canvas;
+/* HUD > LAYOUT's WINGS (pd_wings.h): the canvas laid out for the panel (wingsL, when wingsFits), drawn this frame (wingsOn).
+ * The wings' pictures are drawn into wingPic and composed at their scale into wingsFrame (the canvas in 565, the game's
+ * place left alone), which every frame copies round the game: redrawn after each snapshot (wingsDirty). */
+static struct pd_wings_layout wingsL;
+static bool wingsFits, wingsOn, wingsDirty = true;
+static int wingsFw, wingsFh, wingsPw = -1, wingsPh = -1;
+static uint16_t *wingsFrame;
+static size_t wingsFrameCap;
+static uint32_t *wingPic;
+static size_t wingPicCap;
+static struct pd_wings_hits wingsHitLeft, wingsHitRight;
+static int wingsCloseArmed; // frames CLOSE GAME's second press is waited for
 static unsigned gameW, gameH;
 
 static char message[128];
@@ -426,7 +440,12 @@ static void draw_wide_quick_background(void) {
 }
 
 enum { CANVAS_EXPAND, CANVAS_ZOOM, CANVAS_MENU };
+/* The ASPECT the picture follows: ORIGINAL while WINGS shows (the game at its own shape, the wings round it), the
+ * setting otherwise. The setting itself is left as the player set it, so EXPAND comes back when WINGS goes. */
+#define ASPECT() (wingsOn ? PD_ASPECT_ORIGINAL : settings.aspect)
 static int game_scale(unsigned w, unsigned h) {
+  if (wingsOn)
+    return wingsL.gameScale;
   int sx = CW / canvasScale / (int)w, sy = CH / canvasScale / (int)h;
   int scale = sx < sy ? sx : sy;
   return (scale < 1 ? 1 : scale) * canvasScale;
@@ -607,7 +626,8 @@ static void area_taps(struct area_tap *t, int n, int src) {
 /* The overlay's own pixels spread over the whole canvas (an area-weighted resample, alpha kept), for a ZOOM step's
  * HUD: unlike nearest-neighbour at 1.5x it keeps the pixel font's strokes even. */
 static void spread_overlay(const uint32_t *px, int w, int h, uint32_t *out) {
-  static struct area_tap tx[CANVAS_MAX_W], ty[CANVAS_MAX_H];
+  static struct area_tap tx[PD_WINGS_MAX_W > CANVAS_MAX_W ? PD_WINGS_MAX_W : CANVAS_MAX_W],
+      ty[PD_WINGS_MAX_H > CANVAS_MAX_H ? PD_WINGS_MAX_H : CANVAS_MAX_H]; // the canvas's widest (WINGS')
   area_taps(tx, CW, w);
   area_taps(ty, CH, h);
   for (int y = 0; y < CH; y++)
@@ -1409,7 +1429,10 @@ static bool polished_potion(int item) {
 }
 
 
-static void snapshot(void) { pd_snapshot_read(&snap, &game, pd_lr_read_memory, core); }
+static void snapshot(void) {
+  pd_snapshot_read(&snap, &game, pd_lr_read_memory, core);
+  wingsDirty = true; // WINGS shows what was just read
+}
 
 // A box Pokémon dragged onto another slot: the game's own record moves, nothing goes through the party.
 static const char* box_move_to(void* ctx, int fromBox, int fromSlot, int toBox, int toSlot) {
@@ -1675,6 +1698,131 @@ static int want_canvas(void);
 static int want_zoom(void);
 static void canvas_for(int fw, int fh, int kind, int extra, int *w, int *h);
 
+/* ---- HUD > LAYOUT's WINGS (pd_wings.h) ---- */
+
+static bool grow_buffer(void **p, size_t *cap, size_t n, size_t size) {
+  if (n <= *cap)
+    return true;
+  void *q = realloc(*p, n * size);
+  if (!q)
+    return false;
+  *p = q;
+  *cap = n;
+  return true;
+}
+
+/* A wing's picture, w x h at wingsL.scale, into wingsFrame at (x0, y0). */
+static void wings_blit(const uint32_t *px, int w, int h, int x0, int y0) {
+  const int s = wingsL.scale;
+  for (int y = 0; y < h; y++) {
+    const int cy = y0 + y * s;
+    if (cy < 0 || cy + s > CH || x0 < 0 || x0 + w * s > CW)
+      continue;
+    uint16_t *row = wingsFrame + (size_t)cy * CW + x0;
+    for (int x = 0; x < w; x++) {
+      const uint16_t p = to565(px[(size_t)y * w + x]);
+      for (int k = 0; k < s; k++)
+        row[x * s + k] = p;
+    }
+    for (int k = 1; k < s; k++)
+      memcpy(row + (size_t)k * CW, row, (size_t)w * s * sizeof *row);
+  }
+}
+
+/* Every wing and bar drawn again into wingsFrame (after a snapshot, a new canvas). */
+static void wings_render(void) {
+  const struct pd_wings_layout *L = &wingsL;
+  const size_t side = (size_t)L->sideW * L->sideH, bar = (size_t)L->barW * L->barH;
+  if (!grow_buffer((void **)&wingsFrame, &wingsFrameCap, (size_t)CW * CH, sizeof *wingsFrame) ||
+      !grow_buffer((void **)&wingPic, &wingPicCap, side > bar ? side : bar, sizeof *wingPic)) {
+    wingsFits = wingsOn = false;
+    return;
+  }
+  memset(wingsFrame, 0, (size_t)CW * CH * sizeof *wingsFrame);
+  // The companion's font: a Gen 2 game's own cart font is set for its HUD, the companion draws in Pixel Operator.
+  const bool gen2 = game.cfg && game.cfg->gb && game.cfg->gb->gen == 2;
+  const struct pd_glyph *glyphs = NULL;
+  int glyphCount = 0;
+  if (gen2) {
+    pd_font_get(&glyphs, &glyphCount);
+    pd_font_set(NULL, 0);
+  }
+  struct pd_canvas c;
+  pd_canvas_init(&c, L->sideW, L->sideH, wingPic);
+  wingsHitLeft.n = 0;
+  pd_wings_party(&c, &game, &snap, &wingsHitLeft);
+  wings_blit(wingPic, L->sideW, L->sideH, L->leftX, L->sideY);
+  pd_canvas_init(&c, L->sideW, L->sideH, wingPic);
+  wingsHitRight.n = 0;
+  if (snap.inBattle) {
+    pd_wings_battle(&c, &game, &snap, &wingsHitRight);
+  } else {
+    struct pd_wings_info info;
+    memset(&info, 0, sizeof info);
+    const bool gb = PD_BE_IS_GB();
+    info.saveButton = true;
+    info.closeButton = pdHost; // our host leaves the game on RETRO_ENVIRONMENT_SHUTDOWN
+    info.closeArmed = wingsCloseArmed > 0;
+    info.repelSteps = polishedActions ? polished_byte(PD_PC_REPEL_STEPS) : gb ? -1 : repel_steps(core, game.cfg);
+    pd_wings_field(&c, &game, &snap, &info, &wingsHitRight);
+  }
+  wings_blit(wingPic, L->sideW, L->sideH, L->rightX, L->sideY);
+  if (L->barH > 0) {
+    pd_canvas_init(&c, L->barW, L->barH, wingPic);
+    pd_wings_top(&c, &game, &snap, time(NULL));
+    wings_blit(wingPic, L->barW, L->barH, L->barX, L->topY);
+    pd_canvas_init(&c, L->barW, L->barH, wingPic);
+    pd_wings_bottom(&c, &game, &snap);
+    wings_blit(wingPic, L->barW, L->barH, L->barX, L->bottomY);
+  }
+  if (gen2)
+    pd_font_set(glyphs, glyphCount);
+}
+
+/* The wings round the game this frame: into out565 (the direct frame) or the canvas. The game's own place is left. */
+static void wings_paint(bool to565out) {
+  if (!wingsOn)
+    return;
+  if (wingsDirty || !wingsFrame) {
+    wings_render();
+    wingsDirty = false;
+    if (!wingsOn || !wingsFrame)
+      return;
+  }
+  const int gx = wingsL.gameX, gy = wingsL.gameY, gw = wingsL.gameW, gh = wingsL.gameH;
+  for (int y = 0; y < CH; y++) {
+    const uint16_t *src = wingsFrame + (size_t)y * CW;
+    const bool full = y < gy || y >= gy + gh;
+    const int spans[2][2] = {{0, full ? CW : gx}, {full ? CW : gx + gw, CW}};
+    for (int k = 0; k < 2; k++) {
+      const int a = spans[k][0], b = spans[k][1];
+      if (b <= a)
+        continue;
+      if (to565out) {
+        memcpy(out565 + (size_t)y * CW + a, src + a, (size_t)(b - a) * sizeof *src);
+      } else {
+        uint32_t *d = cvs + (size_t)y * CW;
+        for (int x = a; x < b; x++)
+          d[x] = from565(src[x]);
+      }
+    }
+  }
+}
+
+/* The wing part under canvas pixel (x, y): PD_WINGS_HIT_*, -1 none. */
+static int wings_hit_at(int x, int y) {
+  if (!wingsOn)
+    return -1;
+  const int s = wingsL.scale, w = wingsL.sideW * s, h = wingsL.sideH * s;
+  if (y < wingsL.sideY || y >= wingsL.sideY + h)
+    return -1;
+  if (x >= wingsL.leftX && x < wingsL.leftX + w)
+    return pd_wings_hit(&wingsHitLeft, (x - wingsL.leftX) / s, (y - wingsL.sideY) / s);
+  if (x >= wingsL.rightX && x < wingsL.rightX + w)
+    return pd_wings_hit(&wingsHitRight, (x - wingsL.rightX) / s, (y - wingsL.sideY) / s);
+  return -1;
+}
+
 /* The HUD over the game's own picture, a canvas pixel a game pixel: SIZE picks the mini HUD (SMALL, NORMAL) or the full
  * one (LARGE). */
 static void draw_hud(void) {
@@ -1880,7 +2028,7 @@ static void wide_tick(void) {
       wideSource[y * fw + x] = to_xbgr(outputBuffer[y * 256 + x]);
   if (freeFlight && pk_flight_state() != PK_FLIGHT_IDLE && fw == 240 && fh == 160) {
     // Its shadow, clouds and bird; with EXPAND drawing its picture next, the clouds go over that (pk_flight_draw_wide).
-    pk_flight_draw(wideSource, 240, 160, 240, !(wideSupported && settings.aspect != PD_ASPECT_ORIGINAL));
+    pk_flight_draw(wideSource, 240, 160, 240, !(wideSupported && ASPECT() != PD_ASPECT_ORIGINAL));
     for (unsigned y = 0; y < 160; y++)
       row_to565(flightPixels + y * 256, wideSource + y * 240, 240);
     flightFrame = true;
@@ -1889,7 +2037,7 @@ static void wide_tick(void) {
     return;
   PF_T(cv1);
   pf_add(PF_CONV, cv1 - cv0);
-  if (settings.aspect == PD_ASPECT_ORIGINAL) {
+  if (ASPECT() == PD_ASPECT_ORIGINAL) {
     // Nothing past the picture, but the scene still read (FLY's "on the field"): a one-pixel window.
     static uint32_t px;
     pk_wide_view(core, wideSource, &px, (struct PkWideView){0, 0, 1, 1}, NULL);
@@ -1929,6 +2077,20 @@ static void canvas_for(int fw, int fh, int kind, int extra, int *w, int *h) {
   *h = y < fh ? fh : y > CANVAS_MAX_H ? CANVAS_MAX_H : y;
 }
 
+/* WINGS' layout for this panel and an fw x fh game. A frontend that doesn't say its screen (no pokedaisy_panel) gets it
+ * laid out for a 16:9 1280x720 one, scaled by the frontend as it likes. */
+static void wings_relayout(int fw, int fh) {
+  const int pw = panelW > 0 ? panelW : 1280, ph = panelH > 0 ? panelH : 720;
+  if (pw == wingsPw && ph == wingsPh && fw == wingsFw && fh == wingsFh)
+    return;
+  wingsPw = pw;
+  wingsPh = ph;
+  wingsFw = fw;
+  wingsFh = fh;
+  wingsFits = pd_wings_layout(pw, ph, fw, fh, &wingsL);
+  wingsDirty = true;
+}
+
 static void choose_canvas(void) {
   const char *v = pd_option("pokedaisy_canvas");
   int w = 320, h = 240;
@@ -1962,6 +2124,14 @@ static void choose_canvas(void) {
     CWMAX = CANVAS_MAX_W;
     CHMAX = CANVAS_MAX_H;
   }
+  // WINGS' canvas can be larger than any other (the panel over a smaller whole number): the maximum the frontend is told
+  // holds it whether or not WINGS is on, so switching it on never has to remake the frontend's texture.
+  wingsPw = -1;
+  wings_relayout((int)(gameW ? gameW : (unsigned)baseGW), (int)(gameH ? gameH : (unsigned)baseGH));
+  if (wingsFits) {
+    CWMAX = CWMAX > wingsL.w ? CWMAX : wingsL.w;
+    CHMAX = CHMAX > wingsL.h ? CHMAX : wingsL.h;
+  }
 }
 
 /* Keep GBA Quick Menu on the selected gameplay canvas. Companion has its own layout. */
@@ -1979,10 +2149,47 @@ static bool companion_window(void) {
   return true;
 }
 
+/* cvs, out565 and the quick menu's buffers at n pixels at least (WINGS' canvas outgrows CANVAS_MAX). False when they
+ * can't grow: they keep the size they had. */
+static bool canvas_reserve(size_t n) {
+  if (n <= canvasCap || !cvs) // not made yet: retro_load_game makes them, then reserves the canvas it has
+    return true;
+  uint32_t *c = realloc(cvs, n * sizeof *cvs);
+  if (!c)
+    return false;
+  cvs = c;
+  uint16_t *o = realloc(out565, n * sizeof *out565);
+  if (!o)
+    return false;
+  out565 = o;
+  if (ovPixels) {
+    uint32_t *p = realloc(ovPixels, n * sizeof *ovPixels);
+    if (!p)
+      return false;
+    ovPixels = p;
+  }
+  if (ovScratch) {
+    uint32_t *p = realloc(ovScratch, n * sizeof *ovScratch);
+    if (!p)
+      return false;
+    ovScratch = p;
+  }
+  canvasCap = n;
+  pd_canvas_init(&canvas, CW, CH, cvs);
+  return true;
+}
+
+/* Whether WINGS draws this frame: chosen (HUD on, LAYOUT WINGS), a layout that fits, a game the companion reads, and the
+ * game's picture on the canvas (not the companion filling it, nor a Game Boy game's quick menu, which takes the canvas). */
+static void wings_sync(void) {
+  wingsOn = wingsFits && settings.hud && settings.hudLayout == PD_HUD_WINGS && game.cfg &&
+            !(companion && !companion_window()) && !(quickOpen && !PD_BE_IS_GBA());
+}
+
 static int want_canvas(void) {
   if ((companion && !companion_window()) || (quickOpen && !PD_BE_IS_GBA()))
     return CANVAS_MENU;
-  if (settings.aspect == PD_ASPECT_ORIGINAL)
+  if (ASPECT() == PD_ASPECT_ORIGINAL)
     return PD_BE_IS_GBA() ? CANVAS_EXPAND : CANVAS_ZOOM;
   return CANVAS_EXPAND; // the ZOOM step is the canvas's size (want_zoom)
 }
@@ -2033,7 +2240,7 @@ static int zoom_steps(void) {
  * keeps the player's step, and a fade or a picture over the field holds whatever the camera was doing. A battle's
  * own text and level-ups are the battle; a battle's party / bag screens are menus. */
 static int zoom_scene_policy(void) {
-  if (settings.aspect == PD_ASPECT_ORIGINAL || !wideSupported)
+  if (ASPECT() == PD_ASPECT_ORIGINAL || !wideSupported)
     return PD_AUTO_ZOOM_1X;
   const int scene = pk_wide_scene();
   if (scene == PK_WIDE_SCENE_FIELD || scene == PK_WIDE_SCENE_FADE || scene == PK_WIDE_SCENE_OVERLAY)
@@ -2048,11 +2255,11 @@ static int zoom_scene_policy(void) {
 }
 /* ORIGINAL for this screen: the game's own frame (240x160) with no wide margins, its own whole-scale picture. */
 static bool want_original(void) {
-  return settings.aspect != PD_ASPECT_ORIGINAL && wideSupported &&
+  return ASPECT() != PD_ASPECT_ORIGINAL && wideSupported &&
          zoom_scene_policy() == PD_AUTO_ZOOM_ORIGINAL;
 }
 static int want_zoom(void) {
-  if (settings.aspect == PD_ASPECT_ORIGINAL || !wideSupported)
+  if (ASPECT() == PD_ASPECT_ORIGINAL || !wideSupported)
     return 0;
   int level = settings.zoom + (settings.aspect == PD_ASPECT_ZOOM_OUT ? 1 : 0); // a file from before the list: its one step
   const int policy = zoom_scene_policy();
@@ -2072,14 +2279,21 @@ static void zoom_host_update(void) {
 }
 
 /* Follow the aspect: when the wanted canvas differs, resize it and tell the frontend (it rescales to the new whole factor). */
+static bool canvas_reserve(size_t n);
+static void wings_sync(void);
 static void canvas_update(bool notify) {
   int w = menuW, h = menuH, scale = 1;
   unsigned fw = gameW ? gameW : (unsigned)baseGW, fh = gameH ? gameH : (unsigned)baseGH;
+  wings_relayout((int)fw, (int)fh);
+  wings_sync();
   // A GBA game on ORIGINAL, or a screen whose AUTO ZOOM IN row says NO EXPAND: the game's own frame, no wide margins.
   // A Game Boy game on ORIGINAL keeps the panel's canvas (its Quick Menu is drawn there, never doubled), and takes its
   // bare frame for NO EXPAND only while the Quick Menu is shut.
-  const bool bare = PD_BE_IS_GBA() ? settings.aspect == PD_ASPECT_ORIGINAL || want_original() : want_original() && !quickOpen;
-  if (!companion && bare && fw && fh) {
+  const bool bare = PD_BE_IS_GBA() ? ASPECT() == PD_ASPECT_ORIGINAL || want_original() : want_original() && !quickOpen;
+  if (wingsOn) {
+    w = wingsL.w;
+    h = wingsL.h;
+  } else if (!companion && bare && fw && fh) {
     w = (int)fw;
     h = (int)fh;
   } else if (panelW) {
@@ -2097,15 +2311,21 @@ static void canvas_update(bool notify) {
     int s2 = panelW / (2 * w) < panelH / (2 * h) ? panelW / (2 * w) : panelH / (2 * h);
     shrinks = 2 * s2 < s1;
   }
-  if (PD_BE_IS_GBA() && !companion && quickOpen && !shrinks && (w < 320 || h < 240) && w <= CWMAX / 2 && h <= CHMAX / 2) {
+  if (PD_BE_IS_GBA() && !companion && quickOpen && !shrinks && !wingsOn && (w < 320 || h < 240) && w <= CWMAX / 2 && h <= CHMAX / 2) {
     scale = 2;
     w *= scale;
     h *= scale;
   }
   if (w == CW && h == CH && scale == canvasScale)
     return;
+  if (!canvas_reserve((size_t)w * h)) { // no memory for WINGS' canvas: the normal HUD instead
+    wingsFits = wingsOn = false;
+    canvas_update(notify);
+    return;
+  }
   CW = w;
   CH = h;
+  wingsDirty = true;
   canvasScale = scale;
   haveGameFrame = false;
   if (cvs)
@@ -2265,9 +2485,11 @@ RETRO_API bool retro_load_game(const struct retro_game_info *g) {
   quickFf = false;
   pdHost = realEnv && realEnv(PD_ENV_SET_FAST_FORWARD, &quickFf);
   // At the largest canvas the core ever lays out, not this panel's: the panel (and with it CWMAX) can change mid-game.
-  cvs = calloc((size_t)CANVAS_MAX_W * CANVAS_MAX_H, sizeof *cvs);
-  out565 = calloc((size_t)CANVAS_MAX_W * CANVAS_MAX_H, sizeof *out565);
-  if (!cvs || !out565)
+  // WINGS' larger canvas grows them (canvas_reserve).
+  canvasCap = (size_t)CANVAS_MAX_W * CANVAS_MAX_H;
+  cvs = calloc(canvasCap, sizeof *cvs);
+  out565 = calloc(canvasCap, sizeof *out565);
+  if (!cvs || !out565 || !canvas_reserve((size_t)CW * CH))
     return false;
   pd_canvas_init(&canvas, CW, CH, cvs);
   uint32_t crc = 0;
@@ -2407,9 +2629,9 @@ RETRO_API bool retro_load_game(const struct retro_game_info *g) {
   job = JOB_NONE;
   quick_set_grid(settings.quickGrid);
   if (!ovPixels)
-    ovPixels = calloc((size_t)CANVAS_MAX_W * CANVAS_MAX_H, sizeof *ovPixels);
+    ovPixels = calloc(canvasCap, sizeof *ovPixels); // as large as the canvas grew (canvas_reserve: WINGS)
   if (!ovScratch)
-    ovScratch = calloc((size_t)CANVAS_MAX_W * CANVAS_MAX_H, sizeof *ovScratch);
+    ovScratch = calloc(canvasCap, sizeof *ovScratch);
   pd_ui_init(&ui, &settings);
   ui.boxes = boxesOk ? &boxes : NULL;
   ui.boxMoves = boxMovesOk;
@@ -2417,6 +2639,7 @@ RETRO_API bool retro_load_game(const struct retro_game_info *g) {
   ui.boxMoveToCtx = core;
   ui.boxSummary = ui.boxSlot = -1;
   ui.handheldDex = ui.handheldParty = ui.guideController = ui.shoulderTabs = true;
+  ui.hudWingsOffered = true; // HUD > LAYOUT's WINGS: this core draws it (pd_wings.h)
   if (polishedActions) {
     pd_binput_init(&polishedInput, &game, pd_lr_read_memory, NULL, core);
     ui.battleInput = &polishedInput;
@@ -2607,6 +2830,15 @@ RETRO_API void retro_unload_game(void) {
   compPx = compInner = NULL;
   cvs = NULL;
   out565 = NULL;
+  canvasCap = (size_t)CANVAS_MAX_W * CANVAS_MAX_H;
+  free(wingsFrame);
+  free(wingPic);
+  wingsFrame = NULL;
+  wingPic = NULL;
+  wingsFrameCap = wingPicCap = 0;
+  wingsOn = wingsFits = false;
+  wingsPw = -1;
+  wingsCloseArmed = 0;
   hudPixels = NULL;
   nuzSupported = nuzOn = false;
   nuzPath[0] = 0;
@@ -2653,6 +2885,34 @@ static void hud_press(int id) {
   }
   if (id != HUD_PC)
     companion = true;
+}
+
+/* A tap on a wing: the party wing opens PARTY (a card its summary), the right wing MAP (BATTLE in a battle); SAVE STATE
+ * saves where the host's LOAD STATE finds it; CLOSE GAME asks for a second press, then asks the host to leave the game. */
+static void wings_press(int id) {
+  if (id >= PD_WINGS_HIT_SLOT && id < PD_WINGS_HIT_SLOT + PD_PARTY_SIZE && id - PD_WINGS_HIT_SLOT < snap.partyCount) {
+    hud_press(HUD_SLOT + id - PD_WINGS_HIT_SLOT);
+  } else if (id == PD_WINGS_HIT_PARTY || (id >= PD_WINGS_HIT_SLOT && id < PD_WINGS_HIT_SLOT + PD_PARTY_SIZE)) {
+    ui.tab = PD_TAB_PARTY;
+    ui.summarySlot = -1;
+    companion = true;
+  } else if (id == PD_WINGS_HIT_MAP) {
+    hud_press(HUD_MAP);
+  } else if (id == PD_WINGS_HIT_BATTLE) {
+    ui.tab = snap.inBattle ? PD_TAB_BATTLE : PD_TAB_MAP;
+    companion = true;
+  } else if (id == PD_WINGS_HIT_SAVE) {
+    notice((pdHost ? quick_state_save() : state_save(0)) ? "State saved" : "State save failed");
+  } else if (id == PD_WINGS_HIT_CLOSE) {
+    if (wingsCloseArmed > 0) {
+      wingsCloseArmed = 0;
+      if (realEnv)
+        realEnv(RETRO_ENVIRONMENT_SHUTDOWN, NULL);
+    } else {
+      wingsCloseArmed = 180; // three seconds for the second press
+    }
+    wingsDirty = true;
+  }
 }
 
 /* A touch panel's finger (the RG Rotate passes it as the libretro pointer over the whole picture), in canvas pixels:
@@ -2944,6 +3204,14 @@ RETRO_API void retro_run(void) {
       hud_press(id);
     }
   }
+  // A tap on a wing (WINGS): it starts and ends on the same part.
+  if (touch_tapped() && !quickOpen && !companion && wingsOn && !compDimHeld) {
+    const int id = wings_hit_at(touchX0, touchY0);
+    if (id >= 0 && id == wings_hit_at(touchX, touchY))
+      wings_press(id);
+  }
+  if (wingsCloseArmed > 0 && --wingsCloseArmed == 0)
+    wingsDirty = true; // CLOSE GAME's question goes
   if (!touchDown && !companion)
     compDimHeld = compTouchWas = false;
   // The frontend's rows for SETTINGS, the row pressed last frame handed over; its menu's SETTINGS opens the companion there.
@@ -3473,6 +3741,7 @@ RETRO_API void retro_run(void) {
       app_prefs_push();
       pd_settings_save(&settings, settingsPath);
       pd_look_apply(&game, &settings); // DARK MODE, or every setting after RESET SETTINGS
+      wingsDirty = true;
       rom_options_apply();             // REUSABLE TMS / INSTANT TEXT, on or off
       pd_flight_area_resend(); // FLIGHT AREA may have flipped
       hudDrawnKey = 0;
@@ -3509,7 +3778,7 @@ RETRO_API void retro_run(void) {
   if (companionClosing && (companionBtn < 0 || !(held & 1u << companionBtn)))
     companionClosing = false;
   bool paused = (companion && !companionRuns) || hudFocus || (quickOpen && !flyAsk) || companionClosing;
-  const bool expanded = wideSupported && settings.aspect != PD_ASPECT_ORIGINAL;
+  const bool expanded = wideSupported && ASPECT() != PD_ASPECT_ORIGINAL;
   const bool repeat = late && canDupe && haveGameFrame && !paused && !quickOpen &&
                       (!ff || (expanded && !repeatedFrame));
   maskGame = paused || companion;
@@ -3589,7 +3858,7 @@ RETRO_API void retro_run(void) {
   }
 
   const bool nuzSample = nuzOn && nuzSupported && frames % 10 == 0;
-  if (!snap.valid || (companion && !wasCompanion) || (!companion && frames % 30 == 0) || nuzSample)
+  if (!snap.valid || (companion && !wasCompanion) || (!companion && frames % (wingsOn ? 10 : 30) == 0) || nuzSample)
     snapshot();
   if (snap.valid && frames % 10 == 0)
     nuz_feed();
@@ -3871,6 +4140,7 @@ RETRO_API void retro_run(void) {
     struct pd_canvas picture;
     if (window) {
       draw_game();
+      wings_paint(false);
       dim(0x8C);
       // The companion inside the window's picture, PD_COMPANION_PAD from its edge; its backdrop runs on under the padding.
       pd_canvas_init(&picture, compW, compH, compPx);
@@ -3910,10 +4180,11 @@ RETRO_API void retro_run(void) {
       canvas = gameCanvas;
     }
   } else if (quickOpen && ovPixels) {
-    if (polishedActions && wideReady && settings.aspect != PD_ASPECT_ORIGINAL)
+    if (polishedActions && wideReady && ASPECT() != PD_ASPECT_ORIGINAL)
       draw_wide_quick_background();
     else
       draw_game();
+    wings_paint(false);
     dim(0x55);
     struct pd_canvas qc;
     pd_canvas_init(&qc, quick_width(), quick_height(), ovPixels);
@@ -3936,9 +4207,10 @@ RETRO_API void retro_run(void) {
       draw_game_fast();
     else
       draw_game();
+    wings_paint(direct565);
     const bool gb = PD_BE_IS_GB();
     hud_field_tick();
-    if (settings.hud && game.cfg && host.hasHud && hudFieldFrames >= 20) {
+    if (settings.hud && game.cfg && host.hasHud && hudFieldFrames >= 20 && !wingsOn) { // WINGS: the wings are the HUD
       int steps = polishedActions ? polished_byte(PD_PC_REPEL_STEPS) : gb ? 0 : repel_steps(core, game.cfg);
       if (steps <= 0)
         hudState.repelFull = 0;

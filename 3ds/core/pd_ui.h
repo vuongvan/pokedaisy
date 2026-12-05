@@ -191,11 +191,15 @@ extern const char* const PD_GAME_SPEEDS[PD_GAME_SPEED_COUNT];
 // The HUD's parts (the app's FieldHudPart, in its order) and SETTINGS > HUD's LAYOUT / LOOK / SIZE
 // (FieldHudSettings.kt). The buttons (PC, BAG, WILD) are reached with the HUD hotkey on a host without touch.
 enum pd_hud_part { PD_HUD_PARTY, PD_HUD_MAP, PD_HUD_BALLS, PD_HUD_REPEL, PD_HUD_PC, PD_HUD_BAG, PD_HUD_WILD, PD_HUD_PARTS };
-enum pd_hud_layout { PD_HUD_CORNERS, PD_HUD_CORNERS_2, PD_HUD_RAILS, PD_HUD_DOCK, PD_HUD_LAYOUTS };
+// WINGS (pd_wings.h) is stored last, as the app's enum keeps it, but offered after RAILS by a host that draws it
+// (pd_ui.hudWingsOffered: the desktop GBA / Game Boy core); elsewhere it reads as CORNERS.
+enum pd_hud_layout { PD_HUD_CORNERS, PD_HUD_CORNERS_2, PD_HUD_RAILS, PD_HUD_DOCK, PD_HUD_WINGS, PD_HUD_LAYOUTS };
 enum pd_hud_look { PD_HUD_GLASS, PD_HUD_WHITE_GLASS, PD_HUD_WINDOW, PD_HUD_LOOKS };
 enum pd_hud_size { PD_HUD_SMALL, PD_HUD_NORMAL, PD_HUD_LARGE, PD_HUD_SIZES };
 const char* pd_hud_part_name(int part);
 const char* pd_hud_layout_name(int layout);
+// LAYOUT's next value on a press: CORNERS, CORNERS 2, RAILS, WINGS (only where [wings] is offered), DOCK, round again.
+int pd_hud_layout_next(int layout, bool wings);
 const char* pd_hud_look_name(int look);
 const char* pd_hud_size_name(int size);
 /* A host that draws the HUD scales its 256x192 picture by this percentage: 100 draws the whole box; less draws its four
@@ -558,6 +562,7 @@ struct pd_ui {
     bool handheldDex, handheldParty;
     bool shoulderTabs; // handheld tab cycle includes More, without D-pad tab focus
     bool hudLayoutFixed; // the host draws one HUD layout: the HUD page's LAYOUT row is N/A (the DS core)
+    bool hudWingsOffered; // the host draws LAYOUT's WINGS (the desktop GBA / Game Boy core): the cycle offers it
     const struct pd_party_source* partySource;
     int summaryPage;
     bool pixelOff; // SCREEN doesn't offer PIXEL 1x: EXPAND can't hold its speed that wide

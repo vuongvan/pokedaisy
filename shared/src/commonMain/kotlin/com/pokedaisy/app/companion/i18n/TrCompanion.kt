@@ -402,6 +402,8 @@ internal val trCompanion: Map<String, Tr> = mapOf(
     "TAP TO SEE THE FRONT" to Tr(ja = "タッチで おもてを みる", fr = "TOUCHE POUR VOIR LE RECTO", de = "TIPPEN FÜR DIE VORDERSEITE", it = "TOCCA PER VEDERE IL FRONTE", es = "TOCA PARA VER EL FRENTE", br = "TOQUE PARA VER A FRENTE", pt = "TOQUE PARA VER A FRENTE", ko = "탭해서 앞면 보기"),
     // FIELD HUD over the game.
     "WILD" to Tr(ja = "やせい", fr = "SAUVAGES", de = "WILDE", it = "SELVATICI", es = "SALVAJES", br = "SELVAGENS", pt = "SELVAGENS", ko = "야생"),
+    "CATCH: GOOD CHANCE" to Tr(ja = "つかまえやすい", fr = "CAPTURE : BONNE CHANCE", de = "FANGEN: GUTE CHANCE", it = "CATTURA: BUONE PROBABILITÀ", es = "CAPTURA: BUENA OPCIÓN", br = "CAPTURA: BOA CHANCE", pt = "CAPTURA: BOA HIPÓTESE", ko = "포획: 해볼 만해요"),
+    "CATCH: WEAKEN IT FIRST" to Tr(ja = "まず よわらせよう", fr = "CAPTURE : AFFAIBLIS-LE D'ABORD", de = "FANGEN: ERST SCHWÄCHEN", it = "CATTURA: PRIMA INDEBOLISCILO", es = "CAPTURA: DEBILÍTALO ANTES", br = "CAPTURA: ENFRAQUEÇA ANTES", pt = "CAPTURA: ENFRAQUECE-O PRIMEIRO", ko = "포획: 먼저 약하게 해요"),
     "WILD POKéMON" to Tr(ja = "やせいの ポケモン", fr = "POKéMON SAUVAGES", de = "WILDE POKéMON", it = "POKéMON SELVATICI", es = "POKéMON SALVAJES", br = "POKéMON SELVAGENS", pt = "POKéMON SELVAGENS", ko = "야생 포켓몬"),
     "Use on which POKéMON?" to Tr(ja = "どの ポケモンに つかう?", fr = "Sur quel POKéMON ?", de = "Bei welchem POKéMON?", it = "Su quale POKéMON?", es = "¿En qué POKéMON?", br = "Em qual POKéMON?", pt = "Em qual POKéMON?", ko = "어느 포켓몬에게 사용할까요?"),
     // NUZLOCKE: the tab, its tracker's notices on the game screen and its SETTINGS row.

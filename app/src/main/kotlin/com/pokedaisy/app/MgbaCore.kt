@@ -298,6 +298,19 @@ object MgbaCore {
 
     /** DS CORE (companion.DsCore): the DS core the next [pkInit] of a DS cart starts, companion.DsCore.CORE_*. Emu thread. */
     external fun pkNdsSetCore(core: Int)
+    /** The console's language the next DS game boots with: 0 Japanese, 1 English, 2 French, 3 German, 4 Italian, 5 Spanish
+     * ([dsFirmwareLanguage]); -1 = English. Emu thread. */
+    external fun pkNdsSetLanguage(language: Int)
+
+    /** The DS firmware's language for the app's: a European cart shows the console's (Portuguese, Korean: English). */
+    fun dsFirmwareLanguage(lang: com.pokedaisy.app.companion.i18n.AppLanguage): Int = when (lang) {
+        com.pokedaisy.app.companion.i18n.AppLanguage.JA -> 0
+        com.pokedaisy.app.companion.i18n.AppLanguage.FR -> 2
+        com.pokedaisy.app.companion.i18n.AppLanguage.DE -> 3
+        com.pokedaisy.app.companion.i18n.AppLanguage.IT -> 4
+        com.pokedaisy.app.companion.i18n.AppLanguage.ES -> 5
+        else -> 1
+    }
     /** The DS core that's up (companion.DsCore.CORE_*), -1 with no DS game. */
     external fun pkNdsCore(): Int
     /** [pkStateMatchesSave]'s answer for a DS state the other core made: it won't load. */

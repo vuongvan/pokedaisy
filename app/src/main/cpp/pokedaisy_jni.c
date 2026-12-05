@@ -1244,6 +1244,12 @@ Java_com_pokedaisy_app_MgbaCore_pkNdsSetCore(JNIEnv* env, jobject thiz, jint cor
     pk_nds_set_core(core);
 }
 
+// The console language the next DS game boots with (pk_nds_set_language: 0 Japanese .. 5 Spanish, -1 = English). Emu thread.
+JNIEXPORT void JNICALL
+Java_com_pokedaisy_app_MgbaCore_pkNdsSetLanguage(JNIEnv* env, jobject thiz, jint language) {
+    pk_nds_set_language(language);
+}
+
 // The DS core that's up (companion.DsCore.CORE_*), or -1 with no DS game.
 JNIEXPORT jint JNICALL
 Java_com_pokedaisy_app_MgbaCore_pkNdsCore(JNIEnv* env, jobject thiz) {

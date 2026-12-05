@@ -723,10 +723,12 @@ private fun inMain(p: Long) = p in MAIN_RAM until MAIN_RAM_END
 private const val GEN4_BATTLE_TRAINER = 1L
 private const val GEN4_BATTLE_DOUBLES = 2L
 
-/** One BattleMon (battle/battle_mon.h, plaintext): what the battle screens show, with its stats and stages. */
-private fun decodeGen4BattleMon(b: ByteArray, o: Int): BattleMon {
+/** One BattleMon (battle/battle_mon.h, plaintext): what the battle screens show, with its stats and stages. [maxSpecies]
+ * the game's ([Gen4Config.maxSpecies]): Heartfelt Gold's Pokemon past ARCEUS were dropped at 493, and with them their moves
+ * on the battle buttons (Discord, 2026-12-04). */
+private fun decodeGen4BattleMon(b: ByteArray, o: Int, maxSpecies: Int): BattleMon {
     val species = u16(b, o)
-    if (species !in 1..493) return EMPTY_BATTLE_MON
+    if (species !in 1..maxSpecies) return EMPTY_BATTLE_MON
     return BattleMon(
         species = species,
         level = u8(b, o + 0x34),
@@ -867,21 +869,21 @@ private fun gen4BattleEvolving(r: MemoryReader, child: Long): Boolean =
     u32(r.readCoreMemory(child + 0x14, 4), 0).let { it == 13L || it == 14L }
 
 /** Null when there's no battle (the field, a menu, the moments before its BattleSystem exists). */
-private fun readGen4Battle(r: MemoryReader, b: Gen4Battle): Gen4BattleRead? {
+private fun readGen4Battle(r: MemoryReader, b: Gen4Battle, maxSpecies: Int): Gen4BattleRead? {
     val bs = gen4BattleSystem(r, b) ?: return null
     val head = r.readCoreMemory(bs + b.offBattleType, b.offParties + 16 - b.offBattleType)
     val type = u32(head, 0)
     val ctx = u32(head, b.offBattleCtx - b.offBattleType)
     if (!inMain(ctx)) return null
     val raw = r.readCoreMemory(ctx + b.offBattleMons, 4 * b.battleMonSize)
-    val mons = List(4) { decodeGen4BattleMon(raw, it * b.battleMonSize) }
+    val mons = List(4) { decodeGen4BattleMon(raw, it * b.battleMonSize, maxSpecies) }
     val personalities = List(4) { u32(raw, it * b.battleMonSize + 0x68) }
     // parties[1]: the foe's side (a wild Pokémon's too), the same Party struct as the save's
     val foeParty = u32(head, b.offParties + 4 - b.offBattleType)
     val foes = if (inMain(foeParty)) {
         val count = u32(r.readCoreMemory(foeParty + 4, 4), 0).toInt().coerceIn(0, PARTY_SIZE)
         val foeRaw = r.readCoreMemory(foeParty + 8, PARTY_SIZE * GEN4_MON_SIZE)
-        (0 until count).mapNotNull { decodeGen4PartyMon(foeRaw, it * GEN4_MON_SIZE) }
+        (0 until count).mapNotNull { decodeGen4PartyMon(foeRaw, it * GEN4_MON_SIZE, maxSpecies) }
     } else emptyList()
     return Gen4BattleRead(mons, personalities, foes, type and GEN4_BATTLE_TRAINER != 0L, type and GEN4_BATTLE_DOUBLES != 0L)
 }
@@ -1057,7 +1059,7 @@ fun readGen4Telemetry(r: MemoryReader, cfg: Gen4Config): Telemetry {
     // The live map and position where the field has them (the save's Location only moves on a warp or a save).
     // (FieldSystem.location is the save's own Location, so its map id is live too; its x / z move only on a warp.)
     val mapHeader = map?.live?.first ?: u32(location, 0).toInt()
-    val battle = cfg.battle?.let { readGen4Battle(r, it) } ?: cfg.managedBattle?.let { readManagedBattle(r, it, cfg) }
+    val battle = cfg.battle?.let { readGen4Battle(r, it, cfg.maxSpecies) } ?: cfg.managedBattle?.let { readManagedBattle(r, it, cfg) }
     // HeartGold / SoulSilver: the Pokégear map - the player's cell (their block two rows down), its place, the flypoint
     // flags and the Pokégear's skin / unlock level ([PokegearMap]).
     val pgCell = if (cfg.pokegear != null) gen4PokegearBlock({ a, n -> r.readCoreMemory(a, n) }, cfg)?.let { (x, y) -> x to y + 2 } else null

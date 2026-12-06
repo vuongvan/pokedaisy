@@ -200,8 +200,10 @@ class RomFs(cart: File) : AutoCloseable {
 
     init {
         val h = read(0, 0x200)
-        require(String(h, 0x100, 4, Charsets.US_ASCII) == "NCSD") { "not a cart image" }
-        val part0 = (le(h).getInt(0x120).toLong() and 0xFFFFFFFFL) * MEDIA_UNIT
+        // (A `.cxi` is the NCCH alone, from the file's start.)
+        val bare = String(h, 0x100, 4, Charsets.US_ASCII) == "NCCH"
+        require(bare || String(h, 0x100, 4, Charsets.US_ASCII) == "NCSD") { "not a cart image" }
+        val part0 = if (bare) 0L else (le(h).getInt(0x120).toLong() and 0xFFFFFFFFL) * MEDIA_UNIT
         val n = read(part0, 0x200)
         require(String(n, 0x100, 4, Charsets.US_ASCII) == "NCCH")
         val romfs = part0 + (le(n).getInt(0x1B0).toLong() and 0xFFFFFFFFL) * MEDIA_UNIT

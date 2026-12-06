@@ -442,7 +442,7 @@ private fun ActionButtons(
         androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxSize()) {
         val strip = stripShown(coach)
         val compact = stripCompact(maxHeight, LocalShortCompanion.current)
-        Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 12.dp)) {
+        Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(MOVE_BAR_GAP)) {
         // Over the moves: the foe, who moves first and its hardest hit (one line where the pane is short).
         if (strip) coach?.let { OneTapStrip(it, compact = compact) }
     // ONE-TAP MOVES: the moves themselves where FIGHT was - a tap opens FIGHT and picks
@@ -457,7 +457,7 @@ private fun ActionButtons(
             }
         }
             // Where the strip goes to one line the pane is short: BAG / RUN / POKéMON give the cards some of their height.
-            Row(Modifier.fillMaxWidth().height(if (compact) 46.dp else 60.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Row(Modifier.fillMaxWidth().height(moveBarHeight(compact)), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 battleInput?.lastBall?.let { ball -> LastBallButton(ball, enabled, Modifier.fillMaxHeight().aspectRatio(1f)) { battleInput.throwBall() } }
                 battleInput?.undoTurns?.takeIf { it > 0 }?.let { n -> UndoTurnButton(n, enabled, Modifier.fillMaxHeight().aspectRatio(1f)) { battleInput.undoTurn() } }
                 if (hasBag) Bag(Modifier.weight(1f).fillMaxHeight(), if (compact) 28.sp else 36.sp)
@@ -644,8 +644,7 @@ internal fun MoveGrid(
         // cancel button (color + label) rather than a plain generic "BACK" pill.
         PlatinumButton(
             fill = HgBlue, frame = HgBlueLow,
-            // A short screen (the RG DS) keeps the room for the cards.
-            modifier = Modifier.fillMaxWidth().height(if (LocalShortCompanion.current) 36.dp else 56.dp),
+            modifier = Modifier.fillMaxWidth().height(moveBarHeight(compactStrip)),
             enabled = battleInput != null && !busy,
             contentPadding = if (LocalShortCompanion.current) PaddingValues(0.dp) else PaddingValues(8.dp),
             pressesGame = onCancel == null, onClick = { onCancel?.invoke() ?: battleInput?.back() },
@@ -840,6 +839,16 @@ private fun Modifier.hgMovePanel(rim: Color): Modifier =
 
 /** [MoveCard]'s text on a short screen ([LocalShortCompanion]), against its usual sizes. */
 private const val SHORT_MOVE_TEXT = 0.7f
+
+/**
+ * The bar under the four move cards - FIGHT's CANCEL and ONE-TAP MOVES' ball / BAG / RUN / POKeMON line - and the gap
+ * over it. Both menus draw the same four cards in the same pane, so they share these: with a bar 4 dp shorter and a
+ * gap 4 dp wider, FIGHT's cards came out 4 dp taller than ONE-TAP's and the boxes jumped as you moved between the two.
+ * [paneShort]: the pane has little height ([stripCompact]), where the bar gives the cards some of its own.
+ */
+private val MOVE_BAR_GAP = 8.dp
+
+private fun moveBarHeight(paneShort: Boolean): Dp = if (paneShort) 46.dp else 60.dp
 
 /**
  * These cards' text sizes are Pixel Operator's: its capitals are 0.5625 em and its letters are narrow. A proportional

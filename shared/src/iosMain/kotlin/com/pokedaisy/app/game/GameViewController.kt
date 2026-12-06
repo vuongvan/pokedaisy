@@ -149,6 +149,9 @@ class GameViewController(
     @Volatile var dsExpShareMask: Int = 0
     /** DS NO HMS NEEDED hooks (`PkApiCore.ndsHmFree`). */
     @Volatile var dsHmFree: Boolean = false
+    /** The HMs the bag holds, for Gen 5's NO HMS NEEDED (`PkApiCore.ndsHmOwned`, as Android's): a field move needs its HM
+     * in the bag there, else the hooks let a Pokemon use one the player hasn't been given yet. */
+    @Volatile var dsHmOwned: Int = com.pokedaisy.app.companion.data.DsHmFree.ALL
     /** DS Gen 4 INSTANT TEXT & REUSABLE TMS (`DsInstantText` / `DsReusableTms` via `PkApiCore.ndsCodeWrite`). */
     internal val dsCodePatches = DsCodePatches()
     var dsInstantText: Boolean
@@ -168,6 +171,7 @@ class GameViewController(
     internal var ndsWildOffSink: (Boolean) -> Unit = PkApiCore::ndsSetWildOff
     internal var ndsExpShareSink: (Int, Int) -> Unit = PkApiCore::ndsExpShare
     internal var ndsHmFreeSink: (Boolean) -> Unit = PkApiCore::ndsHmFree
+    internal var ndsHmOwnedSink: (Int) -> Unit = PkApiCore::ndsHmOwned
     internal var ndsCodeReadSource: (Long, Int) -> ByteArray = InProcessReader::readCoreMemory
     internal var ndsCodeWriteSink: (Long, ByteArray) -> Boolean = PkApiCore::ndsCodeWrite
 
@@ -179,6 +183,7 @@ class GameViewController(
     private var expShareModeApplied: Int = -1
     private var expShareMaskApplied: Int = -1
     private var hmFreeApplied: Boolean? = null
+    private var hmOwnedApplied: Int? = null
     private var ndsPendingWindow: WideCamera.Window? = null
     private var ndsWidePixels: IntArray = IntArray(0)
     private val ndsGpuInfo = IntArray(6)
@@ -219,6 +224,12 @@ class GameViewController(
         if (hmFree != hmFreeApplied) {
             ndsHmFreeSink(hmFree)
             hmFreeApplied = hmFree
+        }
+        // (The native mask outlives a game: the first frame of each sends this one's, ALL until its bag is read.)
+        val owned = dsHmOwned
+        if (owned != hmOwnedApplied) {
+            ndsHmOwnedSink(owned)
+            hmOwnedApplied = owned
         }
         dsCodePatches.tick(ndsCodeReadSource, ndsCodeWriteSink)
     }

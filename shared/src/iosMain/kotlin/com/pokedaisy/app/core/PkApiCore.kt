@@ -444,6 +444,9 @@ object PkApiCore : EmulatorCore, RomOptionPatcher, GameCalls, FlightCore, Follow
         if (pk_nds_active()) pk_nds_set_hm_free(on)
     }
 
+    /** Gen 5's NO HMS NEEDED: the HMs the bag holds ([com.pokedaisy.app.companion.data.DsHmFree.ownedMask]). Emu thread. */
+    fun ndsHmOwned(mask: Int) = pk_nds_set_hm_owned(mask.toUInt())
+
     /** Gen 5 USE item effect for the next [NDS_ACTION_ITEM] (`pk_nds_call.h` `PkNdsItem5Effect`). Emu thread. */
     fun ndsItemEffect(heal: Int, healDiv: Int, revive: Int, statusMask: Int, pp: Int, ppAll: Int) {
         if (!pk_nds_active()) return

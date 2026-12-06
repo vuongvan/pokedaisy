@@ -675,6 +675,7 @@ object PokeDaisyHost {
         } else battle
         var fieldTablesCrc = 0L
         var syncDsOptions: () -> Unit = {}
+        var hmOwnedFrom: com.pokedaisy.app.companion.data.SnapshotView? = null
         playback = com.pokedaisy.app.companion.GameRuntime(
             com.pokedaisy.app.game.GameSession(PkApiCore, PkApiCore::callSafe) { where, error -> com.pokedaisy.app.companion.data.Logs.i("$where: $error") },
             telemetry, gamePrefs, battle!!, PkApiCore, { gba || gameBoy || nds },
@@ -698,6 +699,12 @@ object PokeDaisyHost {
                     val dsHmOn = allowed && dsCart.hmFree && currentSettings.hmFree
                     com.pokedaisy.app.companion.data.HmFree.dsActive = dsHmOn
                     g.dsHmFree = dsHmOn
+                    // Gen 5: only the HMs the bag holds (Android's updateDsHmOwned), worked out when a new sample lands.
+                    val snap = telemetry.snapshot.value
+                    if (snap !== hmOwnedFrom) {
+                        hmOwnedFrom = snap
+                        if (snap.connected) g.dsHmOwned = com.pokedaisy.app.companion.data.DsHmFree.ownedMask(snap.game.isGen5, snap.items.map { it.itemId })
+                    }
                     g.ndsCpuBoost = gamePrefs.dsCpuBoost
                     val dsScale = if (DsGpuBootGuard.recoveredAtLaunch && gamePrefs.dsResolution > 1) {
                         gamePrefs.dsResolution = 1

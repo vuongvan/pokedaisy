@@ -85,6 +85,27 @@ bool pd_switch_init(const char *dataDir) {
   return full || album_notice(dataDir);
 }
 
+/* ---- the program's threads over the console's cores ----
+ * A thread made without a core (SDL's sound thread, every pthread and so melonDS's 3D thread) runs on the process's
+ * default core, core 0, so the emulation, the drawing, the sound and the DS's 3D all took turns on one core while two sat
+ * idle. The main thread (the emulation and the drawing) moves to core 1 here, before SDL makes its threads, which stay on
+ * core 0 with libnx's own; the DS core puts its 3D thread on core 2 (pk_nds_platform.cpp's Thread_Create).
+ * POCKET_SWITCH_CORES=0 (a test run's `env`) leaves everything on core 0, to compare. */
+void pd_switch_spread_cores(void) {
+  const char *env = getenv("POCKET_SWITCH_CORES");
+  if (env && !strcmp(env, "0")) {
+    fprintf(stderr, "Switch: every thread on core 0 (POCKET_SWITCH_CORES=0)\n");
+    return;
+  }
+  Result rc = svcSetThreadCoreMask(CUR_THREAD_HANDLE, 1, 1u << 1);
+  if (R_FAILED(rc))
+    fprintf(stderr, "Switch: the main thread stays on core %d (0x%x)\n", (int)svcGetCurrentProcessorNumber(),
+            (unsigned)rc);
+  else
+    fprintf(stderr, "Switch: the emulation and drawing on core %d, the sound on core 0\n",
+            (int)svcGetCurrentProcessorNumber());
+}
+
 /* host.log as the last one left: kept as host-previous.log when it was a game's (a "game:" line), so the game list's
  * few lines after QUIT (a fresh start of the program) don't replace the log of the game just played. */
 void pd_switch_log(const char *dataDir) {

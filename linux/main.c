@@ -6548,6 +6548,9 @@ int main(int argc, char **argv) {
   static char testGame[PATH_MAX];
   if (!rom && pd_test_run_start(root, romsDir, testGame, sizeof testGame, &frames))
     rom = testGame;
+#ifdef PD_SWITCH
+  pd_switch_spread_cores(); // after a test run's variables, before SDL's threads
+#endif
   // The app's RETRO look for the host's own windows (its menu, HOTKEYS, KEYBOARD, the game list), as the cores draw
   // the companion: the game list applies the player's THEME and DARK MODE over it (library.c's pd_look_apply).
   pd_style_enable(true);

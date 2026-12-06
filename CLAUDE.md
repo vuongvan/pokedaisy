@@ -347,7 +347,8 @@ in as one object each (`libretro/core_object.cmake`: only the entry points globa
 (`switch/melonds/`: our ARMJIT_Global.cpp and checked copies of two melonDS files, the submodule untouched; fast memory's
 misses through libnx's exception handler) plus the same engine without the recompiler (`pd_dsi_retro_*`): a start after one
 that didn't get going (`DATA/ds-recompiler-starting`) steps down, fast memory off for that version (`ds-fastmem-off`), then
-the build without the recompiler once (`pd_switch_ds_mode`), and L held takes that build; the clock service's boost while a DS game
+the build without the recompiler once (`pd_switch_ds_mode`), and L held takes that build; the main thread (emulation, drawing) on core 1 and melonDS's 3D thread
+on core 2 (libnx puts a thread made without a core on core 0: `pd_switch_spread_cores`, `pk_nds_platform.cpp`); the clock service's boost while a DS game
 runs (`switch_boost`, put back after docking), one folder `sdmc:/switch/pokedaisy/`, no network. On the console newlib's
 `localtime()` is UTC (`switch_host.c` sets `TZ` from the console's zone), devkitPro's SDL sends the touch screen as finger
 events only, and text is typed on the system keyboard (`pd_switch_keyboard`), never SDL's text input. **Its legal rules (the plan's list) are firm**: never Nintendo's keys, firmware,

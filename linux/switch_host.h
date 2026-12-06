@@ -11,6 +11,9 @@
 /* Called first, with DATA: the console's time zone for localtime(), the memory it has. False when the player chose to
  * leave at the album's one notice (started as an applet, with less memory). */
 bool pd_switch_init(const char *dataDir);
+/* The main thread (emulation and drawing) to core 1, before SDL makes its threads (they stay on core 0); the DS core's
+ * 3D thread goes to core 2 by itself. POCKET_SWITCH_CORES=0 keeps everything on core 0. */
+void pd_switch_spread_cores(void);
 /* stderr into DATA/host.log, the last one kept as host-previous.log when it was a game's (a "game: " line). */
 void pd_switch_log(const char *dataDir);
 void pd_switch_exit(void);

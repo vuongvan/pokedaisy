@@ -151,6 +151,14 @@ homebrew program:
    fast memory that didn't get going sends every later start of that version to the recompiler without it
    (`DATA/ds-fastmem-off` holds the version), one without it that didn't to the build without the recompiler, once.
    Not tried on a console: the beta's test runs compare `env PK_NDS_NOFASTMEM=1` with the default.
+11. [x] The threads over the cores (2026-12-06): libnx gives a thread made without a core (SDL's sound thread, every
+   pthread, so melonDS's 3D thread) the process's default core, 0, so everything took turns on one core while two sat
+   idle. The main thread (emulation and drawing) moves itself to core 1 before SDL starts (`pd_switch_spread_cores`), the
+   DS core's 3D thread to core 2 (`pk_nds_platform.cpp`'s `Thread_Create`), the sound stays on core 0. The emulation on a
+   thread apart from the drawing was looked at and left: the drawing reads the core's own pixel buffers through the
+   panel / HUD / companion messages and `video_refresh` uploads a texture, so it would need a hand-over that can only be
+   checked on a console. `env POCKET_SWITCH_CORES=0` in a test run keeps everything on core 0, to compare; the log says
+   each thread's core.
 
 ## What the build needed
 

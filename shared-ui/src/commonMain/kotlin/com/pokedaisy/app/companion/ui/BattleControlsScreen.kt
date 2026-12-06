@@ -451,7 +451,7 @@ private fun ActionButtons(
             for (row in 0..1) Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (col in 0..1) {
                     val idx = row * 2 + col
-                    MoveCard(activeMon?.moves?.getOrNull(idx), battleInput, idx, busy, showHints, modifier = Modifier.focusStart(idx == 0).weight(1f).fillMaxHeight(), compact = true,
+                    MoveCard(activeMon?.moves?.getOrNull(idx), battleInput, idx, busy, showHints, modifier = Modifier.focusStart(idx == 0).weight(1f).fillMaxHeight(),
                         damage = damage.getOrNull(idx), best = idx == best, outcome = coach?.outcomes?.getOrNull(idx))
                 }
             }
@@ -741,7 +741,7 @@ internal fun MoveCard(
     busy: Boolean,
     showHints: Boolean,
     modifier: Modifier = Modifier,
-    /** Two lines (ONE-TAP MOVES, under the action buttons): the type joins the power / PP line. */
+    /** Two lines (BATTLE BUTTONS' small move grid): the type joins the power / PP line. ONE-TAP MOVES draws FIGHT's card. */
     compact: Boolean = false,
     /** The game's cursor is on this move ([rememberBattleCursor]). */
     highlighted: Boolean = false,

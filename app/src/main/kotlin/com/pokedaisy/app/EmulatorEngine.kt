@@ -1049,6 +1049,10 @@ class EmulatorEngine(
     /** GL thread: the game's screen just refreshed (EmulatorView.onVsync). Returns how long the draw may
      * wait for the frame this refresh starts (~60% of a refresh), or 0 when none is due. */
     fun onVsync(): Long {
+        when (vsyncOwner.tick(Thread.currentThread())) {
+            VsyncOwner.IGNORED -> return 0L   // an old game view's GL thread, still drawing: its ticks aren't the screen's
+            VsyncOwner.TOOK_OVER -> Log.i("pokedaisy", "pacing: a new GL thread ticks; the old one's ticks are left out")
+        }
         val now = System.nanoTime()
         val d = now - lastVsyncNanos
         lastVsyncNanos = now
@@ -2458,6 +2462,8 @@ class EmulatorEngine(
         /** GL thread: whether its ticks follow the refresh at all (GitHub #350: the RG DS swaps without waiting for it).
          * One per process, like [vsyncUnreliable]. */
         private val vsyncCheck = VsyncCheck()
+        /** The GL thread whose ticks pace (the newest game view's): two ticking at once read as a screen twice as fast. */
+        private val vsyncOwner = VsyncOwner()
         /** [timerFallback]'s values. */
         const val TIMER_NONE = 0
         const val TIMER_AUDIO = 1

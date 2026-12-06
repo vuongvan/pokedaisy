@@ -181,6 +181,39 @@ Many hacks are made by editing the English FireRed or Emerald directly, with a m
 
 A hack that rebuilt the game from its source code doesn't pass this check, and nothing changes for it.
 
+### A version PokeDaisy hasn't seen of a game it knows
+
+A new release of a hack often moves where the game keeps things in memory, so the version PokeDaisy knows no longer reads it. PokeDaisy looks at the ROM's own code to find where they went, then reads the new version the way it reads the one it knows: your party, your bag, the map and battles.
+
+- If the ROM carries nearly all of that game's own names, the companion uses the match without asking.
+- If it doesn't (another game built on the same engine, or a version with many new Pokémon), the game is offered in **WHICH GAME IS THIS?** and the choice is yours.
+- Until PokeDaisy learns that version properly, the parts tied to the old version stay off: battle buttons, bag `USE`, `FLY`, the trainer card, and often the sprites, `DEX` and `GUIDE`.
+
+### DS hacks on a retail cart's code
+
+Some DS hacks change a game's data (its Pokémon, trainers, items and maps) and leave most of its program alone. PokeDaisy checks your own file for that, helper by helper: where the code a helper uses is exactly the original cart's, the hack gets that helper.
+
+| Hack | What it gets |
+|---|---|
+| Renegade Platinum, Sacred Gold, Storm Silver | `EXP SHARE`, `NO HMS NEEDED`, `TRADE EVOS` and the bag's `USE`, `GIVE` and `TAKE`, like the cart they're built on |
+| Blaze Black 2 Redux, Volt White 2 Redux | `EXP SHARE`, `NO HMS NEEDED` and `TRADE EVOS`. The bag stays the game's own, because these hacks may have changed what items do |
+| Heartfelt Gold | `NO HMS NEEDED`. It rewrote the rest, so those rows stay `N/A` |
+
+### Newer hacks PokeDaisy has never seen
+
+Many recent hacks are built on the same modern engine. When PokeDaisy doesn't know such a hack at all, it reads the game by itself: it finds the game's own tables in your ROM and where the game keeps your save in memory, with no game picked and nothing borrowed from another game. The library tags it `PARTIALLY SUPPORTED`.
+
+What you get:
+
+- `PARTY`, with each Pokémon's summary, moves and types, by the names your ROM uses.
+- `BAG`, with item descriptions and your money. These show a moment after the game loads, once PokeDaisy is sure how the game stores them. Pockets the hack added show under `ITEMS`.
+- The name of the place you're in, and the sprites.
+- In a battle, both sides on the `BATTLE` tab.
+
+What it can't do for such a game yet: the `DEX`, the `GUIDE`, the map picture, battle buttons, bag `USE`, `FLY` and `EXPAND`. Those come when the hack gets proper support, so [asking for it](#not-supported-and-ask-for-support) from the game's `INFO` in the library still helps. The website's ROM check doesn't know these hacks yet and says they aren't supported.
+
+If what it reads stops making sense, PokeDaisy goes back to treating the ROM as unknown for that session.
+
 ## WHICH GAME IS THIS?
 
 When more than one game could fit, or none fits clearly, the companion shows **WHICH GAME IS THIS?** in place of your party. The likely ones come first, tagged `LIKELY`. Pick the game your ROM is a version of, or the base game the hack was built on.

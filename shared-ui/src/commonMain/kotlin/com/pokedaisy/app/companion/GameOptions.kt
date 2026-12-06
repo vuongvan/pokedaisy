@@ -31,7 +31,9 @@ class GameOptions internal constructor(
                          val gbBeep: InstantText.Patch? = null,
                          val gbPoison: InstantText.Patch? = null,
                          /** A Game Boy cart's RUNNING SHOES ([GbGamePatches.Found.run]). */
-                         val gbRun: InstantText.Patch? = null, val quiet: QuietPatches.Found? = null)
+                         val gbRun: InstantText.Patch? = null, val quiet: QuietPatches.Found? = null,
+                         /** The ROM's own data says its TMs never run out ([ReusableTms.alreadyReusable]). */
+                         val tmsBuiltIn: Boolean = false)
     private data class Patches(val sites: List<ReusableTms.Site> = emptyList(), val tms: Boolean = false,
                                val text: InstantText.Patch? = null, val instant: Boolean = false,
                                val hm: HmFree.Patch? = null, val full: ExpShare.Found? = null,
@@ -76,9 +78,13 @@ class GameOptions internal constructor(
     val wildGateFound: Boolean get() { revision; return allowed() && wildGate.value != null && !wildGateRefused.value }
     val instantTextSupported get() = allowed() && discovery.text != null
     val reusableTmsSupported get() = allowed() && discovery.sites.isNotEmpty()
+    /** A newer-engine hack built with reusable TMs: REUSABLE TMS reads ON, greyed, like the games on ReusableTms.BUILT_IN. */
+    val reusableTmsBuiltIn get() = allowed() && discovery.tmsBuiltIn
     val hmFreeSupported get() = allowed() && discovery.hm != null
     val expShareSupported get() = allowed() && discovery.exp != null
     val expShareModernSupported get() = allowed() && discovery.exp?.modern != null
+    /** EXP SHARE is ON / OFF here ([ExpShare.Found.gameDivides]). */
+    val expShareGameDivides get() = allowed() && discovery.exp?.gameDivides == true
     val expShareActive get() = !closed.value && allowed() && expMetadata.value != null && expMode.value != ExpShare.Mode.OFF
     /** A DS game's EXP SHARE ([ExpShare.Found.ds]: its native side marks the battle and patches FULL EXP itself, each
      * frame): the mode's id while it's on, else 0; [expSharePartyMask] the party it marks. */
@@ -254,7 +260,7 @@ class GameOptions internal constructor(
             // A GBA game: each finder the way its game kit's [features] says, if it has one (KitFeatureFinds).
             val finds = if (gameBoy) null else KitFeatureFinds(path, runCatching(kit).getOrNull())
             val result = if (finds == null) Discovery(sites = gb?.tms.orEmpty(), text = gb?.text, hm = runCatching { HmFreeGb.find(path) }.getOrNull() ?: gb?.hm, exp = gb?.exp, cap = gb?.cap, gbBeep = gb?.beep, gbPoison = gb?.poison, gbRun = gb?.run) else Discovery(
-                finds.wild(), finds.tms(), finds.text(), finds.hm(), finds.exp(), finds.cap(), finds.center(), quiet = finds.quiet())
+                finds.wild(), finds.tms(), finds.text(), finds.hm(), finds.exp(), finds.cap(), finds.center(), quiet = finds.quiet(), tmsBuiltIn = finds.tmsBuiltIn())
             finds?.refused?.forEach { (f, why) -> Logs.i("game kit: ${f.key} not found at the kit's place: $why") }
             withContext(publish) {
                 if (closed.value || ticket != generation.value || !allowed()) return@withContext

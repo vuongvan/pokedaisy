@@ -1808,6 +1808,150 @@ build of Emerald (no row of its own): map 440 / 440 and battle 1124 / 1124 frame
 cursor walked by RIGHT and a written RUN + A ending the battle. Rerun the generator after touching `pk_wide_games.h`'s
 retail rows or the retail cursor / party addresses.
 
+## Engine sites (unknown rebuilds read by their own code)
+
+A rebuild (a pokeemerald-expansion hack, a gcc pokefirered, a new build of a hack we support) moves every RAM global, so
+the retail engine proof above fails and a config of another build reads nothing. But the code that loads each global is
+still the code we've seen in the games we mapped: where the compiler was the same, a function comes out the same but for
+what a rebuild moves, its call targets and its literal pools' words.
+
+- **The table.** `scripts/gen_engine_sites.py` goes over the ROMs of the games in `gamedata/gen3` (a ROM is a config's
+  when it loads nearly all of that config's RAM addresses). A site is a `ldr rN, [pc, #imm]` whose pool word is one of
+  the game's known globals; its fingerprint is a 32-bit hash of the 5 instructions before it, itself and the 6 after,
+  with every pc-relative load's offset and every `bl` blanked. A fingerprint is kept when games of two or more files in
+  `gamedata/gen3` load the same global there and none loads another: `EngineSitesGen.kt`, about 21,800 fingerprints for
+  20 globals (the party, the save block pointers, gMain, the map header, the object events, the bag, the battle
+  globals, the menus' cursors, gPartyMenu, the storage pointer). Fingerprints only, no ROM bytes or addresses.
+- **Reading a ROM.** `EngineSites.find` scans the ROM once (about a second for 32 MB): every site whose fingerprint is in
+  the table votes "this global is my pool word"; a global is found with 2 or more votes and 8 in 10 agreeing.
+- **How good.** `--loo` holds each game family out and finds its globals from the others: 448 right, 0 wrong, 17 not found
+  over 28 families (2026-12-02). On a game nothing mapped (Homestead v1.0.1, expansion 1.16.3) it found 19, and the save
+  block pointers and gMain were checked in the running game headless.
+- **What uses it.** BEST EFFORT (`BestEffort.romText` keeps the globals; `NativeConfig.movedTo`): when the ROM's code
+  names other globals than a candidate's config, the candidate is tried as that game rebuilt, its layouts and ROM tables
+  with the globals where this ROM has them. What only held at the old addresses is dropped (the battle menus' handlers,
+  the bag's and FLY's functions, the card, LEVEL UP ALL, missions), and the ROM tables are checked part by part as
+  always. A moved match is used unasked only when it would be SURE, the ROM holds 95% of the game's own names and the config knows 85% of the ROM's, table
+  by table (`MOVED_IN_ROM_MIN`, `MOVED_COVERS_MIN`: any config of the engine reads a party once moved, and another game's would bring its own
+  map and look); a config that reads the ROM as it is always wins over a moved one. Otherwise it's a pick in WHICH GAME
+  IS THIS?. The moved globals are kept with the match (`best-effort.tsv`'s 7th column).
+- **Not yet.** A config whose save blocks are static (Ruby / Sapphire) or whose bag isn't gBagPockets (Quetzal, Elite
+  Redux) is never moved. The handlers' code addresses and the ROM tables a rebuild moved (icons, DEX, GUIDE: they switch
+  off) aren't followed yet.
+
+Checking it: `EngineSitesTest` (the reader agrees with the generator on mapped games; Homestead's answers pinned),
+`MovedBuildTest` (SoulGold v1.2 and v1.2.1 read through each other's config, the same party, bag and place as their own
+config reads; Super Mariomon v1.3 through v1.5.1's is a pick, not unasked) and `BestEffortTest` (nothing known is read
+as another game). Rerun the generator after mapping a new game or build, then those three.
+
+## Expansion hacks read by themselves (no config at all)
+
+A pokeemerald-expansion hack nobody mapped has no config to move. `ExpansionAuto.kt` builds one from the game itself, so
+it opens with its own names instead of NOT SUPPORTED (`GameKind.EXPANSION`, the generic kind beside Crestfall's:
+`usesMappedExpansion`, every name through `MappedExpansionText`):
+
+- **Its tables, from the ROM** (`describe`). The RHHEXP block gives the version and the species / move / item counts; the
+  Game Freak header (0x100) gives gSpeciesInfo, gItemsInfo, gMovesInfo, the icon palettes, SaveBlock2's gender offset and
+  SaveBlock1's party offset (the money sits right after the party; a party past Emerald's 0x238 is a build with fields of
+  its own in front, and the player's position moves with it). Record sizes come from the names: BULBASAUR then IVYSAUR
+  in gSpeciesInfo, POUND then KARATE CHOP behind gMovesInfo's name pointers, four Balls behind gItemsInfo's. The place
+  names are gRegionMapEntries, found as the ROM's longest run of `{ x, y, w, h, name }` records with text names (every
+  place at least a tile wide: the menus' `{ 0, name }` lists are longer). Each refusal has a number (`ExpansionAuto.why`,
+  logged).
+- **Its RAM globals, from its code**: the engine sites above.
+- **What a build picks freely, from the running game** (`settle`, each sample until done). gBagPockets by its shape when
+  the code didn't name it (five or more `{ pointer into SaveBlock1, capacity }` whose slots lie side by side). The key
+  the bag's quantities and the money are hidden with: the SaveBlock2 word that makes the money at most 999,999 and every
+  quantity 1 to 999, tried where the mapped builds keep it, then nowhere (a build that hides nothing), then anywhere in
+  SaveBlock2's first 0x200 bytes if every fit holds the same value; a key's upper half is never empty. **The bag and the
+  money aren't read until the key is known** (a wrong key is wrong numbers). In a battle, the BattlePokemon size at which
+  the second battler is a Pokémon of the game too, from the sizes the mapped builds have.
+- **Where it sits.** `Poller.unsupportedRom` tries it for a ROM with no kept BEST EFFORT match; a kit, a blocked game and
+  the player's own pick all come before it. A party that doesn't read five samples running turns it off for the run
+  (`checkExpansionAuto`), back to BEST EFFORT. The library tags such a ROM PARTIALLY SUPPORTED
+  (`ExpansionAuto.reads` from `RomSupportClassifier` / `CompanionSupport.verdict`: the whole file is read once, only
+  when the header has the block) and an import doesn't ask "add anyway?".
+- **What it gives and doesn't.** PARTY with summaries, BAG with item text, money, the place's name, sprites, the
+  battle's Pokémon. No DEX, GUIDE, map picture, battle buttons, bag USE, FLY or EXPAND: those need addresses nothing
+  finds yet. Extra pockets past Emerald's five show under ITEMS.
+- **Which games.** Expansion 1.10 and later with the RHHEXP block and name pointers in gItemsInfo. Left to BEST EFFORT:
+  1.9 (Lazarus), inline item names (Imperium, Dreamstone), a species table of another shape (Ceruleum), no block at all
+  (RecordKeepers), more than 2,047 species or moves or 1,023 items.
+
+Checking it: `ExpansionAutoTest` (Wishes of Tomorrow and Generation 3 Evolved with no config: the same party, bag, money,
+place, key offset, pocket count, sprite tables and battle record size as their hand-made configs), `ExpansionAutoSamplerTest`
+(the real sampler on Wishes with a byte changed so no hash knows it, and on Homestead v1.0.1, which nothing mapped: a new
+game played headless, the `homestead_party` fixture, checked against the game's own party and bag screens) and
+`ExpansionAutoLibraryTest` (the library's answer per ROM). The website's ROM check doesn't know these yet.
+
+## DS hacks proven by their code (which helpers a retail-header hack gets)
+
+A DS hack that keeps its retail cart's header (Renegade Platinum, Sacred Gold / Storm Silver, Blaze Black 2 / Volt White 2
+Redux, Heartfelt Gold) runs on that cart's native tables. Until 2026-12-02 the four with no column in
+docs/ROM_FEATURES.md (EXP SHARE, NO HMS NEEDED, TRADE EVOS, the bag's USE / GIVE / TAKE) were simply off on all of them
+(`DsWildRates.isBattleHack`), which players read as "everything greyed out". Whether a helper is safe on a hack is a
+fact about the hack's code, so it's proven from the player's file:
+
+- **The fingerprints.** `scripts/gen_ds_retail_code.py` reads the native tables (`pk_nds_call.cpp`'s CallFns / ItemFns /
+  EvoFns / HmFns per cart, `pk_nds_field.cpp`'s EXP_GAMES) and, on each retail US cart, turns every address a helper's
+  table names into a window of the code there: which binary (the ARM9, or an overlay by id, unpacked; an overlay address
+  is placed by the check word the table carries beside it), its RAM address, its length and CRC32. A window is one
+  routine, from its start to the next routine's `push` on a word (0x200 bytes at most): a 0x100-byte window ran into the
+  shiny odds check after the Pokémon data getter and called the getter changed on the hacks that raise the odds.
+  `DsRetailCodeGen.kt`, seven carts, five helpers (`DsHelper`: EXP, HM, BAG, EVO, CALLS).
+- **The proof.** `DsRetailCode.proof(rom, code, revision)` unpacks the hack's ARM9 and the overlays the windows are in and
+  compares CRCs at the same RAM address (the hack's own load addresses): a helper is proven when every one of its
+  windows matches. By address, not file offset: the Redux pair's battle overlay has the new type chart added at its
+  front and loads 0x180 lower, so its code sits exactly where retail's does (34 halfwords differ in the whole overlay:
+  the type count 17 -> 18 and the chart's pointer). `DsWildRates.cartFeatures` and `expShareUnproven` (->
+  `ExpShare.dsFind`'s `hack`) gate each helper on it; the answer and what differed are logged. The native side still
+  checks each routine's first word and each patch's bytes before it acts.
+- **Code isn't everything.** Gen 5's bag USE applies the effects the app lists for the retail items (`DsBag.effect`),
+  which a hack's item data may not match, so on a Gen 5 hack the bag stays off even with its code proven.
+- **What it finds** (`scripts/gen_ds_retail_code.py --hack FILE`, `DsRetailCodeTest`): Renegade Platinum v1.2.0 / v1.3.0
+  (four builds), Sacred Gold / Storm Silver v1.05 and Blaze Black 2 / Volt White 2 Redux v1.4.1 prove all five. Heartfelt
+  Gold (hg-engine) proves HM and CALLS; its EXP routine, bag functions and evolution are its own.
+- **Checked live** with nds_dump. Renegade Platinum v1.3.0, a wild battle started by a field script: `expshare 2` turned
+  the three sites into the patch, `expshare 1` put them back; `hmfree 1` / `0` put both hooks in and out. Heartfelt Gold
+  and Blaze Black 2 Redux: the game's own party move check called directly (`call`) with the hooks out, in and out
+  again: on Heartfelt Gold nobody knows Surf / Cut / Rock Climb (0xFF), slot 0 with the hooks in, 0xFF for a move that
+  isn't an HM either way; on Redux (a party that knows every HM) the answers stay the game's through the hooks. EXP
+  SHARE's payout wasn't replayed on a hack (no wild battle came up on Redux in several thousand surfed steps): it's the
+  retail routine, byte for byte, at the same address.
+
+Rerun the generator after changing a native table (it needs the retail carts, so it isn't in `make gen-check`).
+
+## NO HMS NEEDED on the other Gen 4 carts
+
+`pk_nds_call.cpp` has the helper's table (`HmFns`) for US Platinum rev 1 and US HeartGold / SoulSilver: the two party
+move checks it hooks, the seven routines it calls and each one's first word. Every other build of those games has the
+same two checks, byte for byte but for their calls, and calls the same seven routines from them. So
+`scripts/gen_ds_hm_ports.py <nds ROM dir>`:
+
+- looks for each US check in a cart's ARM9 with its `bl`s left open (one place, or the cart is left out);
+- reads the cart's seven routines from the calls at the same places in its copy;
+- writes `pk_nds_hm_ports_gen.h`: a table for each set of addresses that isn't the US one, with the checks' first 16
+  bytes and the routines' first words read from that cart (carts with the same words share a table);
+- prints the carts for `DsHmFree.GEN4_BUILDS`.
+
+The native side doesn't go by game code: `hmFnsIn` takes the kind's US table or the generated one whose seven first
+words are in the game's memory, and a hook goes in only over the check's own 16 bytes. Origin HeartGold (the Japanese
+cart's header, its own engine) is call set 7 and never gets one; `DsWildRates.cartFeatures` turns it away too.
+
+Rerun the script with the carts at hand after changing `PLATINUM_HM` / `HEARTGOLD_HM` (`--check` says if the header is
+stale; it needs the carts, so `make check` doesn't run it). Checking a cart headless: boot it in `nds_dump`, `peek32`
+the two checks, `hmfree 1`, peek again (the first word is `0x46C04778`, the fourth the helper's address), `hmfree 0`,
+and the bytes are the cart's again. On a cart with a save, call the field check with the party and a move, as
+ROM_FEATURES' note on the US carts describes: the US HeartGold / SoulSilver saves load in the Japanese and Spanish
+carts (not the Korean ones). Gen 5's other languages would need the same for routines in overlays.
+
+The bag and TRADE EVOS name many more routines (11 and 21), so they aren't ported this way. They run on the builds
+whose code is the US cart's at every one of those routines (`DsBag.US_CODE_BUILDS`, `usCodeFamily` in
+pk_nds_call.cpp): comparing `gen_ds_retail_code.py`'s windows across the carts shows which builds those are. A
+window that differs only in words that are data addresses on both carts (a routine's pointer to its cart's own
+tables or globals) is still the same code: the tables name routines, not data.
+
+
 ## Launch from a frontend (Cocoon, iiSU, ES-DE, ...)
 
 Frontends can open a game in PokeDaisy directly, with no library screen in

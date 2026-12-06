@@ -2208,7 +2208,9 @@ class LibraryActivity : ComponentActivity() {
             } catch (t: Throwable) {
                 null
             } ?: return@Thread
-            val supported = CompanionSupport.isSupported(pending.tmp)
+            // Supported, or an expansion hack the app reads by itself: no "add anyway?" for a game the companion will read.
+            val supported = CompanionSupport.isSupported(pending.tmp) ||
+                runCatching { CompanionSupport.verdict(pending.tmp) }.getOrNull() == CompanionSupport.Verdict.PARTIAL
             runOnUiThread { if (supported) finishImport(pending) else pendingImport = pending }
         }, "pokedaisy-import").apply { isDaemon = true; start() }
     }

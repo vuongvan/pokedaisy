@@ -1806,6 +1806,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         override val expShareSupported get() = currentGameOptions()?.expShareSupported == true
         override val dsMelonDsOnly get() = dsMelonDsOnly()
         override val expShareModernSupported get() = currentGameOptions()?.expShareModernSupported == true
+        override val expShareGameDivides get() = currentGameOptions()?.expShareGameDivides == true
         override fun setLevelCap(on: Boolean) {
             if (!coopRefuses()) stored.setLevelCap(on)
         }
@@ -1926,7 +1927,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         }
         override val autoRunBuiltIn get() =
             com.pokedaisy.app.companion.data.activeGame in com.pokedaisy.app.companion.data.GAMES_WITH_OWN_AUTO_RUN
-        override val reusableTmsBuiltIn get() = com.pokedaisy.app.companion.data.ReusableTms.builtIn
+        override val reusableTmsBuiltIn get() = com.pokedaisy.app.companion.data.ReusableTms.builtIn || currentGameOptions()?.reusableTmsBuiltIn == true
         override val ffToggled get() = if (romIs3ds) n3dsFfOn else if (::engine.isInitialized) engine.fastForwardToggled else false
         override fun setFfToggled(on: Boolean) {
             if (romIs3ds) {
@@ -6446,9 +6447,9 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
     private fun syncDsExpShare() {
         val options = currentGameOptions() ?: return
         if (!romIsNds || romBlocked != null) return
-        // Hacks that keep retail's header: their battle code isn't checked (Heartfelt Gold's hg-engine and Sacred Gold /
-        // Storm Silver have a battle engine of their own, where SPLIT would write HeartGold's BattleContext).
-        val hack = romData?.let { com.pokedaisy.app.companion.data.DsWildRates.isBattleHack(it.toOkioPath(), romCode) } ?: true
+        // Hacks that keep retail's header: only where the file proves the battle's EXP code is the retail cart's
+        // (DsRetailCode: Renegade Platinum, Sacred Gold / Storm Silver and the Redux pair; not Heartfelt Gold's hg-engine).
+        val hack = romData?.let { com.pokedaisy.app.companion.data.DsWildRates.expShareUnproven(it.toOkioPath(), romCode, romRev) } ?: true
         val found = com.pokedaisy.app.companion.data.ExpShare.dsFind(romCode, romRev, dsperate, hack)
         dsExpOnMelonDs = found == null && com.pokedaisy.app.companion.data.ExpShare.dsFind(romCode, romRev, false, hack) != null
         options.setExpFound(found)

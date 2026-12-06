@@ -4,6 +4,7 @@ import okio.FileSystem
 import okio.Path
 import okio.SYSTEM
 import okio.Source
+import okio.buffer
 import okio.use
 
 /**
@@ -45,7 +46,9 @@ object RomSupportClassifier {
         if (blocked(reader) != null) return Status.UNSUPPORTED
         val code = reader.gameCode()
         if (code == null || !BestEffort.canTry(code)) return Status.UNSUPPORTED
-        val entry = BestEffortStore.load(reader.sha1()) ?: return Status.UNSUPPORTED
+        val entry = BestEffortStore.load(reader.sha1())
+            // An expansion hack the app reads by itself (ExpansionAuto): its party, bag and battles, not the rest.
+            ?: return if (ExpansionAuto.reads(size, readAt) { openSource().buffer().use { it.readByteArray() } }) Status.PARTIAL else Status.UNSUPPORTED
         return if (entry.full) Status.FULL else Status.PARTIAL
     }
 

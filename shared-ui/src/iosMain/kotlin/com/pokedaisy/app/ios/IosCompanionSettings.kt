@@ -334,13 +334,14 @@ internal class IosCompanionSettings(
     ) = levelUpAll()?.apply(planned, rules, done) ?: done(com.pokedaisy.app.companion.data.LevelUpResult.FAILED)
     override val expShareSupported get() = options()?.expShareSupported == true
     override val expShareModernSupported get() = options()?.expShareSupported == true && options()?.discovery?.exp?.modern != null
+    override val expShareGameDivides get() = options()?.expShareGameDivides == true
     override val levelCapSupported get() = options()?.levelCapSupported == true
     override val levelCapLevel get() = options()?.levelCapNow?.level
     private fun dsCodeModsSupported(): Boolean =
         nds && playback()?.blocked != true && com.pokedaisy.app.companion.data.DsWildRates.supportsCodeMods(romCode)
     override val instantTextSupported get() = options()?.instantTextSupported == true || dsCodeModsSupported()
     override val reusableTmsSupported get() = options()?.reusableTmsSupported == true || dsCodeModsSupported()
-    override val reusableTmsBuiltIn get() = hasRunningGame && com.pokedaisy.app.companion.data.ReusableTms.builtIn
+    override val reusableTmsBuiltIn get() = hasRunningGame && (com.pokedaisy.app.companion.data.ReusableTms.builtIn || options()?.reusableTmsBuiltIn == true)
     override val tradeEvolutionsSupported get() = tradeSupported()
     override val tradeEvolutionsBadge get() = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.IOS_TRADE_EVOLUTION)
     override val gameOptionsBadge get() = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.IOS_GAME_OPTIONS)

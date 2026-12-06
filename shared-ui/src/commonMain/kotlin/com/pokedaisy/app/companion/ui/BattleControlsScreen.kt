@@ -783,7 +783,7 @@ internal fun MoveCard(
             )
             // A short screen (the RG DS): the two lines, smaller - its cards are too short for three.
             val short = LocalShortCompanion.current
-            val k = if (short) SHORT_MOVE_TEXT else 1f
+            val k = (if (short) SHORT_MOVE_TEXT else 1f) * moveTextScale()
             if (compact || short) Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceEvenly) {
                 // Name and PP, then type, power and the multipliers.
                 Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.fillMaxWidth()) {
@@ -840,6 +840,18 @@ private fun Modifier.hgMovePanel(rim: Color): Modifier =
 
 /** [MoveCard]'s text on a short screen ([LocalShortCompanion]), against its usual sizes. */
 private const val SHORT_MOVE_TEXT = 0.7f
+
+/**
+ * These cards' text sizes are Pixel Operator's: its capitals are 0.5625 em and its letters are narrow. A proportional
+ * font (VIEW MODERN's Nunito, SMOOTH, the device's own) draws the same sp taller and much wider, so the type, the
+ * power and the verdict stopped fitting the row and the last of them was measured away. Step the card's text down by
+ * the cap heights' ratio, never up, so every font gets the fit the pixel one was given.
+ */
+@Composable
+private fun moveTextScale(): Float = minOf(
+    1f,
+    com.pokedaisy.app.companion.ui.theme.AppFont.PIXEL.capHeight / com.pokedaisy.app.companion.ui.theme.AppFonts.current.capHeight,
+)
 
 /** A coloured button in HeartGold's battle-menu style (rather than this app's
  * FR/LG chrome - this screen is a distinct "touch controls" mode): pixel-stepped

@@ -114,6 +114,7 @@ import com.pokedaisy.app.core.pkapi.pk_nds_set_cpu_boost
 import com.pokedaisy.app.core.pkapi.pk_nds_set_draw
 import com.pokedaisy.app.core.pkapi.pk_nds_set_exp_share
 import com.pokedaisy.app.core.pkapi.pk_nds_set_hm_free
+import com.pokedaisy.app.core.pkapi.pk_nds_set_hm_owned
 import com.pokedaisy.app.core.pkapi.pk_nds_set_keep_start_menu
 import com.pokedaisy.app.core.pkapi.pk_nds_set_scale
 import com.pokedaisy.app.core.pkapi.pk_nds_set_wild_off

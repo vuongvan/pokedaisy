@@ -1946,7 +1946,8 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         override val rewindSupported get() = !romIsNds && !romIs3ds
         // A 3DS game runs on Azahar, which draws its own surface: the GBA / DS engine's picture passes, cheats, music
         // clips and scene watches never touch it. SPEED OPTIONS goes with them (its page holds nothing else).
-        override val notInThisGame get() = if (romIs3ds) N3DS_ABSENT_ROWS else emptySet()
+        // A Game Boy game has no CHEATS: the cores run GBA and DS codes only (a code was taken and did nothing).
+        override val notInThisGame get() = if (romIs3ds) N3DS_ABSENT_ROWS else if (romIsGameBoy) GB_ABSENT_ROWS else emptySet()
         override fun setRewind(on: Boolean) {
             stored.setRewind(on)
             if (::engine.isInitialized) {
@@ -4765,6 +4766,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
     /** GAME SPEED on a 3DS game (0.25x to 4x, kept per game on the idle engine's step): its pace with FF off. */
     private fun n3dsBasePercent(): Int = if (::engine.isInitialized) (engine.gameSpeed * 100).toInt().coerceIn(25, 400) else 100
 
+    private val GB_ABSENT_ROWS = setOf(com.pokedaisy.app.companion.SharedSetting.CHEATS)
     private val N3DS_ABSENT_ROWS = setOf(
         com.pokedaisy.app.companion.SharedSetting.REWIND, com.pokedaisy.app.companion.SharedSetting.CHEATS, com.pokedaisy.app.companion.SharedSetting.SPEED_OPTIONS, com.pokedaisy.app.companion.SharedSetting.FF_MODE, com.pokedaisy.app.companion.SharedSetting.FF_MUSIC,
         com.pokedaisy.app.companion.SharedSetting.SCENE_SPEEDS, com.pokedaisy.app.companion.SharedSetting.SHADERS, com.pokedaisy.app.companion.SharedSetting.FILTER, com.pokedaisy.app.companion.SharedSetting.GRID,

@@ -1571,8 +1571,9 @@ class LibraryActivity : ComponentActivity() {
             if (FeatureFlags.n3ds() && rom.extension.lowercase() in com.pokedaisy.app.n3ds.N3dsCart.EXTENSIONS) {
                 add(RomMenuItem(tr("TEXTURE PACK"), LibraryIcons.Image, opens = true) { showTexturePack(rom) })
             }
-            // The game's cheats, on Settings' CHEATS page (none for a 3DS game yet: nothing would run them).
-            if (!is3dsRom(rom)) add(RomMenuItem(tr("CHEATS"), LibraryIcons.Code, opens = true) {
+            // The game's cheats, on Settings' CHEATS page (none for a 3DS or Game Boy game yet: nothing would run them; a Yellow
+            // Legacy player's GameShark code was taken and did nothing, a 1.7.0 report).
+            if (!is3dsRom(rom) && rom.extension.lowercase() !in setOf("gb", "gbc")) add(RomMenuItem(tr("CHEATS"), LibraryIcons.Code, opens = true) {
                 startActivity(Intent(this@LibraryActivity, SettingsActivity::class.java).putExtra(SettingsActivity.EXTRA_CHEATS_ROM, rom.absolutePath))
             })
             // A shortcut straight into the game, on Android's home screen (GitHub #182).

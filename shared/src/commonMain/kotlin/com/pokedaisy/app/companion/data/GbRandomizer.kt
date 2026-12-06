@@ -281,8 +281,8 @@ object GbRandomizer {
                 while (r.u8(a) != 0xFF) {
                     val key = r.u8(a) shl 8 or r.u8(a + 1)
                     // The first table naming a map is its own: Crystal's swarm tables come after (the guide leaves swarms out).
-                    if (t > 0) { grass.putIfAbsent(key, IntArray(21) { r.u8(a + 5 + it * 2 + 1) }); a += 5 + 42 }
-                    else { water.putIfAbsent(key, IntArray(3) { r.u8(a + 3 + it * 2 + 1) }); a += 3 + 6 }
+                    if (t > 0) { grass.getOrPut(key) { IntArray(21) { r.u8(a + 5 + it * 2 + 1) } }; a += 5 + 42 }
+                    else { water.getOrPut(key) { IntArray(3) { r.u8(a + 3 + it * 2 + 1) } }; a += 3 + 6 }
                 }
             }
         }
@@ -515,7 +515,7 @@ object GbRandomizer {
         fun itemsByFlag(): Map<Int, Int> {
             val f = g.field ?: return emptyMap()
             val out = HashMap<Int, Int>()
-            fun put(at: Int, flag: Int) { if (at in b.indices && flag >= 0) out.putIfAbsent(flag, u8(at)) }
+            fun put(at: Int, flag: Int) { if (at in b.indices && flag >= 0) out.getOrPut(flag) { u8(at) } }
             if (g.gen == 1) gen1Field(f, ::put) else gen2Field(f, ::put)
             return out
         }
@@ -577,7 +577,7 @@ object GbRandomizer {
             while (u8(f.hiddenMaps + i * step) != 0xFF && i < 256) {
                 val start = if (f.hiddenPointers == 0) far(f.hiddenMaps / 0x4000, u16(f.hiddenMaps + i * 3 + 1))
                     else far(f.hiddenPointers / 0x4000, u16(f.hiddenPointers + i * 2))
-                lists.putIfAbsent(start, u8(f.hiddenMaps + i * step))
+                lists.getOrPut(start) { u8(f.hiddenMaps + i * step) }
                 i++
             }
             for ((start, map) in lists) {

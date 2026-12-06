@@ -756,7 +756,7 @@ object DsRandomizer {
             while (p + 4 <= e.size) {
                 val sc = u16(e, p + 2) - 7000
                 val flag = u16(e, p)
-                if (sc in items.indices && flag != 0) out.putIfAbsent(flag, items[sc])
+                if (sc in items.indices && flag != 0) out.getOrPut(flag) { items[sc] }
                 p += 2
             }
         }

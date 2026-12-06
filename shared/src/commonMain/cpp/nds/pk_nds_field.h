@@ -127,6 +127,9 @@ extern "C" {
 /** The port number a kit's cart gets in its base's callSet range (100 / 300 / 200 + it). */
 #define PK_NDS_KIT_PORT 90
 int pk_nds_field_set_kit(int base, const char code[4], int revision, const uint32_t* words, int count);
+/** A game kit's Boundless Black 2 build (its [boundless] table, docs/game-kits/README.md): one more ARM9 size the header
+ *  check below takes; 0 clears it. Before the game starts. */
+void pk_nds_field_set_kit_arm9(uint32_t size);
 struct PkNdsPort4;
 struct PkNdsPort4P;
 struct PkNdsPort5;

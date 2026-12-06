@@ -8,8 +8,9 @@ keywords: [game kit, kit, pdkit, unsupported game, rom hack, add support, offici
 
 A game kit is a small file (it ends in `.pdkit`) that teaches PokéDaisy a game it doesn't support yet: a new ROM hack,
 a new version of one, or a game in another language. With its kit, the game gets the companion (party, bag, battle,
-Pokédex, map) like a game the app knows. Kits are for Game Boy Advance games, and for DS carts in another language (or
-another build) of a DS game PokéDaisy supports.
+Pokédex, map) like a game the app knows, and when the kit has them, the PC anywhere, `FLY` and the bag's `USE` too. Kits
+are for Game Boy Advance games, and for DS carts in another language (or another build) of a DS game PokéDaisy
+supports, a new build of Boundless Black 2 among them.
 
 ## Adding a kit
 
@@ -53,8 +54,15 @@ off or on, or to delete it. Turned off or deleted, its game goes back to how Pok
 
 If a game stopped soon after it started with its kit, the library asks the next time whether to turn that kit off.
 
-A kit never replaces the app's own support: a game the app supports reads the app's way, whatever kit you add for it.
-A kit can't hold a game, its pictures or its text. Those always come from your own ROM.
+## A kit for a game PokéDaisy supports
+
+A kit names the exact copy of the game it's for, and for that copy it wins over the app's own support: add a kit for a
+game PokéDaisy already reads and the game reads the kit's way from the next time you start it (the library tags it
+`KIT`). That lets a kit fix or add something before an app update does. Turn the kit off or delete it to go back to the
+app's own support. `EXPAND` stays the app's own on such a game, and `FREE FLIGHT` isn't something a kit can add.
+
+A kit can't hold a game, its pictures or its text. Those always come from your own ROM. The PC, `FLY` and `USE` a kit
+turns on run only after the app has checked the game's own code is where the kit says, every time the game starts.
 
 ## Games removed at their makers' request
 

@@ -25,8 +25,9 @@ object AndroidGameInfo {
         val linked = RomFolder.isLinked(prefs, rom)
         val blocked = com.pokedaisy.app.companion.data.BlockedGames.forSha1(sha1)
         val supported = if (hashes) CompanionSupport.isSupported(rom) else null
-        // A game kit (docs/plans/game-kits.md): under its author's name, and the game isn't ours to support.
-        val kit = if (hashes && supported == false) runCatching { CompanionSupport.kitFor(rom) }.getOrNull() else null
+        // A game kit (docs/plans/game-kits.md): under its author's name. One naming this exact ROM reads it, also a game the
+        // app supports by itself (the kit wins: docs/manual/game-kits.md).
+        val kit = if (hashes) runCatching { CompanionSupport.kitFor(rom) }.getOrNull() else null
         // Not read by the app, but an official kit fits it (the catalog, matched here by its hashes: nothing is sent).
         val official = if (hashes && supported == false && kit == null && blocked == null && FeatureFlags.gameKits(context)) runCatching {
             com.pokedaisy.app.companion.kits.OfficialKitCatalogs.load(System.currentTimeMillis(), OfficialKitSync::fetch)

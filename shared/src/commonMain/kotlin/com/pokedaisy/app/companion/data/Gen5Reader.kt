@@ -1,5 +1,8 @@
 package com.pokedaisy.app.companion.data
 
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
+
 // Nintendo DS, Gen 5 (Black first): the companion's reads of the game's main RAM. There is no pret decomp for Gen 5, so
 // every address here came from headless captures of the retail cart (native-capture/nds_dump: dumps of the field, a text
 // box, the X menu, the party screen and a Battle Subway battle, diffed) and the cart's own files. The game keeps its whole
@@ -695,12 +698,20 @@ private fun gen5Boundless(build: BoundlessBlack2.Build) = GEN5_BLACK2.copy(
 val GEN5_BLACK2_BOUNDLESS = gen5Boundless(BoundlessBlack2.V1_0)
 val GEN5_BLACK2_BOUNDLESS_V1_0_8 = gen5Boundless(BoundlessBlack2.V1_0_8)
 
-/** The config for Boundless Black 2's [build] (v1.0.9 keeps v1.0.8's buffers: the same [BoundlessBlack2.Build.ramShift]). */
-fun gen5BoundlessConfig(build: BoundlessBlack2.Build?): Gen5Config =
-    if (build === BoundlessBlack2.V1_0_8 || build === BoundlessBlack2.V1_0_9) GEN5_BLACK2_BOUNDLESS_V1_0_8 else GEN5_BLACK2_BOUNDLESS
+/** Configs for a kit's builds ([BoundlessBlack2.kitBuilds]) whose buffers sit where no built-in build's do, by shift. */
+private val boundlessByShift = HashMap<Long, Gen5Config>()
+private val boundlessLock = SynchronizedObject()
 
-/** Whether this is one of Boundless Black 2's configs. */
-val Gen5Config.isBoundless: Boolean get() = this === GEN5_BLACK2_BOUNDLESS || this === GEN5_BLACK2_BOUNDLESS_V1_0_8
+/** The config for Boundless Black 2's [build] (v1.0.9 keeps v1.0.8's buffers: the same [BoundlessBlack2.Build.ramShift];
+ * a kit's build gets the built-in config with its shift, else one made for it). */
+fun gen5BoundlessConfig(build: BoundlessBlack2.Build?): Gen5Config = when (build?.ramShift ?: 0L) {
+    0L -> GEN5_BLACK2_BOUNDLESS
+    BoundlessBlack2.V1_0_8.ramShift -> GEN5_BLACK2_BOUNDLESS_V1_0_8
+    else -> synchronized(boundlessLock) { boundlessByShift.getOrPut(build!!.ramShift) { gen5Boundless(build) } }
+}
+
+/** Whether this is one of Boundless Black 2's configs (its added species' Pokédex block). */
+val Gen5Config.isBoundless: Boolean get() = extraDex?.magic == "B2DEXEXT"
 
 /** The Gen 5 config for [kind], or null. */
 fun gen5ConfigFor(kind: GameKind?, code: String = romGameCode): Gen5Config? = when {

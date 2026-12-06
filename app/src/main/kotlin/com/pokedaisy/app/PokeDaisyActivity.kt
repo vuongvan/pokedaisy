@@ -2888,10 +2888,10 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             }, ready = {
                 if (romData == r && engine === current) applyGameOptions(current.gameOptions)
             }, kit = {
-                // Its game kit's [features] (off switches, places), when the kit is what reads it: a game the app supports
-                // by itself keeps the app's own search, as the Poller keeps its own config.
+                // Its game kit's [features] (off switches, places): a kit naming this ROM is what reads it, also a game the
+                // app supports by itself (the Poller takes the kit's config the same way, useKit).
                 if (gameBoy) null
-                else CompanionSupport.kitFor(romFile)?.takeIf { !CompanionSupport.isSupported(romFile) }?.features
+                else CompanionSupport.kitFor(romFile)?.takeIf { it.config != null }?.features
             })
         }
         // PLAYER LOOK: this ROM's scan and patches, in the background; the engine gets the pick once they're in.
@@ -2904,8 +2904,14 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
     }
 
     /** [kit]'s DS cart ([com.pokedaisy.app.companion.kits.KitDs]) on the native side and as the running port
-     * ([com.pokedaisy.app.companion.data.DsPorts.kit]); null clears both. A row the native side refuses isn't used. */
+     * ([com.pokedaisy.app.companion.data.DsPorts.kit]); null clears both. A row the native side refuses isn't used.
+     * A Boundless Black 2 build ([com.pokedaisy.app.companion.kits.GameKit.boundless]) goes beside the built-in ones
+     * ([com.pokedaisy.app.companion.data.BoundlessBlack2.kitBuilds]) and its ARM9's size to the native header check. */
     private fun useDsKit(kit: com.pokedaisy.app.companion.kits.GameKit?) {
+        val build = kit?.boundless
+        com.pokedaisy.app.companion.data.BoundlessBlack2.kitBuilds = listOfNotNull(build)
+        runCatching { MgbaCore.pkNdsKitArm9(build?.arm9Size?.toInt() ?: 0) }
+        if (build != null) com.pokedaisy.app.companion.kits.GameKitRegistry.active = kit
         val ds = kit?.ds
         val port = ds?.port(kit.game, kit.kind)
         val ok = runCatching {

@@ -201,6 +201,11 @@ class TelemetrySampler {
         baseCfg = kit.baseKey?.let(::kitBaseConfig)
         ramVerified = false
         retailRom = false
+        retailEngine = null
+        // A game the app supports by itself had its own text picked as it was detected: the kit's names replace it.
+        randomizedRom = null
+        randomizedText = null
+        mappedText = null
         kitInUse = kit
         // Its own names (Hyper Emerald's 1,200 species): read from the ROM once, laid over the base game's every sample.
         kitText = kit.names?.let { n -> runCatching { KitText.read(reader, n) }.getOrNull() }
@@ -403,10 +408,12 @@ class TelemetrySampler {
         try {
             if (kind == null) {
                 detect(reader)
-                // A game kit (docs/plans/game-kits.md) for a game the app's own support leaves out, or a blocked one: the
-                // kit's own data, never the built-in support the block holds back (kitBaseConfig has no blocked config).
+                // A game kit naming this exact ROM (docs/plans/game-kits.md): its data reads the game, over the app's own
+                // support too (a kit fixes or extends a game between releases; the player can turn it off in GAME KITS),
+                // and over a blocked game's notice: the kit's own data, never the built-in support the block holds back
+                // (kitBaseConfig has no blocked config).
                 val listed = BlockedGames.forSha1(romSha1)
-                if (!((listed != null || unsupportedHackLabel != null || beCode != null) && useKit(reader))) listed?.let(::block)
+                if (!useKit(reader)) listed?.let(::block)
             }
             if (beCode != null) {
                 takeAnswers(reader)

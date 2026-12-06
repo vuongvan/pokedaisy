@@ -1005,22 +1005,22 @@ class LibraryActivity : ComponentActivity() {
                     info, m, small, onDismiss = { gameInfo = null },
                     onOpenUrl = { url -> runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } },
                     onForgetBestEffort = { sha1 ->
-                        com.pokedaisy.app.companion.data.BestEffortStore.forget(sha1)
                         gameInfo = null
-                        rescanRomsFolder()
+                        bestEffortChange { com.pokedaisy.app.companion.data.BestEffortStore.forget(sha1) }
                     },
                     onPickGame = { gp, id ->
                         val store = com.pokedaisy.app.companion.data.BestEffortStore
-                        when (id) {
-                            GAME_AUTO -> store.forget(gp.sha1)
-                            GAME_NONE -> store.decline(gp.sha1)
-                            // Its ROM-side parts are checked when the game next runs (the companion's sampler).
-                            else -> com.pokedaisy.app.companion.data.BestEffort.candidate(id)?.let { c ->
-                                store.save(gp.sha1, com.pokedaisy.app.companion.data.BestEffort.Match(c, full = false, off = emptySet(), score = 0), com.pokedaisy.app.companion.data.BestEffortStore.Source.PICKED, verified = false)
+                        gameInfo = null
+                        bestEffortChange {
+                            when (id) {
+                                GAME_AUTO -> store.forget(gp.sha1)
+                                GAME_NONE -> store.decline(gp.sha1)
+                                // Its ROM-side parts are checked when the game next runs (the companion's sampler).
+                                else -> com.pokedaisy.app.companion.data.BestEffort.candidate(id)?.let { c ->
+                                    store.save(gp.sha1, com.pokedaisy.app.companion.data.BestEffort.Match(c, full = false, off = emptySet(), score = 0), com.pokedaisy.app.companion.data.BestEffortStore.Source.PICKED, verified = false)
+                                }
                             }
                         }
-                        gameInfo = null
-                        rescanRomsFolder()
                     },
                 ) }
 
@@ -3045,6 +3045,18 @@ class LibraryActivity : ComponentActivity() {
 
     /** Looks for new or changed ROMs in the linked folders, off the UI thread; [s]
      * shows the progress (setup's ROMS step). New games get their covers. */
+    /**
+     * A best-effort match kept, declined or forgotten from INFO ([change]), then the library read again. Off the UI thread:
+     * the store's change drops the cached verdicts ([RomFolder.forgetUnsupported]), which waits for a running scan that
+     * holds the folder's lock while it hashes ROMs (Crashlytics, 1.7.0: PICK A GAME on a 32 MB hack froze the library).
+     */
+    private fun bestEffortChange(change: () -> Unit) {
+        Thread({
+            runCatching(change)
+            runOnUiThread { rescanRomsFolder() }
+        }, "pokedaisy-best-effort").apply { isDaemon = true; start() }
+    }
+
     private fun rescanRomsFolder(s: SetupState? = null) {
         // Setup's own scan always runs (RomFolder.scan queues it behind a running one).
         // A Refresh during another scan (the one onResume starts) gets that one's result.

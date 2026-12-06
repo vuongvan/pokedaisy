@@ -281,7 +281,12 @@ object RomFolder {
     fun useBestEffortStore(context: Context) {
         val app = context.applicationContext
         com.pokedaisy.app.companion.data.BestEffortStore.dir = app.filesDir.toOkioPath()
-        com.pokedaisy.app.companion.data.BestEffortStore.onChanged = { forgetUnsupported(app) }
+        com.pokedaisy.app.companion.data.BestEffortStore.onChanged = {
+            // Never on the UI thread: a running scan holds the lock while it hashes ROMs (see [forgetLater]).
+            if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) {
+                Thread({ runCatching { forgetUnsupported(app) } }, "pokedaisy-rom-forget").start()
+            } else forgetUnsupported(app)
+        }
     }
 
     /** [forget] on a thread of its own: a running [scan] holds the lock while it hashes ROMs, and REMOVE waiting for it

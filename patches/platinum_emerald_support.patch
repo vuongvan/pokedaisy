@@ -11,23 +11,23 @@ index 58af593..39c6108 100644
  | Petalburg Dynasty              | 1.11.1                     |  ✅   | ✅  |   ◐    |  ◐  |   —     |   —   |
  | Mercury                        | DE Beta 28                 |  ✅   | ✅  |   ◐    |  ◐  |   —     |   —   |
 diff --git a/docs/ROM_FEATURES.md b/docs/ROM_FEATURES.md
-index 82da7ec..0014734 100644
+index 82da7ec..b8aad61 100644
 --- a/docs/ROM_FEATURES.md
 +++ b/docs/ROM_FEATURES.md
 @@ -140,6 +140,7 @@ change to any of the places listed under "Where it's decided" updates its rows h
  | Ultra Violet | 1.22 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ ³⁴ | — | ✅ | ✅ | ✅ | ✅ | ✅ ¹⁵ | ✅ ¹⁸ | ✅ ¹⁹ | ✅ | ✅ | ✅ | — |
  | Unbound | 2.1.1.1, 2.1.1.1 French, 2.1.1.1 Italian (patch v7), 2.1.1.1 Spanish (v1.25, No ZA) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ ³⁴ ⁴⁰ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ ¹⁶ | — | ✅ ¹⁹ | ✅ | ✅ ³³ | ✅ | — |
  | Wishes of Tomorrow | 1.2.6 | — | ✅ ²¹ | ✅ ²¹ | ✅ ²¹ | — | — | — | — | — | — ²¹ | — | — | — | — | — | — | ◐ ³⁶ | — |
-+| Platinum Emerald | unversioned | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — |
++| Platinum Emerald | unversioned | — | ✅ | ✅ | ✅ | — | — | — | — | — | — | — | — | — | — | — | — | — | — |
  | Crestfall | 2.0.0 ⁷⁴ | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — |
  | Petalburg Dynasty | 1.11.1 ⁷⁴ | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — |
  | Mercury | DE Beta 28 ⁷⁴ | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — |
 diff --git a/gamedata/gen3/hacks/platinum_emerald.toml b/gamedata/gen3/hacks/platinum_emerald.toml
 new file mode 100644
-index 0000000..da06513
+index 0000000..fb71111
 --- /dev/null
 +++ b/gamedata/gen3/hacks/platinum_emerald.toml
-@@ -0,0 +1,55 @@
+@@ -0,0 +1,78 @@
 +# Gen 3 configs (hacks). The format and the commands: gamedata/README.md.
 +
 +# Pokémon Platinum Emerald (32 MB, BPEE rev 0, sha1 22c2d74e…, crc32 c58b0f64): pokeemerald-expansion 1.17.1 (its RHHEXP
@@ -53,8 +53,16 @@ index 0000000..da06513
 +# - gSpeciesInfo 0x08956FD8 (the GF ROM header's +0x1BC; 0xDC-byte entries, names uppercase inline at +0x2C), gItemsInfo
 +# 0x08901D68 (+0x1C8; 0x30 bytes, name pointer +0x14, its description 8 before it), gMovesInfo 0x08935788 (+0x1CC; 0x40,
 +# name pointer first). Entry 1573 holds only graphics pointers: the egg's.
-+# Left off (default 0 / none): the battle controller handlers and gBattlerControllerFuncs, partyMenu, gBattleStruct, the
-+# icon tables, pokedex / guide tables: none of them is proven yet.
++# - gBattlerControllerFuncs 0x0300253C (120 refs): action / move / bag / party read live (0x08052921 / 0x08051F19 /
++# 0x08051109 / 0x08051145; the bag and party screens were on screen). A written action cell (1) + A opened the BAG, a
++# written move cell (2) + A used EMBER. gPartyMenu 0x020359A8 (slotId +9 walked 0 -> 1 -> 2 on DOWN, 137 refs); a switch
++# (POKéMON, DOWN, A, SHIFT) put the second mon in (gBattlerPartyIndexes[0] = 1, gBattleMons[0] = RATTATA).
++# - Icons: gSpeciesInfo's iconSprite +0x68 (uncompressed 32x64 4bpp, the first frame's 16 tiles in order) and iconPalIndex
++# +0x8A & 7, with the GF header's gMonIconPaletteTable 0x08B86B40 (6 palettes): BULBASAUR 1, CHARMANDER 0, SQUIRTLE 0,
++# PIKACHU 2, RATTATA 2 rendered right. gItemsInfo's iconPic +0x24 (smol) and its raw palette pointer +0x28: POKé BALL,
++# GREAT BALL, MASTER BALL, POTION, BURN HEAL, ORAN BERRY, BICYCLE and OLD ROD decode right.
++# Left off (default 0 / none), not proven: handleInputChooseTarget (its screen needs a double battle; the likely
++# 0x08051C15 sits in the move handler's literal pool), gBattleStruct (+ its monToSwitchIntoId), pokedex / guide tables.
 +[config.platinum_emerald]
 +base = 'emerald'
 +itemDescs = { base = 0x08901D7C, stride = 0x30, descOff = -8 }  # gItemsInfo[0] + 0x14
@@ -83,6 +91,21 @@ index 0000000..da06513
 +actionCursor = 0x0200014A
 +moveCursor = 0x02000146
 +eggSpecies = 1573
++battlerControllerFuncs = 0x0300253C
++handleInputChooseAction = 0x08052921
++handleInputChooseMove = 0x08051F19
++completeWhenChoseItem = 0x08051109
++waitForMonSelection = 0x08051145
++partyMenu = 0x020359A8
++monIconTable = 0x08957040            # gSpeciesInfo[0].iconSprite
++monIconStride = 0xDC
++monIconPaletteIndices = 0x08957062   # gSpeciesInfo[0] + 0x8A
++monPalIdxStride = 0xDC
++monPalIdxMask = 0x07
++monIconPaletteTable = 0x08B86B40
++itemIconTable = 0x08901D8C           # gItemsInfo[0].iconPic
++itemIconStride = 0x30
++itemPalCompressed = false
 diff --git a/scripts/gen_expansion_tables.py b/scripts/gen_expansion_tables.py
 index c140037..177d65e 100644
 --- a/scripts/gen_expansion_tables.py
@@ -195,6 +218,21 @@ index c140037..177d65e 100644
      rows = []
      for i, n in sorted(moves.items()):
          bits = rom.u16(g["moves_base"] + i * g["moves_stride"] + g["move_bits_off"])
+diff --git a/shared-ui/src/commonMain/kotlin/com/pokedaisy/app/BattleInputController.kt b/shared-ui/src/commonMain/kotlin/com/pokedaisy/app/BattleInputController.kt
+index b21f557..5bc0be7 100644
+--- a/shared-ui/src/commonMain/kotlin/com/pokedaisy/app/BattleInputController.kt
++++ b/shared-ui/src/commonMain/kotlin/com/pokedaisy/app/BattleInputController.kt
+@@ -1207,6 +1207,10 @@ fun battleSwitchAddrsFor(
+     // POKéMON cell + A opened it, DOWN, A, SHIFT sent slot 1 in (gBattlerPartyIndexes[0] = 1).
+     game == com.pokedaisy.app.companion.data.GameKind.GEN3_EVOLVED ->
+         BattleInputController.SwitchAddrs(partyMenu = 0x020335C0L, party = 0x02033664L)
++    // Platinum Emerald: Emerald's list at its own gPartyMenu (NATIVE_PLATINUM_EMERALD). Headless: POKéMON, DOWN, A, SHIFT
++    // sent slot 1 in (gBattlerPartyIndexes[0] = 1).
++    game == com.pokedaisy.app.companion.data.GameKind.PLATINUM_EMERALD ->
++        telemetry.knownPartyMenu()?.let { (menu, party) -> BattleInputController.SwitchAddrs(partyMenu = menu, party = party) }
+     game == com.pokedaisy.app.companion.data.GameKind.AMETHYST ->
+         BattleInputController.SwitchAddrs(partyMenu = 0x0203B0A0L, party = 0x02024284L, grid = true)
+     // Unbound (EN / FR): FireRed's gPartyMenu / gPlayerParty (CFRU keeps its EWRAM) under CFRU's two-column party
 diff --git a/shared/src/commonMain/kotlin/com/pokedaisy/app/GameTitleCatalog.kt b/shared/src/commonMain/kotlin/com/pokedaisy/app/GameTitleCatalog.kt
 index 392fdfa..6d18232 100644
 --- a/shared/src/commonMain/kotlin/com/pokedaisy/app/GameTitleCatalog.kt
@@ -2478,10 +2516,10 @@ index 0000000..b7e1033
 +    934 to MoveInfo("G-Max Rapid Flow", 12, 10),
 +)
 diff --git a/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/NativeConfigsGen.kt b/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/NativeConfigsGen.kt
-index 1be240c..d20c79a 100644
+index 1be240c..211cdcb 100644
 --- a/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/NativeConfigsGen.kt
 +++ b/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/NativeConfigsGen.kt
-@@ -4757,6 +4757,62 @@ val NATIVE_PETALBURG_DYNASTY = NativeConfig(
+@@ -4757,6 +4757,85 @@ val NATIVE_PETALBURG_DYNASTY = NativeConfig(
      itemDescs = ItemDescTable(0x086F919CL, 0x30, -8, count = 1018),
  )
  
@@ -2510,8 +2548,16 @@ index 1be240c..d20c79a 100644
 +// - gSpeciesInfo 0x08956FD8 (the GF ROM header's +0x1BC; 0xDC-byte entries, names uppercase inline at +0x2C), gItemsInfo
 +// 0x08901D68 (+0x1C8; 0x30 bytes, name pointer +0x14, its description 8 before it), gMovesInfo 0x08935788 (+0x1CC; 0x40,
 +// name pointer first). Entry 1573 holds only graphics pointers: the egg's.
-+// Left off (default 0 / none): the battle controller handlers and gBattlerControllerFuncs, partyMenu, gBattleStruct, the
-+// icon tables, pokedex / guide tables: none of them is proven yet.
++// - gBattlerControllerFuncs 0x0300253C (120 refs): action / move / bag / party read live (0x08052921 / 0x08051F19 /
++// 0x08051109 / 0x08051145; the bag and party screens were on screen). A written action cell (1) + A opened the BAG, a
++// written move cell (2) + A used EMBER. gPartyMenu 0x020359A8 (slotId +9 walked 0 -> 1 -> 2 on DOWN, 137 refs); a switch
++// (POKéMON, DOWN, A, SHIFT) put the second mon in (gBattlerPartyIndexes[0] = 1, gBattleMons[0] = RATTATA).
++// - Icons: gSpeciesInfo's iconSprite +0x68 (uncompressed 32x64 4bpp, the first frame's 16 tiles in order) and iconPalIndex
++// +0x8A & 7, with the GF header's gMonIconPaletteTable 0x08B86B40 (6 palettes): BULBASAUR 1, CHARMANDER 0, SQUIRTLE 0,
++// PIKACHU 2, RATTATA 2 rendered right. gItemsInfo's iconPic +0x24 (smol) and its raw palette pointer +0x28: POKé BALL,
++// GREAT BALL, MASTER BALL, POTION, BURN HEAL, ORAN BERRY, BICYCLE and OLD ROD decode right.
++// Left off (default 0 / none), not proven: handleInputChooseTarget (its screen needs a double battle; the likely
++// 0x08051C15 sits in the move handler's literal pool), gBattleStruct (+ its monToSwitchIntoId), pokedex / guide tables.
 +val NATIVE_PLATINUM_EMERALD = NATIVE_EMERALD.copy(
 +    itemDescs = ItemDescTable(0x08901D7CL, 0x30, -8), // gItemsInfo[0] + 0x14
 +    playerParty = 0x02039638L,
@@ -2539,12 +2585,27 @@ index 1be240c..d20c79a 100644
 +    actionCursor = 0x0200014AL,
 +    moveCursor = 0x02000146L,
 +    eggSpecies = 1573,
++    battlerControllerFuncs = 0x0300253CL,
++    handleInputChooseAction = 0x08052921L,
++    handleInputChooseMove = 0x08051F19L,
++    completeWhenChoseItem = 0x08051109L,
++    waitForMonSelection = 0x08051145L,
++    partyMenu = 0x020359A8L,
++    monIconTable = 0x08957040L, // gSpeciesInfo[0].iconSprite
++    monIconStride = 0xDC,
++    monIconPaletteIndices = 0x08957062L, // gSpeciesInfo[0] + 0x8A
++    monPalIdxStride = 0xDC,
++    monPalIdxMask = 0x07,
++    monIconPaletteTable = 0x08B86B40L,
++    itemIconTable = 0x08901D8CL, // gItemsInfo[0].iconPic
++    itemIconStride = 0x30,
++    itemPalCompressed = false,
 +)
 +
  // ---- gamedata/gen3/hacks/quetzal.toml ----
  
  // Pokémon Quetzal English Alpha 9 v0 - BPEE, 32 MB ("PKM QUETZAL"), TenmaRH's own
-@@ -6546,6 +6602,7 @@ internal fun kitBaseConfig(key: String): NativeConfig? = when (key) {
+@@ -6546,6 +6625,7 @@ internal fun kitBaseConfig(key: String): NativeConfig? = when (key) {
      "oops_all_eevees" -> NATIVE_OOPS_ALL_EEVEES
      "orange_islands" -> NATIVE_ORANGE_ISLANDS
      "petalburg_dynasty" -> NATIVE_PETALBURG_DYNASTY
@@ -2552,7 +2613,7 @@ index 1be240c..d20c79a 100644
      "quetzal" -> NATIVE_QUETZAL
      "quetzal_es" -> NATIVE_QUETZAL_ES
      "quetzal_v1" -> NATIVE_QUETZAL_V1
-@@ -6684,6 +6741,7 @@ internal val KIT_BASE_KEYS: List<String> = listOf(
+@@ -6684,6 +6764,7 @@ internal val KIT_BASE_KEYS: List<String> = listOf(
      "oops_all_eevees",
      "orange_islands",
      "petalburg_dynasty",

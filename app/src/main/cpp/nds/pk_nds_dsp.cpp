@@ -60,6 +60,7 @@ using ds::s16;
 namespace {
 
 constexpr int SAVE_QUIET_FRAMES = 30;
+constexpr size_t BOUNDLESS_SAVE = 0x100000;
 constexpr u32 STATE_MAGIC = PK_NDS_STATE_MAGIC_DSPERATE;
 constexpr u32 STATE_VERSION = 1;
 constexpr u32 ROM_WINDOW = 0x08000000; // pk_nds_read: the cart's ROM file from here
@@ -278,6 +279,11 @@ bool pk_ndsd_init(const char* romPath, const char* savePath, int sampleRate)
         d->saveReadOnly = probe == nullptr;
         if (probe) fclose(probe);
         if (d->saveReadOnly) LOGI("save opened read-only (new saves won't persist): %s", savePath);
+        // Boundless Black 2 (IMWE) needs a 1 MB save, and its code is in no save list: DSperate named a 512 KB chip from
+        // its first access and every save failed (Discord, 1.7.0: "save error" on the first save). A blank or a 512 KB
+        // file (one of those failed saves) is the 1 MB chip, its rest erased; melonDS picks 1 MB by itself.
+        if (std::memcmp(d->nds->cart->header().game_code, "IMWE", 4) == 0 && save.size() < BOUNDLESS_SAVE)
+            save.resize(BOUNDLESS_SAVE, 0xFF);
         if (!save.empty() && !d->nds->cart->load_save(save.data(), save.size()).fitted) {
             // Not the size of this game's save chip: the file is left alone (a write would cut it to the chip's size).
             LOGE("DSperate: the save isn't this game's save size (%zu bytes); not starting, so it isn't overwritten",

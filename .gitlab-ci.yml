@@ -355,6 +355,41 @@ windows:
     expire_in: 14 days
     paths: [3ds-out/]
 
+# The Switch homebrew build (switch/, docs/plans/switch-port.md): pokedaisy.nro, staged into the release like the 3DS app.
+# Its tests are the Linux build of the same path (the static-host test in linux-static-core), never a Switch emulator.
+switch:
+  stage: build
+  extends: .docker
+  image: { name: "devkitpro/devkita64@sha256:1fc388c3a0d34bd2045a6dadcb1020e069d5f876a187fd705de14b4440c00282", docker: { platform: linux/arm64 } }
+  rules: &switch_rules
+    - if: $CI_COMMIT_TAG =~ /^v[0-9]/ || $CI_COMMIT_BRANCH =~ /^ci\// || $CI_PIPELINE_SOURCE == "web"
+    - if: $CI_COMMIT_BRANCH == "dev"
+      changes: [switch/**/*, linux/**/*, libretro/**/*, windows/ds-core/**/*, 3ds/core/**/*, shared/src/commonMain/cpp/**/*, shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/**/*, third_party/mgba, third_party/zlib, third_party/melonds, third_party/patches/melonds-*, third_party/dsperate-lr, .gitlab-ci.yml]
+  needs: []
+  timeout: 30m
+  script:
+    - git config --global --add safe.directory '*'
+    - git submodule update --init --depth 1 third_party/mgba third_party/zlib third_party/melonds third_party/armgba third_party/dsperate-lr
+    - cmake -S switch -B build/switch -DCMAKE_TOOLCHAIN_FILE=/opt/devkitpro/cmake/Switch.cmake -DCMAKE_BUILD_TYPE=Release
+    - cmake --build build/switch -j4
+  artifacts:
+    expire_in: 14 days
+    paths: [build/switch/pokedaisy.nro]
+
+linux-static-core:
+  stage: build
+  extends: .ubuntu22
+  rules: *switch_rules
+  needs: []
+  timeout: 30m
+  script:
+    - *apt_base
+    - apt-get install -y -qq --no-install-recommends libsdl2-dev zlib1g-dev >/dev/null
+    - git submodule update --init --depth 1 third_party/mgba third_party/zlib third_party/melonds third_party/armgba third_party/dsperate-lr third_party/rcheevos
+    - cmake -S linux -B build/linux-static -DCMAKE_BUILD_TYPE=Release -DPOCKET_STATIC_CORES=ON -DPOCKET_STATIC_DS=ON -DPOCKET_STATIC_DS_FALLBACK=ON
+    - cmake --build build/linux-static -j4
+    - ctest --test-dir build/linux-static -R "diagnostic|static-host" --output-on-failure
+
 coop-relay-test:
   stage: check
   extends: .mac
@@ -467,6 +502,7 @@ stage-files:
     - linux-aarch64
     - windows
     - 3ds-cia
+    - switch
     - source-archive
     - { job: ios-release, optional: true }
   interruptible: false

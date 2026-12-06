@@ -10,6 +10,18 @@ if(NOT CMAKE_BUILD_TYPE)
 endif()
 
 get_filename_component(ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../.." ABSOLUTE)
+# PD_CORE_OBJECT: the core for a host that links it in (the Switch's .nro: linux/static_cores.cmake), as archives that
+# pokedaisy_ds_core below turns into one object (libretro/core_object.cmake). Its C++ is built without GNU unique
+# symbols, which objcopy can't make local.
+option(PD_CORE_OBJECT "Build the core as one object to link into a host" OFF)
+if(PD_CORE_OBJECT AND CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+    string(APPEND CMAKE_CXX_FLAGS " -fno-gnu-unique")
+endif()
+if(PD_CORE_OBJECT)
+    # melonDS's release LTO leaves bitcode objcopy can't rename symbols in.
+    set(ENABLE_LTO_RELEASE OFF CACHE BOOL "" FORCE)
+    set(ENABLE_LTO OFF CACHE BOOL "" FORCE)
+endif()
 get_filename_component(MELONDS_DIR "${ROOT}/third_party/melonds" ABSOLUTE)
 set(APP ${ROOT}/shared/src/commonMain/cpp/nds)
 
@@ -21,12 +33,45 @@ set(ENABLE_GDBSTUB OFF CACHE BOOL "" FORCE)
 # No LTO across melonDS's core: with the GL renderer in, one LTO partition's assembly ran the toolchain out of memory
 # (a silent as.exe failure), and the DLL is loaded once.
 set(ENABLE_LTO_RELEASE OFF CACHE BOOL "" FORCE)
+if(NINTENDO_SWITCH)
+    # The Switch's static core draws with the software renderer alone (no DS RESOLUTION there yet).
+    set(ENABLE_OGLRENDERER OFF CACHE BOOL "" FORCE)
+endif()
+# PD_DS_JIT OFF: melonDS without its recompiler, nothing of the JIT's memory code compiled in (the Switch's fallback
+# core: linux/static_cores.cmake links both, and the host picks).
+option(PD_DS_JIT "Build melonDS's recompiler where the host has one" ON)
+if(NOT PD_DS_JIT)
+    set(ENABLE_JIT OFF CACHE BOOL "" FORCE)
+endif()
 include("${ROOT}/third_party/patches/apply_melonds_patch.cmake")
 add_subdirectory("${MELONDS_DIR}" melonds EXCLUDE_FROM_ALL)
 # melonDS's GL sources include "frontend/glad/glad.h" relative to src/ (its Qt frontend normally sets this up): with no
 # frontend here, core gets the path and the header itself.
 target_include_directories(core PUBLIC "${MELONDS_DIR}/src")
 target_compile_definitions(core PUBLIC MELONDS_GL_HEADER=\"frontend/glad/glad.h\")
+find_package(Python3 COMPONENTS Interpreter REQUIRED)
+if(NINTENDO_SWITCH AND TARGET core)
+    # melonDS's ARM64 recompiler on libnx (docs/plans/switch-port.md): its global code memory replaced by
+    # switch/melonds/ARMJIT_Global.cpp, and two of its sources built from checked copies (switch/melonds/melonds_switch.py),
+    # the submodule untouched. Without the recompiler (PD_DS_JIT OFF) none of these files is built.
+    get_target_property(PD_MDS_SRC core SOURCES)
+    if(PD_MDS_SRC MATCHES "ARMJIT_Global\\.cpp")
+        set(PD_MDS_SWITCH ${CMAKE_CURRENT_BINARY_DIR}/melonds-switch)
+        execute_process(COMMAND ${Python3_EXECUTABLE} ${ROOT}/switch/melonds/melonds_switch.py ${MELONDS_DIR}/src ${PD_MDS_SWITCH}
+            RESULT_VARIABLE PD_MDS_FIX)
+        if(NOT PD_MDS_FIX EQUAL 0)
+            message(FATAL_ERROR "switch/melonds/melonds_switch.py failed")
+        endif()
+        set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${ROOT}/switch/melonds/melonds_switch.py
+            ${MELONDS_DIR}/src/ARMJIT_Memory.cpp ${MELONDS_DIR}/src/ARMJIT_A64/ARMJIT_Compiler.cpp)
+        list(TRANSFORM PD_MDS_SRC REPLACE "^ARMJIT_Global\\.cpp$" "${ROOT}/switch/melonds/ARMJIT_Global.cpp")
+        list(TRANSFORM PD_MDS_SRC REPLACE "^ARMJIT_Memory\\.cpp$" "${PD_MDS_SWITCH}/ARMJIT_Memory.cpp")
+        list(TRANSFORM PD_MDS_SRC REPLACE "^ARMJIT_A64/ARMJIT_Compiler\\.cpp$" "${PD_MDS_SWITCH}/ARMJIT_A64/ARMJIT_Compiler.cpp")
+        set_target_properties(core PROPERTIES SOURCES "${PD_MDS_SRC}")
+        # The copies include their neighbours by relative paths: melonDS's own folders are searched too.
+        target_include_directories(core PRIVATE ${MELONDS_DIR}/src ${MELONDS_DIR}/src/ARMJIT_A64)
+    endif()
+endif()
 
 find_package(ZLIB REQUIRED)
 
@@ -35,7 +80,6 @@ find_package(ZLIB REQUIRED)
 # Kotlin (linux/dsperate/gen_data.py, gen_guide.py).
 set(SHARED_KOTLIN ${ROOT}/shared/src/commonMain/kotlin/com/pokedaisy/app)
 set(SHARED_DATA ${SHARED_KOTLIN}/companion/data)
-find_package(Python3 COMPONENTS Interpreter REQUIRED)
 set(DS_DATA ${CMAKE_CURRENT_BINARY_DIR}/data_gen.h)
 set(DATA_READER ${ROOT}/linux/dsperate/gen_data.py)
 set(DATA_INPUTS ${SHARED_KOTLIN}/GameTitleCatalog.kt)
@@ -87,12 +131,19 @@ set_target_properties(pd_ds_presentation PROPERTIES POSITION_INDEPENDENT_CODE ON
 set(PD_DS_GL_SOURCES ${MELONDS_DIR}/src/frontend/glad/glad.c)
 if(WIN32)
     list(APPEND PD_DS_GL_SOURCES pk_nds_gl_win.cpp)
+elseif(NINTENDO_SWITCH)
+    set(PD_DS_GL_SOURCES pk_nds_gl_stub.cpp)
 else()
     # The Windows WGL context has no meaning here; the Linux host uses the software renderer.
     list(APPEND PD_DS_GL_SOURCES pk_nds_gl_stub.cpp)
 endif()
 
-add_library(pokedaisy_ds_libretro MODULE
+if(PD_CORE_OBJECT)
+    set(PD_CORE_KIND STATIC)
+else()
+    set(PD_CORE_KIND MODULE)
+endif()
+add_library(pokedaisy_ds_libretro ${PD_CORE_KIND}
     pd_ds_core.cpp
     pd_ds_overlay.cpp
     ${PD_DS_GL_SOURCES}
@@ -142,4 +193,20 @@ if(NOT WIN32)
     # The shared DS engine sources' android/log.h shim; the host's own sources use the portable 3ds/core headers.
     target_include_directories(pokedaisy_ds_libretro PRIVATE ${ROOT}/linux/include)
     target_include_directories(pd_ds_presentation PRIVATE ${ROOT}/linux/include)
+endif()
+if(PD_CORE_OBJECT)
+    # pokedaisy_ds_core.o, its entry points pd_ds_retro_*; the host links zlib and the C++ runtime for it.
+    include(${ROOT}/libretro/core_object.cmake)
+    # The fallback core without the recompiler has its own name and entry points (the host links both on the Switch).
+    set(PD_DS_OBJECT pokedaisy_ds_core CACHE STRING "The object's name")
+    set(PD_DS_PREFIX pd_ds_ CACHE STRING "Its entry points' prefix")
+    pd_core_object(${PD_DS_OBJECT} ${PD_DS_PREFIX} pokedaisy_ds_libretro pd_ds_presentation core teakra)
+endif()
+if(NINTENDO_SWITCH)
+    # libnx's newlib: no sys/mman.h (pk_nds.cpp's iOS ROM mapping then reads the file) and no dlfcn.h (OpenGL's loader,
+    # unused): switch/include's stand-ins, and _GNU_SOURCE for newlib's POSIX names.
+    foreach(target pokedaisy_ds_libretro pd_ds_presentation)
+        target_include_directories(${target} PRIVATE ${ROOT}/switch/include)
+        target_compile_definitions(${target} PRIVATE _GNU_SOURCE)
+    endforeach()
 endif()

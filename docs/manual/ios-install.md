@@ -87,3 +87,6 @@ If you installed directly from `PokeDaisy.ipa`, install the new version's `.ipa`
 Touch controls show over the game, and a Bluetooth controller (an Xbox, PlayStation or MFi pad) works as soon as it's
 connected: the touch controls step aside while you play with it. Rebind its buttons in `SETTINGS > CONTROLS`, as on
 Android: see [Controls](controls.md).
+
+[Playing on iPhone and iPad](ios.md) has the rest: the screen upright and sideways, the keyboard's keys, where your files
+are, and what isn't on iPhone and iPad yet.

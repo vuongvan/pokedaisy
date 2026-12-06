@@ -61,6 +61,14 @@ enum { LIB_SEARCH_BACKSPACE, LIB_SEARCH_DONE, LIB_SEARCH_CANCEL, LIB_SEARCH_NEWL
 void library_search_key(int key);
 /* A key pressed while nothing takes text: / opens SEARCH on the game list. true = it did (the game list sees no key). */
 bool library_search_shortcut(int sym);
+/* The search as it is, and a whole new one typed elsewhere (the Switch's keyboard): set, the field closed. */
+const char *library_query(void);
+void library_search_set(const char *utf8);
+/* CHEATS' ADD / EDIT on the Switch (open: library_cheat_form), typed on the console's keyboard a field at a time: the field to type now (0 the name,
+ * 1 the code, its text in *text), or -1; then what was typed (NULL: closed without text, the field kept). */
+bool library_cheat_form(void);
+int library_cheat_typing(const char **text);
+void library_cheat_typed(const char *utf8);
 /* A right click at (x, y): the game under it is picked and its menu opens (the app's long press). */
 void library_menu_at(int x, int y);
 /* This program's own path, for ADD TO DESKTOP's shortcuts (a Linux desktop only). */

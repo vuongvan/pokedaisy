@@ -100,9 +100,9 @@ const websiteLd = { '@context': 'https://schema.org', '@type': 'WebSite', name: 
         <a class="btn f-primary h-primaryHot primary big" href={download} data-download-open>
           <Pixel name="download" scale={1} /> {tr('DOWNLOAD')}{latest && <span class="ver">v{latest.version}</span>}
         </a>
-        <!-- The APK is one tap; Linux and the 3DS are a card each further down. -->
+        <!-- The APK is one tap; every other platform is a card further down. -->
         <a class="platforms" href="#download">
-          <Pixel name="android" scale={0.334} /><Pixel name="tux" scale={0.334} /><Pixel name="n3ds" scale={0.334} />
+          <Pixel name="android" scale={0.334} /><Pixel name="iphone" scale={0.334} /><Pixel name="tux" scale={0.334} /><Pixel name="windows" scale={0.334} /><Pixel name="n3ds" scale={0.334} /><Pixel name="handheld" scale={0.334} />
           <span>{tr('ALL PLATFORMS')}</span>
         </a>
       </div>

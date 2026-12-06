@@ -807,6 +807,17 @@ unsigned perf_cpu_cores()
     GetSystemInfo(&info);
     return info.dwNumberOfProcessors ? info.dwNumberOfProcessors : 1;
 }
+#elif defined(__SWITCH__)
+// libnx has no getrusage and no process CPU time: the Switch's line shows the FPS alone (draw_perf).
+constexpr double PERF_CPU_TICKS_PER_SECOND = 1e6;
+uint64_t perf_now_ms()
+{
+    timespec now {};
+    clock_gettime(CLOCK_MONOTONIC, &now);
+    return (uint64_t) now.tv_sec * 1000 + (uint64_t) now.tv_nsec / 1000000;
+}
+void perf_cpu_ticks(uint64_t&, uint64_t&) {}
+unsigned perf_cpu_cores() { return 1; }
 #else
 constexpr double PERF_CPU_TICKS_PER_SECOND = 1e6; // getrusage's microseconds
 uint64_t perf_now_ms()
@@ -857,7 +868,11 @@ void perf_tick()
 void draw_perf(std::vector<uint32_t>& frame, int w, int h)
 {
     char text[48];
+#ifdef __SWITCH__
+    std::snprintf(text, sizeof text, "%d.%d FPS", perfFpsTenths / 10, perfFpsTenths % 10);
+#else
     std::snprintf(text, sizeof text, "%d.%d FPS  CPU %u%%", perfFpsTenths / 10, perfFpsTenths % 10, perfCpuPercent);
+#endif
     int scale = w >= 420 && h >= 280 ? 2 : 1;
     if (pd_text_width_scaled(text, scale) + 24 > w) scale = 1;
     const int textW = pd_text_width_scaled(text, scale);

@@ -12,7 +12,7 @@ export const BUCKET = 'pokedaisy-downloads';
 const TYPES = {
   apk: 'application/vnd.android.package-archive', ipa: 'application/octet-stream', zip: 'application/zip',
   gz: 'application/gzip', json: 'application/json', png: 'image/png',
-  '3dsx': 'application/octet-stream', cia: 'application/octet-stream',
+  '3dsx': 'application/octet-stream', cia: 'application/octet-stream', nro: 'application/octet-stream',
 };
 
 const [tag, ...flags] = process.argv.slice(2);

@@ -10,7 +10,7 @@ sections further down are kept for if the account comes back; nothing runs them 
 | --- | --- | --- |
 | **Fast checks** | every push to `main` (and everywhere CI runs) | translations, game data and every generator's check, the core's C API, the manual and the website (tests + build): a few minutes. `main` gets only these (the owner's call, 2026-11-26): it's merged into just before a release, and the tag runs everything |
 | **CI** | every push to `ci/<name>` (push a branch there to test it before merging), every `v*` tag, a run started from GitLab's Pipelines page | the fast checks, all JVM unit tests, the debug APK, ui-preview's `stress` / docs search / keyed state, the iPad builds (advisory), and every platform below |
-| **Platforms** | also a push to `dev` that changed their files | the Linux x86_64 and AArch64 zips (TrimUI toolchain, QEMU tests), the libretro cores, Windows, 3DS (`.3dsx`, CIA), the co-op relay's tests, the DS-on-Linux experiment (advisory) |
+| **Platforms** | also a push to `dev` that changed their files | the Linux x86_64 and AArch64 zips (TrimUI toolchain, QEMU tests), the libretro cores, Windows, 3DS (`.3dsx`, CIA), the Switch's `pokedaisy.nro` and its Linux twin's test (`linux-static-core`), the co-op relay's tests, the DS-on-Linux experiment (advisory) |
 | **Release** | a `v<versionName>` tag on `main` | checks the tag (on main, = versionName, its notes and the site's latest links in), the ROM-backed tests, the signed APK (arm64 + 32-bit ARM, the key's certificate checked, symbols to Crashlytics), every platform's files, the iOS IPA + AltStore `source.json`, and the source archive, gathered into the **draft**: `stage-files`' artifacts. **PUBLISH** (a manual job, yours) puts it out |
 
 There's no nightly pipeline (the owner's call, 2026-11-26), and merge requests get none of their own: a collaborator's
@@ -35,7 +35,7 @@ Then follow the tag's pipeline on GitLab (**Build > Pipelines**). Everything run
 a while (about an hour: CI, the ROM tests, every platform). When it's green, the release is a **draft**: the
 `stage-files` job's artifacts (**Browse**) hold `website/release-files/v1.2.0/` with every file
 (`PokeDaisy-1.2.0.apk`, since 1.7.0 the 3DS games' core it downloads, `libpk_n3ds-arm64-<hash>.so.gz`, which must sit beside
-it under this exact tag and name or no 3DS game starts, the six Linux zips, the Windows zip, the 3DS app, CIA and QR code, the source archive, the iOS IPA and AltStore `source.json`) and the `release-files.json` that lists them. Nothing is public yet. Look at them,
+it under this exact tag and name or no 3DS game starts, the six Linux zips, the Windows zip, the 3DS app, CIA and QR code, the Switch's `pokedaisy.nro`, the source archive, the iOS IPA and AltStore `source.json`) and the `release-files.json` that lists them. Nothing is public yet. Look at them,
 then press **PUBLISH** (the `publish` job's play button). It:
 
 1. uploads the files to the R2 bucket `pokedaisy-downloads` (dl.pokedaisy.com, through the Mac's `wrangler` login),
@@ -62,12 +62,13 @@ deploy would show this one without them.
 
 > [!NOTE]
 > The pipeline's jobs are scripts you can run yourself (`scripts/ci/*.sh`): `android_release.sh` (or `make
-> release-apk symbols`), Linux / Windows / 3DS in Docker (the release skill's recipes, or the scripts in the images
+> release-apk symbols`), Linux / Windows / 3DS / Switch in Docker (the release skill's recipes, or the scripts in the images
 > `.gitlab-ci.yml` names), `source_archive.sh`, `stage_files.sh v<x.y.z>`, then `publish.sh v<x.y.z>` (from the repo,
 > without `CI_JOB_TOKEN` its last step, the GitLab release, fails: make that one on GitLab's **Deploy > Releases**).
 > What the files and pages are:
 > 1. Every file sits in `website/release-files/v<x.y.z>/` (gitignored, never committed): the APK, the Linux,
->    PortMaster, NXRedux and libretro zips, the Windows zip, `pokedaisy.3dsx`, `pokedaisy.cia` and its QR code
+>    PortMaster, NXRedux and libretro zips, the Windows zip, `pokedaisy.nro` (the Switch: `cmake -S switch -B build/switch`
+>    in devkitPro's devkita64 image, `switch/CMakeLists.txt`'s header), `pokedaisy.3dsx`, `pokedaisy.cia` and its QR code
 >    (`qrencode -s 8 -m 3 -o pokedaisy-cia-qr.png http://dl.pokedaisy.com/v<x.y.z>/pokedaisy.cia`: plain http, since the 3DS can't check Cloudflare's ECDSA certificate), and the source
 >    archive `pokedaisy-<x.y.z>-source.tar.gz` (the tracked files, submodules listed in its `SUBMODULES.txt`). Then
 >    `cd website && node scripts/release-files.mjs v<x.y.z> --upload`: it puts them in the R2 bucket `pokedaisy-downloads`

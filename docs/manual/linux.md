@@ -329,7 +329,10 @@ A limited-time theme is announced once each season: when its dates come round, t
 game, and pressing it again goes back to the window at the size it had.
 `ROMS FOLDER` and `SAVES FOLDER` open a folder browser: `USE THIS FOLDER` keeps the folder you are in, `DEFAULT`
 returns to the data folder's `roms` or `saves`, and `..` goes up a folder. In `CONTROLS`, `BUTTON COLORS` paints the button
-legend: `RED A` (red A, green B, blue X, yellow Y) or `GREEN A` (green A, red B, blue X, yellow Y). `TOOLS` opens the
+legend: `RED A` (red A, green B, blue X, yellow Y) or `GREEN A` (green A, red B, blue X, yellow Y). At the bottom,
+`VERSION` says which version you have and `LICENSES` shows the open source licences of PokeDaisy and everything it's
+built from (L and R jump from one licence to the next; on Linux and Windows they're also in the `licenses`
+folder beside the program). `TOOLS` opens the
 save editor and the save trader for GBA saves; `PATCH A ROM` asks first for a `.bps` file, then for the ROM it goes on,
 then for the folder to put the patched copy in (it is named after the patch, and an existing file gets a number);
 `COLLECTION` lists every Pokémon in your GBA, Gen 4 and Gen 5 saves; and `LINK PLAY` picks two to four GBA games,

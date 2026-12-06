@@ -13,6 +13,7 @@
 #include "pd_settings.h"
 #include "pd_tr.h"
 #include "status_bar.h"
+#include "test_runs.h"
 #ifdef POCKET_PC_GAMES
 #include "hw_gl.h"
 #include "pc_companion.h"
@@ -26,7 +27,9 @@
 #endif
 #include <SDL.h>
 #include <dirent.h>
-#ifdef _WIN32
+#if defined(POCKET_STATIC_CORES)
+#include "static_dl.h" // the core is linked in (the Switch's .nro): no dynamic loader
+#elif defined(_WIN32)
 #include "win32_dl.h"
 #else
 #include <dlfcn.h>
@@ -44,12 +47,15 @@
 #include <time.h>
 #include <unistd.h>
 #include "pd_fs.h"
+#ifdef PD_SWITCH
+#include "switch_host.h" // the Switch build's few calls into libnx (docs/plans/switch-port.md)
+#endif
 
 /* Pixel art stays pixel art: every texture scales nearest. SDL_SetTextureScaleMode came in SDL 2.0.12 and older firmware
    SDL lacks it (ArkOS's: a game start died on the missing symbol), so it's looked up at run time. Without it the texture keeps
    what SDL_HINT_RENDER_SCALE_QUALITY said when it was made, which is nearest ("0") everywhere but the library's covers. */
 static void texture_nearest(SDL_Texture *t) {
-#ifdef _WIN32
+#if defined(_WIN32) || defined(POCKET_STATIC_CORES)
   SDL_SetTextureScaleMode(t, SDL_ScaleModeNearest); // the SDL2 shipped beside the Windows build
 #else
   static int (*setScaleMode)(SDL_Texture *, int);
@@ -65,8 +71,11 @@ static void texture_nearest(SDL_Texture *t) {
 /* A link the companion opens (PD_ENV_OPEN_URL) in the desktop's browser. SDL_OpenURL came in SDL 2.0.14, past the
    oldest firmware SDL (2.0.10, linux/test_sdl_symbols.py), so it's looked up at run time too: without it, no link. */
 static bool open_url(const char *url) {
-#ifdef _WIN32
-  return SDL_OpenURL(url) == 0;
+#if defined(PD_SWITCH)
+  (void)url;
+  return false; // the Switch build stays offline
+#elif defined(_WIN32) || defined(POCKET_STATIC_CORES)
+  return SDL_OpenURL(url) == 0; // (a static build has no dlsym of its own: static_dl.h)
 #else
   static int (*openUrl)(const char *);
   static bool looked;
@@ -102,6 +111,9 @@ static bool open_url(const char *url) {
 #include <windows.h>
 #define PD_CORE_EXT ".dll"
 #define PD_HOST_NAME "PokeDaisy"
+#elif defined(PD_SWITCH)
+#define PD_CORE_EXT ".so" // the name static_cores.c knows the linked core by
+#define PD_HOST_NAME "PokeDaisy"
 #else
 #define PD_CORE_EXT ".so"
 #define PD_HOST_NAME "PokeDaisy Linux"
@@ -109,7 +121,7 @@ static bool open_url(const char *url) {
 
 // The window's size without POCKET_FULLSCREEN / POCKET_WINDOW. Windows / Xbox opens at 16:9 so EXPAND has room to widen
 // and a DS game can use its side-by-side layout (it needs at least 3:2); the 4:3 size is the Linux handhelds' screen.
-#ifdef _WIN32
+#if defined(_WIN32) || defined(PD_SWITCH) // the Switch's own screen in handheld mode; docked, the display's mode
 #define W 1280
 #define H 720
 #else
@@ -828,6 +840,31 @@ static void events(void) {
       mouseWindowX = e.motion.x, mouseWindowY = e.motion.y;
       pointer_at(e.motion.x, e.motion.y);
     }
+#ifdef PD_SWITCH
+    /* The touch screen (handheld): devkitPro's SDL sends finger events and makes no mouse events of them, so the first
+     * finger down is the mouse's left button here, at its place on the screen (0..1 each way). */
+    if (e.type == SDL_FINGERDOWN || e.type == SDL_FINGERUP || e.type == SDL_FINGERMOTION) {
+      static SDL_FingerID finger;
+      static bool fingerDown;
+      int ww = 0, wh = 0;
+      SDL_GetWindowSize(window, &ww, &wh);
+      const int fx = (int)(e.tfinger.x * ww), fy = (int)(e.tfinger.y * wh);
+      if (e.type == SDL_FINGERDOWN && !fingerDown) {
+        fingerDown = true;
+        finger = e.tfinger.fingerId;
+        mouseWindowX = fx, mouseWindowY = fy;
+        pointer_at(fx, fy);
+        pointerHeld = true;
+        pointerPulse = 1;
+        libraryClick = true;
+      } else if (fingerDown && e.tfinger.fingerId == finger) {
+        mouseWindowX = fx, mouseWindowY = fy;
+        pointer_at(fx, fy);
+        if (e.type == SDL_FINGERUP)
+          fingerDown = pointerHeld = false;
+      }
+    }
+#endif
     if (e.type == SDL_MOUSEWHEEL) {
       int steps = e.wheel.direction == SDL_MOUSEWHEEL_FLIPPED ? -e.wheel.y : e.wheel.y;
       wheelSteps += steps;
@@ -998,6 +1035,9 @@ static struct {
   bool tips;   // TIPS: a short tip a few seconds into a game
   int tipNext; // the tip TIPS shows next
   int gameSpeed; // GAME SPEED: an index into PD_GAME_SPEEDS (the DS companion's row)
+#ifdef PD_SWITCH
+  bool switchBoost; // host.ini switch_boost: the processor and memory at their boost speeds while a DS game runs
+#endif
 } hostSet = {
   .hotkey = {R2, L2, -1, -1},
   .dsHotkey = {R2, L2, -1, -1},
@@ -1007,6 +1047,12 @@ static struct {
   .volume = 100,
   .resume = true,
   .tips = true,
+#ifdef PD_SWITCH
+  // devkitPro's SDL maps the Joy-Con by position: SDL's A is the bottom button, which the Switch labels B. Swapped, the
+  // button printed A is the game's A (the setting still turns it back).
+  .swapAB = true,
+  .switchBoost = true,
+#endif
 };
 static char hostIni[PATH_MAX];
 static void host_save(void);
@@ -1145,6 +1191,10 @@ static void host_load(void) {
       hostSet.dsMelon = false;
     if (sscanf(line, "hk_modifier_set=%d", &v) == 1)
       modifierChosen = v != 0;
+#ifdef PD_SWITCH
+    if (sscanf(line, "switch_boost=%d", &v) == 1)
+      hostSet.switchBoost = v != 0;
+#endif
     char modifier[16];
     if (sscanf(line, "hk_modifier=%15s", modifier) == 1) {
       int k = key_named(modifier);
@@ -1224,6 +1274,9 @@ static void host_save(void) {
   fprintf(f, "maximized=%d\n", hostSet.maximized);
   fprintf(f, "ds_core=%s\n", hostSet.dsMelon ? "melon" : "dsperate");
   fprintf(f, "resume=%d\ntips=%d\ntip_next=%d\ngame_speed=%d\n", hostSet.resume ? 1 : 0, hostSet.tips ? 1 : 0, hostSet.tipNext, hostSet.gameSpeed);
+#ifdef PD_SWITCH
+  fprintf(f, "switch_boost=%d\n", hostSet.switchBoost);
+#endif
   fprintf(f, "rom_dir=%s\nsave_dir=%s\n", hostSet.romDir, hostSet.saveDir);
   fprintf(f, "hk_modifier=%s\nhk_modifier_set=1\n", key_name(hostSet.modifier));
   for (int i = 0; i < HK_ACTIONS; i++) {
@@ -3561,6 +3614,18 @@ static int16_t analog_state(unsigned index, unsigned id) {
   bool right = index == RETRO_DEVICE_INDEX_ANALOG_RIGHT;
   if ((!left && !right) || (id != RETRO_DEVICE_ID_ANALOG_X && id != RETRO_DEVICE_ID_ANALOG_Y))
     return 0; // not a stick: the triggers are the pad's own buttons
+  if (right && getenv("POCKET_RSTICK")) {
+    // POCKET_RSTICK="TICK:X:Y[:HOLD],...": the right stick pushed to X / Y (-32767 .. 32767) from that tick for HOLD
+    // ticks (30), for tests (a headless run has no controller); the same tick numbering as POCKET_KEYS.
+    char buf[256], *save = NULL;
+    snprintf(buf, sizeof buf, "%s", getenv("POCKET_RSTICK"));
+    for (char *t = strtok_r(buf, ",", &save); t; t = strtok_r(NULL, ",", &save)) {
+      unsigned at, hold = 30;
+      int x, y;
+      if (sscanf(t, "%u:%d:%d:%u", &at, &x, &y, &hold) >= 3 && tick >= at && tick < at + hold)
+        return (int16_t)(id == RETRO_DEVICE_ID_ANALOG_X ? x : y);
+    }
+  }
   if (controller) {
     SDL_GameControllerAxis a = id != RETRO_DEVICE_ID_ANALOG_X
                                    ? (right ? SDL_CONTROLLER_AXIS_RIGHTY : SDL_CONTROLLER_AXIS_LEFTY)
@@ -3835,10 +3900,15 @@ static void perf_frame(uint64_t start, double hz) {
   static uint64_t windowStart;
   if (on < 0)
     on = getenv("POCKET_PERF") != NULL;
-  if (!on)
+  if (!on && !pd_test_run_active())
     return;
   uint64_t end = SDL_GetPerformanceCounter(), f = SDL_GetPerformanceFrequency();
   double work = (double)(end - start) * 1000.0 / f;
+  pd_test_run_frame(emuMs, work); // a test run's timing.csv
+  if (!on) {
+    presentMs = emuMs = 0;
+    return;
+  }
   if (!windowStart)
     windowStart = end;
   n++;
@@ -4079,6 +4149,16 @@ static bool core_beside(const char *name) {
 }
 static const char *core_for(const char *path) {
   const char *ext = strrchr(path, '.');
+#ifdef POCKET_STATIC_CORES
+  // The linked-in cores only (static_cores.c): mGBA's plays .gba too, and the DS one is there with POCKET_STATIC_DS.
+  if (ext && (!strcasecmp(ext, ".gba") || !strcasecmp(ext, ".gb") || !strcasecmp(ext, ".gbc")))
+    return "pokedaisy_gbc_libretro" PD_CORE_EXT;
+#ifdef POCKET_STATIC_DS
+  if (ext && !strcasecmp(ext, ".nds"))
+    return "pokedaisy_ds_libretro" PD_CORE_EXT;
+#endif
+  return NULL;
+#endif
   if (ext && (!strcasecmp(ext, ".gba") || !strcasecmp(ext, ".gba2")))
     return "pokedaisy_gba_libretro" PD_CORE_EXT;
   if (ext && (!strcasecmp(ext, ".gb") || !strcasecmp(ext, ".gbc")))
@@ -4351,6 +4431,23 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
 #endif
   const char *coreName = core_for(path);
   pd_bug_note_game(path, coreName);
+#if defined(PD_SWITCH) && defined(POCKET_STATIC_DS_FALLBACK)
+  // A DS game: melonDS's recompiler with fast memory, without it, or the build without the recompiler, as the last
+  // start went (switch_host.c's marker) or L held says.
+  if (coreName && !strcmp(coreName, "pokedaisy_ds_libretro" PD_CORE_EXT)) {
+    const enum pd_switch_ds_mode mode = pd_switch_ds_mode(root);
+    if (mode == PD_DS_INTERPRETER)
+      coreName = "pokedaisy_ds_interp_libretro" PD_CORE_EXT;
+    else if (mode == PD_DS_RECOMPILER)
+      setenv("PK_NDS_NOFASTMEM", "1", 1);
+    else if (!pd_test_run_active()) // a test run may ask for it itself
+      unsetenv("PK_NDS_NOFASTMEM");
+  }
+#elif defined(POCKET_STATIC_DS_FALLBACK)
+  // The Linux build of the same, for its test: POCKET_DS_INTERP=1 starts the build without the recompiler.
+  if (coreName && !strcmp(coreName, "pokedaisy_ds_libretro" PD_CORE_EXT) && getenv("POCKET_DS_INTERP"))
+    coreName = "pokedaisy_ds_interp_libretro" PD_CORE_EXT;
+#endif
   char corePath[PATH_MAX * 2];
   core_path(corePath, sizeof corePath, coreName ? coreName : "");
   if (!coreName || !core_open(corePath)) {
@@ -4446,6 +4543,11 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
   coreIsDs = dsGame;
   web_set_game(dsGame);
   const bool dsMelonCore = !strcmp(coreName, DS_CORE_MELON);
+#ifdef PD_SWITCH
+  fprintf(stderr, "game: %s\n", strrchr(path, '/') ? strrchr(path, '/') + 1 : path); // (pd_switch_log keeps a game's log as host-previous.log)
+  if (dsGame && hostSet.switchBoost)
+    pd_switch_boost(true);
+#endif
   int *hotkeys = dsGame ? hostSet.dsHotkey : hostSet.hotkey;
   // Each core's states are its own format: armGBA, the handheld's melonDS and DSperate each get their own file.
   {
@@ -4742,7 +4844,11 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
     const int *menuBase = frontRowsCore ? MENU_SHORT : MENU_FULL;
     const int menuBaseN = frontRowsCore ? (int)(sizeof MENU_SHORT / sizeof *MENU_SHORT) : (int)(sizeof MENU_FULL / sizeof *MENU_FULL);
     for (int i = 0; i < menuBaseN; i++)
-      if ((menuBase[i] != M_DOLPHIN || coreIsDolphin) && (menuBase[i] != M_DSCORE || dsChoice))
+      if ((menuBase[i] != M_DOLPHIN || coreIsDolphin) && (menuBase[i] != M_DSCORE || dsChoice)
+#ifdef PD_SWITCH // offline, and always the whole screen (docs/plans/switch-port.md)
+          && menuBase[i] != M_WEB && menuBase[i] != M_FULLSCREEN
+#endif
+      )
         menuMap[menuCount++] = menuBase[i];
     for (int i = 0; i < menuCount; i++)
       rowPtrs[i] = rows[menuMap[i]];
@@ -5538,12 +5644,22 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
 #ifdef POCKET_CLOUD
     cloud_host_playing(); // a copy of the save every 10 minutes when it changed; the "open on" lease
 #endif
+#ifdef PD_SWITCH
+    if (dsGame && frames == 600)
+      pd_switch_ds_running(); // 10 s in: the core got going
+    if (dsGame && frames % 600 == 0)
+      pd_switch_boost_check(); // docking sets the clocks again
+#endif
 #ifdef POCKET_PC_GAMES
     if (pcGame)
       pc_test_cheat(frames);
 #endif
     present_game(NULL);
+    char testShot[PATH_MAX + 128];
+    if (pd_test_run_shot(frames, testShot, sizeof testShot) && !capture(testShot))
+      fprintf(stderr, "test run: no picture at frame %d\n", frames);
     if (maxFrames && frames >= maxFrames) {
+      perf_frame(frameStart, hz); // the last frame is timed too
       if (shot && !capture(shot))
         appError = 1;
       break;
@@ -5571,6 +5687,13 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
 #endif
   cloud_host_after(); // the save as the game left it goes up, in the background
 #endif
+#ifdef PD_SWITCH
+  pd_switch_exit_watch(true); // the save is on the card: the core's closing down is watched
+  if (dsGame) {
+    pd_switch_ds_running(); // ended normally
+    pd_switch_boost(false);
+  }
+#endif
   rewind_clear();
 #ifdef PD_RETROACHIEVEMENTS
   pd_ra_game_stop();
@@ -5593,6 +5716,9 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
     SDL_ClearQueuedAudio(audio);
   muted = false;
   held = pressed = 0;
+#ifdef PD_SWITCH
+  pd_switch_exit_watch(false);
+#endif
 }
 
 // By the file name, whichever folder it is in.
@@ -5614,6 +5740,11 @@ static int libRows[HR_COUNT], libRowCount;
 static int lib_rows_build(void) {
   libRowCount = 0;
   for (int r = HR_LCD; r <= HR_CONTROLLER; r++)
+#ifdef PD_SWITCH
+    if (r == HR_WEB) // the Switch build stays offline
+      continue;
+    else
+#endif
     if (r != HR_SHARED || sharedFound)
       libRows[libRowCount++] = r;
   if (windowedHost)
@@ -5646,6 +5777,8 @@ static const char *pick_save_file(const char *title) {
   snprintf(out, sizeof out, "%s", file);
   return out;
 }
+#elif defined(PD_SWITCH)
+#define pick_save_file NULL // no file dialog on the console (and no popen in libnx): the game list says so
 #else
 /* zenity (GNOME / SteamOS), then kdialog (KDE): whichever the desktop has. */
 static const char *pick_save_file(const char *title) {
@@ -6303,6 +6436,10 @@ static void exe_dir(const char *argv0) {
   snprintf(exeDir, sizeof exeDir, "%s", p);
   (void)argv0;
   return; // the folder itself: nothing to cut off
+#elif defined(PD_SWITCH)
+  // The Homebrew Menu passes the .nro's own path ("sdmc:/switch/pokedaisy/pokedaisy.nro"); without it, the folder the
+  // install page names.
+  long n = pd_switch_self(argv0, p, sizeof p);
 #elif defined(_WIN32)
   long n = pd_exe_path(p, sizeof p); // GetModuleFileNameA: Windows has no /proc/self/exe
 #else
@@ -6350,9 +6487,13 @@ int main(int argc, char **argv) {
 #endif
   const char *rom = NULL, *shot = NULL;
   int frames = 0;
+  bool romFromList = false; // --from-list: the game list started this game (the Switch's fresh start per game)
+  bool dataGiven = false;
   for (int i = 1; i < argc; i++) {
     if (!strcmp(argv[i], "--data") && i + 1 < argc)
-      root = argv[++i];
+      root = argv[++i], dataGiven = true;
+    else if (!strcmp(argv[i], "--from-list"))
+      romFromList = true;
     else if (!strcmp(argv[i], "--save") && i + 1 < argc)
       saveFile = argv[++i];
     else if (!strcmp(argv[i], "--frames") && i + 1 < argc)
@@ -6363,6 +6504,21 @@ int main(int argc, char **argv) {
       rom = argv[i];
   }
   exe_dir(argv[0]);
+#ifdef PD_SWITCH
+  /* DATA beside the .nro, as the Linux build keeps it beside itself, and stderr (where the host says what it does) into
+   * DATA/host.log (a game's last one kept as host-previous.log): the console shows no terminal. */
+  static char switchRoot[PATH_MAX + 8];
+  if (!dataGiven) {
+    snprintf(switchRoot, sizeof switchRoot, "%s/DATA", exeDir);
+    root = switchRoot;
+  }
+  pd_mkdir(root);
+  pd_switch_log(root);
+  if (!pd_switch_init(root))
+    return 0; // the player left at the album's notice
+#else
+  (void)dataGiven;
+#endif
   signal(SIGINT, stop);
   signal(SIGTERM, stop);
 #ifdef SIGHUP // a closed terminal or session: the save goes to the card like a quit (no SIGHUP on Windows)
@@ -6374,6 +6530,9 @@ int main(int argc, char **argv) {
   faceLabels = getenv("POCKET_FACE_LABELS") && !strcmp(getenv("POCKET_FACE_LABELS"), "1");
   ctl_defaults(); // the CONTROLLER page's defaults, before host.ini's own
   host_load();
+#ifdef PD_SWITCH
+  hostSet.web = false; // never on the Switch: it stays offline (docs/plans/switch-port.md)
+#endif
   set_paths();
   pd_mkdir(romsDir);
   pd_mkdir(savesDir);
@@ -6385,6 +6544,13 @@ int main(int argc, char **argv) {
     volatile int *nowhere = NULL;
     *nowhere = 1;
   }
+  // DATA/test-runs.txt (test_runs.h): its next run plays instead of the game list, its log in its results folder.
+  static char testGame[PATH_MAX];
+  if (!rom && pd_test_run_start(root, romsDir, testGame, sizeof testGame, &frames))
+    rom = testGame;
+#ifdef PD_SWITCH
+  pd_switch_spread_cores(); // after a test run's variables, before SDL's threads
+#endif
   // The app's RETRO look for the host's own windows (its menu, HOTKEYS, KEYBOARD, the game list), as the cores draw
   // the companion: the game list applies the player's THEME and DARK MODE over it (library.c's pd_look_apply).
   pd_style_enable(true);
@@ -6401,6 +6567,10 @@ int main(int argc, char **argv) {
   // A window manager can give another window the focus over the game (plorpOS's in-game menu on the GKD): the
   // controller has to keep reaching the host then.
   SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");
+#ifdef PD_SWITCH
+  // The touch screen is read from its finger events (events()): no mouse events made from them as well.
+  SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");
+#endif
 #ifdef PD_UWP
   // Xbox reports the controller's B button as a system Back request. SDL only marks it handled when this hint is set;
   // otherwise the shell closes the app to the dashboard. The controller event still reaches the game separately.
@@ -6440,6 +6610,9 @@ int main(int argc, char **argv) {
                  (!strcmp(driver, "windows") || !strcmp(driver, "x11") || !strcmp(driver, "wayland") ||
                   !strcmp(driver, "cocoa"));
   bool fullscreen = hostSet.fullscreen || getenv("POCKET_FULLSCREEN") != NULL || gamescope;
+#ifdef PD_SWITCH
+  fullscreen = true; // the console's whole screen, at whatever mode it has (handheld or docked)
+#endif
   if (fullscreen && SDL_GetCurrentDisplayMode(0, &display))
     fullscreen = false;
   // POCKET_WINDOW=WxH: a window the size of a device's panel, for trying a layout on a desktop.
@@ -6506,9 +6679,20 @@ int main(int argc, char **argv) {
 #ifdef POCKET_CLOUD
   cloud_host_init(root, savesDir, POCKET_VERSION, cloud_backup);
 #endif
-  if (rom)
-    run_game(rom, frames, shot, false);
-  else {
+  if (rom) {
+    run_game(rom, frames, shot, romFromList);
+    if (pd_test_run_active()) {
+      pd_test_run_end(appError == 0);
+#ifdef PD_SWITCH
+      if (pd_test_runs_left(root))
+        pd_switch_relaunch(NULL); // the next run, in a fresh start
+#endif
+    }
+#ifdef PD_SWITCH
+    if (romFromList && running)
+      pd_switch_relaunch(NULL); // QUIT TO GAME LIST: the list again, in a fresh start
+#endif
+  } else {
     /* DATA/roms, then the folders POCKET_ROM_DIRS names (colon-separated on Linux: the PortMaster launcher passes
      * the firmware's own gba / gb / gbc / nds folders; a Windows drive letter owns the colon, so there a semicolon
      * separates them), by file name. Those hold every other game too, so only their Pokemon games are listed
@@ -6519,6 +6703,27 @@ int main(int argc, char **argv) {
     bool ctlPage = false; // the CONTROLLER page over it
     const char *typeAt = getenv("POCKET_TEXT"); // "TICK:text": typed into an open SEARCH field at that tick, for tests
     while (running && !library_quit()) {
+#ifdef PD_SWITCH
+      // SEARCH and CHEATS' form on the console's own keyboard (SDL's text input has brought the console down). SEARCH:
+      // what's typed replaces the search, closing it without text leaves the search as it was. The form: a field at a
+      // time, while its own page takes the buttons (A types the picked field).
+      const char *fieldText = NULL;
+      const int cheatField = library_cheat_typing(&fieldText);
+      if (cheatField >= 0) {
+        char typed[2048];
+        library_cheat_typed(pd_switch_keyboard(pd_tr(cheatField == 0 ? "NAME" : "CODE"), fieldText, typed, sizeof typed)
+                                ? typed
+                                : NULL);
+        held = pressed = 0;
+      } else if (library_searching() && !library_cheat_form()) {
+        char typed[64];
+        if (pd_switch_keyboard(pd_tr("SEARCH"), library_query(), typed, sizeof typed))
+          library_search_set(typed);
+        else
+          library_search_key(LIB_SEARCH_DONE);
+        held = pressed = 0;
+      }
+#else
       // SEARCH and CHEATS' form (library_searching) and the RetroAchievements sign-in (library_ra_prompt) take text.
       if ((library_searching() || library_ra_prompt()) != libraryText) {
         libraryText = library_searching() || library_ra_prompt();
@@ -6527,6 +6732,7 @@ int main(int argc, char **argv) {
         else
           SDL_StopTextInput();
       }
+#endif
       if (typeAt) {
         unsigned at = 0;
         const char *colon = strchr(typeAt, ':');
@@ -6785,6 +6991,14 @@ int main(int argc, char **argv) {
         char picked[PATH_MAX];
         snprintf(picked, sizeof picked, "%s", game);
         appError = 0;
+#ifdef PD_SWITCH
+        // Every game starts in a fresh program, as RetroArch does on the console: the core is linked in, so nothing of
+        // the last game's statics can carry over. The Homebrew Menu's loader starts us again with the game.
+        if (pd_switch_relaunch(picked)) {
+          library_played(picked);
+          break;
+        }
+#endif
         library_pause(true); // no hashing or cover downloads while a game plays
         libraryUp = false;
         run_game(picked, 0, NULL, true); // the last game's result is the exit status
@@ -6809,6 +7023,9 @@ int main(int argc, char **argv) {
     library_close();
     library_textures_free();
   }
+#ifdef PD_SWITCH
+  pd_switch_exit_watch(true); // every save is on the card: from here the closing down is watched
+#endif
   if (js)
     SDL_JoystickClose(js);
   if (controller)
@@ -6833,5 +7050,8 @@ int main(int argc, char **argv) {
   SDL_DestroyRenderer(renderer);
   SDL_DestroyWindow(window);
   SDL_Quit();
+#ifdef PD_SWITCH
+  pd_switch_exit();
+#endif
   return appError;
 }

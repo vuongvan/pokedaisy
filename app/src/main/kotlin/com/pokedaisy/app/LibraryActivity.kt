@@ -3044,6 +3044,8 @@ class LibraryActivity : ComponentActivity() {
     }
 
     private var scanningFolder = false
+    /** A scan was asked for while one ran: run it once that one is done. */
+    private var rescanAgain = false
     /** The Refresh button is waiting on a scan to say what it found. */
     private var reportScan = false
     private var refreshToast: Toast? = null
@@ -3097,8 +3099,9 @@ class LibraryActivity : ComponentActivity() {
 
     private fun rescanRomsFolder(s: SetupState? = null) {
         // Setup's own scan always runs (RomFolder.scan queues it behind a running one).
-        // A Refresh during another scan (the one onResume starts) gets that one's result.
-        if (scanningFolder && s == null) return
+        // Another during a scan (a folder just linked, a Refresh) runs once that one is done: the running one read the
+        // folders as it started, so a folder linked meanwhile went unscanned (Discord, 1.7.0: 0 games found on linking).
+        if (scanningFolder && s == null) { rescanAgain = true; return }
         if (prefs.romsFolders.isEmpty()) {
             // Nothing linked: just the imported ROMs' NOT SUPPORTED verdicts.
             Thread({
@@ -3125,6 +3128,7 @@ class LibraryActivity : ComponentActivity() {
                 s?.scanning = false
                 s?.found = found
                 if (result.added.isNotEmpty()) backfillCovers()
+                if (rescanAgain) { rescanAgain = false; rescanRomsFolder(); bump(); return@runOnUiThread }
                 if (reportScan) {
                     reportScan = false
                     showRefreshToast(refreshResult(result))

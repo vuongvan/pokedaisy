@@ -61,10 +61,20 @@ object AndroidGameInfo {
             sizeLabel(rom.length()), dateLabel(rom.lastModified()), RomIdentity.headerTitle(rom),
             code ?: "?", RomIdentity.revision(rom), crc, sha1,
         )
-        val save = SavesLocation.saveFor(context, prefs, rom)
-        val savesDir = save.parentFile ?: SavesLocation.dir(context, prefs)
-        val backups = GameSaves.backups(savesDir.toOkioPath(), save.nameWithoutExtension)
-        val saveSection = GameInfoDetails.save(save.toOkioPath(), backups, ::dateLabel, ::sizeLabel)
+        // A 3DS game's save is its `main` in the app's 3DS folder, never a .sav in GAME SAVES (a player on 1.7.0 read
+        // that path in INFO and moved their Azahar save there).
+        val n3dsTitle = if (rom.extension.lowercase() in com.pokedaisy.app.n3ds.N3dsCart.EXTENSIONS)
+            com.pokedaisy.app.n3ds.N3dsCart.header(rom)?.titleId else null
+        val saveSection = if (n3dsTitle != null) {
+            val main = com.pokedaisy.app.n3ds.N3dsSaves.mainFile(com.pokedaisy.app.n3ds.N3dsSaves.root(context), n3dsTitle)
+            val backups = com.pokedaisy.app.n3ds.N3dsSaves.backups(context, n3dsTitle).map { it.parentFile.toOkioPath() }   // each its time folder
+            GameInfoDetails.save(main.toOkioPath(), backups, ::dateLabel, ::sizeLabel, showChip = false)
+        } else {
+            val save = SavesLocation.saveFor(context, prefs, rom)
+            val savesDir = save.parentFile ?: SavesLocation.dir(context, prefs)
+            val backups = GameSaves.backups(savesDir.toOkioPath(), save.nameWithoutExtension)
+            GameInfoDetails.save(save.toOkioPath(), backups, ::dateLabel, ::sizeLabel)
+        }
         val states = crc?.let { SaveStates.of(context, it, prefs).files.directory }
 
         return GameInfo(

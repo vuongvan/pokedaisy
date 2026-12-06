@@ -360,6 +360,7 @@ class GameRuntime(
         FfMenuWatch.onLearned = learnedCallback
         ShopWatch.load()
         RegionMapWatch.load(if (gba && !blocked) romPath else null)
+        CatchChance.load(if (gba && !blocked) romPath else null)
         fieldReadable = gba && !blocked && configureField(crc)
         fieldMovesReadable = false
     }
@@ -503,6 +504,7 @@ class GameRuntime(
             if (learnedCallback != null && FfMenuWatch.onLearned === learnedCallback) {
                 FfMenuWatch.onLearned = null
                 RegionMapWatch.load(null)
+                CatchChance.load(null)
             }
         }
         failure?.let { throw it }

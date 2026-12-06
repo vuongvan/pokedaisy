@@ -3,7 +3,7 @@ title: Battles
 summary: The BATTLE tab's touch buttons, move verdicts, the INFO and SUGGESTIONS pages, the foe's team and switching Pokémon.
 section: companion
 order: 5
-keywords: [battle, fight, combat, trainer, wild, effectiveness, super effective, type chart, matchup, switch, swap, run, flee, foe, enemy, opponent, ability, held item, stat stages, boosts, ivs, shiny, sparkle, recommendation, best move, battle buttons, single screen, one screen, widescreen, side buttons, damage, damage range, damage roll, ko, knock out, tera, terastallize, tera type]
+keywords: [battle, fight, combat, trainer, wild, effectiveness, super effective, type chart, matchup, switch, swap, run, flee, foe, enemy, opponent, ability, held item, stat stages, boosts, ivs, shiny, sparkle, recommendation, best move, battle buttons, single screen, one screen, widescreen, side buttons, damage, damage range, damage roll, ko, knock out, tera, terastallize, tera type, catch, catch rate, catch chance, capture, ball, ev yield, effort values]
 ---
 
 In a battle the companion becomes your battle screen: big touch buttons for your turn, and the answers to the questions you'd otherwise look up mid-fight. Will this move hit hard? What is the foe weak to? Who should I send in?
@@ -127,11 +127,19 @@ In a single battle all of that fits without scrolling. In a double battle the pa
 
 Scroll down the foe's column for more:
 
-- `ABILITY`, `NATURE` and `HELD ITEM`.
+- `ABILITY`, `NATURE` and `HELD ITEM`, and its `EV YIELD`: the effort values it gives the Pokémon that beat it (`1 ATTACK, 1 SPEED`). The yield shows in the games where `CATCH` (below) works.
 - Its stats as they stand in this battle. Any stat that's been raised or lowered gets a small pill (+2 in green, -1 in red), and accuracy and evasion show up once they've changed.
 - Its moves, each with a verdict on what it does to *your* Pokémon. A `SUPER` here is a warning.
 
 To give the foe the whole page, tap the button with the corner arrows at the bottom right. Your side shrinks to a strip with your Pokémon's sprite and an upright HP bar, and the foe's facts and moves get the room. Tap it again to go back. PokeDaisy remembers your choice for the next battle.
+
+### Catching
+
+In a wild battle with one foe left, the foe's column starts with a `CATCH` line: each kind of ball in your bag with its chance to catch the foe right now, the best first. It's worked out the way the game works out a throw: the foe's own catch rate, how much HP it has left, a status (sleep or freeze count more than poison, a burn or paralysis), and each ball's own rule, such as the one for water and bug types, the one for under the sea, the one that's better on low level foes, the one for kinds you've already caught and the one that gets better as the battle goes on. The ball that never misses shows `100%`. In the Safari Zone it's the zone's own ball, and it follows the rocks and bait you've thrown.
+
+When there are more kinds of ball than fit on the line, a tag says how many more (`+4`): tap the line to see them all, and tap it again to fold it back. A ball whose rule needs something the companion can't read right now (your Pokédex, or the kind of place you're in) is left off rather than guessed.
+
+`CATCH` works in the original FireRed, LeafGreen, Ruby, Sapphire and Emerald in every language, their randomized versions, and the ROM hacks that kept the original games' throw. It doesn't show in a trainer battle, with two foes, when you have no room for another Pokémon, or in ROM hacks with their own catching rules, where the numbers would be wrong.
 
 ### Shiny foes
 

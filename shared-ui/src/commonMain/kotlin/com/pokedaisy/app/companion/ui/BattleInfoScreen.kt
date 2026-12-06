@@ -119,6 +119,8 @@ fun BattleInfoScreen(
     foeDetails: Boolean = false,
     onToggleFoeDetails: (() -> Unit)? = null,
     dexTables: PokedexTables? = null,
+    /** The CATCH line ([CatchChance.forSnapshot]): each ball's chance at a wild foe; empty = none shown. */
+    catchChances: List<com.pokedaisy.app.companion.data.BallChance> = emptyList(),
 ) {
     // Sized to fit a whole battle: a game font keeps Pixel Operator's metrics here.
     val m = rememberGbaTextMetrics(gameScaled = false)
@@ -141,7 +143,7 @@ fun BattleInfoScreen(
     ) {
         Box(Modifier.fillMaxSize()) {
             if (foeDetails && OptionColors.joined) {
-                StyledFoeDetailsBody(player, foes, foeHeading, showHints, isCaught, dexTables, m, small, buttonRoom)
+                StyledFoeDetailsBody(player, foes, foeHeading, showHints, isCaught, dexTables, m, small, buttonRoom, catchChances)
             } else if (foeDetails) Column(Modifier.fillMaxSize()) {
                 // The player's side shrinks to a strip: YOU and the sprite level with the
                 // foe card's FOE and icon, the HP standing under them.
@@ -157,11 +159,11 @@ fun BattleInfoScreen(
                     Column(Modifier.weight(1f).fillMaxHeight().padding(start = gap)) {
                         Separator(m, Modifier.fillMaxWidth().padding(vertical = m.u * 2))
                         FoeDetailsColumn(foes, player.size, showHints, matchups = showHints, dexTables, m, small,
-                            Modifier.fillMaxWidth().weight(1f), expanded = true, bottomRoom = buttonRoom)
+                            Modifier.fillMaxWidth().weight(1f), expanded = true, bottomRoom = buttonRoom, catchChances = catchChances)
                     }
                 }
             } else if (OptionColors.joined) {
-                StyledInfoBody(player, opponent, foes, foeHeading, showHints, onToggleFoeDetails != null, isCaught, dexTables, m, small, buttonRoom)
+                StyledInfoBody(player, opponent, foes, foeHeading, showHints, onToggleFoeDetails != null, isCaught, dexTables, m, small, buttonRoom, catchChances)
             } else Column(Modifier.fillMaxSize()) {
                 // 1. Who's out.
                 Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
@@ -177,7 +179,7 @@ fun BattleInfoScreen(
                     if (showHints || onToggleFoeDetails != null) {
                         Separator(m, Modifier.fillMaxHeight(), vertical = true)
                         FoeDetailsColumn(foes, player.size, showHints, matchups = showHints, dexTables, m, small,
-                            Modifier.weight(1f).fillMaxHeight().padding(start = gap), bottomRoom = buttonRoom)
+                            Modifier.weight(1f).fillMaxHeight().padding(start = gap), bottomRoom = buttonRoom, catchChances = catchChances)
                     }
                 }
             }
@@ -197,7 +199,7 @@ fun BattleInfoScreen(
 private fun StyledInfoBody(
     player: List<MonView>, opponent: List<MonView>, foes: List<MonView>, foeHeading: String, showHints: Boolean,
     toggle: Boolean, isCaught: (Int) -> Boolean, dexTables: PokedexTables?, m: GbaTextMetrics, small: GbaTextMetrics,
-    buttonRoom: androidx.compose.ui.unit.Dp,
+    buttonRoom: androidx.compose.ui.unit.Dp, catchChances: List<com.pokedaisy.app.companion.data.BallChance>,
 ) {
     val u = m.u
     val gap = u * 3
@@ -226,7 +228,7 @@ private fun StyledInfoBody(
             }
             if (showHints || toggle) {
                 FoeDetailsColumn(foes, player.size, showHints, matchups = showHints, dexTables, m, small,
-                    Modifier.weight(1f).fillMaxHeight(), bottomRoom = buttonRoom, styled = true)
+                    Modifier.weight(1f).fillMaxHeight(), bottomRoom = buttonRoom, styled = true, catchChances = catchChances)
             }
         }
     }
@@ -240,6 +242,7 @@ private fun StyledInfoBody(
 private fun StyledFoeDetailsBody(
     player: List<MonView>, foes: List<MonView>, foeHeading: String, showHints: Boolean, isCaught: (Int) -> Boolean,
     dexTables: PokedexTables?, m: GbaTextMetrics, small: GbaTextMetrics, buttonRoom: androidx.compose.ui.unit.Dp,
+    catchChances: List<com.pokedaisy.app.companion.data.BallChance>,
 ) {
     val u = m.u
     val gap = u * 3
@@ -261,7 +264,7 @@ private fun StyledFoeDetailsBody(
                 PlayerStripHp(player, m, small, Modifier.fillMaxSize())
             }
             FoeDetailsColumn(foes, player.size, showHints, matchups = showHints, dexTables, m, small,
-                Modifier.weight(1f).fillMaxHeight(), expanded = true, bottomRoom = buttonRoom, styled = true)
+                Modifier.weight(1f).fillMaxHeight(), expanded = true, bottomRoom = buttonRoom, styled = true, catchChances = catchChances)
         }
     }
 }
@@ -358,7 +361,8 @@ internal fun FoeFacts(
     // No nature in Gen 1 / 2 (their wild foes carry DVs with NO_NATURE): no row rather than a "?".
     val nature = foe.stats?.nature?.takeIf { it != NO_NATURE && abilityAndItem }?.let { natureName(it) }
     val item = foe.heldItem?.ifEmpty { tr("NONE") }?.takeIf { abilityAndItem }
-    if (ability == null && nature == null && item == null && stats == null) return
+    val evYield = foe.evYield?.let(::evYieldText)
+    if (ability == null && nature == null && item == null && stats == null && evYield == null) return
     Column(verticalArrangement = Arrangement.spacedBy(u * 2)) {
         if (abilityAndItem) {
             if (wide) Row(verticalAlignment = Alignment.CenterVertically) {
@@ -371,6 +375,7 @@ internal fun FoeFacts(
                 item?.let { FactPair(tr("HELD ITEM"), it, small, Modifier.fillMaxWidth()) }
             }
         }
+        evYield?.let { FactPair(tr("EV YIELD"), it, small, Modifier.fillMaxWidth()) }
         if (stats != null && stats.size == 5) {
             // The summary's order: Attack, Defense, Sp. Atk, Sp. Def, Speed.
             val order = listOf(0 to "ATTACK", 1 to "DEFENSE", 3 to "SP. ATK", 4 to "SP. DEF", 2 to "SPEED")
@@ -401,7 +406,13 @@ internal fun FoeFacts(
 
 /** Whether [FoeFacts] has anything to show for [foe]: an ability (read or readable), a held item or stats. */
 internal fun hasFoeFacts(foe: MonView, dexTables: PokedexTables?): Boolean =
-    foe.abilityName != null || dexTables != null || foe.heldItem != null || foe.battleStats != null || foe.stats != null
+    foe.abilityName != null || dexTables != null || foe.heldItem != null || foe.battleStats != null || foe.stats != null ||
+        foe.evYield != null
+
+/** The EV yield as the facts print it: "2 ATTACK", "1 HP, 1 SP. DEF" (null = none, which no species has). */
+internal fun evYieldText(yields: List<Int>): String? =
+    listOf("HP", "ATTACK", "DEFENSE", "SPEED", "SP. ATK", "SP. DEF").zip(yields).filter { it.second > 0 }
+        .joinToString(", ") { (stat, n) -> "$n ${tr(stat)}" }.ifEmpty { null }
 
 /** The ability's name, read from the ROM if the battle didn't give one. */
 @Composable
@@ -863,6 +874,8 @@ private fun FoeDetailsColumn(
     expanded: Boolean = false, bottomRoom: androidx.compose.ui.unit.Dp = 0.dp,
     /** In a menu style's panel: its band names a single foe, groups sit on stripes, sub-heads over the rest. */
     styled: Boolean = false,
+    /** The CATCH line, first in the column (a wild battle with one foe). */
+    catchChances: List<com.pokedaisy.app.companion.data.BallChance> = emptyList(),
 ) {
     // SPOILERS on HIDE: what the game never shows of a foe (ability, item, nature, stats, moves) stays out; matchups stay.
     val hide = com.pokedaisy.app.companion.Spoilers.hiding
@@ -879,6 +892,15 @@ private fun FoeDetailsColumn(
                     tr("RESISTS") to foe.resistances.sortedBy { it.pct },
                     tr("IMMUNE TO") to foe.immunities,
                 ).filter { it.second.isNotEmpty() }
+                if (i == 0 && catchChances.isNotEmpty()) {
+                    if (styled) {
+                        val c = OptionColors.foeCellsOrPlain
+                        CatchLine(catchChances, m, small, Modifier.fillMaxWidth().cell(c.a, c.line, m.u, top = true, bottom = true), catchLinePadding(m))
+                    } else {
+                        CatchLine(catchChances, m, small, Modifier.fillMaxWidth(), catchLinePadding(m))
+                        Separator(m, Modifier.fillMaxWidth())
+                    }
+                }
                 if (expanded && styled) {
                     val c = OptionColors.foeCellsOrPlain
                     val u = m.u

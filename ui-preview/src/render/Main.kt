@@ -823,6 +823,32 @@ private fun previewLevelUpOffer(): com.pokedaisy.app.companion.data.LevelUpOffer
 /** The wild foe shiny (SHINY ODDS' marks). */
 fun SnapshotView.shinyFoe(): SnapshotView = copy(battleOpponent = battleOpponent.map { it.copy(shiny = true) })
 
+/** A wild battle the game's ball throw reads (battle INFO's CATCH line): the foe at a third of its HP and asleep, a bag of
+ * eight kinds of ball, the foe's EV yield. */
+fun SnapshotView.withCatch(): SnapshotView {
+    val foe = battleOpponent.first().let { it.copy(hp = (it.maxHp / 3).coerceAtLeast(1), status = "SLP", evYield = listOf(0, 1, 0, 1, 0, 0)) }
+    val types = foe.types.map(::typeIdOf)
+    // The balls' icons are the ROM's (never bundled): from -Prom, else the retail ROM where the tests find it, if it's there.
+    val (cfg, name) = if (activeGame == GameKind.EMERALD) NATIVE_EMERALD_RETAIL to "Pokemon - Emerald Version (USA, Europe).gba"
+        else NATIVE_FIRERED_REV1 to "Pokemon - FireRed Version (USA, Europe) (Rev 1).gba"
+    val rom = System.getProperty("rom").orEmpty().ifBlank { "${System.getProperty("user.home")}/Downloads/Game ROMs & Emulation/gba/$name" }
+    if (File(rom).isFile && !com.pokedaisy.app.companion.data.DecompIconSource.tables.itemPresent) {
+        com.pokedaisy.app.companion.data.DecompIconSource.reader = RomFile(File(rom).readBytes())
+        com.pokedaisy.app.companion.data.DecompIconSource.tables =
+            com.pokedaisy.app.companion.data.DecompIconSource.tables.copy(itemIconTable = cfg.iconTables.itemIconTable)
+    }
+    val balls = listOf(4 to 10, 3 to 5, 2 to 2, 6 to 3, 8 to 4, 10 to 2, 9 to 1, 12 to 1).map { (id, n) ->
+        ItemView(id, com.pokedaisy.app.companion.data.itemName(id), n, com.pokedaisy.app.companion.data.spriteAsset("items", id), POCKET_POKE_BALLS)
+    }
+    return copy(
+        battleOpponent = listOf(foe), items = items.filter { it.pocket != POCKET_POKE_BALLS } + balls, isTrainerBattle = false,
+        catchRead = com.pokedaisy.app.companion.data.CatchRead(
+            0x4, 0x8 or 0x200, foe.species, foe.level, foe.hp, foe.maxHp, 0x2,
+            types.getOrElse(0) { TYPE_NONE }, types.getOrElse(1) { TYPE_NONE }, catchRate = 45, turnCounter = 6,
+        ),
+    )
+}
+
 /** A trainer battle (Brock-like): the party's lead against an Onix, a fainted
  * Geodude and a third, unseen Pokémon behind it - move verdicts computed for real. */
 fun trainerBattle(state: Int, six: Boolean = false): SnapshotView {
@@ -2629,6 +2655,18 @@ fun main(args: Array<String>) {
         }),
         Shot("$g-battle-info", bw, bh, bd, companion("PARTY") { battle(BATTLE_INPUT_ACTION_SELECT) }) {
             onNodeWithText("INFO").performClick()
+        },
+        // CATCH: each ball's chance at the wild foe, best first; a tap on the line shows every ball.
+        Shot("$g-battle-info-catch", bw, bh, bd, companion("PARTY") { battle(BATTLE_INPUT_ACTION_SELECT).withCatch() }) {
+            onNodeWithText("INFO").performClick()
+        },
+        Shot("$g-battle-info-catch-open", bw, bh, bd, companion("PARTY") { battle(BATTLE_INPUT_ACTION_SELECT).withCatch() }) {
+            onNodeWithText("INFO").performClick()
+            onNodeWithContentDescription("Show every ball").performClick()
+        },
+        Shot("$g-battle-info-catch-details", bw, bh, bd, companion("PARTY") { battle(BATTLE_INPUT_ACTION_SELECT).withCatch() }) {
+            onNodeWithText("INFO").performClick()
+            onNodeWithContentDescription("Show foe details").performClick()
         },
         Shot("$g-battle-info-trainer", bw, bh, bd, companion("PARTY") { trainerBattle(BATTLE_INPUT_ACTION_SELECT) }) {
             onNodeWithText("INFO").performClick()

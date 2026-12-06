@@ -1165,6 +1165,8 @@ fun CompanionScreen(
                                         foeDetails = foeDetails,
                                         onToggleFoeDetails = { foeDetails = !foeDetails; settings?.setFoeDetails(foeDetails) },
                                         dexTables = snapshot.pokedex?.tables,
+                                        // The foe that's out, not a FOE TEAM pick (a wild battle has no team anyway).
+                                        catchChances = if (selectedFoe == null) com.pokedaisy.app.companion.data.CatchChance.forSnapshot(snapshot) else emptyList(),
                                     )
                                 }
                             }

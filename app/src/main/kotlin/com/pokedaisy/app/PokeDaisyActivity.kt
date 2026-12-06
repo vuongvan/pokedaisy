@@ -1706,6 +1706,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             com.pokedaisy.app.companion.StoredCompanionSettings by stored {
         override val bugReports get() = bugReportHost
         override fun setFfMaxSpeed(v: Float) {
+            if (coopTakesSpeed(com.pokedaisy.app.companion.coop.speed.SpeedControl.SETTINGS_FF_SPEED, true)) return
             stored.setFfMaxSpeed(v)
             if (::engine.isInitialized) engine.ffMaxSpeed = ffMaxSpeed
             // A 3DS game's fast-forward takes the new speed at once while it's on.
@@ -1714,29 +1715,34 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         override val gameSpeed get() = if (::engine.isInitialized) engine.gameSpeed else 1f
         override val gameSpeeds get() = if (::engine.isInitialized) engine.gameSpeeds else super<com.pokedaisy.app.companion.CompanionSettings>.gameSpeeds
         override fun setGameSpeed(v: Float) {
-            if (!::engine.isInitialized) return
+            if (!::engine.isInitialized || coopTakesSpeed(com.pokedaisy.app.companion.coop.speed.SpeedControl.SETTINGS_GAME_SPEED, true)) return
             engine.setGameSpeed(v)
-            Prefs(this@PokeDaisyActivity).setSpeedIndexFor(romKey, engine.speedIndex)
+            Prefs(this@PokeDaisyActivity).setSpeedIndexFor(romKey, engine.savedSpeedIndex)
             // A 3DS game runs on its own core: GAME SPEED is its pace while FF is off.
             if (romIs3ds && !n3dsFfOn) n3ds?.setSpeed(n3dsBasePercent())
         }
         override fun setBattleSpeed(v: Float) {
+            if (coopTakesSpeed(com.pokedaisy.app.companion.coop.speed.SpeedControl.SETTINGS_SCENE, true)) return
             stored.setBattleSpeed(v)
             if (::engine.isInitialized) engine.battleSpeed = battleSpeed
         }
         override fun setTextSpeed(v: Float) {
+            if (coopTakesSpeed(com.pokedaisy.app.companion.coop.speed.SpeedControl.SETTINGS_SCENE, true)) return
             stored.setTextSpeed(v)
             if (::engine.isInitialized) engine.textSpeed = textSpeed
         }
         override fun setMenuSpeed(v: Float) {
+            if (coopTakesSpeed(com.pokedaisy.app.companion.coop.speed.SpeedControl.SETTINGS_SCENE, true)) return
             stored.setMenuSpeed(v)
             if (::engine.isInitialized) engine.menuSpeed = menuSpeed
         }
         override fun setBikeSpeed(v: Float) {
+            if (coopTakesSpeed(com.pokedaisy.app.companion.coop.speed.SpeedControl.SETTINGS_SCENE, true)) return
             stored.setBikeSpeed(v)
             if (::engine.isInitialized) engine.bikeSpeed = bikeSpeed
         }
         override fun setSurfSpeed(v: Float) {
+            if (coopTakesSpeed(com.pokedaisy.app.companion.coop.speed.SpeedControl.SETTINGS_SCENE, true)) return
             stored.setSurfSpeed(v)
             if (::engine.isInitialized) engine.surfSpeed = surfSpeed
         }
@@ -1928,8 +1934,11 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         override val autoRunBuiltIn get() =
             com.pokedaisy.app.companion.data.activeGame in com.pokedaisy.app.companion.data.GAMES_WITH_OWN_AUTO_RUN
         override val reusableTmsBuiltIn get() = com.pokedaisy.app.companion.data.ReusableTms.builtIn || currentGameOptions()?.reusableTmsBuiltIn == true
-        override val ffToggled get() = if (romIs3ds) n3dsFfOn else if (::engine.isInitialized) engine.fastForwardToggled else false
+        // While a co-op shared speed rules the row shows it (on past 1x), not the player's own FF left underneath.
+        override val ffToggled get() = if (romIs3ds) n3dsFfOn
+            else ::engine.isInitialized && (engine.sharedSpeed?.let { it > 1f } ?: engine.fastForwardToggled)
         override fun setFfToggled(on: Boolean) {
+            if (coopTakesSpeed(com.pokedaisy.app.companion.coop.speed.SpeedControl.SETTINGS_FF, true)) return
             if (romIs3ds) {
                 n3dsFfOn = on
                 n3ds?.setSpeed(if (on) n3dsFfPercent() else n3dsBasePercent())
@@ -2253,6 +2262,15 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         override val coopLock get() = coopLockState.value?.ui?.value
         override val coopLockActions get() = coopLockState.value
         override val coopProposalHere get() = secondScreen() != null
+        override val coopJoinPrompt: @androidx.compose.runtime.Composable () -> Unit = {
+            coopOverlay.join?.let { j -> com.pokedaisy.app.companion.ui.CoopJoinPrompt(j, onJoin = coopOverlay.onJoin, onDecline = coopOverlay.onDecline) }
+        }
+        override val coopSpeed get() = coopSpeedRunner.speed.value?.ui?.value
+        override val coopSpeedActions get() = coopSpeedRunner.speed.value
+        override val coopSpeedRules get() = ::engine.isInitialized && engine.sharedSpeed != null
+        override fun openCoopSpeedPicker() {
+            coopTakesSpeed(com.pokedaisy.app.companion.coop.speed.SpeedControl.SETTINGS_FF, true)
+        }
         override val coopPairs get() = com.pokedaisy.app.companion.coop.CoopSession.pairsList(this@PokeDaisyActivity)
         override val coopRelayValue get() = Prefs(this@PokeDaisyActivity).let {
             com.pokedaisy.app.companion.coop.CoopRelay.rowValue(it.coopRelayUrl, BuildConfig.COOP_RELAY_URL)
@@ -2801,7 +2819,8 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             }
             onSpeedChanged = { label -> runOnUiThread { showHud(label) } }
             onFastForwardToggledChanged = { on ->
-                Prefs(this@PokeDaisyActivity).ffToggled = on
+                // A co-op shared speed's FF is the link's, never saved as the player's.
+                if (fastForwardChoiceIsPlayers) Prefs(this@PokeDaisyActivity).ffToggled = on
                 runOnUiThread { if (::touchControls.isInitialized) touchControls.ffOn = on }
             }
             onFfMusicChanged = { clip -> runOnUiThread { ffMusicPlayer.setClip(clip) } }
@@ -3306,7 +3325,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
 
     /** A game button while a co-op overlay is up: the prompt's or wait's, kept from the game (like the QUICK MENU's). */
     private fun coopOverlayTakes(event: KeyEvent): Boolean? {
-        if (!coopOverlay.takesKeys) return null
+        if (!coopOverlayUp()) return null
         val code = event.keyCode
         val down = event.action == KeyEvent.ACTION_DOWN
         if (code == KeyEvent.KEYCODE_BACK) return null
@@ -3320,8 +3339,24 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             return true
         }
         menuHeld.add(code)
-        CoopBattles.takeKey(key)
+        coopOverlayKey(key)
         return true
+    }
+
+    /** A co-op overlay takes the game's buttons: the battle's join prompt / wait, or FAST FORWARD TOGETHER's prompts over the game. */
+    private fun coopOverlayUp(): Boolean = coopOverlay.takesKeys || coopSpeedPromptUp() != null
+
+    /** FAST FORWARD TOGETHER's pick-list or ask, when it's over the game (one screen) and up; else null. */
+    private fun coopSpeedPromptUp(): com.pokedaisy.app.companion.coop.speed.CoopSpeed? {
+        val speed = coopSpeed ?: return null
+        if (!coopSpeedKeys.takesKeys(speed.ui.value) || secondScreen() != null) return null
+        return speed
+    }
+
+    /** A button for the co-op overlay that's up: the battle's first (it can't wait), else the speed prompt's. */
+    private fun coopOverlayKey(key: MenuKey) {
+        if (coopOverlay.takesKeys) { CoopBattles.takeKey(key); return }
+        coopSpeedPromptUp()?.let { coopSpeedKeys.key(it.ui.value, key, it) }
     }
 
     /** A joystick's D-pad / stick while a co-op overlay is up: each direction that comes on is a press. */
@@ -3329,7 +3364,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         val bits = GbaInput.motionBits(event) ?: return false
         val pressed = bits and coopHat.inv()
         coopHat = bits
-        menuKeyFor(pressed)?.let { CoopBattles.takeKey(it) }
+        menuKeyFor(pressed)?.let { coopOverlayKey(it) }
         return true
     }
 
@@ -3345,12 +3380,66 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         coopLockReceive?.cancel()
         coopLockReceive = null
         coopLockState.value = null
+        stopCoopSpeed()
         val lock = coopLock ?: return
         coopLock = null
         if (::engine.isInitialized) engine.coopLock = null
         lock.releaseGuards()   // at once: a held game must never outlive its lock, whatever the emu thread is doing
         runOnEmu { lock.close() }
     }
+
+    /** The co-op shared speed of the running game (FAST FORWARD TOGETHER), started and closed with [coopLock] (the shared runner). */
+    private val coopSpeedRunner by lazy { com.pokedaisy.app.companion.coop.speed.CoopSpeedRunner(lookGender) }
+    private val coopSpeed get() = coopSpeedRunner.speed.value
+    /** The game's buttons on FAST FORWARD TOGETHER's prompts over the game (one screen). As one opens there, the game lets go of
+     *  what was held (like the QUICK MENU): the prompt takes the releases. */
+    private val coopSpeedKeys = com.pokedaisy.app.companion.ui.CoopSpeedKeys().apply {
+        onTakeKeys = {
+            if (secondScreen() == null) {
+                input.releaseAll()
+                coopHat = 0
+            }
+        }
+    }
+
+    private fun startCoopSpeed(link: com.pokedaisy.app.companion.coop.CoopLink, pair: CoopPair) {
+        coopSpeedRunner.hook = engine.playback.coopSpeed
+        coopSpeedRunner.start(link, pair, android.os.SystemClock::elapsedRealtime, battleBusy = { CoopGuards.battleActive() })
+    }
+
+    /** The engine's next loop turn sees no CoopSpeed and ends the shared speed itself (endSharedSpeed). */
+    private fun stopCoopSpeed() = coopSpeedRunner.stop(::runOnEmu)
+
+    /**
+     * A speed control while a co-op shared speed rules (connected, or a joined battle's drop wait): taken, the engine left
+     * alone. A press opens FAST FORWARD TOGETHER's pick-list while the link is up; a release, or any press during the drop
+     * wait, does nothing. False = solo, the control works as always (a paired player whose partner is offline included).
+     */
+    private fun coopTakesSpeed(control: com.pokedaisy.app.companion.coop.speed.SpeedControl, pressed: Boolean): Boolean {
+        if (!::engine.isInitialized) return false
+        val connected = CoopSession.link.state.value is com.pokedaisy.app.companion.coop.CoopState.Connected
+        return coopSpeedRunner.takes(control, pressed, connected) { speed ->
+            runOnUiThread {
+                if (coopSpeedPickerHidden()) {
+                    // Two screens with the companion closed: the pick-list would open where nobody sees it (and the next press
+                    // would find it open). A line on the game says where it is instead, and the pick-list stays shut.
+                    speed.closePicker()
+                    showHud(com.pokedaisy.app.companion.i18n.tr("OPEN THE COMPANION TO FAST FORWARD TOGETHER"), 3_000)
+                } else {
+                    speed.openPicker()
+                    // One screen: the pick-list is over the game, under the companion's window - which goes, so it shows.
+                    if (secondScreen() == null) closeCompanionWindow()
+                }
+            }
+        }
+    }
+
+    /**
+     * Two screens and the companion closed (CLOSE COMPANION), so FAST FORWARD TOGETHER's pick-list, which is the companion's
+     * there, can't be seen: on its own screen it's gone, and over the game (closed while swapped) only while its window is open.
+     */
+    private fun coopSpeedPickerHidden(): Boolean =
+        secondScreen() != null && companionClosed && !(companionOverGame.value && ::sidePanel.isInitialized && sidePanel.windowOpen)
 
     private fun makeCoopLock(pair: CoopPair) = CoopLock(
         CoopSession.link, com.pokedaisy.app.companion.coop.lock.CoopLockStore(filesDir.toOkioPath() / "coop" / "locks.json"),
@@ -3408,6 +3497,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
                     engine.coopLock = lock
                     coopLockReceive = lookGender.launch { endpoint.link.messages.collect(lock::onMessage) }
                 }
+                startCoopSpeed(endpoint.link, pair)
                 createCoopPresence(artRom, CoopPresenceChannel(endpoint.link))
                 // Joined battles patch English code: CoopBattles.mayHook leaves German Emerald without them.
                 CoopBattles.attach(coopApp, endpoint.link, selection.romSha1)
@@ -3497,6 +3587,43 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
     private fun cloudAfterWake(r: File) {
         com.pokedaisy.app.cloud.Cloud.movedSince(this, r) { head ->
             if (head != null && rom == r && !isFinishing) cloudAsk.value = CloudAsk.Moved(head)
+        }
+    }
+
+    /**
+     * A joined battle's join prompt with two screens is the companion's (FAST FORWARD TOGETHER's place) and a HUD line on the game
+     * says so; on one the companion's window goes, so the prompt isn't left waiting behind it (it runs out). The game's buttons
+     * answer it either way.
+     */
+    @androidx.compose.runtime.Composable
+    private fun CoopJoinLayer() {
+        val oneScreen = secondScreen() == null
+        val join = coopOverlay.join
+        androidx.compose.runtime.LaunchedEffect(join != null) {
+            val j = join ?: return@LaunchedEffect
+            if (oneScreen) closeCompanionWindow() else showHud(com.pokedaisy.app.companion.ui.coopJoinAskText(j), 3_000)
+        }
+    }
+
+    /**
+     * FAST FORWARD TOGETHER over the game (the HUD's ComposeView, beside the lock's overlays): on one screen the pick-list, the
+     * partner's YES / NO (the game's buttons steer them, [coopOverlayTakes]) and our waiting line, with a NO / no answer as a
+     * HUD line; with two screens the companion shows them all. Either way the touch FF button lights while the shared speed is
+     * past 1x.
+     */
+    @androidx.compose.runtime.Composable
+    private fun CoopSpeedLayer() {
+        val speed = coopSpeedRunner.speed.collectAsState().value ?: return
+        val ui by speed.ui.collectAsState()
+        val oneScreen = secondScreen() == null
+        // The partner's ask can't wait behind the companion's window (it runs out): the window goes. With two screens the ask
+        // is on the companion, and a HUD line on the game says so (like PLAY TOGETHER ONLY's proposal).
+        com.pokedaisy.app.companion.ui.CoopSpeedOverlay(speed, coopLockPartner.value, coopSpeedKeys, promptsHere = oneScreen,
+            showNotice = { showHud(it, 3_000) }, onAsked = ::closeCompanionWindow)
+        // While linked the touch FF shows the shared speed, from the link's first frame (a solo FF left lit goes out at 1x).
+        val linked = CoopSession.link.state.collectAsState().value is com.pokedaisy.app.companion.coop.CoopState.Connected
+        androidx.compose.runtime.LaunchedEffect(ui.shared, linked) {
+            if (linked && ::touchControls.isInitialized) touchControls.ffOn = ui.shared > 100
         }
     }
 
@@ -3730,7 +3857,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         // A 3DS game holds between two frames (its own thread, its surfaces may go meanwhile); it stops in onDestroy.
         n3ds?.let { it.setPaused(true); view.onPause(); return }
         if (::engine.isInitialized && romKey.isNotEmpty()) {
-            Prefs(this).setSpeedIndexFor(romKey, engine.speedIndex)
+            Prefs(this).setSpeedIndexFor(romKey, engine.savedSpeedIndex)
         }
         // The screen went off: the game holds on its frame with the core up and goes on from there on wake
         // (EmulatorEngine.sleep; startGame wakes it). HOME, another app or closing the game stop it as before.
@@ -4801,7 +4928,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             // The GBA games' steps (1x, 1.5x ... 4x and round), kept per game like GAME SPEED; FF, when on, still wins.
             Hotkeys.Action.SPEED_CYCLE -> if (e.pressed) {
                 engine.cycleSpeed()
-                Prefs(this).setSpeedIndexFor(romKey, engine.speedIndex)
+                Prefs(this).setSpeedIndexFor(romKey, engine.savedSpeedIndex)
                 if (!n3dsFfOn) session.setSpeed(n3dsBasePercent())
                 val speed = engine.gameSpeed
                 showHud(if (speed == 1f) com.pokedaisy.app.companion.i18n.tr("Normal speed") else com.pokedaisy.app.companion.i18n.tr("Speed {0}×", if (speed % 1f == 0f) speed.toInt() else speed))
@@ -5212,8 +5339,10 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             // Co-op joined battles: the join prompt, the waits, the notices - over the game, HUD on or off.
             com.pokedaisy.app.companion.ui.CoopGameOverlays(
                 coopOverlay, coopLockState.value, coopLockPartner.value, proposalOnGameScreen = secondScreen() == null,
-                closeGame = { exitGame() }, showNotice = { showHud(it) },
+                closeGame = { exitGame() }, showNotice = { showHud(it) }, joinHere = secondScreen() == null,
             )
+            CoopJoinLayer()
+            CoopSpeedLayer()
             CloudLayer()
             // X sent the buttons to the other screen's companion: the strip pointing there; the game leaving the
             // field (a battle, its PC opened from the companion) wants them back.
@@ -5329,7 +5458,8 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         touchControls.portrait = touchUpright
         touchControls.gameAspect = if (::stage.isInitialized) stage.viewport.aspect else 1.5f
         if (romIs3ds) touchControls.ffOn = n3dsFfOn
-        else if (::engine.isInitialized) touchControls.ffOn = engine.fastForwardToggled
+        // A co-op shared speed lights it while past 1x (the player's own FF doesn't run meanwhile).
+        else if (::engine.isInitialized) touchControls.ffOn = engine.sharedSpeed?.let { it > 1f } ?: engine.fastForwardToggled
         touchControls.visibility = if (show) View.VISIBLE else View.GONE
         syncTouchSkin(style, show)
         // UNDER GAME upright: the controls' own strip under the companion (none while they're hidden), so they never lie
@@ -5414,10 +5544,10 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             menuKeyFor(newly)?.let { quickMenu.key(it) }
             return
         }
-        // A co-op overlay (join prompt, wait, the partner's battle menu) takes the touch pad's buttons the same way.
-        if (coopOverlay.takesKeys) {
+        // A co-op overlay (join prompt, wait, the partner's battle menu, FAST FORWARD TOGETHER) takes the touch pad's buttons the same way.
+        if (coopOverlayUp()) {
             input.setTouchBits(0)
-            menuKeyFor(newly)?.let { CoopBattles.takeKey(it) }
+            menuKeyFor(newly)?.let { coopOverlayKey(it) }
             return
         }
         // A DS battle's menu on one screen steers with the touch controls' D-pad, A and B as with a controller's
@@ -5430,7 +5560,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
      * anything a menu over the game takes (the QUICK MENU, a co-op prompt) goes through the UI thread as before. */
     private fun onTouchKeysAnyThread(gba: Int, turbo: Int) {
         if (android.os.Looper.myLooper() == mainLooper) return onTouchKeys(gba, turbo)
-        if (quickMenu.open || coopOverlay.takesKeys || dsBattleMenu.mode != 0 || touchMenuHeld != 0) { runOnUiThread { onTouchKeys(gba, turbo) }; return }
+        if (quickMenu.open || coopOverlayUp() || dsBattleMenu.mode != 0 || touchMenuHeld != 0) { runOnUiThread { onTouchKeys(gba, turbo) }; return }
         touchHeld = gba
         input.setTouchBits(gba, turbo)
     }
@@ -5441,7 +5571,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         if (touchEditor.isOpen || keyCapture.request != null || quickMenu.open || hudPanelOpen.value || battlePicking.value) return false
         if (customizeView != null) return false
         if (::sidePanel.isInitialized && sidePanel.overGame) return false
-        if (coopOverlay.takesKeys || coopOverlay.linkWait != null) return false
+        if (coopOverlayUp() || coopOverlay.linkWait != null) return false
         if (coopLockState.value?.ui?.value?.let { it.waiting != null || it.partnerProposed } == true) return false
         if (expandOfferUp.value || bottomFocus.value || companionOverGame.value) return false
         if (!tipsOnCompanion.value && com.pokedaisy.app.companion.FeatureTips.scheduler?.current != null) return false
@@ -6112,7 +6242,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         if (bottomFocus.value && bottomMotion(event)) return true
         if (quickMenu.open && quickMotion(event)) return true
         if (dsBattleMenu.mode != 0 && dsBattleMotion(event)) return true
-        if (coopOverlay.takesKeys && coopMotion(event)) return true
+        if (coopOverlayUp() && coopMotion(event)) return true
         if (event.isFromSource(InputDevice.SOURCE_JOYSTICK)) {
             // The right stick: WIDE's look-around (WideCamera). Most pads report it as Z / RZ, some as RX / RY.
             fun axis(a: Int, b: Int) = event.getAxisValue(a).let { v -> if (kotlin.math.abs(v) > 0.05f) v else event.getAxisValue(b) }
@@ -6185,15 +6315,15 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             canRewind = {
                 !romIsNds && !romIs3ds && engine.running && engine.canRewind &&
                     !quickMenu.open && !touchEditor.isOpen && keyCapture.request == null && !bottomFocus.value &&
-                    !coopOverlay.takesKeys && !(::sidePanel.isInitialized && sidePanel.windowOpen)
+                    !coopOverlayUp() && !(::sidePanel.isInitialized && sidePanel.windowOpen)
             },
             rewindDenied = ::showRewindDenied)
 
     private fun holdGameAction(action: Hotkeys.Action, down: Boolean) {
         if (romIs3ds) { n3dsHotkey(Hotkeys.Event(action, down)); return }
         when (action) {
-            Hotkeys.Action.FF_HOLD -> engine.setFastForwardHeld(down)
-            Hotkeys.Action.SLOWMO_HOLD -> engine.setSlowmoHeld(down)
+            Hotkeys.Action.FF_HOLD -> if (!coopTakesSpeed(com.pokedaisy.app.companion.coop.speed.SpeedControl.FF_HOLD, down)) engine.setFastForwardHeld(down)
+            Hotkeys.Action.SLOWMO_HOLD -> if (!coopTakesSpeed(com.pokedaisy.app.companion.coop.speed.SpeedControl.SLOWMO_HOLD, down)) engine.setSlowmoHeld(down)
             Hotkeys.Action.REWIND_HOLD -> if (down) showHud(com.pokedaisy.app.companion.i18n.tr("Rewinding"))
             else -> Unit
         }

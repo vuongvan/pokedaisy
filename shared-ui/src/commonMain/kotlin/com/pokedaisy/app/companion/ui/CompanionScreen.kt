@@ -1231,15 +1231,32 @@ fun CompanionScreen(
                 var dismissed by remember(proposed) { mutableStateOf(false) }
                 val actions = settings.coopLockActions
                 if (proposed && !dismissed && actions != null) {
-                    val st = settings.coopState
-                    val name = when (st) {
-                        is com.pokedaisy.app.companion.coop.CoopState.Connected -> st.partner.name
-                        is com.pokedaisy.app.companion.coop.CoopState.Connecting -> st.partner.name
-                        is com.pokedaisy.app.companion.coop.CoopState.Disconnected -> st.partner.name
-                        else -> ""
-                    }
-                    CoopLockProposal(name, actions) { dismissed = true }
+                    CoopLockProposal(coopPartnerName(settings.coopState), actions) { dismissed = true }
                 }
+            }
+
+            // FAST FORWARD TOGETHER, in the same place: the pick-list, the partner's YES / NO, our waiting line and a NO / no
+            // answer's notice (here for a few seconds, then cleared). Polled a little faster than the lock: the pick-list opens on a tap.
+            if (settings?.coopProposalHere == true && settings.coopEnabled) {
+                var speedUi by remember { mutableStateOf(settings.coopSpeed) }
+                LaunchedEffect(settings) { while (true) { speedUi = settings.coopSpeed; kotlinx.coroutines.delay(100) } }
+                val ui = speedUi
+                val actions = settings.coopSpeedActions
+                if (ui != null && actions != null) {
+                    val name = coopPartnerName(settings.coopState)
+                    // The line at the top, like the achievement popups: at the bottom it would cover the tab bar.
+                    CoopSpeedPrompts(ui, name, actions, lineAt = Alignment.TopCenter)
+                    ui.notice?.let { n ->
+                        if (!ui.picking && ui.asked == null && ui.waitingFor == null) CoopSpeedLine(speedNoticeText(n, name), at = Alignment.TopCenter)
+                        LaunchedEffect(n) { kotlinx.coroutines.delay(3_000); actions.clearNotice() }
+                    }
+                }
+            }
+
+            // A joined battle's join prompt, in the same place and over FAST FORWARD TOGETHER's (it runs out): the game's buttons
+            // answer it too (CoopOverlayState.key, routed by the activity whichever screen draws it).
+            if (settings?.coopProposalHere == true && settings.coopEnabled) {
+                settings.coopJoinPrompt?.invoke()
             }
 
             // EXPAND's one-time offer, in a game it knows (the Library's "NOT NOW" doesn't stop this one, once).

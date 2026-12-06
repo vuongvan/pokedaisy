@@ -3623,7 +3623,10 @@ Code, by layer:
 - `companion/data/coop/`: `CoopBattleWire.kt` (the messages), `CoopJoin.kt` (the join rules and the offer / prompt state),
   `CoopLinkFlow.kt` + `CoopLinkBattle.kt` (the flow and the block pump), `CoopAfter.kt` / `CoopOpQueue.kt` (the after-battle
   changes), `CoopBattle.kt` (the partner's Pokémon checked), `CoopCatchStore.kt`. `CoopBattles.kt` (the glue) and
-  `companion/ui/CoopBattleUi.kt` / `CoopBattleOverlays.kt` (the join prompt, the waits, the notices).
+  `companion/ui/CoopBattleUi.kt` / `CoopBattleOverlays.kt` (the join prompt, the waits, the notices). The join prompt is FAST FORWARD
+  TOGETHER's `OptionConfirm` (BATTLE TOGETHER, the seconds left, NOT NOW / JOIN, one trainer or two by the offer's trainer B): over
+  the game on one screen, on the companion with two (`CompanionSettings.coopJoinPrompt`, a HUD line on the game), the game's buttons
+  steering it either way (`CoopOverlayState.key`).
 
 **Generated tables.** `scripts/gen_coop_emerald.py` reads the pinned pokeemerald ELF / ROM (built with agbcc, byte for byte
 retail) in the `pokedaisy-decomp` image and writes `shared/src/commonMain/cpp/pk_coop_emerald.h`: every address, struct offset, the
@@ -3670,7 +3673,7 @@ non-zero `u32 battleId`). `0x0204`-`0x020E` were the lockstep replica's messages
 | 0x0202 | ANSWER | partner | accept; up to 3 Pokémon (100 bytes each), name, gender, OT ID, their party slots |
 | 0x0203 | CANCEL | both | reason: TIMEOUT, DECLINED, ENGINE, LINK, BUSY, CLOSED |
 | 0x020F | RESULT_ACK | partner | the catch the host named in CAUGHT_MON is in the partner's game, saved |
-| 0x0210 | LINK_BLOCK | both | one link block of the bridge (`[u8 kind][u8 seq][u16 size][bytes]`) |
+| 0x0210 | LINK_BLOCK | both | one link block of the bridge: the sender's battle frame (u32), then `[u8 kind][u8 seq][u16 size][bytes]` |
 | 0x0211 | LINK_READY | partner | the partner's game is in the link battle's setup: the host's may begin |
 | 0x0212 | CAUGHT_MON | host | what the battle caught: the host's own ball (nothing to send) or the partner's, with the Pokémon's 100 bytes |
 | 0x0213 | STORY_STATE | both | a story join's progress (`pk_coop_story_*` state 0-5), or GO (6) from the host |
@@ -3806,6 +3809,15 @@ keys; a whole turn runs; the 12 HP halfwords of gPlayerParty / gEnemyParty are t
 `gBattleMons` stays empty: only the master runs the engine); a block while idle, a stale seq and a block after the end are
 refused without touching the game's received flag.
 
+**Blocks keep the sender's frame spacing** (`CoopLinkBattle.due`, `PACE_MAX_FRAMES`): a cable hands each block over on the frame it was
+sent, and the game's link code counts on it. Bunched by the network (under fast-forward the host's few frames fit in one packet), the
+host's CONTROLLER_IS_DONE for the foe's party summary reached the partner the frame after the command: it cleared the partner's go bit
+while `LinkOpponentHandleDrawPartyStatusSummary` was still in its 3-frame delay, the command never finished, the partner never sent its
+own "done" and both games stood in `BattleIntroPrintTrainerWantsToBattle` for ever (2026-11-04, both phones' stall logs: host exec
+0x20, the partner's battler 1 still holding command 48). So every LINK_BLOCK carries the battle frame it left on, and a block reaches
+the game no sooner after the last one given than its sender's frames apart, capped at 60 frames: a longer gap is the sender waiting
+for this side (a player picking a move), whose frames say nothing about this game's.
+
 **Wild battles** (task 3, `pk_coop_link_wild.c`, `PK_COOP_LINK_WILD`, tests `link_wild_intro` / `link_wild_run` / `link_wild_run_partner`): the same
 link multi battle without trainers. The game itself ORs `BATTLE_TYPE_TRAINER` into the flags in `FindLinkBattleMaster` (the header
 exchange, after our `begin`), so the wild kind head-patches that function with our stub (`link_entry_FINDLINKBATTLEMASTER`: player 0 is
@@ -3880,7 +3892,7 @@ the INGAME_PARTNER traded-boost `beq` (slots 3-5 are never boosted), table point
 `sTurnActionsFuncsTable[B_ACTION_USE_ITEM]`, and head patches on `ItemUseInBattle_PokeBall`, `CompleteWhenChoseItem`,
 `Cmd_trysetcaughtmondexflags`, `Cmd_givecaughtmon`.
 - EXP: the master's `Cmd_getexp` wrapper fakes the exec flags in state 1 so the game works its totals out and waits, then works each
-  side's share out (each side divides by ITS sent-in Pokémon and Exp. Share holders), sets `*exp` / `gExpShareExp` for the side of the
+  side's share out (each fainted foe's yield is halved first, one half per side, never below 1 for a yield of 1+: a joined battle pays one normal battle's total between the two players, 2026-10-26; then each side divides its half by ITS sent-in Pokémon and Exp. Share holders), sets `*exp` / `gExpShareExp` for the side of the
   Pokémon whose turn it is each frame in state 2 (and marks battler 0 absent for a benched partner Pokémon, so its EXP update goes
   to battler 2, not the host's controller), and mirrors the update into the master's own copy of a partner Pokémon in state 3 (the
   partner's game gives its copy the same through its own controller; the leftover after a level comes back as `TWORETURNVALUES` 11, accepted
@@ -3935,6 +3947,20 @@ An uneven end (one game's text box holds its battle 300 frames longer: `link_end
 `CONTROLLER_IS_DONE` reaches an ended master, whose `give` refuses it (counted in `refused`; the app drops it) and no game sends a block
 after its own ENDED. Checked: `link_end_won` / `_single_prize` / `_lost` / `_lost_reserve` / `_blackout` / `_blackout_all` / `_evolve` /
 `_uneven` (the evolution scene's level is worked out from EXP again: a poked level shows as the old one afterwards).
+
+**One trainer's look** (kind 3, `PK_COOP_LINK_SINGLE`, test `link_single_foe_look`): the tower link multi draws two foe trainers (a picture, a ball
+throw and a send-out each, "A and B sent out X and Y", the VS screen naming both), which for one trainer showed the same trainer twice. The kind
+puts in a second patch table (`sLsPatches`, same file, `pk_coop_link_single_patches_in` / `_out`, found by `find_link_single_sites` in
+`scripts/gen_coop_emerald.py`) so the foe side is a normal double trainer battle while the player side stays the link multi (the global flags
+are never touched): the VS screen is skipped like the wild kind's; the second foe has no picture or throw (`INTRO_FOE_RIGHT_CMP`,
+`SINGLE_CHAIN_BNE`: `BattleIntroOpponent1SendsOutMonAnimation` no longer goes on to the second throw); the foe controllers'
+(`battle_controller_opponent.c` and `battle_controller_link_opponent.c`, one for the host's AI foes, one for the other core's) flank tests
+`gBattleTypeFlags & BATTLE_TYPE_MULTI` read as off (`SINGLE_FOE_MULTI_<n>`, `movs rN, #0x40` -> `#0` after the flags load; `Task_StartSendOutAnim`
+then sends both Pokémon from the first foe's throw, the left healthbox shows both boxes), not the music test or the position-3 delay;
+the trainer stands at x 176 (`SINGLE_FOE_X_<n>`); the three texts that name two trainers point at the one-trainer ones
+(`SINGLE_TEXT_<n>`: "wants to battle", "sent out A and B", "Player defeated ..."); and `BattleScript_TowerLinkBattleWon`'s second slide-in
+and speech are jumped over with a `goto` to its `endlinkbattle` (`SINGLE_WIN_GOTO_*`). Looked at headless with `shot` on both cores (the
+intro through the action menu, the win through the field). The patches go out in `pk_coop_link_reset` with the rest.
 
 **The app drives it (plan 6 Task 8b: `CoopLinkFlow`, `CoopLinkBattle`, `CoopBattles.kt`'s glue)**: with the native bridge the glue runs every joined
 battle through `CoopLinkFlow` . Wild / two trainers / one trainer: the host's game is held
@@ -5294,6 +5320,35 @@ through the REST API - `sha1`, `size`, `gameCode`, `revision`, `matchedAs` (a `B
 Read them in the console. A ROM shared as FULL is a re-hash of a supported version - add its SHA-1 to
 `detect()` with that config; PARTIAL ones show which hacks share a supported game's RAM.
 
+## Co-op shared speed (Emerald)
+
+Linked players run one shared fast-forward speed, changed only by a request the partner approves. Messages `0x0401`
+REQUEST (id, speed x100), `0x0402` ANSWER (id, accept), `0x0403` SLOWED (on / off, repeated every second while on),
+`0x0404` STATE (the shared speed, sent on connect, after each change or ended wait, and every 5 s while nothing waits; a
+STATE that differs with nothing waiting settles both on the lower speed). Every body is little-endian with byte 0 the version
+(`CoopSpeedWire.VERSION`, 1); a message of the wrong length or version, or with a speed off the list, is dropped whole. The HELLO's
+`COOP_PROTOCOL` went to 2 with these messages (and LINK_BLOCK's frame word): a version 1 build drops them, so it is refused as a
+different version rather than left to fast forward alone. `CoopSpeed` (shared-ui's `companion/coop/speed/`, beside `CoopLock`:
+`onMessage` only queues, every change happens in `onFrame` on the emu thread) holds the state machine; a request with no
+answer in 10 s counts as NO; two requests crossing: the lower save key (`ownKey < partnerKey`) keeps its own and the other
+side drops its own without a notice. The engine hook: `EmulatorEngine.sharedSpeed` (null = solo rules) makes `requestedSpeed()`
+return it through `SharedSpeedRules.requested`, and `partnerSlowed` plus the local SMART slowdown reach `effectiveSpeed()`
+through `SharedSpeedRules.slowed`; it ignores the player's `ffHeld` / `ffToggled` / speed index / SCENE SPEEDS meanwhile and never writes
+the shared speed to the FF prefs. `endSharedSpeed` (link dropped, unpair, a closed game) puts FF off at 1x but keeps the saved
+speed index (`SpeedStepChoice`), FF SPEED and FF MODE; a joined battle's drop wait holds a shared 1x. Routing:
+`PokeDaisyActivity.coopTakesSpeed(SpeedControl, pressed)` is the one gate, in the companion's FF / FF SPEED / GAME SPEED / SCENE
+SPEEDS setters (which the FF / SPEED CYCLE hotkeys, the QUICK MENU's FF tile and the touch FF's tap reach through `GameActions`)
+and in `holdGameAction` (FF HOLD, SLOWMO HOLD, the touch FF's press): while `sharedSpeed != null` a press opens FAST FORWARD
+TOGETHER's pick-list (`CoopSpeed.openPicker`, drawn by `CoopSpeedPrompts`) and the engine isn't touched. With two screens and
+the companion closed the pick-list stays shut and a HUD line says to open the companion. The UI is shared-ui's
+`companion/ui/CoopSpeedUi.kt` (the companion, or over the game on one screen beside the lock's overlays, the game's buttons
+through `CoopSpeedKeys`). One path on both hosts: `CoopSpeedRunner` (made beside the story lock, its close on the emu thread, `takes` the
+gate) feeds the game run's `CoopSpeedHook` (`GameRuntime.coopSpeed`), whose `requestedSpeed` / `smartSpeed` both engines already use;
+Android's engine steps it in `stepSharedSpeed`, iOS's host in `g.beforeFrame` (`GameRuntime.stepCoopSpeed`, held frames too). On iOS
+the gate sits in `IosCompanionSettings` (FF / FF SPEED / GAME SPEED / SCENE SPEEDS setters, the FF and SLOW-MO holds, which the hotkeys,
+the QUICK MENU and the touch FF reach) and the prompts are `CoopGameOverlays`' (`speed`, `speedKeys`: over the game, the game's buttons
+through `IosCoopGame.key`). An end on iOS turns FF and the holds off without saving them; the saved GAME SPEED stays.
+
 ## Co-op connection
 
 Pairing two devices' Emerald saves and keeping a link between them (plans 3 to 5 build on it). Off for players until
@@ -5365,7 +5420,7 @@ Its manual page is a draft, `docs/manual-drafts/coop.md` (its top note says what
 - **Licenses**: Bouncy Castle (MIT, `third_party/licenses/BouncyCastle-MIT.txt`), OkHttp and Okio (Apache 2.0) are in NOTICE and the
   `licensesAsset` list in `app/build.gradle.kts`.
 - **Message types** (`CoopWire`): 0x0001-0x00FF the link's own (HELLO, PAIR_ACCEPT, PAIR_DENY, BYE); 0x0100-0x01FF plan 3,
-  0x0200-0x02FF plan 4, 0x0300-0x03FF plan 5; others are dropped on receipt.
+  0x0200-0x02FF plan 4, 0x0300-0x03FF plan 5, 0x0400-0x04FF the shared speed (see "Co-op shared speed"); others are dropped on receipt.
 
 ## Cloud sync (`FeatureFlags.cloudSync`, on; invite only)
 

@@ -400,6 +400,36 @@ internal class IosCompanionSettings(
     override val coopPairs get() = IosCoopHost.session.pairsList()
     override val coopLock get() = coop?.storyLock?.ui?.value
     override val coopLockActions get() = coop?.storyLock
+    // FAST FORWARD TOGETHER (the shared runner, as Android's): its prompts are over the game (CoopGameOverlays), so the speed
+    // rows ask through the same gate as every other speed control.
+    override val coopSpeed get() = coop?.speedRunner?.speed?.value?.ui?.value
+    override val coopSpeedActions get() = coop?.speedRunner?.speed?.value
+    override val coopSpeedRules get() = playback()?.coopSpeed?.shared != null
+    override fun openCoopSpeedPicker() { coopTakesSpeed(com.pokedaisy.app.companion.coop.speed.SpeedControl.SETTINGS_FF, true) }
+
+    /**
+     * A speed control while a co-op shared speed rules: taken (the game's speed left alone), a press opening FAST FORWARD
+     * TOGETHER's pick-list while linked. False = solo, the control works as always.
+     */
+    fun coopTakesSpeed(control: com.pokedaisy.app.companion.coop.speed.SpeedControl, pressed: Boolean): Boolean {
+        val runner = coop?.speedRunner ?: return false
+        val connected = IosCoopHost.session.link.state.value is com.pokedaisy.app.companion.coop.CoopState.Connected
+        return runner.takes(control, pressed, connected) { speed ->
+            speed.openPicker()
+            gameScreen()?.hideCompanionForPrompt()
+        }
+    }
+
+    /**
+     * The shared speed ended (link dropped, co-op closed): back to the player's own rules at 1x, FF off without saving it (the
+     * player's saved FF stays what it was before the link), no hold left over. The saved GAME SPEED stays the player's.
+     */
+    fun endSharedSpeed() {
+        ffToggle = false
+        ffHeld = false
+        slowmoHeld = false
+        applyPlayback()
+    }
     override val coopRelayOnly get() = IosCoopHost.relayOnly
     override val coopRelayValue get() = com.pokedaisy.app.companion.coop.CoopRelay.rowValue(
         iosPreferences.coopRelayUrl, IosCoopHost.defaultRelay,
@@ -436,13 +466,14 @@ internal class IosCompanionSettings(
     override val playbackBadge get() = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.IPAD_PLAYBACK)
 
     private var ffToggle by mutableStateOf(prefs.ffToggled)
-    override val ffToggled get() = ffToggle
+    // While a co-op shared speed rules the row shows it (on past 1x), not the player's own FF left underneath.
+    override val ffToggled get() = playback()?.coopSpeed?.shared?.let { it > 1f } ?: ffToggle
     private var ffHeld by mutableStateOf(false)
     var slowmoHeld by mutableStateOf(false)
         private set
-    val ffActive get() = ffToggled || ffHeld
-    fun holdSlowmo(on: Boolean) { slowmoHeld = on; applyPlayback() }
-    fun holdFastForward(on: Boolean) { ffHeld = on; applyPlayback() }
+    val ffActive get() = ffToggle || ffHeld
+    fun holdSlowmo(on: Boolean) { if (coopTakesSpeed(com.pokedaisy.app.companion.coop.speed.SpeedControl.SLOWMO_HOLD, on)) return; slowmoHeld = on; applyPlayback() }
+    fun holdFastForward(on: Boolean) { if (coopTakesSpeed(com.pokedaisy.app.companion.coop.speed.SpeedControl.FF_HOLD, on)) return; ffHeld = on; applyPlayback() }
 
     var playbackChanged: () -> Unit = {}
     init {
@@ -468,7 +499,13 @@ internal class IosCompanionSettings(
         playbackChanged()
     }
 
-    override fun setFfToggled(on: Boolean) { ffToggle = on; stored.setFfToggled(on) }
+    override fun setFfToggled(on: Boolean) { if (coopTakesSpeed(com.pokedaisy.app.companion.coop.speed.SpeedControl.SETTINGS_FF, true)) return; ffToggle = on; stored.setFfToggled(on) }
+    override fun setFfMaxSpeed(v: Float) { if (!coopTakesSpeed(com.pokedaisy.app.companion.coop.speed.SpeedControl.SETTINGS_FF_SPEED, true)) stored.setFfMaxSpeed(v) }
+    override fun setBattleSpeed(v: Float) { if (!coopTakesSpeed(com.pokedaisy.app.companion.coop.speed.SpeedControl.SETTINGS_SCENE, true)) stored.setBattleSpeed(v) }
+    override fun setTextSpeed(v: Float) { if (!coopTakesSpeed(com.pokedaisy.app.companion.coop.speed.SpeedControl.SETTINGS_SCENE, true)) stored.setTextSpeed(v) }
+    override fun setMenuSpeed(v: Float) { if (!coopTakesSpeed(com.pokedaisy.app.companion.coop.speed.SpeedControl.SETTINGS_SCENE, true)) stored.setMenuSpeed(v) }
+    override fun setBikeSpeed(v: Float) { if (!coopTakesSpeed(com.pokedaisy.app.companion.coop.speed.SpeedControl.SETTINGS_SCENE, true)) stored.setBikeSpeed(v) }
+    override fun setSurfSpeed(v: Float) { if (!coopTakesSpeed(com.pokedaisy.app.companion.coop.speed.SpeedControl.SETTINGS_SCENE, true)) stored.setSurfSpeed(v) }
     override val gameSpeeds: List<Float> get() = if (nds) IOS_DS_GAME_SPEEDS else super.gameSpeeds
     override val gameSpeed: Float get() {
         if (romPath == null) return 1f
@@ -478,7 +515,7 @@ internal class IosCompanionSettings(
         return 1f
     }
     override fun setGameSpeed(v: Float) {
-        if (romPath == null) return
+        if (romPath == null || coopTakesSpeed(com.pokedaisy.app.companion.coop.speed.SpeedControl.SETTINGS_GAME_SPEED, true)) return
         val target = if (nds && v > 0f && v < 0.5f) 0.5f else v
         if (target !in gameSpeeds) return
         d.setFloat(target, "game_speed:$romPath"); applyPlayback()

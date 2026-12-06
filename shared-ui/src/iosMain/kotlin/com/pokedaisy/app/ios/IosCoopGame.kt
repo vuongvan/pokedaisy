@@ -72,6 +72,11 @@ internal class IosCoopGame(
     private fun now() = startedAt.elapsedNow().inWholeMilliseconds
     private val battle = CoopBattleSession(::now) { PkCoopCore }
     val overlay = CoopOverlayState()
+    /** FAST FORWARD TOGETHER: the shared runner (as Android's), made with the story lock; the host points it at its game run. */
+    val speedRunner = com.pokedaisy.app.companion.coop.speed.CoopSpeedRunner(scope)
+    /** The game's buttons on the speed prompts over the game: as one opens, [onSpeedTakesKeys] lets go of the game's held keys. */
+    var onSpeedTakesKeys: () -> Unit = {}
+    val speedKeys = com.pokedaisy.app.companion.ui.CoopSpeedKeys().apply { onTakeKeys = { onSpeedTakesKeys() } }
     @Volatile private var hook: CoopFrameHook? = null
     @Volatile private var startupPending = false
     private val startup = CoopGameStartup { pending ->
@@ -169,6 +174,8 @@ internal class IosCoopGame(
         storyLock = lock
         lock.start()
         scope.launch { link.messages.collect(lock::onMessage) }
+        // FAST FORWARD TOGETHER, as on Android: every speed control asks the partner, the partner's asks are answered here.
+        speedRunner.start(link, paired, ::now, battleBusy = { CoopGuards.battleActive() })
     }
 
     private fun makeStoryLock(id: CoopSaveId, paired: CoopPair) = CoopLock(
@@ -245,7 +252,12 @@ internal class IosCoopGame(
         return true
     }
 
-    fun key(key: MenuKey): Boolean = battle.takeKey(key)
+    /** A game button for a co-op overlay: the battle's first (it can't wait), else FAST FORWARD TOGETHER's prompt. */
+    fun key(key: MenuKey): Boolean {
+        if (battle.takeKey(key)) return true
+        val speed = speedRunner.speed.value ?: return false
+        return speedKeys.takesKeys(speed.ui.value) && speedKeys.key(speed.ui.value, key, speed)
+    }
     fun saveForSuspend(save: () -> Boolean): Boolean = shutdown.saveIfRestored(save)
     fun resumeGame() = shutdown.resume()
 
@@ -256,6 +268,7 @@ internal class IosCoopGame(
     private fun detach() {
         battle.detach()
         hook = null
+        speedRunner.stop { close -> emulation.runBetweenFrames(2_500L, close) }
         setFrameGate(null)
         val lockToClose = activeLock
         val presenceToStop = presence

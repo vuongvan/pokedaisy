@@ -33,7 +33,7 @@ class CoopLinkImplTest {
     private val tA = net.node(0xA1, tickA)
     private val tB = net.node(0xB2, tickB)
 
-    private fun hello(save: CoopSaveId, ticket: String?, protocol: Int = 1, sha: String = EMERALD_COOP_SHA1) =
+    private fun hello(save: CoopSaveId, ticket: String?, protocol: Int = COOP_PROTOCOL, sha: String = EMERALD_COOP_SHA1) =
         CoopHello(protocol, "1.3.1", sha, save, false, ticket)
 
     private fun partner(peer: CoopPeerId, save: CoopSaveId) = CoopPartner(peer, "X", save.trainerId, false, save)
@@ -89,9 +89,16 @@ class CoopLinkImplTest {
     @Test fun linkTypesAndUnknownTypesNeverReachMessages() {
         val got = collect(linkB.messages)
         both()
-        for (type in listOf(2, 0x00FF, 0x0400)) linkB.onEvent(frame(tA.id, type, byteArrayOf(1)))
+        for (type in listOf(2, 0x00FF, 0x0500)) linkB.onEvent(frame(tA.id, type, byteArrayOf(1)))
         assertTrue(got.isEmpty())
         assertTrue(linkB.state.value is CoopState.Connected)
+    }
+
+    @Test fun sharedSpeedTypesReachMessages() {
+        val got = collect(linkB.messages)
+        both()
+        linkB.onEvent(frame(tA.id, 0x0401, byteArrayOf(1)))
+        assertEquals(listOf(0x0401), got.map { it.type })
     }
 
     @Test fun messagesBeforeHelloAreIgnored() {
@@ -139,7 +146,7 @@ class CoopLinkImplTest {
     }
 
     @Test fun versionRefused() {
-        helloB = { hello(saveB, tickB, protocol = 2) }
+        helloB = { hello(saveB, tickB, protocol = COOP_PROTOCOL + 1) }
         both()
         assertEquals(CoopDropReason.VERSION, (linkA.state.value as CoopState.Disconnected).reason)
         assertTrue(tA.sent.any { it.second.type == CoopWire.BYE })

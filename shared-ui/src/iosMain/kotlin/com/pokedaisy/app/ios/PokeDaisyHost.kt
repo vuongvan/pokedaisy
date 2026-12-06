@@ -3,6 +3,7 @@
 
 package com.pokedaisy.app.ios
 
+import com.pokedaisy.app.companion.data.isGen5
 import com.pokedaisy.app.companion.data.FfMenuWatch
 import com.pokedaisy.app.companion.data.GameField
 

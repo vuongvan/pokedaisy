@@ -173,9 +173,7 @@ class GameSavesTest {
         fs.write(save) { write(payload) }
         val buffer = Buffer()
         var closed = false
-        val sink = object : ForwardingSink(buffer) {
-            override fun close() { closed = true; super.close() }
-        }
+        val sink = ClosingSink(buffer) { closed = true }
         val exported = assertIs<GameSaves.ExportResult.Exported>(GameSaves.export(save, sink))
         assertTrue(closed)
         assertEquals("Diagnostic.sav", exported.fileName)
@@ -189,9 +187,7 @@ class GameSavesTest {
         val huge = dir / "Huge.sav"; fs.write(huge) { write(ByteArray(GameSaves.MAX_BYTES + 1)) }
         for (path in listOf(missing, empty, huge)) {
             var closed = false
-            val sink = object : ForwardingSink(Buffer()) {
-                override fun close() { closed = true; super.close() }
-            }
+            val sink = ClosingSink(Buffer()) { closed = true }
             assertIs<GameSaves.ExportResult.Failed>(GameSaves.export(path, sink))
             assertTrue(closed)
         }
@@ -221,4 +217,9 @@ class GameSavesTest {
         assertFalse(fs.exists(staging / "Diagnostic.sav.tmp"))
         assertIs<GameSaves.ExportFileResult.Failed>(GameSaves.exportTo(dir / "None.sav", staging))
     }
+}
+
+/** A sink that says when it's closed (okio's ForwardingSink is JVM only: these tests run on iOS too). */
+private class ClosingSink(private val delegate: Sink, private val onClose: () -> Unit) : Sink by delegate {
+    override fun close() { onClose(); delegate.close() }
 }

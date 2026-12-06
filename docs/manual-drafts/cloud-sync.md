@@ -25,7 +25,8 @@ On the top screen open Settings, then `CLOUD SYNC`. There are two ways in:
 - `SIGN IN WITH GOOGLE` opens Android's account picker. One tap and you're in.
 - `USE A CODE` shows a QR code and a short code. Scan it with your phone, or open pokedaisy.com/link there, and sign in.
   Or, on another device that's already signed in, open `CLOUD SYNC`, then `ADD A DEVICE`, and type the code. This way
-  needs no keyboard and no Google account on the handheld.
+  needs no keyboard and no Google account on the handheld. If your account already has as many devices as your plan
+  allows, the code waits and says so: remove one under `Devices` on the web, and this one signs in by itself.
 
 > [!WARNING]
 > Only approve a code that's on your own device's screen right now. Someone who sends you a code is asking for your saves.

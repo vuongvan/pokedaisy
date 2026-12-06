@@ -77,6 +77,8 @@ internal class CloudSettingsPages(
     private var busy by mutableStateOf(false)
     private var ticket by mutableStateOf<LinkTicket?>(null)
     private var ticketEnded by mutableStateOf(false)
+    /** The code was approved but the account has no room for another device: it waits for one to be removed. */
+    private var ticketFull by mutableStateOf(false)
     private var heads by mutableStateOf<List<CloudHead>?>(null)
     /** Each game's RetroAchievements counts in the cloud (CLOUD SAVES' rows), by game key. */
     private var achievementCounts by mutableStateOf<Map<String, com.pokedaisy.app.cloud.CloudAchievementsInfo>>(emptyMap())
@@ -124,10 +126,11 @@ internal class CloudSettingsPages(
         }
     }
 
-    /** ui-preview: the code page as it waits for an OK. */
-    internal fun previewCode(t: LinkTicket) {
+    /** ui-preview: the code page as it waits for an OK ([full]: approved, the account out of room for devices). */
+    internal fun previewCode(t: LinkTicket, full: Boolean = false) {
         ticket = t
         ticketEnded = false
+        ticketFull = full
         page = Page.CODE
     }
 
@@ -246,6 +249,7 @@ internal class CloudSettingsPages(
     private fun newCode() {
         error = null
         ticketEnded = false
+        ticketFull = false
         ticket = null
         page = Page.CODE
         Cloud.startLink(activity) { t, why ->
@@ -271,10 +275,12 @@ internal class CloudSettingsPages(
                     when (state) {
                         CloudAuth.LinkState.DONE -> if (ticket === t) { ticket = null; page = Page.HOME; afterSignIn(null) }
                         CloudAuth.LinkState.DECLINED, CloudAuth.LinkState.EXPIRED -> if (ticket === t) ticketEnded = true
-                        else -> {}
+                        CloudAuth.LinkState.FULL -> if (ticket === t) ticketFull = true
+                        CloudAuth.LinkState.PENDING -> if (ticket === t) ticketFull = false
+                        null -> {}
                     }
                 }
-                if (state != null && state != CloudAuth.LinkState.PENDING) return@Thread
+                if (state != null && state != CloudAuth.LinkState.PENDING && state != CloudAuth.LinkState.FULL) return@Thread
             }
         }, "pokedaisy-cloud-link").apply { isDaemon = true; start() }
     }
@@ -290,7 +296,11 @@ internal class CloudSettingsPages(
                         CoopQrCode(t.url, m)
                         Spacer(Modifier.height(m.u * 4))
                         GbaText(t.code, OptionColors.value, OptionColors.valueShadow, com.pokedaisy.app.companion.ui.rememberGbaTextMetrics(2.5f))
-                        GbaText(tr("WAITING FOR YOUR OK…"), OptionColors.muted, OptionColors.mutedShadow, small)
+                        if (ticketFull) {
+                            GbaText(tr("YOUR ACCOUNT HAS NO ROOM FOR ANOTHER DEVICE. REMOVE ONE UNDER DEVICES ON THE WEB AND THIS ONE SIGNS IN BY ITSELF."), OptionColors.value, OptionColors.valueShadow, small, maxLines = 3)
+                        } else {
+                            GbaText(tr("WAITING FOR YOUR OK…"), OptionColors.muted, OptionColors.mutedShadow, small)
+                        }
                     }
                     ticketEnded -> {
                         GbaText(error?.uppercase() ?: tr("THIS CODE ENDED. GET A NEW ONE."), OptionColors.value, OptionColors.valueShadow, small, maxLines = 3)

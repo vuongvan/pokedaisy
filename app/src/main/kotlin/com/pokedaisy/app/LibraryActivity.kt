@@ -3181,10 +3181,14 @@ class LibraryActivity : ComponentActivity() {
         s?.checked = 0
         s?.toCheck = 0
         Thread({
-            val result = RomFolder.scan(this, prefs) { checked, total ->
+            // The library lists what a long scan has checked as it goes, and every game before the new DS carts are
+            // hashed for their names (up to 512 MB each): it used to redraw only after both, so 3DS games, checked by
+            // their header in a moment, showed up minutes later (Discord, 1.7.0: "the app was still refreshing").
+            val result = RomFolder.scan(this, prefs, onSaved = { runOnUiThread { bump() } }) { checked, total ->
                 if (s != null) runOnUiThread { s.checked = checked; s.toCheck = total }
             }
             RomFolder.checkImported(this)
+            runOnUiThread { bump() }
             GameTitles.identify(this, listRoms())
             // The linked folders' ROMs are dated now (as the library being set up, not NEW).
             if (result.readable) linkingFolder = false

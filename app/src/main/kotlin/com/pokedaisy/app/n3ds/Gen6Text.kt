@@ -62,6 +62,8 @@ class Gen6Text private constructor(private val files: List<ByteArray>, private v
             5 -> 'D'
             7 -> 'S'
             8 -> 'K'
+            // Sun / Moon on: 9 Simplified Chinese (the app's ZH); 10, Traditional, has no app language.
+            9 -> 'C'
             else -> null
         }
 

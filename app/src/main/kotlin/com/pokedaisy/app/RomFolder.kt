@@ -169,10 +169,13 @@ object RomFolder {
      * Walks the linked folders and checks every new or changed ROM file. Blocking
      * (may hash several 32 MB files) - never on the UI thread. [onProgress] gets
      * (checked, total) as it goes. A folder that can't be read (no All files
-     * access, SD card out) keeps its games from the scan before.
+     * access, SD card out) keeps its games from the scan before. [onSaved] runs (on the scan's thread) each time a long
+     * scan has saved what it checked so far, so the library can list those games before the scan ends.
      */
     @Synchronized
-    fun scan(context: Context, prefs: Prefs, onProgress: (Int, Int) -> Unit = { _, _ -> }): ScanResult {
+    fun scan(
+        context: Context, prefs: Prefs, onSaved: () -> Unit = {}, onProgress: (Int, Int) -> Unit = { _, _ -> },
+    ): ScanResult {
         val folders = prefs.romsFolders
         if (folders.isEmpty()) return ScanResult(emptyList(), 0, 0)
         val (roots, unreadable) = folders.map(::File).partition { it.listFiles() != null }
@@ -201,6 +204,7 @@ object RomFolder {
             if (cached == null && System.nanoTime() - savedAt > PARTIAL_SAVE_NANOS) {
                 save(context, LinkedHashMap(old).apply { putAll(fresh) })
                 savedAt = System.nanoTime()
+                onSaved()
             }
             onProgress(i + 1, candidates.size)
         }

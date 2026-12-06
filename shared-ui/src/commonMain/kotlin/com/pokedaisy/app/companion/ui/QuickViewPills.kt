@@ -294,6 +294,7 @@ private fun ModernQuickViewPill(
         val glyph = when (view) {
             LibraryView.FAVORITES -> ModernGlyph.STAR
             LibraryView.RECENT -> ModernGlyph.STATES
+            LibraryView.RANDOMIZED -> ModernGlyph.RANDOM
             else -> null
         }
         val mark = if (on) Color.White else look.back.let { if (dark) androidx.compose.ui.graphics.lerp(it, Color.White, 0.25f) else it }

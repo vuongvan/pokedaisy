@@ -320,4 +320,21 @@ class RomRandomizerTest {
         val guide = RomRandomizer.guide(a, g).trades!!
         for ((k, was) in g.tradeRetail.withIndex()) assertEquals(g.title, gets[k] to wants[k], guide["${was.first}/${was.second}"])
     }
+
+    @Test
+    fun `every setting on still reads as randomized retail, so the companion reads it as the game`() = each { g, rom ->
+        // Everything the tool can change at once (CHAOS and the rest): on FireRed / Emerald it must stay inside UPR's places,
+        // which is how the companion knows the file (RandomizedRetail); on every game the tool itself must know it.
+        val all = RomRandomizer.Options(
+            RomRandomizer.Starters.RANDOM, RomRandomizer.Wild.RANDOM, true, similarStrength = false, noLegendaries = false,
+            fieldItems = true, trainerItems = true, baseStats = true, learnsets = true, levelScale = 50, gifts = true,
+            evolutions = true, abilities = true, bossTypes = RomRandomizer.BossTypes.RANDOM, rivalStarter = true, wildLevelScale = 50,
+            zones = RomRandomizer.Zones.TERRAIN, easyEvolutions = true, wildItems = true, tmMoves = true, tmLearners = true, toughTrainers = true,
+        )
+        val a = RomRandomizer.randomize(rom, all, 77L)!!
+        assertSame(g.title, g, RomRandomizer.recognise(a))
+        if (RANDOMIZED_RETAIL.any { it.code == g.code && it.rev == g.rev }) {
+            assertNotNull(g.title, RandomizedRetail.matchStream(g.code, g.rev, a.size.toLong()) { okio.Buffer().write(a) })
+        }
+    }
 }

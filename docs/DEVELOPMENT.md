@@ -1836,8 +1836,9 @@ save in the shuffled Blue met Route 1's swapped table; the shuffled Crystal boot
 
 SIMILAR STRENGTH keeps a swap within 10% of the base stat total, widening by 5% until six candidates fit. Ruby / Sapphire have
 no GF header, so their base stats come from the records (`speciesInfo`). FireRed rev 0 / LeafGreen rev 0 / Ruby and Sapphire
-rev 0 / 1 aren't offered yet (a `Game` row each: its offsets, then `madeSha1` from its cart). `RomRandomizeFlow.kt` is the
-library's window; `RomRandomizerTest` runs it on every cart it finds. Checked headless: a new Emerald game (the
+rev 0 / 1 aren't offered yet (a `Game` row each: its offsets, then `madeSha1` from its cart). `RomRandomizeFlow.kt` (shared-ui) is the
+library's window, `AndroidRomRandomize.kt` its Android side (finding the carts, writing the new file through a `.part` file to a
+name nothing has yet; iOS has no RANDOMIZE yet); `RomRandomizerTest` runs it on every cart it finds. Checked headless: a new Emerald game (the
 `emerald_coop_newgame.txt` boot) got a random starter, Route 101 a random wild Pokémon, and Roxanne (the
 `randomized_emerald_trainer.txt` script) a random team with learnset moves.
 

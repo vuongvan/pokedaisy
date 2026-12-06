@@ -384,6 +384,8 @@ object PokeDaisyHost {
                                     coop.overlay, coop.storyLock, coop.partnerName, proposalOnGameScreen = true,
                                     closeGame = ::finishClose, showNotice = coop.overlay::showNotice,
                                     captureInput = { panels.captureOverlay(IosGameScreen.Overlay.COOP, it) },
+                                    speed = coop.speedRunner.speed.collectAsState().value, speedKeys = coop.speedKeys,
+                                    onSpeedAsked = panels::hideCompanionForPrompt,
                                 )
                             }
                             val asking = currentSettings?.battleRetryAsking == true
@@ -719,6 +721,8 @@ object PokeDaisyHost {
             }
             currentSettings.playbackChanged = { p.settingsChanged(currentSettings, currentSettings.ffActive, currentSettings.slowmoHeld) }
             p.settingsChanged(currentSettings, currentSettings.ffActive, currentSettings.slowmoHeld)
+            // FAST FORWARD TOGETHER: the shared runner feeds this run's speed hook (GameRuntime.coopSpeed), stepped every loop turn.
+            currentCoop.speedRunner.hook = p.coopSpeed
             g.frameSpeed = {
                 val speed = p.speed().let { if (it.isInfinite()) 0.0 else it.toDouble() }
                 if (currentCoop.battleActive) 1.0
@@ -754,6 +758,8 @@ object PokeDaisyHost {
                 }
             }
             g.beforeFrame = { work ->
+                // The shared speed's turn, held or not (a joined battle's hold runs no frame): an end puts the player's own rules back.
+                if (gba && p.stepCoopSpeed()) onMain { if (game === g) currentSettings.endSharedSpeed() }
                 p.beforeFrame(work) {
                     p.serviceFramePatches(currentCoop.battleActive, { lookRenderer.service() }) {
                         currentCoop.storyLock?.requestReinstall()

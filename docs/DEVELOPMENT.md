@@ -5328,7 +5328,12 @@ and in `holdGameAction` (FF HOLD, SLOWMO HOLD, the touch FF's press): while `sha
 TOGETHER's pick-list (`CoopSpeed.openPicker`, drawn by `CoopSpeedPrompts`) and the engine isn't touched. With two screens and
 the companion closed the pick-list stays shut and a HUD line says to open the companion. The UI is shared-ui's
 `companion/ui/CoopSpeedUi.kt` (the companion, or over the game on one screen beside the lock's overlays, the game's buttons
-through `CoopSpeedKeys`). Android only so far: the iOS host doesn't run a `CoopSpeed`, so its partner's requests go unanswered.
+through `CoopSpeedKeys`). One path on both hosts: `CoopSpeedRunner` (made beside the story lock, its close on the emu thread, `takes` the
+gate) feeds the game run's `CoopSpeedHook` (`GameRuntime.coopSpeed`), whose `requestedSpeed` / `smartSpeed` both engines already use;
+Android's engine steps it in `stepSharedSpeed`, iOS's host in `g.beforeFrame` (`GameRuntime.stepCoopSpeed`, held frames too). On iOS
+the gate sits in `IosCompanionSettings` (FF / FF SPEED / GAME SPEED / SCENE SPEEDS setters, the FF and SLOW-MO holds, which the hotkeys,
+the QUICK MENU and the touch FF reach) and the prompts are `CoopGameOverlays`' (`speed`, `speedKeys`: over the game, the game's buttons
+through `IosCoopGame.key`). An end on iOS turns FF and the holds off without saving them; the saved GAME SPEED stays.
 
 ## Co-op connection
 

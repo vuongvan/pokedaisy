@@ -913,6 +913,11 @@ internal class IosGameScreen(
             else -> keys.key(key, repeat)
         }
     }
+    /** A co-op prompt over the game (FAST FORWARD TOGETHER) shows: the side companion goes, so it isn't covered. */
+    fun hideCompanionForPrompt() {
+        if (!portrait && state.side.shown) state.hide()
+    }
+
     fun toggleCompanion() {
         if (portrait) state.togglePortrait()
         else if (state.side.shown) state.hide() else state.show()

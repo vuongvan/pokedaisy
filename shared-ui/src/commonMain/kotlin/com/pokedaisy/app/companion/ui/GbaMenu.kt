@@ -285,6 +285,13 @@ object OptionColors {
     /** Connected cells: your side's (and every list's) and the foe's; null in CLASSIC. */
     val cells get() = style?.let { it.cells ?: com.pokedaisy.app.companion.ui.theme.CellColors(it.separatorDark, it.listFill, it.stripe ?: it.well, it.sectionFill, it.sectionText, it.sectionShadow) }
     val foeCells get() = style?.let { it.foeCells } ?: cells
+    /** [cells] / [foeCells] for a block already drawn as one: never null. [style] is read from plain globals (the running
+     * game, its skin), so a block that recomposes alone after the style went away (a game switched under it) found
+     * null and crashed (Crashlytics, 1.6.2.2: battle INFO's StyledInfoBody); it then draws in the plain windows' colours
+     * until its parent catches up. */
+    val cellsOrPlain get() = cells ?: plainCells
+    val foeCellsOrPlain get() = foeCells ?: plainCells
+    private val plainCells get() = com.pokedaisy.app.companion.ui.theme.CellColors(divider, listFill, rowStripe, titleFill, titleText, titleShadow)
     val foeBandShadow get() = style?.let { it.foeShadow ?: it.sectionShadow }
     /** The foe's colour as text on its washed panel: the shadow on light paper, the band itself on dark. */
     val foeInk get() = if (dark) foeBand else foeBandShadow?.let { tint(it) }

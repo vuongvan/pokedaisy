@@ -203,8 +203,8 @@ private fun StyledInfoBody(
     val gap = u * 3
     val foeSide = foeHeading.substringBefore(" · ")
     val foeState = foeHeading.substringAfter(" · ", "")
-    val mine = OptionColors.cells!!
-    val theirs = OptionColors.foeCells!!
+    val mine = OptionColors.cellsOrPlain
+    val theirs = OptionColors.foeCellsOrPlain
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(gap)) {
         // Who's out: one row of two cells, yours and the foe's, sharing their edge.
         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
@@ -243,8 +243,8 @@ private fun StyledFoeDetailsBody(
 ) {
     val u = m.u
     val gap = u * 3
-    val mine = OptionColors.cells!!
-    val theirs = OptionColors.foeCells!!
+    val mine = OptionColors.cellsOrPlain
+    val theirs = OptionColors.foeCellsOrPlain
     val strip = Modifier.width(u * (PLAYER_STRIP_ICON + 12))
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(gap)) {
         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
@@ -843,7 +843,7 @@ private fun FoeDetailsColumn(
                     tr("IMMUNE TO") to foe.immunities,
                 ).filter { it.second.isNotEmpty() }
                 if (expanded && styled) {
-                    val c = OptionColors.foeCells!!
+                    val c = OptionColors.foeCellsOrPlain
                     val u = m.u
                     // (No STATS block while nothing about the foe beyond its types has been read.)
                     if (!hide && hasFoeFacts(foe, dexTables)) Column {
@@ -896,7 +896,7 @@ private fun FoeDetailsColumn(
                     return@forEachIndexed
                 }
                 if (styled) {
-                    val c = OptionColors.foeCells!!
+                    val c = OptionColors.foeCellsOrPlain
                     val u = m.u
                     // Blocks of connected cells, each under a heading cell: what it's weak to, its stats, its moves.
                     if (matchups) Column {

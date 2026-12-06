@@ -2923,7 +2923,7 @@ the user's call: `website/public/media/`, taken on the Thor, every picture noted
 screens, box art or ROM file names; Ghost Grey never shown). The manual stays invented. The homepage's DOWNLOAD cards
 (`src/lib/downloads.js`, `Downloads.astro`) list each platform's release files by name: a new file name in docs/RELEASING.md
 goes there and in README's "Download and install" too.
-**Website languages** (2026-11-07, website/README.md's "Languages"): the app's nine (EN / JA / KO / FR / DE / IT / ES / pt-BR / pt-PT),
+**Website languages** (2026-11-07, website/README.md's "Languages"): the app's nine (EN / JA / KO / FR / DE / IT / ES / pt-BR / pt-PT; not its Chinese yet),
 English at the root, the rest under `/<code>/` (`src/views/` drawn by `src/pages/` and `src/pages/[lang]/`); the manual and
 release notes stay English, but for pages translated in all eight (`docs/manual/translations/<code>/`, `/<code>/docs/<page>/`: the 3DS and
 Linux install guides, `3ds.md` / `linux-install.md`, whose GitHub copies `3ds/INSTALL*.md` / `linux/INSTALL*.md` are made from them by
@@ -3082,7 +3082,10 @@ back, glyph by glyph, to `PixelMplusJP.ttf` (`PixelTypeface.kt`, Typeface.Custom
 Android 10+): PixelMplus10 (M+ FONT LICENSE) re-declared at Pixel Operator's 1600 upm by
 `scripts/gen_jp_font.py`, so both share the 100-unit pixel, and cut to Japanese only - anything
 else Pixel Operator lacks (½, ◀) still falls to the system font, as before. Hangul falls to `GalmuriKO.ttf` after it the same
-way (Galmuri9, OFL, by `scripts/gen_ko_font.py`: its syllables are 9 pixels, Pixel Operator's caps' height).
+way (Galmuri9, OFL, by `scripts/gen_ko_font.py`: its syllables are 9 pixels, Pixel Operator's caps' height). Hanzi fall to
+`PixelCJK.ttf` (Fusion Pixel 12px zh_hans, OFL, on the same 100-unit pixel, cut to GB2312; kc4401cn's, 2026-12-03 - no
+generator script in the repo yet): after Japanese and Korean, but first while the app is in Chinese (`chain()`: the same
+hanzi is drawn differently in Japanese and Chinese), so `PixelTypeface.kt` keeps both orders.
 
 **European Emeralds** (BPES / BPED / BPEF / BPEI; `NATIVE_EMERALD_ES` / `_DE` / `_FR` / `_IT`): English's RAM and
 save layout, their own ROM tables, and **names in the game's language** (the user's call): species / moves / items /
@@ -3105,7 +3108,7 @@ Sapphire config. `GameText` (EmeraldLanguages.kt) is keyed by game code (`Native
 `localText`). Japanese FireRed / LeafGreen can't read the English saves: verify_ports boots them with Japanese
 ones (`firered_ja` / `leafgreen_ja`) and checks them absolutely.
 
-**Languages** (`companion/i18n/`): the app's own text in EN / JA / FR / DE / IT / ES / BR / PT / KO - not game
+**Languages** (`companion/i18n/`): the app's own text in EN / JA / FR / DE / IT / ES / BR / PT / KO / ZH - not game
 data (species / moves / items / types / statuses, which come from each ROM in its own language).
 **GUIDE text** (issue #35: a French game's guide was half English) is translated for the games that come in
 other languages - FireRed / LeafGreen, Emerald, Ruby / Sapphire, Unbound (FR), Quetzal (ES): `trGuide()`
@@ -3127,10 +3130,14 @@ the device's region (`ofLocale`); no ROM is in Portuguese (`romLetter` null), so
 English game too. Both use the Brazilian games' terms (MOCHILA, GOLPES, PS, MT); PT only swaps everyday words (ECRÃ,
 GUARDAR, FICHEIRO, DEFINIÇÕES). **Korean** (KO, 2026-11-09): rom letter K, so the Korean DS carts pick it; the Korean games'
 terms (가방, 도감, 기술), labels as nouns, sentences in 해요체, no particle right after a `{0}`; GUIDE text stays English
-(`Tr.ko` optional there, like BR / PT). Japanese is kana only, like Gen 3's; translations use the
-localized games' own words and stay about as short as the English (chips and buttons are sized
+(`Tr.ko` optional there, like BR / PT). **Simplified Chinese** (ZH, 2026-12-03, kc4401cn's fork): the app's UI text
+only (no Chinese game names, Pokédex text or GUIDE pages); `Tr.zh` is optional everywhere (an entry without it shows the
+English; check_translations.py / `TranslationsTest` still check one that's there, `--zh` lists the gaps); rom letter C, and a
+Chinese device's AUTO wins over an English game like Portuguese (`overEnglishGames`: its players play English carts and
+fan translations); the official Chinese games' words, no spaces, full-width punctuation. Japanese is kana only, like Gen 3's;
+translations use the localized games' own words and stay about as short as the English (chips and buttons are sized
 for it - `LocalizedScreenshotTest` renders the main screens per language). New UI text: wrap it
-and add its eight translations in the area's table.
+and add its eight translations in the area's table (a ninth, Chinese, where you can).
 
 ## Cross-platform changes (Android, iOS, ui-preview, CI)
 

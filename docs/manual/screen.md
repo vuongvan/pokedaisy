@@ -372,7 +372,7 @@ When a game doesn't fill the screen (no `EXPAND`, or a DS game showing its two s
 
 ### Your own fonts
 
-`ADD A FONT` takes a TrueType or OpenType file (`.ttf` or `.otf`). The font goes on at once and joins the `FONT TYPE` list under its file's name, drawn in its own letters. The app sizes it so its capital letters are as tall as the other fonts', so the screens still fit. Letters the font doesn't have (Japanese or Korean, say) come from the pixel font. `REMOVE A FONT` takes one off; if you were using it, the app goes back to `PIXEL SMALL`.
+`ADD A FONT` takes a TrueType or OpenType file (`.ttf` or `.otf`). The font goes on at once and joins the `FONT TYPE` list under its file's name, drawn in its own letters. The app sizes it so its capital letters are as tall as the other fonts', so the screens still fit. Letters the font doesn't have (Japanese, Korean or Chinese, say) come from the pixel font. `REMOVE A FONT` takes one off; if you were using it, the app goes back to `PIXEL SMALL`.
 
 ### What the app takes
 

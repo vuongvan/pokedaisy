@@ -3082,7 +3082,9 @@ back, glyph by glyph, to `PixelMplusJP.ttf` (`PixelTypeface.kt`, Typeface.Custom
 Android 10+): PixelMplus10 (M+ FONT LICENSE) re-declared at Pixel Operator's 1600 upm by
 `scripts/gen_jp_font.py`, so both share the 100-unit pixel, and cut to Japanese only - anything
 else Pixel Operator lacks (½, ◀) still falls to the system font, as before. Hangul falls to `GalmuriKO.ttf` after it the same
-way (Galmuri9, OFL, by `scripts/gen_ko_font.py`: its syllables are 9 pixels, Pixel Operator's caps' height). Hanzi fall to
+way (Galmuri9, OFL, by `scripts/gen_ko_font.py`: its syllables are 9 pixels, Pixel Operator's caps' height), and Cyrillic
+(Black's Russian translation) to `GalmuriCYR.ttf` (Galmuri9's U+0400-04FF by `scripts/gen_cyrillic_font.py`: its capitals are
+Pixel Operator's 9 pixels, each glyph moved a pixel right to space like Pixel Operator; last in both chain orders). Hanzi fall to
 `PixelCJK.ttf` (Fusion Pixel 12px zh_hans, OFL, on the same 100-unit pixel, cut to GB2312; kc4401cn's, 2026-12-03 - no
 generator script in the repo yet): after Japanese and Korean, but first while the app is in Chinese (`chain()`: the same
 hanzi is drawn differently in Japanese and Chinese), so `PixelTypeface.kt` keeps both orders.

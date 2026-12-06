@@ -5,7 +5,8 @@ import androidx.compose.ui.text.font.FontFamily
 
 // Desktop stand-in for the app's PixelTypeface.kt. Skia doesn't fall back glyph
 // by glyph inside a FontFamily, so Japanese / Korean render in the system's CJK font here
-// (bigger, not pixel art) - Paparazzi shows the real PixelMplusJP / GalmuriKO fallback.
+// (bigger, not pixel art) - Paparazzi shows the real PixelMplusJP / GalmuriKO fallback. GalmuriCYR (Cyrillic)
+// is last in the list, as in the app.
 // One per process, like the app's: the Font shim reads the file's bytes on every call.
 fun pixelFontFamily(context: android.content.Context): FontFamily {
     val chinese = chinese()
@@ -16,12 +17,14 @@ fun pixelFontFamily(context: android.content.Context): FontFamily {
 @Volatile private var family: FontFamily? = null
 @Volatile private var familyZh: FontFamily? = null
 
-/** The app's chain() after Pixel Operator: PixelCJK first while the app is in Chinese (its hanzi, not Japanese ones). */
+/** The app's chain() after Pixel Operator: PixelCJK first while the app is in Chinese (its hanzi, not Japanese ones),
+ * GalmuriCYR (Cyrillic) last either way. */
 private fun cjk(context: android.content.Context, chinese: Boolean): List<androidx.compose.ui.text.font.Font> {
     val jp = Font("fonts/PixelMplusJP.ttf", context.assets)
     val ko = Font("fonts/GalmuriKO.ttf", context.assets)
     val zh = Font("fonts/PixelCJK.ttf", context.assets)
-    return if (chinese) listOf(zh, jp, ko) else listOf(jp, ko, zh)
+    val cyr = Font("fonts/GalmuriCYR.ttf", context.assets)
+    return if (chinese) listOf(zh, jp, ko, cyr) else listOf(jp, ko, zh, cyr)
 }
 
 private fun chinese() = com.pokedaisy.app.companion.i18n.L10n.language == com.pokedaisy.app.companion.i18n.AppLanguage.ZH

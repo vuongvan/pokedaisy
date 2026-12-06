@@ -59,8 +59,9 @@ doesn't): a cursor comes up over it, and `ZL` is the stylus (hold it to drag). T
 doesn't need the DS's own system files: if you have dumps of your own console's, put them (`bios7.bin`, `bios9.bin`,
 `firmware.bin`) in `switch/pokedaisy/DATA/` and it uses them.
 
-DS games start the fast way. If one didn't get going the last time, the next start takes a slower, safer way once,
-by itself. Hold `L` while a DS game starts to choose the slower way yourself.
+DS games start the fast way. If one didn't get going the last time, the next start takes a slower, safer way by
+itself, and if that one didn't either, the slowest way once. Hold `L` while a DS game starts to choose the slowest way
+yourself.
 
 While a DS game runs, the console runs at its boost speed, the one it uses itself while a game loads, and goes back
 when the game ends. It makes DS games smoother and uses more battery. To turn it off, put `switch_boost=0` on a line

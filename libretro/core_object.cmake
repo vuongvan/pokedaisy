@@ -12,6 +12,7 @@ function(pd_core_object name prefix)
   # A C++ core's instantiations of the standard library's templates (std::, __gnu_cxx::) stay global: they're the same
   # wherever they're made, and the C++ library's own objects may need the core's copy (libstdc++'s facet shims wanted
   # std::string's _M_construct<true> on the Switch, whose libstdc++.a doesn't carry it).
+  # libnx's hooks (its exception handler and stack) stay global too, or libnx never sees them.
   set(shared ${CMAKE_CURRENT_FUNCTION_LIST_DIR}/core_object_shared.syms)
   file(STRINGS ${syms} entries)
   set(undef)

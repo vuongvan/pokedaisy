@@ -144,15 +144,20 @@ homebrew program:
 9. [ ] A beta for players with their own consoles; the FPS line and memory in applet mode vs a game's (title
    override) noted here, DS games' speed above all, and whether the recompiler's code memory works on hardware (the log
    says each step: `[jit] code memory`).
-10. [ ] Fast memory on the Switch (melonDS's two 4 GB views of the DS memory and libnx's exception handler for misses),
-   on a console.
+10. [x] Fast memory on the Switch (2026-12-06): melonDS's two 4 GB views of the DS memory (its own Switch mapping), and
+   its misses through libnx's exception handler, written again for this melonDS (`melonds_switch.py`: melonDS's own
+   was an older melonDS's; a member hands the plain handler a function that reaches the class's private parts). A fault
+   that isn't fast memory's ends the program. The start marker has three steps now (`pd_switch_ds_mode`): a start with
+   fast memory that didn't get going sends every later start of that version to the recompiler without it
+   (`DATA/ds-fastmem-off` holds the version), one without it that didn't to the build without the recompiler, once.
+   Not tried on a console: the beta's test runs compare `env PK_NDS_NOFASTMEM=1` with the default.
 
 ## What the build needed
 
 - The core: EXPAND's fault guard uses POSIX signals libnx doesn't have, so it's left out (`PK_WIDE_NO_GUARD`, as the
   3DS port does), and mGBA's `vfs-fd.c` is added by hand (mGBA adds it only for Windows and Unix).
 - Not tried on hardware yet. Things to watch in the beta: speed (mGBA, not armGBA: the 3DS port's `PK_WIDE_CACHE` may
-  help EXPAND there; DS on melonDS's recompiler without fast memory), whether the SD card really refuses a rename onto a file (the fallback works either way), the
+  help EXPAND there; DS on melonDS's recompiler with fast memory), whether the SD card really refuses a rename onto a file (the fallback works either way), the
   Joy-Con layout in handheld vs a single Joy-Con, docking while a game runs, sleep, and the Homebrew Menu's loader
   restarting us with a ROM name that has spaces, the touch screen's taps (finger events), the clock's hour against the
   console's, SEARCH's keyboard in applet mode.

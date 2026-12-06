@@ -344,9 +344,10 @@ in as one object each (`libretro/core_object.cmake`: only the entry points globa
 `pd_ds_retro_*`, plus the C++ library's instantiations; `linux/static_dl.h` stands in for `dlfcn.h`; `POCKET_STATIC_CORES`
 / `POCKET_STATIC_DS` / `POCKET_STATIC_DS_FALLBACK` build the same on Linux, which is how it's tested): mGBA for `.gb` /
 `.gbc` / `.gba`, the app's melonDS DS engine for `.nds` with melonDS's ARM64 recompiler on libnx's code memory
-(`switch/melonds/`: our ARMJIT_Global.cpp and checked copies of two melonDS files, the submodule untouched; fast memory
-off for now) plus the same engine without the recompiler (`pd_dsi_retro_*`) that a start falls back to when the last
-one with it didn't get going (`DATA/ds-recompiler-starting`) or L is held; the clock service's boost while a DS game
+(`switch/melonds/`: our ARMJIT_Global.cpp and checked copies of two melonDS files, the submodule untouched; fast memory's
+misses through libnx's exception handler) plus the same engine without the recompiler (`pd_dsi_retro_*`): a start after one
+that didn't get going (`DATA/ds-recompiler-starting`) steps down, fast memory off for that version (`ds-fastmem-off`), then
+the build without the recompiler once (`pd_switch_ds_mode`), and L held takes that build; the clock service's boost while a DS game
 runs (`switch_boost`, put back after docking), one folder `sdmc:/switch/pokedaisy/`, no network. On the console newlib's
 `localtime()` is UTC (`switch_host.c` sets `TZ` from the console's zone), devkitPro's SDL sends the touch screen as finger
 events only, and text is typed on the system keyboard (`pd_switch_keyboard`), never SDL's text input. **Its legal rules (the plan's list) are firm**: never Nintendo's keys, firmware,

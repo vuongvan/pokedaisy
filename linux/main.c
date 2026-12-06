@@ -4432,10 +4432,17 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
   const char *coreName = core_for(path);
   pd_bug_note_game(path, coreName);
 #if defined(PD_SWITCH) && defined(POCKET_STATIC_DS_FALLBACK)
-  // A DS game: melonDS with its recompiler, or its build without one when the last start with it didn't get going or L
-  // is held (switch_host.c's marker).
-  if (coreName && !strcmp(coreName, "pokedaisy_ds_libretro" PD_CORE_EXT) && !pd_switch_ds_recompiler(root))
-    coreName = "pokedaisy_ds_interp_libretro" PD_CORE_EXT;
+  // A DS game: melonDS's recompiler with fast memory, without it, or the build without the recompiler, as the last
+  // start went (switch_host.c's marker) or L held says.
+  if (coreName && !strcmp(coreName, "pokedaisy_ds_libretro" PD_CORE_EXT)) {
+    const enum pd_switch_ds_mode mode = pd_switch_ds_mode(root);
+    if (mode == PD_DS_INTERPRETER)
+      coreName = "pokedaisy_ds_interp_libretro" PD_CORE_EXT;
+    else if (mode == PD_DS_RECOMPILER)
+      setenv("PK_NDS_NOFASTMEM", "1", 1);
+    else if (!pd_test_run_active()) // a test run may ask for it itself
+      unsetenv("PK_NDS_NOFASTMEM");
+  }
 #elif defined(POCKET_STATIC_DS_FALLBACK)
   // The Linux build of the same, for its test: POCKET_DS_INTERP=1 starts the build without the recompiler.
   if (coreName && !strcmp(coreName, "pokedaisy_ds_libretro" PD_CORE_EXT) && getenv("POCKET_DS_INTERP"))

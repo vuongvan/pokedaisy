@@ -163,15 +163,47 @@ bool pd_switch_keyboard(const char *guide, const char *initial, char *out, size_
   return R_SUCCEEDED(rc);
 }
 
-/* ---- a DS game: melonDS with its recompiler, or the build without it ----
- * The recompiler's code memory is the one thing of this program that no other platform tries first, so a start with it
- * leaves a marker (DATA/ds-recompiler-starting) that only a game that got going (pd_switch_ds_running, about 10 s in)
- * or ended normally takes away. Found at the next start, that start goes without the recompiler, once; holding L while
- * starting a DS game does the same. */
+/* ---- a DS game: melonDS's recompiler with fast memory, without it, or the build without the recompiler ----
+ * Fast memory (the DS's memory mapped where the recompiled code reaches it directly, its misses through the fault
+ * handler: switch/melonds/melonds_switch.py) and the recompiler's code memory are what no other platform tries first, so
+ * a start leaves a marker (DATA/ds-recompiler-starting, naming how it started) that only a game that got going
+ * (pd_switch_ds_running, about 10 s in) or ended normally takes away. Found at the next start: after fast memory, the
+ * recompiler without it from now on (DATA/ds-fastmem-off, holding the version, so the next version tries again); after
+ * the recompiler without it, the build without the recompiler, once. Holding L while a DS game starts does that too. */
 static char dsMarker[1024];
 
-bool pd_switch_ds_recompiler(const char *dataDir) {
+#ifdef POCKET_VERSION
+#define PD_STR2(x) #x
+#define PD_STR(x) PD_STR2(x)
+static const char *dsVersion = PD_STR(POCKET_VERSION);
+#else
+static const char *dsVersion = "dev";
+#endif
+
+static bool read_line(const char *path, char *out, size_t size) {
+  FILE *f = fopen(path, "rb");
+  if (!f)
+    return false;
+  size_t n = fread(out, 1, size - 1, f);
+  fclose(f);
+  while (n && (out[n - 1] == '\n' || out[n - 1] == '\r'))
+    n--;
+  out[n] = 0;
+  return true;
+}
+
+static void write_line(const char *path, const char *text) {
+  FILE *f = fopen(path, "wb");
+  if (f) {
+    fprintf(f, "%s\n", text);
+    fclose(f);
+  }
+}
+
+enum pd_switch_ds_mode pd_switch_ds_mode(const char *dataDir) {
   snprintf(dsMarker, sizeof dsMarker, "%s/ds-recompiler-starting", dataDir);
+  char offPath[1024], text[64];
+  snprintf(offPath, sizeof offPath, "%s/ds-fastmem-off", dataDir);
   PadState pad;
   padConfigureInput(1, HidNpadStyleSet_NpadStandard);
   padInitializeDefault(&pad);
@@ -179,19 +211,24 @@ bool pd_switch_ds_recompiler(const char *dataDir) {
   if (padGetButtons(&pad) & HidNpadButton_L) {
     fprintf(stderr, "DS: L held, without the recompiler this time\n");
     dsMarker[0] = 0;
-    return false;
+    return PD_DS_INTERPRETER;
   }
-  if (!access(dsMarker, F_OK)) {
-    remove(dsMarker);
-    fprintf(stderr, "DS: the last start with the recompiler didn't get going: without it this time\n");
-    dsMarker[0] = 0;
-    return false;
+  bool fastMem = !(read_line(offPath, text, sizeof text) && !strcmp(text, dsVersion));
+  if (read_line(dsMarker, text, sizeof text)) {
+    if (!strcmp(text, "fastmem")) {
+      write_line(offPath, dsVersion);
+      fprintf(stderr, "DS: the last start with fast memory didn't get going: without it from now on\n");
+      fastMem = false;
+    } else {
+      remove(dsMarker);
+      fprintf(stderr, "DS: the last start with the recompiler didn't get going: without it this time\n");
+      dsMarker[0] = 0;
+      return PD_DS_INTERPRETER;
+    }
   }
-  FILE *f = fopen(dsMarker, "wb");
-  if (f)
-    fclose(f);
-  fprintf(stderr, "DS: with the recompiler\n");
-  return true;
+  write_line(dsMarker, fastMem ? "fastmem" : "plain");
+  fprintf(stderr, "DS: with the recompiler, %s fast memory\n", fastMem ? "with" : "without");
+  return fastMem ? PD_DS_FAST_MEMORY : PD_DS_RECOMPILER;
 }
 
 void pd_switch_ds_running(void) {

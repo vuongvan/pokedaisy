@@ -20,9 +20,11 @@ long pd_switch_self(const char *argv0, char *out, size_t size);
  * its QUIT goes back to the list), or with nothing (the game list). False when the loader can't (then the caller
  * goes on in this program). */
 bool pd_switch_relaunch(const char *rom);
-/* A DS game is starting: true = melonDS with its recompiler (a marker in dataDir until it gets going), false = the
- * build without it (the last start with it didn't get going, or L is held). */
-bool pd_switch_ds_recompiler(const char *dataDir);
+/* How a DS game starts: melonDS's recompiler with fast memory, without it (the last start with it didn't get going,
+ * from then on in this version), or the build without the recompiler (the last start with the recompiler didn't get
+ * going, or L is held). A marker in dataDir until the game gets going. */
+enum pd_switch_ds_mode { PD_DS_INTERPRETER, PD_DS_RECOMPILER, PD_DS_FAST_MEMORY };
+enum pd_switch_ds_mode pd_switch_ds_mode(const char *dataDir);
 /* The DS game got going, or ended normally: its marker goes. */
 void pd_switch_ds_running(void);
 /* The processor and memory at their boost speeds while a DS game runs (on), the speeds before put back (off). */

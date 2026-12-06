@@ -8,9 +8,11 @@ against them by hand.
     slice elsewhere); every step of making the code memory checked, a failure said in the log and the program stopped
     (asserts are compiled out in a release build, and a half-made code memory would crash later, unexplained); the
     pointer the destructor gives back cleared (the code memory is the compiler's own here).
-  - ARMJIT_Memory.cpp: no fault handler (fast memory is off on the Switch: IsFastMemSupported says no, and register /
-    unregister do nothing), a stale variable name fixed, and the DS memory's code-memory mapping checked like above.
-The host starts the build without the recompiler when a start with it didn't get going (linux/switch_host.c)."""
+  - ARMJIT_Memory.cpp: fast memory's fault handler written again for this melonDS (its own is an older melonDS's: libnx's
+    exception handler reaches the class's private parts through a function RegisterFaultHandler hands out), a stale
+    variable name fixed, and the DS memory's code-memory mapping checked like above.
+The host starts without fast memory when a start with it didn't get going, and without the recompiler when a start with
+it didn't (linux/switch_host.c)."""
 import sys
 from pathlib import Path
 
@@ -83,25 +85,70 @@ handler = text[start:end]
 
 fix("ARMJIT_Memory.cpp", [
     (handler, '''#if defined(__SWITCH__)
-// PokeDaisy's Switch build (switch/melonds/melonds_switch.py): no fault handler, fast memory is off here.
+// PokeDaisy's Switch build (switch/melonds/melonds_switch.py): fast memory's misses through libnx's exception handler.
+// melonDS's own one here was written for an older melonDS (NDS::CurCPU, Melon::FaultHandler, static FastMem starts),
+// and libnx's handler is a plain function, which can't reach the class's private parts: RegisterFaultHandler (a member)
+// hands it a function that can. A fault that isn't fast memory's ends the program, which the host's start marker then
+// remembers (linux/switch_host.c: the next start goes without fast memory).
+static bool (*PkFastMemFault)(u64 faultAddr, u64* pc) = nullptr;
+
+extern "C"
+{
+
+void ARM_RestoreContext(u64* registers) __attribute__((noreturn));
+
+alignas(16) u8 __nx_exception_stack[0x8000];
+u64 __nx_exception_stack_size = 0x8000;
+
+void __libnx_exception_handler(ThreadExceptionDump* ctx)
+{
+    u64 pc = ctx->pc.x;
+    if (PkFastMemFault && PkFastMemFault(ctx->far.x, &pc))
+    {
+        u64 registers[33];
+        memcpy(registers, &ctx->cpu_gprs[0].x, 8 * 29);
+        registers[29] = ctx->fp.x;
+        registers[30] = ctx->lr.x;
+        registers[31] = ctx->sp.x;
+        registers[32] = pc;
+        ARM_RestoreContext(registers);
+    }
+    fprintf(stderr, "[jit] a fault at pc 0x%llx, address 0x%llx (error 0x%x): not fast memory's, ending\\n",
+            (unsigned long long)ctx->pc.x, (unsigned long long)ctx->far.x, (unsigned)ctx->error_desc);
+    fflush(stderr);
+    svcExitProcess();
+}
+
+}
+
 '''),
     ("bool success = memory.UnmapFromRange(", "bool success = nds.JIT.Memory.UnmapFromRange("),
-    ('''bool ARMJIT_Memory::IsFastMemSupported()
-{
-#if defined(__APPLE__) || defined(__OpenBSD__)''', '''bool ARMJIT_Memory::IsFastMemSupported()
-{
-#if defined(__APPLE__) || defined(__OpenBSD__) || defined(__SWITCH__)'''),
     ('''void ARMJIT_Memory::RegisterFaultHandler()
 {
 #ifdef _WIN32''', '''void ARMJIT_Memory::RegisterFaultHandler()
 {
 #if defined(__SWITCH__)
+    // A member's lambda has the member's access: FaultHandler, FaultDescription and the FastMem starts are private.
+    PkFastMemFault = [](u64 faultAddr, u64* pc) -> bool {
+        melonDS::NDS* nds = melonDS::NDS::Current;
+        if (!nds)
+            return false;
+        u8* area = (u8*)(nds->CurCPU == 0 ? nds->JIT.Memory.FastMem9Start : nds->JIT.Memory.FastMem7Start);
+        FaultDescription desc {};
+        desc.EmulatedFaultAddr = (u32)((u8*)faultAddr - area);
+        desc.FaultPC = (u8*)*pc;
+        if (!FaultHandler(desc, *nds))
+            return false;
+        *pc = (u64)desc.FaultPC;
+        return true;
+    };
 #elif defined(_WIN32)'''),
     ('''void ARMJIT_Memory::UnregisterFaultHandler()
 {
 #ifdef _WIN32''', '''void ARMJIT_Memory::UnregisterFaultHandler()
 {
 #if defined(__SWITCH__)
+    PkFastMemFault = nullptr;
 #elif defined(_WIN32)'''),
     ('''    bool succeded = R_SUCCEEDED(svcMapProcessCodeMemory(envGetOwnProcessHandle(), (u64)MemoryBaseCodeMem,
         (u64)MemoryBase, MemoryTotalSize));

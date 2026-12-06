@@ -293,7 +293,8 @@ bool pk_ndsm_init(const char* romPath, const char* savePath, int sampleRate)
     // (IsFastMemSupported: page sizes other than 4 / 16 KB), or by us running translated (pk_nds_abi_translated); 32-bit
     // ARM has no JIT at all.
     // A host may ask for less (no host but the Switch's does): PK_NDS_INTERP = the interpreter, PK_NDS_NOFASTMEM = the
-    // JIT without fast memory. The Switch's host sets them for a start after one that didn't get going (switch_host.c).
+    // JIT without fast memory. The Switch's host sets them for a start after one with more didn't get going
+    // (switch_host.c); there fast memory's misses go through libnx's exception handler (switch/melonds/melonds_switch.py).
     const bool translated = pk_nds_abi_translated();
     if (translated) LOGI("translated ABI (an x86 device): the JIT without fast memory");
     if (getenv("PK_NDS_INTERP"))

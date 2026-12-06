@@ -1735,7 +1735,7 @@ class EmulatorEngine(
             // only as SPED-UP (which STEADY falls back to only for a song or ROM it can't
             // render). Slow-mo stays muted.
             val spedUp = speed > 1f && clip == null && !PlaybackPolicy.muteFastAudio(speed, mode) && !awaitingClip && !dsMusicOn
-            // A flat-out hold with no copy to play (DSperate, a copy that failed): silent, as before.
+            // A flat-out hold with no copy to play (BananaDS, a copy that failed): silent, as before.
             wantPaused = rewinding || battleInput.holdFrame || holdMusic && !dsMusicOk ||
                 !((speed == 1f && clip == null) || spedUp || dsMusicOn)
         }

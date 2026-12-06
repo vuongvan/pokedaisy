@@ -1086,6 +1086,16 @@ int main(int argc, char** argv)
             fflush(stdout);
         } else if (!strcmp(cmd, "fieldinfo")) {
             fieldInfo();
+        } else if (!strcmp(cmd, "fieldtouch")) {
+            // fieldtouch: HeartGold / SoulSilver's field touch task (FieldSystem +0xD8): its mode, phase and the script
+            // touch task's state (pk_nds_field.cpp's fieldScriptMenu), with the field bits
+            auto* cart = nds->NDSCartSlot.GetCart();
+            const PkNdsFieldGame* g = cart ? pk_nds_field_game_rom(cart->GetROM(), cart->GetROMLength()) : nullptr;
+            u32 fs = g ? read32(g->fieldSystemPtr) : 0, task = fs ? read32(fs + 0xD8) : 0, data = task ? read32(task + 0x10) : 0;
+            u32 hdr = data ? read32(data) : 0, sub = data ? read32(data + 4) : 0, subData = sub >> 24 == 2 ? read32(sub + 0x10) : 0;
+            printf("fieldtouch %llu: mode %u phase %u next %u state %d bits 0x%X\n", (unsigned long long) frameCount, hdr & 0xFF,
+                (hdr >> 8) & 0xFF, (hdr >> 16) & 0xFF, subData >> 24 == 2 ? (int) read32(subData) : -1,
+                g ? pk_nds_field_state(g, read32, write32, wildOff) : 0);
         } else if (!strcmp(cmd, "frame")) {
             printf("frame %llu\n", (unsigned long long) frameCount);
             fflush(stdout);

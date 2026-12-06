@@ -4443,8 +4443,15 @@ tiny-AES-c is renamed (`pk_dsp_AES_*`: melonDS bundles its own). The app side: `
 to the core that's up (`pk_nds_set_core` before `pk_nds_init`, from `EmulatorEngine.ndsCore`, from `companion.DsCore`: AUTO =
 DSperate where `DevicePerformance.looksWeak` or the process is 32-bit). On DSperate the field read is the same RAM-only
 `pk_nds_field.cpp` (BG tiles and master brightness from DSperate's GPU), saves the same quiet-frames flush, audio resampled
-linearly from its ~32728 Hz mixer; EXPAND, DS RESOLUTION, the game's own functions (PC / FLY), STEADY music and DS CPU BOOST are
-melonDS internals and report off (the activity greys them out: `PokeDaisyActivity.dsperate`). States are each core's own,
+linearly from its ~32728 Hz mixer; EXPAND, DS RESOLUTION, the game's own functions (PC / FLY) and DS CPU BOOST are
+melonDS internals and report off (the activity greys them out: `PokeDaisyActivity.dsperate`). STEADY music (2026-12-06) is
+`pk_nds_music.cpp`'s idea on DSperate's own API (`pk_nds_dsp.cpp`'s `Music`): a second `ds::NDS`, booted once a game (the ROM
+is mapped, so it costs little memory) and loaded from the game's `save_state` each time the engine starts a copy, its ARM9
+halted with IME / IE cleared (`Io::update_irq` wakes an ARM9 only on IME and IE & IF), no drawing (`set_frame_skip` +
+`set_frameskip_capture`, the sub screen hidden), interpreted (no recompiler attached: its ARM7 idles most of the time), the
+ARM7 -> ARM9 FIFO drained and 0x027FFF96's bit 0 cleared each frame as melonDS's copy does. Headless with dsp_dump's `steady`
+(HeartGold's Goldenrod field, Black's intro, three starts in a row): 0.5-0.7 ms of CPU a copy frame in an arm64 container,
+the first start ~20 ms (the boot), later ones 3-4 ms. BananaDS has none yet (`noSteady` in the activity). States are each core's own,
 behind a header with the save's CRC32 ("PKDS" melonDS, "PKDP" DSperate): `pk_nds_state_matches_save` answers 2 for the other
 core's, which the engine parks as `resume.melonds` / `resume.dsperate` (`SaveStates.parkedResume`) and the next start on that
 core takes back; a DSperate state loads into a second console first (a failed load leaves DSperate's machine unusable), and a

@@ -576,6 +576,8 @@ fun readNativeTelemetry(client: MemoryReader, cfg: NativeConfig, moveWatch: Move
     var trainerRead = false
     var tutorial = false
     var linked = false
+    var typeFlags = 0
+    var catchRead: CatchRead? = null
     var foeBattler = -1
     // Which battler is at each position, so gBattlerPartyIndexes can be read by position.
     val battlerAt = IntArray(4) { -1 }
@@ -585,6 +587,7 @@ fun readNativeTelemetry(client: MemoryReader, cfg: NativeConfig, moveWatch: Move
     if (inBattle && cfg.battleMons != 0L) {
         runCatching { client.readCoreMemory(cfg.battleTypeFlags, 4) }
             .onSuccess {
+                typeFlags = u32le(it, 0).toInt()
                 linked = (u32le(it, 0).toInt() and BATTLE_TYPE_LINK) != 0
                 isDouble = (u32le(it, 0).toInt() and BATTLE_TYPE_DOUBLE) != 0
                 isTrainer = (u32le(it, 0).toInt() and BATTLE_TYPE_TRAINER) != 0
@@ -626,6 +629,17 @@ fun readNativeTelemetry(client: MemoryReader, cfg: NativeConfig, moveWatch: Move
                 val i = own ?: alive.firstOrNull() ?: continue
                 alive.remove(i)
                 asBattler(slot(cfg.enemyParty, i))?.let { battleMons[b] = it }
+            }
+        }
+        // The game's own ball throw, where it's retail's (CatchChance): what it reads for a throw now, and the foes' EV
+        // yields from the same gBaseStats.
+        CatchChance.active?.let { sites ->
+            for (pos in intArrayOf(BATTLE_POS_OPPONENT_LEFT, BATTLE_POS_OPPONENT_RIGHT)) {
+                val b = battleMons[pos].takeIf { it.species != 0 } ?: continue
+                runCatching { CatchChance.evYield(client, sites, b.species) }.getOrNull()?.let { battleMons[pos] = b.copy(evYield = it) }
+            }
+            if (trainerRead && !linked) {
+                catchRead = runCatching { CatchChance.read(client, sites, typeFlags, battleMons[BATTLE_POS_OPPONENT_LEFT]) }.getOrNull()
             }
         }
     }
@@ -791,6 +805,7 @@ fun readNativeTelemetry(client: MemoryReader, cfg: NativeConfig, moveWatch: Move
         enemyPartySlots = if (isTrainer) foeRead.map { it.first } else emptyList(),
         money = readMoney(client, cfg),
         moveLearning = moveLearning,
+        catchRead = catchRead,
     ).withMapShape(readMapShape(client, cfg.mapHeader,
         cfg.mapTypeOff.takeIf { it >= 0 } ?: (MAP_HEADER_MAP_TYPE_OFF + if (cfg.mapSecWide) 1 else 0))).copy(
         playerGender = readPlayerGender(client, cfg),

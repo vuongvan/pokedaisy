@@ -98,6 +98,9 @@ data class BattleMon(
     val personality: Long = 0,
     /** A third type (Too Many Types 2's), TYPE_NONE in every other game. */
     val type3: Int = TYPE_NONE,
+    /** The species' EV yield (HP, Attack, Defense, Speed, Sp. Atk, Sp. Def), where the game's gBaseStats is known
+     * ([CatchChance.evYield]); null = not read. */
+    val evYield: IntArray? = null,
 )
 
 data class Item(val itemId: Int, val quantity: Int, val pocket: Int = POCKET_ITEMS)
@@ -178,6 +181,9 @@ data class Telemetry(
     val boxSpecies: List<List<Int>>? = null,
     /** The game's move-learning summary, while it's up (see [MoveLearningPrompt]); null otherwise. */
     val moveLearning: MoveLearningPrompt? = null,
+    /** What the game's ball throw would read (battle INFO's CATCH line, [CatchChance]); null where its throw isn't
+     * retail's or it isn't a battle. */
+    val catchRead: CatchRead? = null,
     /** A Mystery Dungeon game's own state (team name, dungeon floor, bellies: [readPmdRedTelemetry]); null elsewhere. */
     val pmd: PmdState? = null,
 )

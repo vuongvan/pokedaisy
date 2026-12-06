@@ -55,6 +55,8 @@ data class MonView(
     val shiny: Boolean = false,
     /** Party mons: Pokérus' byte ([Mon.pokerus]); 0 = none or not read. */
     val pokerus: Int = 0,
+    /** Battlers: the species' EV yield (HP, Attack, Defense, Speed, Sp. Atk, Sp. Def); null = not read. */
+    val evYield: List<Int>? = null,
 ) {
     /** What the game's party menu shows by the level (GetMonAilment): FNT, the status, else PKRS while Pokérus' days
      * still count (CheckPartyPokerus: the byte's low nibble); "" = nothing. */
@@ -300,6 +302,8 @@ data class SnapshotView(
     val enemyActive: Int = -1,
     /** [Telemetry.isTrainerBattle]: in a battle, whether it's a trainer's (null = not read). */
     val isTrainerBattle: Boolean? = null,
+    /** [Telemetry.catchRead]: what the game's ball throw would read now (battle INFO's CATCH line). */
+    val catchRead: CatchRead? = null,
     // The fields below are only used by BATTLE FOCUS.
     /** [enemyParty] index of each [battleOpponent]; -1 = unknown. */
     val enemyBattlers: List<Int> = emptyList(),
@@ -628,6 +632,7 @@ fun buildSnapshotView(t: Telemetry): SnapshotView {
                 immunities = matchups.immunities,
                 stats = statsFor(b, t.battleFoes, usedFoes, prefer),
                 shiny = b.shiny,
+                evYield = b.evYield?.toList(),
             )
         }
 
@@ -711,6 +716,7 @@ fun buildSnapshotView(t: Telemetry): SnapshotView {
         },
         enemyActive = t.enemyActive,
         isTrainerBattle = t.isTrainerBattle,
+        catchRead = t.catchRead,
         enemyBattlers = enemyBattlers,
         playerBattlers = playerBattlers,
         focusPlayer = focusPlayer,

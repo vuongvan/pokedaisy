@@ -21,6 +21,12 @@ class Looper private constructor() {
     }
 }
 
+/** No threads here: its looper is the main one, so work posted to it runs at once (LibraryActivity's card facts). */
+class HandlerThread(@Suppress("UNUSED_PARAMETER") name: String) {
+    fun start() {}
+    val looper: Looper get() = Looper.getMainLooper()
+}
+
 open class Handler(@Suppress("UNUSED_PARAMETER") looper: Looper) {
     fun post(r: Runnable): Boolean { r.run(); return true }
     fun postDelayed(@Suppress("UNUSED_PARAMETER") r: Runnable, @Suppress("UNUSED_PARAMETER") ms: Long): Boolean = true

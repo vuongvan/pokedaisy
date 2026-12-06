@@ -32,6 +32,8 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Bundle
+import android.os.Handler
+import android.os.HandlerThread
 import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -455,22 +457,42 @@ class LibraryActivity : ComponentActivity() {
         val category: RomCategory?,
     )
     private val cardFacts = HashMap<String, CardFacts>()
-    private var cardFactsRevision = -1
+    /** The [revision] each of [cardFacts] was worked out for; one behind = shown while the new one is worked out. */
+    private val cardFactsRevisionOf = HashMap<String, Int>()
+    private val cardFactsPending = HashSet<String>()
+    /** Bumped as facts land, so the cards showing them draw again. */
+    private var cardFactsTick by mutableStateOf(0)
+    /** Works the facts out off the UI thread: a look in every saves folder per game on the UI thread froze the library
+     * on an SD card (Crashlytics, 1.7.0: SavesLocation in factsFor, ANRs on the RP6 and the Thor). */
+    private val cardFactsWorker by lazy { Handler(HandlerThread("pokedaisy-card-facts").apply { start() }.looper) }
 
     private fun factsFor(rom: File): CardFacts {
-        if (cardFactsRevision != revision) {
-            cardFacts.clear()
-            cardFactsRevision = revision
+        cardFactsTick
+        val key = rom.absolutePath
+        if (cardFactsRevisionOf[key] != revision && cardFactsPending.add(key)) {
+            val rev = revision
+            cardFactsWorker.post {
+                val facts = runCatching {
+                    CardFacts(
+                        label = romLabel(rom),
+                        hasSave = SavesLocation.saveFor(this, prefs, rom).exists(),
+                        isNew = RomAdded.isNew(this, rom),
+                        hasCover = coverFile(rom).let { it.isFile && it.length() > 0 },
+                        category = GameTitles.category(this, rom),
+                    )
+                }.getOrNull()
+                runOnUiThread {
+                    cardFactsPending.remove(key)
+                    if (facts != null) cardFacts[key] = facts
+                    cardFactsRevisionOf[key] = rev   // a failure too: not asked again until the next revision
+                    cardFactsTick++
+                }
+            }
         }
-        return cardFacts.getOrPut(rom.absolutePath) {
-            CardFacts(
-                label = romLabel(rom),
-                hasSave = SavesLocation.saveFor(this, prefs, rom).exists(),
-                isNew = RomAdded.isNew(this, rom),
-                hasCover = coverFile(rom).let { it.isFile && it.length() > 0 },
-                category = GameTitles.category(this, rom),
-            )
-        }
+        // Until the first facts land: the file's name (or the player's RENAME), no tags.
+        return cardFacts[key] ?: CardFacts(
+            prefs.romDisplayName(rom) ?: GameTitles.tidy(rom.nameWithoutExtension), false, false, false, null,
+        )
     }
 
     /** Decoded covers, by path and [revision]: decoded off the UI thread once, not each time a card comes back. */

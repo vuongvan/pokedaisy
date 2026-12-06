@@ -6057,6 +6057,10 @@ static int scan_roms(void) {
     DIR *d = opendir(dir);
     struct dirent *e;
     while (d && (e = readdir(d)) && count < 1024) {
+      // Hidden files never: a Mac copying to an SD card leaves a "._<name>.gba" beside each game (its resource fork),
+      // which listed as a second game that failed to load (a Steam Deck report on 1.7.0); the Android library skips them too.
+      if (e->d_name[0] == '.')
+        continue;
       if (!core_for(e->d_name) && !rom_zipped(e->d_name))
         continue;
       char name[256];

@@ -1230,7 +1230,9 @@ void overlay_load(const char* romPath, const char* saveDir)
         SHA1Final(digest, &context);
         char hex[41];
         for (int i = 0; i < 20; ++i) std::snprintf(hex + 2 * i, 3, "%02x", digest[i]);
-        const char* id = ds_canonical_sha1(hex);
+        // ds_open_cart, as the Linux DS core: a language port in pd_ds_data::ports reads as its US game with the port's
+        // own globals (German White had no companion on Windows: GitLab #5).
+        const char* id = ds_open_cart(hex);
         supported = std::strcmp(id, pd_ds_data::sha1) == 0;
         soulSilver = std::strcmp(id, pd_ds_data::soulSilverSha1) == 0;
         companionGame = ds_companion_game(id);
@@ -1520,6 +1522,9 @@ bool overlay_pointer(int x, int y, bool down)
                     if (hx >= at.x && hx < at.x + at.w && hy >= at.y && hy < at.y + at.h) {
                         hudFocus = -1;
                         hud_open_target(at.id);
+                        // The press that opened the window is still down on its next frame, often below the window's
+                        // edge (WILD, BAG): held, so it doesn't count as a press on the dim that closes it (GitLab #6).
+                        if (companionShown) compDimHeld = true;
                         break;
                     }
                 }

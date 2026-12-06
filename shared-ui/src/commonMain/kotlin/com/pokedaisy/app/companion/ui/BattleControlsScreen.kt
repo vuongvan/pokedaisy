@@ -798,7 +798,11 @@ internal fun MoveCard(
                     else Text(tr("PWR {0}", powerLabel(mv.power)), color = AppColors.muted, fontSize = 22.sp * k, style = tight, maxLines = 1)
                     if (showHints) mv.vs.forEach { v -> MultiplierChip(v.label, v.pct, fontSize = 16.sp * k) }
                 }
-            } else Column(modifier = Modifier.fillMaxSize()) {
+            } else androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+            // A card shorter than its text was sized for (BATTLE COACH's strip over the moves) steps the text down with it:
+            // the name ran out of the white half and the type tag's second scale climbed into the name.
+            val k = k * (maxHeight / FULL_MOVE_CARD_HEIGHT).coerceAtMost(1f)
+            Column(modifier = Modifier.fillMaxSize()) {
                 // HeartGold's halves: the name on the white, then type, power and PP on the beige; the verdict by the name.
                 Row(Modifier.fillMaxWidth().weight(0.47f), verticalAlignment = Alignment.CenterVertically) {
                     FittedText(mv.name, AppColors.text, tight, maxSize = (32 * k).toInt(), minSize = (20 * k).toInt(), modifier = Modifier.weight(1f))
@@ -823,6 +827,7 @@ internal fun MoveCard(
                     Text(tr("PP {0}", mv.pp), color = AppColors.text, fontSize = 20.sp * k, style = tight, maxLines = 1)
                 }
             }
+            }
         }
     }
 }
@@ -836,6 +841,12 @@ private fun Modifier.hgMovePanel(rim: Color): Modifier =
         drawRect(Color(0xFFE3DBC3), Offset(0f, split), Size(size.width, step))
         drawRect(Color(0xFFCBBAA2), Offset(0f, split + step), Size(size.width, size.height - split - step))
     }
+
+/**
+ * The inside of a full [MoveCard] (FIGHT, ONE-TAP MOVES) its text sizes were made for: the 32 sp name in the white half and
+ * the type tag at its second scale in the beige. A shorter card scales its text by the shortfall.
+ */
+private val FULL_MOVE_CARD_HEIGHT = 72.dp
 
 /** [MoveCard]'s text on a short screen ([LocalShortCompanion]), against its usual sizes. */
 private const val SHORT_MOVE_TEXT = 0.7f

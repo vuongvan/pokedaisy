@@ -362,8 +362,13 @@ class TelemetrySampler {
     /** The latest snapshot, tagged with the game it came from (null while still detecting). */
     fun sample(reader: MemoryReader): SnapshotView {
         val s = sampleUntagged(reader)
+        // A BEST EFFORT guess no party has confirmed reads the battle byte at the guessed game's address, which on another
+        // game can flip every sample: no battle until a party reads (the companion jumped to BATTLE and back each second on
+        // an unsupported ROM guessed as Super Mariomon, an in-app report on 1.7.0).
+        val unconfirmedGuess = beGuess && beMatch != null && s.party.isEmpty()
         // An unsupported ROM has no game look to borrow - the app's own backdrop.
         return s.copy(
+            inBattle = s.inBattle && !unconfirmedGuess,
             game = if (s.unsupported) null else kind ?: if (s.connected) activeGame else null,
             textCode = romGameCode,
             textLanguage = romLanguage,

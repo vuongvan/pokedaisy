@@ -240,16 +240,38 @@ def start_forwarder(cfg: dict, name: str, project: str, model: str, version: str
     if not port:
         raise Fail("Google's adb forwarder never said its port:\n" + log.read_text(errors="replace")[-1500:])
     serial = f"localhost:{port}"
-    adb(None, "connect", serial, check=False)
     state["serial"] = serial
     save_state(state)
-    adb(serial, "wait-for-device", timeout=120)
+    # The forwarder runs `adb connect` itself. Never a second one: it answers on the newest local connection, and a
+    # second `adb connect` opens one that closes at once, so the forwarder wrote to a closed socket and died.
+    deadline = time.time() + 60
+    while (serial, "device") not in adb_devices():
+        if proc.poll() is not None or time.time() > deadline:
+            raise Fail("adb never saw the DDP device. " + forwarder_tail())
+        time.sleep(1)
     for _ in range(60):
         if shell(serial, "getprop sys.boot_completed").strip() == "1":
             break
+        if proc.poll() is not None:
+            raise Fail(forwarder_tail())
         time.sleep(2)
     say(f"DDP: {model} up as {serial} ({name}).")
     return state
+
+
+def forwarder_tail() -> str:
+    """Whether Google's adb forwarder is still up, and its log's last lines when it isn't."""
+    state = load_state() or {}
+    pid = state.get("pid")
+    try:
+        if pid:
+            os.kill(pid, 0)
+            return "Google's adb forwarder is still running."
+    except ProcessLookupError:
+        pass
+    log = STATE.parent / "forwarder.log"
+    tail = log.read_text(errors="replace")[-1200:] if log.exists() else "(no log)"
+    return f"Google's adb forwarder stopped ({log}):\n{tail}"
 
 
 def end_session(quiet: bool = False) -> None:
@@ -326,7 +348,7 @@ def crashes(log: str) -> list[str]:
 
 
 def activity(line: str) -> str:
-    m = re.search(r"\S+/\S+", line)
+    m = re.search(r"[^\s{}]+/[^\s{}]+", line)
     return m.group(0) if m else "-"
 
 
@@ -444,6 +466,8 @@ def smoke(args, cfg: dict) -> int:
             shell(serial, "input keyevent HOME")  # the game writes its resume state and stops
     except Fail as e:
         failed.append(str(e))
+        if is_rented(serial):
+            note(forwarder_tail())
     finally:
         verdict = "PASS" if not failed else "FAIL: " + "; ".join(failed)
         report.append(verdict)

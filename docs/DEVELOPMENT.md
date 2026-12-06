@@ -5170,6 +5170,13 @@ a game within that. Off unless the flag is on (`-Ppokedaisy.cloudSync=true`, loc
 marker `files/features/cloudsync`) **and** the build has the project's keys (`firebase.apiKey`, `firebase.bucket`,
 `google.webClientId` in local.properties, or the release's `FIREBASE_API_KEY` / `FIREBASE_BUCKET` / `GOOGLE_WEB_CLIENT_ID`
 secrets). The flag only hides the screens: **the server is the gate** (the repo is public and the key ships in every APK).
+**Forks get no cloud** (`CloudOrigin`, 2026-12-06): the app turns it off unless its package is `com.pokedaisy.app` /
+`.dev` and every signing certificate is the release key or the owner's debug key (`CloudOrigin.OFFICIAL_CERTS`, SHA-256;
+`CloudSigner` reads them), so a fork that copies the keys in still has none; and every request carries
+`X-Android-Package` / `X-Android-Cert` (the certificate's SHA-1), so the Android API key can be restricted to those apps in
+the Cloud console (APIs & Services > Credentials: Android apps, both packages with the release and debug SHA-1s). A new
+signing key (another dev Mac, a rotated release key) goes into `OFFICIAL_CERTS` and the key's restriction, else that build
+has no cloud. Someone patching their own copy gets past both: the invite list stays the gate.
 **Saves only, never games** (the owner's call, 2026-11-24, to keep the project far from hosting games): there were cloud
 ROM slots once; the rules have no ROM path now and `cloudDaily` deletes whatever an account uploaded before
 (`dropOldRoms`). Don't bring them back.

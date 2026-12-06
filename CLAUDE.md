@@ -80,7 +80,7 @@ Firestore's and Storage's rules, the players' pages and the admin page on `cloud
 `/link/`, `/admin/cloud/` there). Never add the server's code, rules or web pages back here, and never deploy Firestore's rules or `functions:cloud`
 from this repo: Firestore takes one rules file, which the cloud repo puts together from `website/firestore.rules` (its `// @cloud-rules` line)
 and deploys. **Invite only, enforced by the server** (the user's rule): people on the list are **members** (paying ones later), never "testers";
-nothing in the app is trusted (the repo is public and the key ships in every APK). **A stale save never overwrites newer progress**: `SyncPlanner`
+nothing in the app is trusted (the repo is public and the key ships in every APK); forks get no cloud anyway (`CloudOrigin`: our package + our signing keys only, and every request names its package / certificate for the API key's Android restriction). **A stale save never overwrites newer progress**: `SyncPlanner`
 (a per-game baseline: both changed = a conflict the player picks, nothing lost) and the server (a head moves only rev -> rev + 1). Never write a
 save without a backup first (`SaveHooks.backup`), never while a core has it open, never count a blank save as progress; save files only, no
 states (the user's call). Sign-in: Google (Credential Manager) or a code (`/link/`, ADD A DEVICE). The web reads a ROM hack's save with the

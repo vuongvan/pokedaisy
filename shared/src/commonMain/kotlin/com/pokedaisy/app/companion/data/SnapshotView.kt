@@ -65,11 +65,27 @@ data class MonView(
         else -> ""
     }
 
-    /** What the game's party menu prints: the nickname where it was read, else the species ([name]). */
-    val shownName: String get() = nickname ?: name
+    /**
+     * What the game's party menu prints: the nickname where it was read, else the species ([name]). A translated ROM
+     * keeps its names in its own character set, which decodes to junk here: the species reads better ([readsAsText]).
+     */
+    val shownName: String get() = nickname?.takeIf { it.readsAsText() } ?: name
 
     /** The nickname is the player's own, not the species' name (the summary adds the species then). */
     val renamed: Boolean get() = nickname != null && !nickname.equals(name, ignoreCase = true)
+}
+
+/**
+ * Does this string read as text, or is it a translated ROM's own character set decoded as ours? Those come out as rows
+ * of "?", of accented Latin letters ("ÉLuâíôÀ"), or of U+FFFD boxes - the decoder's unknown-byte glyph, which no real game
+ * text holds - so a name with a third or more such characters, or any U+FFFD at all, is unreadable and the caller
+ * falls back to a name it knows.
+ */
+fun String.readsAsText(): Boolean {
+    if (isBlank()) return false
+    if (contains('�')) return false
+    val odd = count { it == '?' || it.code in 0xC0..0x24F }
+    return odd * 3 < length
 }
 
 /** An egg's hatch species' name for the summary's "EGG / name"; null when only the egg's placeholder id is known. */

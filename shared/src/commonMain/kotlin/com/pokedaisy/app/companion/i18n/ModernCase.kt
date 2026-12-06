@@ -79,7 +79,7 @@ object ModernCase {
     private val results = HashMap<AppLanguage, HashMap<String, String>>()
 
     private fun work(text: String, language: AppLanguage): String {
-        if (language != AppLanguage.JA && language != AppLanguage.KO && text !in labelsOf(language)) {
+        if (language != AppLanguage.JA && language != AppLanguage.KO && language != AppLanguage.ZH && text !in labelsOf(language)) {
             templatesOf(language).firstNotNullOfOrNull { it.matchEntire(text) }?.let { match -> return filled(text, match, language) }
         }
         return plain(text, language)
@@ -102,7 +102,7 @@ object ModernCase {
     }
 
     private fun plain(text: String, language: AppLanguage, forceLabel: Boolean = false, forceTitle: Boolean = false): String {
-        if (language == AppLanguage.JA || language == AppLanguage.KO) return text
+        if (language == AppLanguage.JA || language == AppLanguage.KO || language == AppLanguage.ZH) return text
         // Only a label in capitals: text mostly in small letters is someone's own words (a game's names, a description). A
         // label may carry a few small-letter words ("e.g.", "2x"), which stay as written.
         val small = text.count { it.isLowerCase() && it != 'é' }

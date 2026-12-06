@@ -218,9 +218,9 @@ A card only shows while you're walking around the field, never in a battle, a me
 
 ### LANGUAGE
 
-The app's own text comes in English, Japanese, Korean, French, German, Italian, Spanish and Portuguese, with Brazil's and Portugal's Portuguese as two choices. `LANGUAGE` starts on `AUTO`, which follows the game's language; pick another and both screens switch at once.
+The app's own text comes in English, Japanese, Korean, Simplified Chinese, French, German, Italian, Spanish and Portuguese, with Brazil's and Portugal's Portuguese as two choices. `LANGUAGE` starts on `AUTO`, which follows the game's language; pick another and both screens switch at once.
 
-No game came out in Portuguese, so on a phone or handheld set to Portuguese, `AUTO` shows Portuguese over an English game too. A Korean DS game picks Korean by itself; on a device set to Korean, the library and settings are in Korean too. The GUIDE's written pages stay in English in Portuguese and Korean.
+No game came out in Portuguese, so on a phone or handheld set to Portuguese, `AUTO` shows Portuguese over an English game too. Chinese (`中文`) works the same way: on a device set to Chinese, `AUTO` shows Chinese over an English game, and a game in Chinese picks it by itself. A Korean DS game picks Korean by itself; on a device set to Korean, the library and settings are in Korean too. The GUIDE's written pages stay in English in Portuguese, Korean and Chinese, and so do those of the app's own words that aren't in Chinese yet.
 
 This only changes PokeDaisy's words (buttons, labels, hints). Pokémon, move and item names stay as your game has them, so a French game shows its French names whatever you pick, and an English game keeps its English ones.
 

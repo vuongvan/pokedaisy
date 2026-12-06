@@ -102,14 +102,14 @@ names saves by the file name alone.
 
 ### NXRedux collection and Platinum
 
-In Platinum (USA, revision 1), L2 opens the companion, L3 opens the quick menu, and holding L2 opens it too. Set `SETTINGS` >
+In Platinum, L2 opens the companion, L3 opens the quick menu, and holding L2 opens it too. Set `SETTINGS` >
 `DS LAYOUT` to `ONE SCREEN` to play on the whole screen, with the touch screen and menus floating in when the game
 wants them. R2 switches to the bottom or top screen by hand. Hold SELECT and press Y to show or hide a floating
 touch screen in `ONE SCREEN` or `PICTURE IN PICTURE`. SELECT + D-pad moves the stylus and SELECT + A taps.
 
-The DS companion reads Platinum (USA, revision 1), the US HeartGold, SoulSilver, Black, White, Black 2 and White 2,
+The DS companion reads Platinum (the US carts, both revisions, and Europe's), the US HeartGold, SoulSilver, Black, White, Black 2 and White 2,
 and the German HeartGold, SoulSilver, Black, White, Black 2 and White 2. In a German game its own names stay English. DS ROM hacks (Boundless Black 2, Origin HeartGold and the others the Android app reads) play
-without the companion here for now.
+without the companion here for now, and so do Diamond and Pearl.
 
 In a DS game's DEX entry, Left and Right step to the previous and next entry you have seen, going round at either
 end.

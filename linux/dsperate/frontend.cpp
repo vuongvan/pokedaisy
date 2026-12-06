@@ -104,7 +104,7 @@ void companion(pd_canvas& c,const DsCompanion& s,bool supported,int tab,int sele
     for(int i=0;i<4;i++){if(i==setting)pd_fill(&c,10,y-2,c.w-20,20,0xffe4a0);line(rows[i]);}
     line("Resume saves on clean exit");line("Separate from manual states");
   }
-  else if(!supported)line("Companion: Platinum USA Rev 1 only");
+  else if(!supported)line("Companion: Platinum (USA, Europe) only");
   else if(!s.valid){line("Waiting for the game's save data");line("Return to the game to finish booting");}
   else if(tab==5){
     if(art.background.empty())line("Map art unavailable");

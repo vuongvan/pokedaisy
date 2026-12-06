@@ -105,6 +105,9 @@ class RomPatchFlow(
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
+            } catch (_: OutOfMemoryError) {
+                // A patch (or its ROMs) past what the app's memory holds: refused, not a crash (Crashlytics, 1.7.0).
+                Step.Failed(messageFor(BpsPatch.Reason.TOO_BIG))
             } catch (error: BpsPatch.Error) {
                 Step.Failed(messageFor(error.reason))
             } catch (_: Exception) {
@@ -133,6 +136,9 @@ class RomPatchFlow(
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
+            } catch (_: OutOfMemoryError) {
+                // A patch (or its ROMs) past what the app's memory holds: refused, not a crash (Crashlytics, 1.7.0).
+                Step.Failed(messageFor(BpsPatch.Reason.TOO_BIG))
             } catch (refused: Refused) {
                 Step.Failed(refused.message.orEmpty())
             } catch (_: Exception) {
@@ -154,6 +160,9 @@ class RomPatchFlow(
                 withContext(Dispatchers.IO) { write(ready.plan, progress) }
             } catch (cancelled: CancellationException) {
                 throw cancelled
+            } catch (_: OutOfMemoryError) {
+                step = Step.Failed(messageFor(BpsPatch.Reason.TOO_BIG))
+                return@launch
             } catch (error: BpsPatch.Error) {
                 step = Step.Failed(messageFor(error.reason))
                 return@launch

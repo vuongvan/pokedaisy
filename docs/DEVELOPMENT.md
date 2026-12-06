@@ -5473,6 +5473,15 @@ ROM slots once; the rules have no ROM path now and `cloudDaily` deletes whatever
   counts) and its `list/current` (each achievement's id, title, description, points, unlocked bits, unlock time from
   `pk_ra_client.c`'s 14th field, the badge's name only, never a URL), one commit, at most every 10 s. CLOUD SAVES reads the
   counts. The PC host sends the same from `linux/ra.c` (`pd_ra_game_set` -> `cloud_host_achievements` as the game closes).
+- Covers (`CloudCovers.kt`, 2026-12-06; the cloud repo's docs/plans/cover-art.md): after a library sync, each game's
+  `covers/<rom>.png` goes up **as it is**: the library copies ScreenScraper's box art and downloads RetroAchievements' /
+  SteamGridDB's pictures byte for byte (only a picked picture of the player's own is re-encoded), so one cover is one SHA-256
+  on every device and the server keeps one copy for every account that sent it (the sprite sheets' way). `CoverImage` reads
+  the header as the server's `coverRefusal` does (PNG / JPEG / WebP, `CloudLimits.MAX_COVER` / `MAX_COVER_SIDE`), so nothing
+  the server would drop goes up; then `users/{uid}/cover-incoming/{sha256}` unless the account holds it, and
+  `users/{uid}/gameCover/{game}` (`{ cover, source }`) once the server has checked it (the rules take only a cover the account
+  holds). `SyncState.Game.cover` keys it on the file's size and time. CLOUD SYNC > COVERS (`Prefs.cloudCovers`). The server
+  never fetches art.
 - The Linux / Windows host (`linux/cloud*.c`, linux/README.md's "Cloud sync"): the same client in C, behind
   `-DPOCKET_CLOUD=ON` and the keys; USE A CODE only, platform `linux` / `windows`. A change to what the app writes (a head's
   or version's fields, the summary, the rule) changes `cloud.c` / `cloud_plan.c` with it: `linux-cloud-test` mirrors

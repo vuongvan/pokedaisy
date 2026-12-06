@@ -25,7 +25,8 @@ On the top screen open Settings, then `CLOUD SYNC`. There are two ways in:
 - `SIGN IN WITH GOOGLE` opens Android's account picker. One tap and you're in.
 - `USE A CODE` shows a QR code and a short code. Scan it with your phone, or open pokedaisy.com/link there, and sign in.
   Or, on another device that's already signed in, open `CLOUD SYNC`, then `ADD A DEVICE`, and type the code. This way
-  needs no keyboard and no Google account on the handheld.
+  needs no keyboard and no Google account on the handheld. If your account already has as many devices as your plan
+  allows, the code waits and says so: remove one under `Devices` on the web, and this one signs in by itself.
 
 > [!WARNING]
 > Only approve a code that's on your own device's screen right now. Someone who sends you a code is asking for your saves.
@@ -153,6 +154,17 @@ app, `CLOUD SAVES` shows the count beside each game. `ACHIEVEMENTS` on the `CLOU
 
 A game you show to friends shows them your count too, never the list. Computers and Linux handhelds send them the same
 way.
+
+## Covers on the web
+
+The cover each game shows in your library goes up beside its save, so the web's games list, a game's page and its
+`Overview` show it too. It's the very file your library has (the one it got for you, or a picture you picked yourself),
+sent from your device; the cloud never looks for covers itself. A game with no cover shows a cartridge we drew instead.
+`COVERS` on the `CLOUD SYNC` page stops sending them.
+
+The cloud keeps one copy of a file that several players sent, and lets each of them see it only because they sent those
+same bytes themselves. A friend sees your game's cover only when their own library sent the same file. A cover can be
+taken down on its owner's request, like anything else in the cloud.
 
 ## A card to share
 

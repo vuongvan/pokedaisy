@@ -4751,6 +4751,14 @@ fun main(args: Array<String>) {
                 )
             }
         },
+        Shot("settings-cloud-code-full", tw, th, td, activity { cloudSettings(signedIn = false) }) {
+            openCloud()
+            runOnIdle {
+                (lastActivity as SettingsActivity).cloud.previewCode(
+                    com.pokedaisy.app.cloud.LinkTicket("K7QF-2M9X", "s", "https://pokedaisy.com/link/#K7QF-2M9X", Long.MAX_VALUE), full = true,
+                )
+            }
+        },
         Shot("settings-cloud-signedin", tw, th, td, activity { cloudSettings(signedIn = true) }) { openCloud() },
         Shot("settings-cloud-firstsync", tw, th, td, activity { cloudSettings(signedIn = true, firstSyncDone = false) }) { openCloud() },
         Shot("settings-cloud-saves", tw, th, td, activity { cloudSettings(signedIn = true) }) { openCloud(); cloudRow("CLOUD SAVES") },
@@ -4760,6 +4768,12 @@ fun main(args: Array<String>) {
             // DEVICES is the group's title and its row: the row is the second.
             onAllNodesWithText(com.pokedaisy.app.companion.i18n.tr("DEVICES"))[1].performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
             com.pokedaisy.app.cloud.Cloud.settle(); waitForIdle(); com.pokedaisy.app.cloud.Cloud.settle(); waitForIdle()
+        },
+        // COVERS (and ACHIEVEMENTS / MOBILE DATA) under the account's numbers.
+        Shot("settings-cloud-covers", tw, th, td, activity { cloudSettings(signedIn = true) }) {
+            openCloud()
+            onNodeWithText(com.pokedaisy.app.companion.i18n.tr("MOBILE DATA")).performScrollTo()
+            com.pokedaisy.app.cloud.Cloud.settle(); waitForIdle()
         },
         Shot("settings-cloud-settings", tw, th, td, activity { cloudSettings(signedIn = true) }) {
             openCloud()

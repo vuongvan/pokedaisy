@@ -1,12 +1,12 @@
 diff --git a/README.md b/README.md
-index 58af593..39c6108 100644
+index 58af593..c6e3f90 100644
 --- a/README.md
 +++ b/README.md
 @@ -309,6 +309,7 @@ ROM hacks, **in the exact version listed** (another version shows a "not support
  | Team Rocket Dragonsden         | 1.5                        |  ✅   | ✅  |   ◐    |  ◐  |    —    |   ◐   |
  | Team Rocket Dragonsden         | 2026 3.0.9, 3.1 (Spanish)  |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   ◐   |
  | Wishes of Tomorrow             | 1.2.6                      |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   ◐   |
-+| Platinum Emerald               | unversioned (expansion 1.17.1) |  ✅   | ✅  |   ◐    |  ◐  |    —    |   —   |
++| Platinum Emerald               | unversioned (expansion 1.17.1) |  ✅   | ✅  |   ◐    |  ◐  |    ◐    |   ◐   |
  | Crestfall                      | 2.0.0                      |  ✅   | ✅  |   ◐    |  ◐  |   —     |   —   |
  | Petalburg Dynasty              | 1.11.1                     |  ✅   | ✅  |   ◐    |  ◐  |   —     |   —   |
  | Mercury                        | DE Beta 28                 |  ✅   | ✅  |   ◐    |  ◐  |   —     |   —   |
@@ -24,10 +24,10 @@ index 82da7ec..b8aad61 100644
  | Mercury | DE Beta 28 ⁷⁴ | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — |
 diff --git a/gamedata/gen3/hacks/platinum_emerald.toml b/gamedata/gen3/hacks/platinum_emerald.toml
 new file mode 100644
-index 0000000..fb71111
+index 0000000..670d11c
 --- /dev/null
 +++ b/gamedata/gen3/hacks/platinum_emerald.toml
-@@ -0,0 +1,78 @@
+@@ -0,0 +1,86 @@
 +# Gen 3 configs (hacks). The format and the commands: gamedata/README.md.
 +
 +# Pokémon Platinum Emerald (32 MB, BPEE rev 0, sha1 22c2d74e…, crc32 c58b0f64): pokeemerald-expansion 1.17.1 (its RHHEXP
@@ -61,8 +61,12 @@ index 0000000..fb71111
 +# +0x8A & 7, with the GF header's gMonIconPaletteTable 0x08B86B40 (6 palettes): BULBASAUR 1, CHARMANDER 0, SQUIRTLE 0,
 +# PIKACHU 2, RATTATA 2 rendered right. gItemsInfo's iconPic +0x24 (smol) and its raw palette pointer +0x28: POKé BALL,
 +# GREAT BALL, MASTER BALL, POTION, BURN HEAL, ORAN BERRY, BICYCLE and OLD ROD decode right.
++# - gBattleStruct 0x02000178 (589 refs; null in the field, 0x02018A74 in a fight), monToSwitchIntoId at +0x14A: [6, 6, 6, 6]
++# at the action menu, [1, 6, 6, 6] once the player switched to the second mon (a wild fight and a trainer's), [6, 1, 6, 6]
++# at "Will King change POKéMON?" (trainer 860, RICK: WEEDLE Lv6, then CATERPIE Lv6; found by walking up Viridian Forest
++# from the second save).
 +# Left off (default 0 / none), not proven: handleInputChooseTarget (its screen needs a double battle; the likely
-+# 0x08051C15 sits in the move handler's literal pool), gBattleStruct (+ its monToSwitchIntoId), pokedex / guide tables.
++# 0x08051C15 sits in the move handler's literal pool). The pokedex / guide records are Kotlin's (Pokedex.kt, GuideRom.kt).
 +[config.platinum_emerald]
 +base = 'emerald'
 +itemDescs = { base = 0x08901D7C, stride = 0x30, descOff = -8 }  # gItemsInfo[0] + 0x14
@@ -106,6 +110,124 @@ index 0000000..fb71111
 +itemIconTable = 0x08901D8C           # gItemsInfo[0].iconPic
 +itemIconStride = 0x30
 +itemPalCompressed = false
++pokedex = 'POKEDEX_PLATINUM_EMERALD'
++guideTables = 'GUIDE_TABLES_PLATINUM_EMERALD'
++battleStructPtr = 0x02000178
++monToSwitchIntoOff = 0x14A
+diff --git a/gamedata/gen3/records/ported.toml b/gamedata/gen3/records/ported.toml
+index b7e3db7..b97291d 100644
+--- a/gamedata/gen3/records/ported.toml
++++ b/gamedata/gen3/records/ported.toml
+@@ -3604,6 +3604,55 @@ levelUpOff = 0x94
+ teachableOff = 0x98
+ evolutionsOff = 0xA0
+ 
++# From shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/Pokedex.kt.
++[record.POKEDEX_PLATINUM_EMERALD_FLAGS]
++schema = 'gen3_dexflags'
++kotlin = false
++block = 'DexFlagBlock.SAVE_BLOCK_1'
++seen = 0x329C
++caught = 0x32DA
++bytes = 62
++
++#
++# Pokémon Platinum Emerald (expansion 1.17.1): the page from gSpeciesInfo (0xDC-byte entries; the 0x104-byte layout's
++# offsets where the entry still has them: category +0x1F, natDexNum +0x3C, text +0x4C, smol front pic +0x58, a plain
++# palette +0x60, footprint +0x80, level-up / teachable / evolutions +0x94 / +0x98 / +0xA0, 12-byte evolution records
++# whose condition lists end at 40), gAbilitiesInfo 0x08B8434C (its RHHEXP block; 0x1C-byte records, OVERGROW 65). Its dex
++# is KANTO's (1-151) before the National Dex's 493 (Gen 1-4; the forms past 1000 carry their base's number). Flags in
++# SaveBlock1: seen +0x329C (the GF ROM header's), caught +0x32DA, 62 bytes each - read off the headless save: CHARMANDER /
++# RATTATA / PIDGEY / MANKEY caught, the dex screen's SEEN 6 / OWN 4. CHARMANDER's page reads "Lizard POKéMON",
++# 2'00", 18.7 lbs. (6 / 85) and the game's own text.
++#
++#
++# From shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/Pokedex.kt.
++[record.POKEDEX_PLATINUM_EMERALD]
++schema = 'gen3_pokedex'
++kotlin = false
++entries = 0
++frontPics = 0
++palettes = 0
++speciesInfo = 0x08956FD8
++speciesToNational = 0
++abilityNames = 0x08B8434C
++footprints = 0
++abilityNameLength = 17
++abilityNameStride = 0x1C
++speciesCount = 1573
++nationalCount = 493
++evoLayout = { kotlin = 'EvoLayout(EvoScheme.EXPANSION_PARAMS, record = 12, conditionsEnd = 40)' }
++flags = 'POKEDEX_PLATINUM_EMERALD_FLAGS'
++nationalMagicOff = 2
++nationalMagic = 0xDA
++probeCategory = 'Seed'
++
++[record.POKEDEX_PLATINUM_EMERALD.expansion]
++stride = 0xDC
++paletteOff = 0x60
++footprintOff = 0x80
++levelUpOff = 0x94
++teachableOff = 0x98
++evolutionsOff = 0xA0
++
+ # From shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/GuideRom.kt.
+ [record.GUIDE_TABLES_AMETHYST_TRAINER_MON]
+ schema = 'gen3_trainer_mon'
+@@ -3764,6 +3813,53 @@ speciesOff = 0x14
+ itemOff = 0x16
+ levelOff = 0x1A
+ 
++#
++# Pokémon Platinum Emerald (expansion 1.17.1): HERE only (its wild Pokémon by map). gTrainers 0x0853E4F4 (39 literal-pool
++# words; 0x34-byte records: aiFlags +0, party +8, items +0xC, class +0x1C, music +0x1E, pic +0x20, a 13-byte name +0x22;
++# 863 is BROCK, whose GEODUDE Lv12 / ONIX Lv14 open his party), expansion's 0x24-byte TrainerMons (moves +0xC, species
++# +0x14, item +0x16, level +0x1A). The records hold no party size (every byte of them past the name is zero, and the
++# parties sit end to end), so [trainerSizeOff] is a byte that's always 0 and no party is listed. gSpeciesInfo's
++# levelUpLearnset (+0x94 of 0x0895xxxx, {move, level} pairs), gWildMonHeaders 0x08C8DD98 (499 headers of 84 bytes, five
++# time-of-day sets with the first filled everywhere; ROUTE 2 = 87.3: RATTATA / PIDGEY / CATERPIE / WEEDLE, Lv2-5, as the
++# headless fights met them), gMapGroups 0x0990D580. SaveBlock1's flags / vars at +0x1270 / +0x139C (its GF ROM header),
++# 0x12C bytes of flags (the POKéDEX flags 0x860 / 0x861 read set on the save).
++#
++#
++# From shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/GuideRom.kt.
++[record.GUIDE_TABLES_PLATINUM_EMERALD]
++schema = 'gen3_guide'
++kotlin = false
++trainers = 0x0853E4F4
++learnsets = 0x0895706C  # gSpeciesInfo[0].levelUpLearnset
++learnsetStride = 0xDC
++learnsetPairs = true
++wildHeaders = 0x08C8DD98
++sb1FlagsOff = 0x1270
++sb1VarsOff = 0x139C
++flagBytes = 0x12C
++probeTrainer = 863
++probeName = 'BROCK'
++guide = 'GuideId.PLATINUM_EMERALD'
++trainerStride = 0x34
++trainerNameOff = 0x22
++trainerNameLen = 13
++trainerSizeOff = 0x31
++trainerPartyOff = 8
++trainerMon = 'GUIDE_TABLES_PLATINUM_EMERALD_TRAINER_MON'
++wildSets = 5
++wildSet = 0
++mapGroups = 0x0990D580
++
++# From shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/GuideRom.kt.
++[record.GUIDE_TABLES_PLATINUM_EMERALD_TRAINER_MON]
++schema = 'gen3_trainer_mon'
++kotlin = false
++stride = 0x24
++movesOff = 0x0C
++speciesOff = 0x14
++itemOff = 0x16
++levelOff = 0x1A
++
+ # From shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/Pokedex.kt (POKEDEX_LETS_GO): Let's Go's tables, its dex flags
+ # in EWRAM by its own numbers (to 855).
+ [record.POKEDEX_LETS_GO_FLAGS]
 diff --git a/scripts/gen_expansion_tables.py b/scripts/gen_expansion_tables.py
 index c140037..177d65e 100644
 --- a/scripts/gen_expansion_tables.py
@@ -366,6 +488,115 @@ index 0000000..cb30513
 +// ExpTables.kt's curves; 255 = no species).
 +
 +internal val growthRatesPlatinumEmerald: IntArray by lazy { unhexRatios("ff03030303030303030300000000000003030300000000000000000000030303030303040400000404000003030300000000000000000000000005050303030303030303030303030505030303000000000000000000000000000505030303000000000000000505000000000000000505040000000000000505000000000005050505050000000000000000000005050505050505050503030303030303030303000000000404040400050500040404040000030303030404000303030304030300000000000300040000000000000300040400000305030000000005050400000405050505000000000504000000000005040505050505050505030303030303030303030000000000000000000303030303030303000005050500000202050505010101030303020204000404030405050500000505000001020302020505020200000004040403030303030101010204040000020200000101010101010003040404040504030000000303030101010504050505050505050505050505050505050303030303030303030303030000030303030303030101010100000003030000000000000004020200000403040404000000000000040300050505050303050505050000050101050505030000050000000400000003050005000400000505050505050505050505050305ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff00000000000000000000000000000000000000000000000000000000000000050505000000000000000000000000050505030505050505050505050505050505050505ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0000ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0000") }
+diff --git a/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/Guide.kt b/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/Guide.kt
+index 00a0b10..40e0b6c 100644
+--- a/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/Guide.kt
++++ b/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/Guide.kt
+@@ -174,7 +174,7 @@ enum class GuideId {
+     // Recharged Yellow v1.9.7, and its earlier releases with their own area data (same guide text).
+     RECHARGED_YELLOW, RECHARGED_YELLOW_V180, RECHARGED_YELLOW_V190, RECHARGED_YELLOW_V194,
+     MARIOMON,
+-    ULTRA_VIOLET, SWORD_SHIELD, ROCKET_EDITION, ASH_GRAY, GHOST_GREY, ELITE_REDUX, TEAM_ROCKET, WISHES, DREAMSTONE, MONOMYTH,
++    ULTRA_VIOLET, SWORD_SHIELD, ROCKET_EDITION, ASH_GRAY, GHOST_GREY, ELITE_REDUX, TEAM_ROCKET, WISHES, PLATINUM_EMERALD, DREAMSTONE, MONOMYTH,
+     // Monomyth v1.2: v1.0's guide, its own area data.
+     MONOMYTH_V1_2,
+     // Let's Go Pikachu and Eevee share their text and maps, not their wild Pokémon.
+@@ -270,6 +270,7 @@ private fun wholeGuide(id: GuideId?): GameGuide? = when (id) {
+     GuideId.ELITE_REDUX -> GUIDE_ELITE_REDUX
+     GuideId.TEAM_ROCKET -> GUIDE_TEAM_ROCKET
+     GuideId.WISHES -> GUIDE_WISHES
++    GuideId.PLATINUM_EMERALD -> GUIDE_PLATINUM_EMERALD
+     GuideId.CLOVER -> GUIDE_CLOVER
+     GuideId.ELYSIUM -> GUIDE_ELYSIUM
+     GuideId.DREAMSTONE -> GUIDE_DREAMSTONE
+diff --git a/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/GuideAreas.kt b/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/GuideAreas.kt
+index ff9fe4d..675a695 100644
+--- a/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/GuideAreas.kt
++++ b/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/GuideAreas.kt
+@@ -67,6 +67,7 @@ private fun rawAreas(guide: GuideId): List<String> = when (guide) {
+     GuideId.MARIOMON, GuideId.RECHARGED_EMERALD, GuideId.ELITE_REDUX, GuideId.TEAM_ROCKET,
+     GuideId.WISHES -> emptyList()
+     GuideId.CLOVER -> emptyList()
++    GuideId.PLATINUM_EMERALD -> emptyList()
+     GuideId.ELYSIUM -> emptyList()
+     GuideId.DREAMSTONE -> emptyList()
+     // Monomyth v1.2's from its ROM (scripts/gen_guide_areas_monomyth.py). v1.0 and v1.1: none (only v1.2's ROM was read).
+diff --git a/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/GuidePlatinumEmerald.kt b/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/GuidePlatinumEmerald.kt
+new file mode 100644
+index 0000000..8aaa709
+--- /dev/null
++++ b/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/GuidePlatinumEmerald.kt
+@@ -0,0 +1,25 @@
++package com.pokedaisy.app.companion.data
++
++/**
++ * Pokémon Platinum Emerald's guide: HERE's wild Pokémon, read from its ROM (GUIDE_TABLES_PLATINUM_EMERALD). No NEXT BOSS or
++ * area data yet: its gyms' order and its maps' scripts haven't been read.
++ */
++internal val GUIDE_PLATINUM_EMERALD = GameGuide(
++    verified = false,
++    pages = listOf(
++        page(
++            "TIPS",
++            section(
++                "THIS GUIDE",
++                entry(
++                    "Where does this guide come from?",
++                    "HERE lists the wild POKéMON of the place you're in, read from the game itself.",
++                ),
++                entry(
++                    "Why is there no NEXT BOSS page?",
++                    "This game's gyms and story are its own, and the guide doesn't know their order yet.",
++                ),
++            ),
++        ),
++    ),
++)
+diff --git a/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/GuideRom.kt b/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/GuideRom.kt
+index a8468c9..abde1b1 100644
+--- a/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/GuideRom.kt
++++ b/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/GuideRom.kt
+@@ -1217,6 +1217,40 @@ val GUIDE_TABLES_WISHES = GuideTables(
+     trainerIdVar = true,
+ )
+ 
++/**
++ * Pokémon Platinum Emerald (expansion 1.17.1): HERE only (its wild Pokémon by map). gTrainers 0x0853E4F4 (39 literal-pool
++ * words; 0x34-byte records: aiFlags +0, party +8, items +0xC, class +0x1C, music +0x1E, pic +0x20, a 13-byte name +0x22;
++ * 863 is BROCK, whose GEODUDE Lv12 / ONIX Lv14 open his party), expansion's 0x24-byte TrainerMons (moves +0xC, species
++ * +0x14, item +0x16, level +0x1A). The records hold no party size (every byte of them past the name is zero, and the
++ * parties sit end to end), so [trainerSizeOff] is a byte that's always 0 and no party is listed. gSpeciesInfo's
++ * levelUpLearnset (+0x94 of 0x0895xxxx, {move, level} pairs), gWildMonHeaders 0x08C8DD98 (499 headers of 84 bytes, five
++ * time-of-day sets with the first filled everywhere; ROUTE 2 = 87.3: RATTATA / PIDGEY / CATERPIE / WEEDLE, Lv2-5, as the
++ * headless fights met them), gMapGroups 0x0990D580. SaveBlock1's flags / vars at +0x1270 / +0x139C (its GF ROM header),
++ * 0x12C bytes of flags (the POKéDEX flags 0x860 / 0x861 read set on the save).
++ */
++val GUIDE_TABLES_PLATINUM_EMERALD = GuideTables(
++    trainers = 0x0853E4F4L,
++    learnsets = 0x0895706CL, // gSpeciesInfo[0].levelUpLearnset
++    learnsetStride = 0xDC,
++    learnsetPairs = true,
++    wildHeaders = 0x08C8DD98L,
++    sb1FlagsOff = 0x1270,
++    sb1VarsOff = 0x139C,
++    flagBytes = 0x12C,
++    probeTrainer = 863,
++    probeName = "BROCK",
++    guide = GuideId.PLATINUM_EMERALD,
++    trainerStride = 0x34,
++    trainerNameOff = 0x22,
++    trainerNameLen = 13,
++    trainerSizeOff = 0x31,
++    trainerPartyOff = 8,
++    trainerMon = TrainerMonLayout(stride = 0x24, movesOff = 0x0C, speciesOff = 0x14, itemOff = 0x16, levelOff = 0x1A),
++    wildSets = 5,
++    wildSet = 0,
++    mapGroups = 0x0990D580L,
++)
++
+ /**
+  * Pokémon Monomyth v1.0, from the ROM: gTrainers 0x084B6C84 (vanilla's 0x28-byte records; 1 = BUG CATCHER TIM, whose
+  * SPINARAK Lv3 and JOLTIK Lv4 the headless trainer battle met), its parties vanilla's structs behind a u32 (12 / 20 / 12 /
 diff --git a/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/ItemNamesPlatinumEmerald.kt b/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/ItemNamesPlatinumEmerald.kt
 new file mode 100644
 index 0000000..19e762c
@@ -1345,6 +1576,26 @@ index 0000000..19e762c
 +    966 to "Blue Sphere",
 +    967 to "Green Sphere",
 +)
+diff --git a/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/KitConfigsGen.kt b/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/KitConfigsGen.kt
+index 2b2ab5a..7f0afde 100644
+--- a/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/KitConfigsGen.kt
++++ b/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/KitConfigsGen.kt
+@@ -586,6 +586,7 @@ private fun kitRefNativeConfigPokedex(name: String): PokedexTables? = when (name
+     "POKEDEX_MONOMYTH_V1_2" -> POKEDEX_MONOMYTH_V1_2
+     "POKEDEX_ODYSSEY" -> POKEDEX_ODYSSEY
+     "POKEDEX_ORANGE_ISLANDS" -> POKEDEX_ORANGE_ISLANDS
++    "POKEDEX_PLATINUM_EMERALD" -> POKEDEX_PLATINUM_EMERALD
+     "POKEDEX_QUETZAL" -> POKEDEX_QUETZAL
+     "POKEDEX_QUETZAL_ES" -> POKEDEX_QUETZAL_ES
+     "POKEDEX_QUETZAL_ES_V1" -> POKEDEX_QUETZAL_ES_V1
+@@ -661,6 +662,7 @@ private fun kitRefNativeConfigGuideTables(name: String): GuideTables? = when (na
+     "GUIDE_TABLES_MONOMYTH_V1_2" -> GUIDE_TABLES_MONOMYTH_V1_2
+     "GUIDE_TABLES_ODYSSEY" -> GUIDE_TABLES_ODYSSEY
+     "GUIDE_TABLES_ORANGE_ISLANDS" -> GUIDE_TABLES_ORANGE_ISLANDS
++    "GUIDE_TABLES_PLATINUM_EMERALD" -> GUIDE_TABLES_PLATINUM_EMERALD
+     "GUIDE_TABLES_QUETZAL" -> GUIDE_TABLES_QUETZAL
+     "GUIDE_TABLES_QUETZAL_ES" -> GUIDE_TABLES_QUETZAL_ES
+     "GUIDE_TABLES_QUETZAL_ES_V1" -> GUIDE_TABLES_QUETZAL_ES_V1
 diff --git a/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/MapSecDataPlatinumEmerald.kt b/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/MapSecDataPlatinumEmerald.kt
 new file mode 100644
 index 0000000..66f3d0a
@@ -2516,10 +2767,10 @@ index 0000000..b7e1033
 +    934 to MoveInfo("G-Max Rapid Flow", 12, 10),
 +)
 diff --git a/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/NativeConfigsGen.kt b/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/NativeConfigsGen.kt
-index 1be240c..211cdcb 100644
+index 1be240c..b8bf196 100644
 --- a/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/NativeConfigsGen.kt
 +++ b/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/NativeConfigsGen.kt
-@@ -4757,6 +4757,85 @@ val NATIVE_PETALBURG_DYNASTY = NativeConfig(
+@@ -4757,6 +4757,93 @@ val NATIVE_PETALBURG_DYNASTY = NativeConfig(
      itemDescs = ItemDescTable(0x086F919CL, 0x30, -8, count = 1018),
  )
  
@@ -2556,8 +2807,12 @@ index 1be240c..211cdcb 100644
 +// +0x8A & 7, with the GF header's gMonIconPaletteTable 0x08B86B40 (6 palettes): BULBASAUR 1, CHARMANDER 0, SQUIRTLE 0,
 +// PIKACHU 2, RATTATA 2 rendered right. gItemsInfo's iconPic +0x24 (smol) and its raw palette pointer +0x28: POKé BALL,
 +// GREAT BALL, MASTER BALL, POTION, BURN HEAL, ORAN BERRY, BICYCLE and OLD ROD decode right.
++// - gBattleStruct 0x02000178 (589 refs; null in the field, 0x02018A74 in a fight), monToSwitchIntoId at +0x14A: [6, 6, 6, 6]
++// at the action menu, [1, 6, 6, 6] once the player switched to the second mon (a wild fight and a trainer's), [6, 1, 6, 6]
++// at "Will King change POKéMON?" (trainer 860, RICK: WEEDLE Lv6, then CATERPIE Lv6; found by walking up Viridian Forest
++// from the second save).
 +// Left off (default 0 / none), not proven: handleInputChooseTarget (its screen needs a double battle; the likely
-+// 0x08051C15 sits in the move handler's literal pool), gBattleStruct (+ its monToSwitchIntoId), pokedex / guide tables.
++// 0x08051C15 sits in the move handler's literal pool). The pokedex / guide records are Kotlin's (Pokedex.kt, GuideRom.kt).
 +val NATIVE_PLATINUM_EMERALD = NATIVE_EMERALD.copy(
 +    itemDescs = ItemDescTable(0x08901D7CL, 0x30, -8), // gItemsInfo[0] + 0x14
 +    playerParty = 0x02039638L,
@@ -2600,12 +2855,16 @@ index 1be240c..211cdcb 100644
 +    itemIconTable = 0x08901D8CL, // gItemsInfo[0].iconPic
 +    itemIconStride = 0x30,
 +    itemPalCompressed = false,
++    pokedex = POKEDEX_PLATINUM_EMERALD,
++    guideTables = GUIDE_TABLES_PLATINUM_EMERALD,
++    battleStructPtr = 0x02000178L,
++    monToSwitchIntoOff = 0x14A,
 +)
 +
  // ---- gamedata/gen3/hacks/quetzal.toml ----
  
  // Pokémon Quetzal English Alpha 9 v0 - BPEE, 32 MB ("PKM QUETZAL"), TenmaRH's own
-@@ -6546,6 +6625,7 @@ internal fun kitBaseConfig(key: String): NativeConfig? = when (key) {
+@@ -6546,6 +6633,7 @@ internal fun kitBaseConfig(key: String): NativeConfig? = when (key) {
      "oops_all_eevees" -> NATIVE_OOPS_ALL_EEVEES
      "orange_islands" -> NATIVE_ORANGE_ISLANDS
      "petalburg_dynasty" -> NATIVE_PETALBURG_DYNASTY
@@ -2613,7 +2872,7 @@ index 1be240c..211cdcb 100644
      "quetzal" -> NATIVE_QUETZAL
      "quetzal_es" -> NATIVE_QUETZAL_ES
      "quetzal_v1" -> NATIVE_QUETZAL_V1
-@@ -6684,6 +6764,7 @@ internal val KIT_BASE_KEYS: List<String> = listOf(
+@@ -6684,6 +6772,7 @@ internal val KIT_BASE_KEYS: List<String> = listOf(
      "oops_all_eevees",
      "orange_islands",
      "petalburg_dynasty",
@@ -2633,6 +2892,47 @@ index b789381..1adc1e2 100644
          GameKind.HNS_LEGENDS -> genderRatiosHnsLegends
          GameKind.RECORDKEEPERS -> genderRatiosRecordKeepers
          GameKind.MONOMYTH -> genderRatiosMonomyth
+diff --git a/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/Pokedex.kt b/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/Pokedex.kt
+index dc5ec91..2bf9acd 100644
+--- a/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/Pokedex.kt
++++ b/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/Pokedex.kt
+@@ -864,6 +864,36 @@ val POKEDEX_WISHES = PokedexTables(
+     nationalMagic = 0xDA,
+ )
+ 
++/**
++ * Pokémon Platinum Emerald (expansion 1.17.1): the page from gSpeciesInfo (0xDC-byte entries; the 0x104-byte layout's
++ * offsets where the entry still has them: category +0x1F, natDexNum +0x3C, text +0x4C, smol front pic +0x58, a plain
++ * palette +0x60, footprint +0x80, level-up / teachable / evolutions +0x94 / +0x98 / +0xA0, 12-byte evolution records
++ * whose condition lists end at 40), gAbilitiesInfo 0x08B8434C (its RHHEXP block; 0x1C-byte records, OVERGROW 65). Its dex
++ * is KANTO's (1-151) before the National Dex's 493 (Gen 1-4; the forms past 1000 carry their base's number). Flags in
++ * SaveBlock1: seen +0x329C (the GF ROM header's), caught +0x32DA, 62 bytes each - read off the headless save: CHARMANDER /
++ * RATTATA / PIDGEY / MANKEY caught, the dex screen's SEEN 6 / OWN 4. CHARMANDER's page reads "Lizard POKéMON",
++ * 2'00", 18.7 lbs. (6 / 85) and the game's own text.
++ */
++val POKEDEX_PLATINUM_EMERALD = PokedexTables(
++    entries = 0,
++    frontPics = 0,
++    palettes = 0,
++    speciesInfo = 0x08956FD8L,
++    speciesToNational = 0,
++    abilityNames = 0x08B8434CL,
++    footprints = 0,
++    abilityNameLength = 17,
++    abilityNameStride = 0x1C,
++    speciesCount = 1573,
++    nationalCount = 493,
++    expansion = SpeciesInfoDex(stride = 0xDC, paletteOff = 0x60, footprintOff = 0x80, levelUpOff = 0x94, teachableOff = 0x98, evolutionsOff = 0xA0),
++    evoLayout = EvoLayout(EvoScheme.EXPANSION_PARAMS, record = 12, conditionsEnd = 40),
++    flags = DexFlags(DexFlagBlock.SAVE_BLOCK_1, 0x329C, 0x32DA, 62),
++    nationalMagicOff = 2,
++    nationalMagic = 0xDA,
++    probeCategory = "Seed",
++)
++
+ /**
+  * Pokémon Team Rocket Edition 2026, Spanish (v3.0.9, expansion 1.14.4): the page from gSpeciesInfo (0xA8-byte entries:
+  * category +0x1F, natDexNum +0x3C, text +0x4C, smol front pic +0x58, a plain palette +0x60, no footprints; level-up /
 diff --git a/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/Poller.kt b/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/Poller.kt
 index a3d6197..ca21671 100644
 --- a/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/Poller.kt

@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
@@ -183,5 +185,31 @@ fun CoopSpeedLine(text: String, value: String? = null, at: Alignment = Alignment
                 value?.let { GbaText(it, OptionColors.value, OptionColors.valueShadow, m, maxLines = 1) }
             }
         }
+    }
+}
+
+/**
+ * FAST FORWARD TOGETHER over the game, the same on every host: [promptsHere] (one screen) draws the pick-list, the partner's
+ * YES / NO and our waiting line here (the game's buttons steer them through [keys]), and a NO / no answer is a [showNotice] line;
+ * otherwise the companion shows them and the partner's ask is a [showNotice] line on the game. [onAsked]: the partner's ask came
+ * up here (a host closes whatever would cover it: it runs out).
+ */
+@Composable
+fun CoopSpeedOverlay(
+    speed: com.pokedaisy.app.companion.coop.speed.CoopSpeed, partnerName: String, keys: CoopSpeedKeys, promptsHere: Boolean,
+    showNotice: (String) -> Unit, onAsked: () -> Unit = {},
+) {
+    val ui by speed.ui.collectAsState()
+    LaunchedEffect(ui.picking, ui.asked) { keys.sync(ui) }
+    if (promptsHere) CoopSpeedPrompts(ui, partnerName, speed, keys)
+    LaunchedEffect(ui.asked) {
+        val asked = ui.asked ?: return@LaunchedEffect
+        if (promptsHere) onAsked() else showNotice(coopSpeedAskText(asked, partnerName))
+    }
+    LaunchedEffect(ui.notice) {
+        val n = ui.notice ?: return@LaunchedEffect
+        if (!promptsHere) return@LaunchedEffect   // the companion shows it and clears it
+        showNotice(speedNoticeText(n, partnerName))
+        speed.clearNotice()
     }
 }

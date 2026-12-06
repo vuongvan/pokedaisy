@@ -17,8 +17,6 @@ import com.pokedaisy.app.companion.FfMode
 import com.pokedaisy.app.companion.FfMusicMode
 import com.pokedaisy.app.companion.PlaybackPolicy
 import com.pokedaisy.app.companion.PlaybackPolicy.Scene
-import com.pokedaisy.app.companion.coop.speed.CoopSpeed
-import com.pokedaisy.app.companion.coop.speed.SharedSpeedRules
 import com.pokedaisy.app.companion.coop.speed.SpeedStepChoice
 import com.pokedaisy.app.companion.smartSlows
 import com.pokedaisy.app.companion.data.FfMenuWatch
@@ -88,11 +86,9 @@ class EmulatorEngine(
     private val speedStep = SpeedStepChoice()
     private val speedIdx: Int get() = speedStep.running
 
-    /** Co-op shared speed ([CoopSpeed]), set by the activity; null = no co-op link. Stepped every loop turn. */
-    @Volatile var coopSpeed: CoopSpeed? = null
-    /** The speed both linked games run at ([CoopSpeed.engineSpeed], read each loop turn); null = the player's own rules. */
-    @Volatile var sharedSpeed: Float? = null
-        private set
+    /** The speed both linked games run at (the game run's [com.pokedaisy.app.companion.coop.speed.CoopSpeedHook], stepped every
+     *  loop turn); null = the player's own rules. */
+    val sharedSpeed: Float? get() = playback.coopSpeed.shared
     /** [endSharedSpeed] is telling [onFastForwardToggledChanged]: its "off" is the link's, not the player's, so not saved. */
     @Volatile private var endingSharedSpeed = false
 
@@ -691,11 +687,8 @@ class EmulatorEngine(
         }
     }
 
-    /** The player's own requested speed (FF, slow-mo, the scene / speed steps); rewind, scenic flight and DS holds remain in effectiveSpeed. */
-    private fun soloSpeed(): Float = playback.requestedSpeed(scene)
-
-    /** The speed asked for: the co-op shared speed while there is one ([sharedSpeed]), else the player's ([soloSpeed]). */
-    private fun requestedSpeed(): Float = SharedSpeedRules.requested(sharedSpeed, soloSpeed())
+    /** The speed asked for: the co-op shared speed while there is one ([sharedSpeed]), else the player's own (GameRuntime.requestedSpeed). */
+    private fun requestedSpeed(): Float = playback.requestedSpeed(scene)
 
     /** Our own SMART would hold this frame at 1x (a menu, the region map, a battle waiting for the player). */
     private fun localSmartSlows(): Boolean = smartSlows(battleInput.gameState, menuOpen, mapOpen, battleWaiting)
@@ -705,11 +698,7 @@ class EmulatorEngine(
      * then takes its speed. A shared speed that ends (link dropped, co-op closed) leaves the player at 1x ([endSharedSpeed]).
      */
     private fun stepSharedSpeed() {
-        val cs = coopSpeed
-        cs?.onFrame(SharedSpeedRules.localSlowedToSend(ffMode == FfMode.SMART, requestedSpeed(), localSmartSlows()))
-        val was = sharedSpeed
-        sharedSpeed = cs?.engineSpeed
-        if (was != null && sharedSpeed == null) endSharedSpeed()
+        if (playback.coopSpeed.step(ffMode == FfMode.SMART, requestedSpeed(), localSmartSlows())) endSharedSpeed()
     }
 
     /**
@@ -746,10 +735,7 @@ class EmulatorEngine(
         // 1x while one is up, and FF (still on) picks up again when it closes.
         // A battle runs fast but where it waits for the player (its menus, bag and party).
         // CO-OP: under a shared speed the partner's SMART slowing their game slows ours too (FF MODE NORMAL included).
-        val shared = sharedSpeed
-        val smart = if (shared == null) playback.smartSpeed(s, battleInput.gameState, menuOpen, mapOpen, battleWaiting)
-            else if (SharedSpeedRules.slowed(shared, s, ffMode == FfMode.SMART, localSmartSlows(), coopSpeed?.partnerSlowed == true)) 1f
-            else s
+        val smart = playback.smartSpeed(s, battleInput.gameState, menuOpen, mapOpen, battleWaiting)
         // A fresh D-pad press under FF HOLD in a menu (stepFrames): one step at the game's own speed.
         return if (stepFrames > 0 && smart > gameSpeed) gameSpeed else smart
     }

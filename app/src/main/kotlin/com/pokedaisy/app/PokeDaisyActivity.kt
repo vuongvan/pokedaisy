@@ -2265,8 +2265,8 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         override val coopJoinPrompt: @androidx.compose.runtime.Composable () -> Unit = {
             coopOverlay.join?.let { j -> com.pokedaisy.app.companion.ui.CoopJoinPrompt(j, onJoin = coopOverlay.onJoin, onDecline = coopOverlay.onDecline) }
         }
-        override val coopSpeed get() = coopSpeedState.value?.ui?.value
-        override val coopSpeedActions get() = coopSpeedState.value
+        override val coopSpeed get() = coopSpeedRunner.speed.value?.ui?.value
+        override val coopSpeedActions get() = coopSpeedRunner.speed.value
         override val coopSpeedRules get() = ::engine.isInitialized && engine.sharedSpeed != null
         override fun openCoopSpeedPicker() {
             coopTakesSpeed(com.pokedaisy.app.companion.coop.speed.SpeedControl.SETTINGS_FF, true)
@@ -3348,7 +3348,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
 
     /** FAST FORWARD TOGETHER's pick-list or ask, when it's over the game (one screen) and up; else null. */
     private fun coopSpeedPromptUp(): com.pokedaisy.app.companion.coop.speed.CoopSpeed? {
-        val speed = coopSpeedState.value ?: return null
+        val speed = coopSpeed ?: return null
         if (!coopSpeedKeys.takesKeys(speed.ui.value) || secondScreen() != null) return null
         return speed
     }
@@ -3388,10 +3388,9 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         runOnEmu { lock.close() }
     }
 
-    /** The co-op shared speed of the running game (FAST FORWARD TOGETHER), started and closed with [coopLock]. */
-    private var coopSpeed: com.pokedaisy.app.companion.coop.speed.CoopSpeed? = null
-    /** [coopSpeed] as Compose state, for the picker and the prompts. */
-    private val coopSpeedState = androidx.compose.runtime.mutableStateOf<com.pokedaisy.app.companion.coop.speed.CoopSpeed?>(null)
+    /** The co-op shared speed of the running game (FAST FORWARD TOGETHER), started and closed with [coopLock] (the shared runner). */
+    private val coopSpeedRunner by lazy { com.pokedaisy.app.companion.coop.speed.CoopSpeedRunner(lookGender) }
+    private val coopSpeed get() = coopSpeedRunner.speed.value
     /** The game's buttons on FAST FORWARD TOGETHER's prompts over the game (one screen). As one opens there, the game lets go of
      *  what was held (like the QUICK MENU): the prompt takes the releases. */
     private val coopSpeedKeys = com.pokedaisy.app.companion.ui.CoopSpeedKeys().apply {
@@ -3402,29 +3401,14 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             }
         }
     }
-    private var coopSpeedReceive: kotlinx.coroutines.Job? = null
 
     private fun startCoopSpeed(link: com.pokedaisy.app.companion.coop.CoopLink, pair: CoopPair) {
-        val speed = com.pokedaisy.app.companion.coop.speed.CoopSpeed(
-            link, pair.ownSave.key, pair.partner.save.key, android.os.SystemClock::elapsedRealtime,
-            battleBusy = { CoopGuards.battleActive() },
-        )
-        coopSpeed = speed
-        coopSpeedState.value = speed
-        engine.coopSpeed = speed
-        coopSpeedReceive = lookGender.launch { link.messages.collect(speed::onMessage) }
+        coopSpeedRunner.hook = engine.playback.coopSpeed
+        coopSpeedRunner.start(link, pair, android.os.SystemClock::elapsedRealtime, battleBusy = { CoopGuards.battleActive() })
     }
 
-    private fun stopCoopSpeed() {
-        coopSpeedReceive?.cancel()
-        coopSpeedReceive = null
-        coopSpeedState.value = null
-        val speed = coopSpeed ?: return
-        coopSpeed = null
-        // The engine first: its next loop turn sees no CoopSpeed and ends the shared speed itself (endSharedSpeed).
-        if (::engine.isInitialized) engine.coopSpeed = null
-        runOnEmu { speed.close() }
-    }
+    /** The engine's next loop turn sees no CoopSpeed and ends the shared speed itself (endSharedSpeed). */
+    private fun stopCoopSpeed() = coopSpeedRunner.stop(::runOnEmu)
 
     /**
      * A speed control while a co-op shared speed rules (connected, or a joined battle's drop wait): taken, the engine left
@@ -3432,23 +3416,22 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
      * wait, does nothing. False = solo, the control works as always (a paired player whose partner is offline included).
      */
     private fun coopTakesSpeed(control: com.pokedaisy.app.companion.coop.speed.SpeedControl, pressed: Boolean): Boolean {
-        if (!::engine.isInitialized || engine.sharedSpeed == null) return false
+        if (!::engine.isInitialized) return false
         val connected = CoopSession.link.state.value is com.pokedaisy.app.companion.coop.CoopState.Connected
-        if (com.pokedaisy.app.companion.coop.speed.SpeedControlRoute.opensPicker(control, pressed, linked = true) && connected) {
+        return coopSpeedRunner.takes(control, pressed, connected) { speed ->
             runOnUiThread {
                 if (coopSpeedPickerHidden()) {
                     // Two screens with the companion closed: the pick-list would open where nobody sees it (and the next press
                     // would find it open). A line on the game says where it is instead, and the pick-list stays shut.
-                    coopSpeed?.closePicker()
+                    speed.closePicker()
                     showHud(com.pokedaisy.app.companion.i18n.tr("OPEN THE COMPANION TO FAST FORWARD TOGETHER"), 3_000)
                 } else {
-                    coopSpeed?.openPicker()
+                    speed.openPicker()
                     // One screen: the pick-list is over the game, under the companion's window - which goes, so it shows.
                     if (secondScreen() == null) closeCompanionWindow()
                 }
             }
         }
-        return true
     }
 
     /**
@@ -3630,28 +3613,17 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
      */
     @androidx.compose.runtime.Composable
     private fun CoopSpeedLayer() {
-        val speed = coopSpeedState.value ?: return
+        val speed = coopSpeedRunner.speed.collectAsState().value ?: return
         val ui by speed.ui.collectAsState()
-        val partner = coopLockPartner.value
         val oneScreen = secondScreen() == null
-        androidx.compose.runtime.LaunchedEffect(ui.picking, ui.asked) { coopSpeedKeys.sync(ui) }
-        if (oneScreen) com.pokedaisy.app.companion.ui.CoopSpeedPrompts(ui, partner, speed, coopSpeedKeys)
         // The partner's ask can't wait behind the companion's window (it runs out): the window goes. With two screens the ask
         // is on the companion, and a HUD line on the game says so (like PLAY TOGETHER ONLY's proposal).
-        androidx.compose.runtime.LaunchedEffect(ui.asked) {
-            val asked = ui.asked ?: return@LaunchedEffect
-            if (oneScreen) closeCompanionWindow() else showHud(com.pokedaisy.app.companion.ui.coopSpeedAskText(asked, partner), 3_000)
-        }
+        com.pokedaisy.app.companion.ui.CoopSpeedOverlay(speed, coopLockPartner.value, coopSpeedKeys, promptsHere = oneScreen,
+            showNotice = { showHud(it, 3_000) }, onAsked = ::closeCompanionWindow)
         // While linked the touch FF shows the shared speed, from the link's first frame (a solo FF left lit goes out at 1x).
         val linked = CoopSession.link.state.collectAsState().value is com.pokedaisy.app.companion.coop.CoopState.Connected
         androidx.compose.runtime.LaunchedEffect(ui.shared, linked) {
             if (linked && ::touchControls.isInitialized) touchControls.ffOn = ui.shared > 100
-        }
-        androidx.compose.runtime.LaunchedEffect(ui.notice) {
-            val n = ui.notice ?: return@LaunchedEffect
-            if (!oneScreen) return@LaunchedEffect   // the companion shows it and clears it
-            showHud(com.pokedaisy.app.companion.ui.speedNoticeText(n, partner), 3_000)
-            speed.clearNotice()
         }
     }
 

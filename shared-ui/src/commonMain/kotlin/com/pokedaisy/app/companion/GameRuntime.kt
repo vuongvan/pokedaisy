@@ -443,11 +443,26 @@ class GameRuntime(
     }
     fun resetFieldMoves() { fieldMovesReadable = false }
 
-    fun requestedSpeed(scene: PlaybackPolicy.Scene): Float = PlaybackPolicy.requestedSpeed(fastForward, ffMaxSpeed, slowMotion,
-        PlaybackPolicy.sceneSpeed(scene, baseSpeed, battleSpeed, textSpeed, menuSpeed, bikeSpeed, surfSpeed))
+    /** FAST FORWARD TOGETHER: the co-op shared speed both hosts' engines follow ([CoopSpeedRunner] sets its [CoopSpeedHook.speed]). */
+    val coopSpeed = com.pokedaisy.app.companion.coop.speed.CoopSpeedHook()
 
+    /** The speed asked for: the co-op shared speed while there is one, else the player's own (FF, slow-mo, the scene / speed steps). */
+    fun requestedSpeed(scene: PlaybackPolicy.Scene): Float = coopSpeed.requested(PlaybackPolicy.requestedSpeed(fastForward, ffMaxSpeed, slowMotion,
+        PlaybackPolicy.sceneSpeed(scene, baseSpeed, battleSpeed, textSpeed, menuSpeed, bikeSpeed, surfSpeed)))
+
+    /** SMART's 1x; under a co-op shared speed the partner's SMART slowing their game slows ours too (FF MODE NORMAL included). */
     fun smartSpeed(requested: Float, battleState: Int, menu: Boolean, map: Boolean, waiting: Boolean = false): Float =
-        PlaybackPolicy.smartSpeed(requested, ffMode == FfMode.SMART, battleState, menu, map, waiting)
+        coopSpeed.slowed(requested, ffMode == FfMode.SMART, smartSlows(battleState, menu, map, waiting))?.let { if (it) 1f else requested }
+            ?: PlaybackPolicy.smartSpeed(requested, ffMode == FfMode.SMART, battleState, menu, map, waiting)
+
+    /**
+     * The co-op shared speed's turn, once a loop turn on the emu thread with the run's own scene (the iOS host; Android's engine
+     * steps [coopSpeed] with its own). True = a shared speed just ended: the host puts the player back on their own rules at 1x.
+     */
+    fun stepCoopSpeed(): Boolean {
+        val waiting = nds && field and GameField.BATTLE_INPUT != 0
+        return coopSpeed.step(ffMode == FfMode.SMART, requestedSpeedNow(), smartSlows(battle.gameState, menu, map, waiting))
+    }
 
     fun requestedSpeedNow(): Float =
         requestedSpeed(PlaybackPolicy.scene(battle.gameState, menu, map, gba && FfMenuWatch.battling, field))

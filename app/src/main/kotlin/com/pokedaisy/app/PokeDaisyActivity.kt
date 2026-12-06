@@ -5000,8 +5000,11 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             val cpu = CpuUsage()
             val power = getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
             val cores = Runtime.getRuntime().availableProcessors()
-            fun take(e: EmulatorEngine?) = PerformanceCounters(System.nanoTime(), e?.framesRun ?: 0, view.framesShown,
-                e?.workNanos ?: 0, telemetry.samplesTaken, telemetry.battleChecksTaken)
+            // A 3DS game's frames are its core's (gameFrames): the engine stands idle there, so FPS read 0 (Discord, 1.7.0).
+            fun take(e: EmulatorEngine?) = gameFrames().let { frames ->
+                PerformanceCounters(System.nanoTime(), frames, if (n3ds != null) frames else view.framesShown,
+                    e?.workNanos ?: 0, telemetry.samplesTaken, telemetry.battleChecksTaken)
+            }
             val initial = if (::engine.isInitialized) engine else null
             var previous = take(initial)
             var late = view.lateFrames

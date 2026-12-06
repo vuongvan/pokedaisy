@@ -3,7 +3,7 @@ title: 3DS games
 summary: "Which Nintendo 3DS games play in the Android app, what you need, where their saves go, and what the companion shows for them."
 section: player
 order: 14
-keywords: [3ds, nintendo 3ds, n3ds, citra, azahar, pokemon x, pokemon y, omega ruby, alpha sapphire, sun, moon, x legacy, y legacy, texture pack, .3ds, .cci, decrypted]
+keywords: [3ds, nintendo 3ds, n3ds, citra, azahar, pokemon x, pokemon y, omega ruby, alpha sapphire, sun, moon, x legacy, y legacy, texture pack, .3ds, .cci, .cxi, decrypted]
 ---
 
 PokeDaisy plays a few Nintendo 3DS games, with the companion beside them like any other game.
@@ -24,7 +24,7 @@ A US cart holds the game in several languages, and the game plays in the one you
 ## What you need
 
 - An Android device with Android 10 or newer and a 64-bit processor. 3DS games don't play on older or 32-bit devices.
-- A dump of your own cart as a `.3ds` or `.cci` file, **decrypted**. An encrypted dump shows as `NOT SUPPORTED` in the
+- A dump of your own cart as a `.3ds`, `.cci` or `.cxi` file, **decrypted**. An encrypted dump shows as `NOT SUPPORTED` in the
   library, and starting it says `ENCRYPTED 3DS GAME`. PokeDaisy never comes with a game or a console's keys, and it doesn't need any keys: a decrypted dump plays
   as it is.
 - The file unzipped, in one of your linked ROMs folders (see [Link your ROMs folders](library.md#link-your-roms-folders)).

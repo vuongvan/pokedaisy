@@ -227,7 +227,7 @@ If you see `NO GAME TO RANDOMIZE`, none of your games is one it works on. A game
 ### File types
 
 - `.gba` files, Nintendo DS `.nds` files, and Game Boy / Game Boy Color `.gb` and `.gbc`.
-- Nintendo 3DS `.3ds` and `.cci` files, decrypted, in the Android app (see [3DS games](3ds-games.md)). They're played where they are and never unzipped for you: keep them unzipped in a linked folder.
+- Nintendo 3DS `.3ds`, `.cci` and `.cxi` files, decrypted, in the Android app (see [3DS games](3ds-games.md)). They're played where they are and never unzipped for you: keep them unzipped in a linked folder.
 - Zipped games, `.zip` or `.7z`. In your ROMs folder they stay zipped: PokeDaisy reads the game out of the archive when you play it. A zipped game's save is named after the game inside the archive, the way RetroArch does it.
 
 ## Game names

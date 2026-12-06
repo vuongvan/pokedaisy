@@ -274,6 +274,7 @@ internal fun kitBuildGuideTables(t: KitNode, base: GuideTables?): GuideTables {
         trainerHardPartyOff = t.int("trainerHardPartyOff", b.trainerHardPartyOff, null),
         wildSetVars = t.ref("wildSetVars", b.wildSetVars, false, null),
         nightWild = t.ref("nightWild", b.nightWild, true, null),
+        timeOfDayWild = t.ref("timeOfDayWild", b.timeOfDayWild, true, null),
         trainerIdVar = t.bool("trainerIdVar", b.trainerIdVar, null),
         learnsetStride = t.int("learnsetStride", b.learnsetStride, null),
     )

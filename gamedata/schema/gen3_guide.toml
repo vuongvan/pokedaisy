@@ -228,6 +228,12 @@ kotlin = 'NightWild?'
 type = 'ref'
 default = 'none'
 
+# The map's set by the game's clock, from its own day / night tables (Heart and Soul: night 19:00-5:59).
+[field.timeOfDayWild]
+kotlin = 'TimeOfDayWild?'
+type = 'ref'
+default = 'none'
+
 # The save's progress also carries SaveBlock2's trainer ID (GBA_VAR_TRAINER_ID): Wishes of Tomorrow's randomizer swaps
 # the wild Pokémon by it (WishesRandomizer).
 [field.trainerIdVar]

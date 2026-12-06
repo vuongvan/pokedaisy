@@ -360,7 +360,7 @@ class N3dsSession(
                     // comes back after a few free reads (no blink between two lines or through a door).
                     val holdAt = if (onField && config.fieldHold != 0) Gen6Reader.chained(config.fieldHold, config.fieldHoldPath, ::readInt) else null
                     val heldNow = holdAt != null &&
-                        (N3dsNative.readMemory(intArrayOf(holdAt, 4))?.takeIf { it.size == 4 }?.let { it[0].toInt() and config.fieldHoldMask != 0 } == true)
+                        (N3dsNative.readMemory(intArrayOf(holdAt, 4))?.takeIf { it.size == 4 }?.let { Gen6Reader.holdsField(config, it[0].toInt()) } == true)
                     freeReads = if (heldNow) 0 else freeReads + 1
                     val held = heldNow || freeReads < FIELD_FREE_READS
                     if (held != fieldHeld) { fieldHeld = held; ui.post { onFieldHeld(held) } }

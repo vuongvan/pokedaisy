@@ -179,6 +179,13 @@ class SmReaderTest {
         assertEquals(Gen6Reader.Scene.MENU, Gen6Reader.sceneOf("FieldRo\nFieldMenu", word(1), c))
         // A text box sets the menu byte too: held, so the field.
         assertEquals(Gen6Reader.Scene.FIELD, Gen6Reader.sceneOf("FieldRo\nFieldMenu", word(1, hold = 3), c))
+        // A yes / no question under it: 4, held as well (bit 0 alone missed it and the HUD came back over the question).
+        assertEquals(Gen6Reader.Scene.FIELD, Gen6Reader.sceneOf("FieldRo\nFieldMenu", word(1, hold = 4), c))
+        assertEquals(false, Gen6Reader.holdsField(c, 2))
+        assertEquals(true, Gen6Reader.holdsField(c, 3))
+        assertEquals(true, Gen6Reader.holdsField(c, 4))
+        assertEquals(true, Gen6Reader.holdsField(Gen6Reader.POKEMON_X_USA, 0x3D3))
+        assertEquals(false, Gen6Reader.holdsField(Gen6Reader.POKEMON_X_USA, 0x3D1))
         assertEquals(Gen6Reader.Scene.BATTLE, Gen6Reader.sceneOf("Battle\nBackground", null, c))
         assertEquals(Gen6Reader.Scene.BATTLE, Gen6Reader.sceneOf("DllBattle\nDllBackGround", null, Gen6Reader.POKEMON_X_USA))
         assertEquals(Gen6Reader.Scene.SCREEN, Gen6Reader.sceneOf("Bag", null, c))

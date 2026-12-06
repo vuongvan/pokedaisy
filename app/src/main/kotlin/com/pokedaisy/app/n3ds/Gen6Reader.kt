@@ -80,8 +80,11 @@ object Gen6Reader {
         /** Sun / Moon: a byte that's non-zero while the X menu is open (instead of [fieldMenuRoot]'s object). It's set
          * under a text box too, so it counts only while [fieldHold] isn't. */
         val fieldMenuWord: Int = 0,
-        /** [fieldHold]'s bits that mean held (X / ORAS [FIELD_HELD]; Sun / Moon bit 0). */
+        /** [fieldHold]'s bits that mean held (X / ORAS [FIELD_HELD]), when [fieldHoldFrom] is 0. */
         val fieldHoldMask: Int = FIELD_HELD,
+        /** Sun / Moon: [fieldHold]'s byte from this value up means held ([holdsField]): 2 free, 3 a text box, 4 a yes / no
+         * question (bit 0 alone let the HUD back over the question: the RP6, 2026-12-06). */
+        val fieldHoldFrom: Int = 0,
         /** Sun / Moon: [fieldMenuWord] and [fieldHold] are roots, not the bytes ([chained]): their objects move with the
          * heap from save to save, so the pointers are followed each read. */
         val fieldMenuPath: IntArray? = null,
@@ -259,10 +262,10 @@ object Gen6Reader {
         fieldMenuPath = intArrayOf(0x2A8, 0x235),
         // The hold byte ([0x30001A9C] +0x7C, then +0x14C; the Moon save's 0x300046C8): 2 on the field and in the X menu,
         // 3 with a text box up (Sun, the Ride Pokemon's "can't call it here" box twice, field / box / field / box
-        // dumps); the menu byte above is 1 under a text box as well.
+        // dumps), 4 with a yes / no question (the nurse's, on the RP6); the menu byte above is 1 under both as well.
         fieldHold = 0x30001A9C,
         fieldHoldPath = intArrayOf(0x7C, 0x14C),
-        fieldHoldMask = 1,
+        fieldHoldFrom = 3,
         languageAt = 0x35,
         bagGen7 = true,
         fieldModule = "FieldRo",
@@ -323,6 +326,10 @@ object Gen6Reader {
     /** [Config.fieldHold]'s bit while the game holds the player. */
     const val FIELD_HELD = 2
 
+    /** Whether [fieldHold]'s low byte [value] says the game holds the player ([Config.fieldHoldFrom], else [Config.fieldHoldMask]). */
+    fun holdsField(c: Config, value: Int): Boolean =
+        if (c.fieldHoldFrom != 0) (value and 0xFF) >= c.fieldHoldFrom else value and c.fieldHoldMask != 0
+
     /** What [sceneOf] reads at the field object's [Config.fieldMenuOffset]. */
     const val FIELD_MENU_BYTES = 0x28
 
@@ -341,7 +348,7 @@ object Gen6Reader {
                 // Sun / Moon: one word, set while the menu is open.
                 // [fieldMenu] here: the menu byte, then the hold byte (a text box sets the menu byte too).
                 val open = fieldMenu != null && fieldMenu.isNotEmpty() && fieldMenu[0].toInt() != 0 &&
-                    !(fieldMenu.size >= 2 && fieldMenu[1].toInt() and c.fieldHoldMask != 0)
+                    !(fieldMenu.size >= 2 && holdsField(c, fieldMenu[1].toInt()))
                 return if (open) Scene.MENU else Scene.FIELD
             }
             if (fieldMenu == null || fieldMenu.size < FIELD_MENU_BYTES) return Scene.FIELD

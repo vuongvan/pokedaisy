@@ -403,6 +403,11 @@ internal class CloudSettingsPages(
                 subtitle = "Each game's RetroAchievements go up beside its save, to see on the web") {
                 p.cloudAchievements = !p.cloudAchievements; changed()
             },
+            SettingRow(tk("COVERS"), if (p.cloudCovers) tk("ON") else tk("OFF"), labelBadge = NewFeatures.badge(NewFeatures.CLOUD_COVERS),
+                subtitle = "Each game's cover from your library goes up beside its save, to see on the web") {
+                p.cloudCovers = !p.cloudCovers; changed()
+                if (p.cloudCovers) Cloud.syncLibrary(activity, library())
+            },
             SettingRow(tk("MOBILE DATA"), if (p.cloudMobileData == 2) tk("OFF") else tk("ON"), subtitle = "Off: saves wait for Wi-Fi") {
                 p.cloudMobileData = if (p.cloudMobileData == 2) 0 else 2; changed()
             },

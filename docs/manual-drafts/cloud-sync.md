@@ -154,6 +154,17 @@ app, `CLOUD SAVES` shows the count beside each game. `ACHIEVEMENTS` on the `CLOU
 A game you show to friends shows them your count too, never the list. Computers and Linux handhelds send them the same
 way.
 
+## Covers on the web
+
+The cover each game shows in your library goes up beside its save, so the web's games list, a game's page and its
+`Overview` show it too. It's the very file your library has (the one it got for you, or a picture you picked yourself),
+sent from your device; the cloud never looks for covers itself. A game with no cover shows a cartridge we drew instead.
+`COVERS` on the `CLOUD SYNC` page stops sending them.
+
+The cloud keeps one copy of a file that several players sent, and lets each of them see it only because they sent those
+same bytes themselves. A friend sees your game's cover only when their own library sent the same file. A cover can be
+taken down on its owner's request, like anything else in the cloud.
+
 ## A card to share
 
 A game's `Overview` on the web has `Share card`: your trainer, badges, play time, Pokédex count and party as a picture,

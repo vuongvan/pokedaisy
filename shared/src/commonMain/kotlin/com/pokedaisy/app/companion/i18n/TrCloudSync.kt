@@ -101,6 +101,7 @@ internal val trCloudSync: Map<String, Tr> = mapOf(
     "Syncing…" to Tr(ja = "どうきちゅう…", fr = "Synchronisation…", de = "Wird synchronisiert…", it = "Sincronizzazione…", es = "Sincronizando…", br = "Sincronizando…", pt = "A sincronizar…", ko = "동기화 중…"),
     "SYNC SAVES" to Tr(ja = "セーブを どうき", fr = "SYNCHRO DES SAUVEGARDES", de = "SPIELSTÄNDE SYNCEN", it = "SINCRONIZZA SALVATAGGI", es = "SINCRONIZAR PARTIDAS", br = "SINCRONIZAR SAVES", pt = "SINCRONIZAR GRAVAÇÕES", ko = "세이브 동기화"),
     "BACKUPS PER GAME" to Tr(ja = "ゲームごとの バックアップ", fr = "COPIES PAR JEU", de = "BACKUPS PRO SPIEL", it = "BACKUP PER GIOCO", es = "COPIAS POR JUEGO", br = "BACKUPS POR JOGO", pt = "CÓPIAS POR JOGO", ko = "게임별 백업"),
+    "COVERS" to Tr(ja = "カバー", fr = "JAQUETTES", de = "COVER", it = "COPERTINE", es = "PORTADAS", br = "CAPAS", pt = "CAPAS", ko = "커버"),
     "MOBILE DATA" to Tr(ja = "モバイルデータ", fr = "DONNÉES MOBILES", de = "MOBILE DATEN", it = "DATI MOBILI", es = "DATOS MÓVILES", br = "DADOS MÓVEIS", pt = "DADOS MÓVEIS", ko = "모바일 데이터"),
     "NOTHING" to Tr(ja = "なし", fr = "RIEN", de = "NICHTS", it = "NIENTE", es = "NADA", br = "NADA", pt = "NADA", ko = "없음"),
     "DELETE CLOUD DATA" to Tr(ja = "クラウドの データを けす", fr = "SUPPRIMER LES DONNÉES CLOUD", de = "CLOUDDATEN LÖSCHEN", it = "ELIMINA DATI CLOUD", es = "BORRAR DATOS DE LA NUBE", br = "EXCLUIR DADOS DA NUVEM", pt = "ELIMINAR DADOS DA NUVEM", ko = "클라우드 데이터 삭제"),

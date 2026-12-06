@@ -26,6 +26,9 @@ PokeDaisy is never sold, and nothing in it is locked behind a payment. Supportin
 - **The cloud**, for invited players: their own save files and older copies, a settings file, and between friends added
   by code, what each one chooses to show and the Pokémon they trade. Never games, and nothing public: each player's
   files are readable only by them, and a friend sees only what was shown to them.
+- **Covers in the cloud**: the cover each player's library shows, sent from their own device. We never fetch covers
+  ourselves. One copy of a file serves every player who sent those same bytes, and only they can read it; a takedown
+  removes that copy for everyone and keeps it from coming back.
 
 ## Reporting content you own
 

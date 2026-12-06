@@ -304,6 +304,9 @@ object Cloud {
                         // A ROM hack's rules, so the website can read and edit its save.
                         runCatching { CloudRules.send(e.api, e.state, g, rom) }
                             .onFailure { Log.w(TAG, "rules ${g.title}: ${it.javaClass.simpleName} ${it.message}") }
+                        // The cover the library shows, as the app got it (CLOUD SYNC > COVERS).
+                        if (prefs.cloudCovers) runCatching { CloudCovers.send(context, e.api, e.state, g, rom) }
+                            .onFailure { Log.w(TAG, "cover ${g.title}: ${it.javaClass.simpleName} ${it.message}") }
                     }
                 }
             } catch (x: CloudException) {

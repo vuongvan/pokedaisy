@@ -1354,6 +1354,11 @@ class Prefs(
         get() = p.getBoolean("cloud_achievements", true)
         set(v) = p.edit().putBoolean("cloud_achievements", v).apply()
 
+    /** CLOUD SYNC > COVERS: each game's library cover goes up for the website (cloud/CloudCovers.kt). */
+    var cloudCovers: Boolean
+        get() = p.getBoolean("cloud_covers", true)
+        set(v) = p.edit().putBoolean("cloud_covers", v).apply()
+
     /** CLOUD SYNC > MOBILE DATA: 0 SAVES ONLY (ROMs wait for Wi-Fi), 1 EVERYTHING, 2 NOTHING. */
     var cloudMobileData: Int
         get() = p.getInt("cloud_mobile_data", 0).coerceIn(0, 2)

@@ -17,6 +17,13 @@ class FakeCloud(var now: Long = 1_800_000_000_000L) {
     val gameArt = mutableMapOf<String, GameArt>()
     val rules = mutableMapOf<String, ByteArray>()
     val gameRules = mutableMapOf<String, String>()
+    /** Covers the account holds (the server's cover/{sha256} + its access records) and which one each game shows (cover, source). */
+    val covers = mutableMapOf<String, ByteArray>()
+    val gameCovers = mutableMapOf<String, Pair<String, String>>()
+    var coverUploads = 0
+    /** The server's check takes a while: an upload is held only from the next [hasCover] call on (true = at once). */
+    var coversAtOnce = true
+    private val coversChecking = mutableMapOf<String, ByteArray>()
     var artUploads = 0
     var keep = CloudLimits.KEEP_DEFAULT
     var settings: CloudSettings? = null
@@ -196,6 +203,25 @@ class FakeCloud(var now: Long = 1_800_000_000_000L) {
             if (SpriteSheet.sha256(gz) == sha256 && gz.size <= CloudLimits.MAX_RULES) rules[sha256] = gz
         }
         override fun setGameRules(gameKey: String, sheet: String) { gate(); gameRules[gameKey] = sheet }
+        override fun hasCover(sha256: String): Boolean {
+            gate()
+            coversChecking.remove(sha256)?.let { covers[sha256] = it; return false }
+            return sha256 in covers
+        }
+        override fun uploadCover(sha256: String, bytes: ByteArray, contentType: String) {
+            gate()
+            coverUploads++
+            // The server's check (functions/art.js' coverRefusal): the name is the file's SHA-256, an image within the caps.
+            val img = CoverImage.of(bytes)
+            if (SpriteSheet.sha256(bytes) != sha256 || bytes.size > CloudLimits.MAX_COVER || img == null || !img.fits) return
+            if (coversAtOnce) covers[sha256] = bytes else coversChecking[sha256] = bytes
+        }
+        override fun setGameCover(gameKey: String, sha256: String, source: String) {
+            gate()
+            // firestore.rules: only a cover the account holds, from the list of sources.
+            if (sha256 !in covers || source !in CloudCovers.SOURCES) throw CloudException(CloudException.Reason.REFUSED)
+            gameCovers[gameKey] = sha256 to source
+        }
 
     }
 

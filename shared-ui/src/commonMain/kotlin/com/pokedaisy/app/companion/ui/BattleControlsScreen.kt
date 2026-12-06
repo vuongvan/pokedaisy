@@ -801,26 +801,26 @@ internal fun MoveCard(
             } else Column(modifier = Modifier.fillMaxSize()) {
                 // HeartGold's halves: the name on the white, then type, power and PP on the beige; the verdict by the name.
                 Row(Modifier.fillMaxWidth().weight(0.47f), verticalAlignment = Alignment.CenterVertically) {
-                    FittedText(mv.name, AppColors.text, tight, maxSize = 32, minSize = 20, modifier = Modifier.weight(1f))
+                    FittedText(mv.name, AppColors.text, tight, maxSize = (32 * k).toInt(), minSize = (20 * k).toInt(), modifier = Modifier.weight(1f))
                     damage?.hitsLabel?.let { VerdictPill(it, VerdictGrey); Spacer(Modifier.width(4.dp)) }
                     if (best) { BestMoveTag(); Spacer(Modifier.width(4.dp)) }
                     // BATTLE COACH: how the turn ends with this move.
                     if (outcome != null) { OutcomeTag(outcome); Spacer(Modifier.width(4.dp)) }
                     if (showHints) Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        mv.vs.forEach { v -> MultiplierChip(v.label, v.pct, fontSize = 16.sp) }
+                        mv.vs.forEach { v -> MultiplierChip(v.label, v.pct, fontSize = 16.sp * k) }
                     }
                 }
                 Row(Modifier.fillMaxWidth().weight(0.53f), verticalAlignment = Alignment.CenterVertically) {
-                    TypeBadge(mv.type, fontSize = 16.sp)
+                    TypeBadge(mv.type, fontSize = 16.sp * k)
                     // The numbers step their size down to fit between the type and PP rather than lose the hit count.
                     // The share of the foe's HP in PWR's place (its hit count is a tag up by the name).
                     if (damage != null) Box(Modifier.weight(1f).padding(horizontal = 4.dp), contentAlignment = Alignment.Center) {
-                        FittedText(damage.label, AppColors.text, tight, maxSize = 20, minSize = 12)
+                        FittedText(damage.label, AppColors.text, tight, maxSize = (20 * k).toInt(), minSize = (12 * k).toInt())
                     } else Text(
-                        tr("PWR {0}", powerLabel(mv.power)), color = AppColors.muted, fontSize = 20.sp, style = tight, maxLines = 1,
+                        tr("PWR {0}", powerLabel(mv.power)), color = AppColors.muted, fontSize = 20.sp * k, style = tight, maxLines = 1,
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.weight(1f),
                     )
-                    Text(tr("PP {0}", mv.pp), color = AppColors.text, fontSize = 20.sp, style = tight, maxLines = 1)
+                    Text(tr("PP {0}", mv.pp), color = AppColors.text, fontSize = 20.sp * k, style = tight, maxLines = 1)
                 }
             }
         }

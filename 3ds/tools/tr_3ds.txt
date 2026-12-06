@@ -258,7 +258,6 @@
 "Stats unavailable for this cartridge." to Tr(fr = "Pas de stats pour cette cartouche.", de = "Keine Werte für dieses Modul.", it = "Statistiche non disponibili per questa cartuccia.", es = "No hay características para este cartucho.", br = "Sem atributos para este cartucho.", pt = "Sem atributos para este cartucho."),
 "No level-up moves." to Tr(fr = "Aucune capacité par niveau.", de = "Keine Attacken durch Levelaufstieg.", it = "Nessuna mossa per livello.", es = "No aprende movimientos por nivel.", br = "Nenhum golpe por nível.", pt = "Nenhum golpe por nível."),
 "No learnset data." to Tr(fr = "Pas de données de capacités.", de = "Keine Attackendaten.", it = "Nessun dato sulle mosse.", es = "No hay datos de movimientos.", br = "Sem dados de golpes.", pt = "Sem dados de golpes."),
-"BASE STATS" to Tr(fr = "STATS DE BASE", de = "BASISWERTE", it = "STATISTICHE BASE", es = "CARACT. BASE", br = "ATRIBUTOS BASE", pt = "ATRIBUTOS BASE"),
 "LEVEL-UP MOVES" to Tr(fr = "CAPACITÉS PAR NIVEAU", de = "LEVEL-ATTACKEN", it = "MOSSE PER LIVELLO", es = "MOV. POR NIVEL", br = "GOLPES POR NÍVEL", pt = "GOLPES POR NÍVEL"),
 "TEACHABLE MOVES" to Tr(fr = "CAPACITÉS ENSEIGNABLES", de = "ERLERNBARE ATTACKEN", it = "MOSSE INSEGNABILI", es = "MOV. ENSEÑABLES", br = "GOLPES ENSINÁVEIS", pt = "GOLPES ENSINÁVEIS"),
 "CURRENT MOVES" to Tr(fr = "CAPACITÉS ACTUELLES", de = "AKTUELLE ATTACKEN", it = "MOSSE ATTUALI", es = "MOVIMIENTOS ACTUALES", br = "GOLPES ATUAIS", pt = "GOLPES ATUAIS"),

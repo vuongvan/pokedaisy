@@ -465,7 +465,7 @@ keeps the flight to [places you've already been](map.md#where-you-can-fly) (`VIS
 `ANYWHERE`. The list of places is kept for each save, in `saves/pokedaisy/flight-area`. In the English FireRed,
 LeafGreen, Ruby, Sapphire and Emerald the quick menu has [`FLASH`](controls.md#the-quick-menu) too, to light up a dark
 cave once a Pokémon in your party knows the move; it's greyed out where it isn't dark. The
-[HUD](hud.md) shows your party and a small map over the overworld, and [EXPAND](screen.md#expand-more-of-the-map)
+[HUD](hud.md) shows your party and a small map over the overworld (or, with `LAYOUT` on [`WINGS`](hud.md#on-linux-and-in-other-launchers), fills the black bars beside the game), and [EXPAND](screen.md#expand-more-of-the-map)
 is `ASPECT` in the companion's `SETTINGS`, with `ZOOM` for even more of the map. The quick menu's tiles follow your HUD look, in two shades with an orange outline on the
 one you're on, and the HUD's panels have a battle-style shadow, with an HP bar and room for a status tag on each
 party Pokémon. With `EXPAND` on, the HUD's `SIZE` has three steps in PokeDaisy for Linux and Windows. With `EXPAND`

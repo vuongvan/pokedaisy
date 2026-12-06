@@ -408,6 +408,8 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
     /** ITEM POPUPS (SETTINGS > COMPANION). */
     private val itemToastOn = androidx.compose.runtime.mutableStateOf(true)
     private val hudFrame = androidx.compose.runtime.mutableStateOf<androidx.compose.ui.geometry.Rect?>(null)
+    /** HUD > LAYOUT > WINGS has its room round the game ([GameViewportView.wingsPlaced]): the HUD stays up off the field too. */
+    private val hudWings = androidx.compose.runtime.mutableStateOf(false)
     /** Where the HUD keeps to while touch controls show held sideways, when the game's own picture gives it no frame
      * (EXPAND): the game's middle columns ([syncHudClear]). */
     private val hudTouchFrame = androidx.compose.runtime.mutableStateOf<androidx.compose.ui.geometry.Rect?>(null)
@@ -2368,6 +2370,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             // the HUD spread over its touch screen.)
             val ds = ::stage.isInitialized && stage.viewport.dsArrange != null
             dsHudClear.value = if (ds) stage.viewport.dsTouchOverGame else 0f
+            hudWings.value = ::stage.isInitialized && stage.viewport.wingsPlaced
             hudFrame.value = r?.let { androidx.compose.ui.geometry.Rect(it.left + dx, it.top + dy, it.right + dx, it.bottom + dy) }
                 ?: if (ds || dx != 0 || dy != 0) androidx.compose.ui.geometry.Rect(dx.toFloat(), dy.toFloat(), (dx + view.width).toFloat(), (dy + view.height).toFloat()) else null
         }
@@ -4142,8 +4145,12 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
     private fun syncGameScreen() {
         if (!::statusBar.isInitialized) return
         val prefs = Prefs(this)
+        // HUD > LAYOUT > WINGS: the game a size smaller in its own shape, the wings round it (WingsRoom). Its top bar
+        // says what the status bar would, so the strip goes meanwhile.
+        val wings = wingsWanted(prefs)
+        stage.viewport.wings = if (wings) wingsBox(prefs) else null
         // STATUS BAR > COMPANION: the strip goes over the companion's tabs instead.
-        statusBar.visibility = if (prefs.statusBar && !prefs.statusBarOnCompanion) View.VISIBLE else View.GONE
+        statusBar.visibility = if (prefs.statusBar && !prefs.statusBarOnCompanion && !wings) View.VISIBLE else View.GONE
         performanceShown.value = prefs.showPerformance
         hudOn.value = prefs.fieldHud
         hudStyle.value = prefs.fieldHudStyle
@@ -4158,7 +4165,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         val stageLayout = stage.viewport
         // WIDE on a game it doesn't know is ORIGINAL; otherwise the game takes the whole area and
         // the core draws the overworld into the room beside it.
-        val aspect = prefs.gameAspect.let { if (it == GameAspect.WIDE && wideGame == WideScreen.OFF) GameAspect.ORIGINAL else it }
+        val aspect = effectiveAspect()
         // SCREEN > OVERLAY: not on a phone held upright, where the game is its own shape across the top, nor with
         // EXPAND, whose map fills the screen.
         // Nor on a DS game's layouts (DS LAYOUT), which put the game's own backdrop round it.
@@ -4204,14 +4211,39 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
     /** Why SCREEN > OVERLAY isn't drawn now (an English key for its row), null = it is: see [syncGameScreen]. */
     private fun overlayOff(stageLayout: GameViewportView, aspect: GameAspect = effectiveAspect()): String? = when {
         dsStageOn -> "Not on DS games yet: SIDE BARS sets what's beside the screens"
+        wingsWanted(Prefs(this)) -> "Off while the HUD's LAYOUT is WINGS"
         aspect == GameAspect.WIDE -> "Off while ASPECT is EXPAND"
         stageLayout.topAligned == true -> "Off while the device is upright"
         else -> null
     }
 
     /** ASPECT as the stage takes it: WIDE on a game EXPAND doesn't know is ORIGINAL. */
-    private fun effectiveAspect(): GameAspect =
-        Prefs(this).gameAspect.let { if (it == GameAspect.WIDE && wideGame == WideScreen.OFF) GameAspect.ORIGINAL else it }
+    private fun effectiveAspect(): GameAspect = Prefs(this).let { p ->
+        p.gameAspect.let { if (it == GameAspect.WIDE && wideGame == WideScreen.OFF || wingsWanted(p)) GameAspect.ORIGINAL else it }
+    }
+
+    /**
+     * HUD > LAYOUT > WINGS can take the screen: the HUD on, held sideways, a GBA or Game Boy game on this activity's stage
+     * (a DS / 3DS game has its DS LAYOUTs, an upright phone its companion under the game). Then ASPECT reads ORIGINAL
+     * ([effectiveAspect]): the wings are what fills the room EXPAND would.
+     */
+    private fun wingsWanted(prefs: Prefs): Boolean {
+        val style = prefs.fieldHudStyle
+        return prefs.fieldHud && style.layout == com.pokedaisy.app.companion.FieldHudLayout.WINGS && style.currentCustom == null &&
+            !romIsNds && !romIs3ds &&
+            resources.configuration.orientation != android.content.res.Configuration.ORIENTATION_PORTRAIT
+    }
+
+    /** Where WINGS puts the game in the stage's area: [com.pokedaisy.app.companion.ui.WingsRoom] with the HUD's GBA pixel at
+     * its SIZE (FieldHud's k), so a wing is never narrower than the party's cards. */
+    private fun wingsBox(prefs: Prefs): (Int, Int) -> android.graphics.Rect? {
+        val k = (kotlin.math.round(resources.displayMetrics.density * 20f / 16f).toInt().coerceAtLeast(2) + prefs.fieldHudStyle.size.step).coerceAtLeast(2)
+        val minWing = com.pokedaisy.app.companion.ui.WingsRoom.minWingPx(k)
+        return { w, h ->
+            com.pokedaisy.app.companion.ui.WingsRoom.gameRect(w, h, stage.viewport.aspect, minWing)
+                ?.let { android.graphics.Rect(it.left, it.top, it.right, it.bottom) }
+        }
+    }
 
     private val dsStageOn: Boolean
         get() = dsStageWanted && !(romIs3ds && n3ds?.let { it.started && it.oneSurface } == true)
@@ -5116,7 +5148,8 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
                 com.pokedaisy.app.companion.ui.LocalPokemonPictures provides
                     com.pokedaisy.app.companion.ui.fieldHudPokemonPictures(snap, hudPrefs),
             ) { com.pokedaisy.app.companion.ui.FieldHud(
-                snap, shown && !dsWindowUp, hudStyle.value,
+                // WINGS: the wings stay round the game in battles and menus too (a battle's matchup on the right).
+                snap, (shown || hudWings.value && hudOn.value && snap.connected && snap.game != null) && !dsWindowUp, hudStyle.value,
                 modifier = androidx.compose.ui.Modifier.graphicsLayer { alpha = hudAlpha },
                 clearTop = hudClear.value.first, clearBottom = hudClear.value.second,
                 itemUse = itemUse, fly = flyAction,
@@ -5130,6 +5163,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
                 openPanel = hudOpenPanel.value, openTick = hudOpenTick.intValue,
                 onTap = { com.pokedaisy.app.companion.FeatureTips.used(TipId.HUD) },
                 onPanel = { hudPanelOpen.value = it },
+                clockText = { millis -> android.text.format.DateFormat.getTimeFormat(this@PokeDaisyActivity).format(java.util.Date(millis)) },
             ) }
             // MOVE ADVICE: the card over the game while its summary asks which move to forget (also in a battle or a menu,
             // where the HUD itself is hidden).

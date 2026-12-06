@@ -127,8 +127,20 @@ const char* pd_hud_part_name(int part) {
 }
 
 const char* pd_hud_layout_name(int layout) {
-    static const char* const NAMES[PD_HUD_LAYOUTS] = { "CORNERS", "CORNERS 2", "RAILS", "DOCK" };
+    static const char* const NAMES[PD_HUD_LAYOUTS] = { "CORNERS", "CORNERS 2", "RAILS", "DOCK", "WINGS" };
     return layout >= 0 && layout < PD_HUD_LAYOUTS ? NAMES[layout] : "";
+}
+
+int pd_hud_layout_next(int layout, bool wings) {
+    static const int ORDER[] = { PD_HUD_CORNERS, PD_HUD_CORNERS_2, PD_HUD_RAILS, PD_HUD_WINGS, PD_HUD_DOCK };
+    const int n = (int) (sizeof ORDER / sizeof ORDER[0]);
+    int at = 0;
+    while (at < n && ORDER[at] != layout) at++;
+    for (int k = 1; k <= n; k++) {
+        const int next = ORDER[(at + k) % n];
+        if (next != PD_HUD_WINGS || wings) return next;
+    }
+    return PD_HUD_CORNERS;
 }
 
 const char* pd_hud_look_name(int look) {
@@ -159,7 +171,7 @@ void ui_toggle_act(struct pd_ui* ui, int i) {
         else if (!s->hud) return;
         else if (i == 1) {
             if (ui->hudLayoutFixed) return;
-            s->hudLayout = (s->hudLayout + 1) % PD_HUD_LAYOUTS;
+            s->hudLayout = pd_hud_layout_next(s->hudLayout, ui->hudWingsOffered);
         }
         else if (i == 2) s->hudLook = (s->hudLook + 1) % PD_HUD_LOOKS;
         else if (i == 3) s->hudSize = (s->hudSize + 1) % PD_HUD_SIZES;

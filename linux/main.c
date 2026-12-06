@@ -2212,6 +2212,7 @@ static bool textureHw;                        // frameTexture holds a hardware c
 static double srcRate = 32768, rateTrim = 1;   // the core's audio rate (SET_SYSTEM_AV_INFO can change it), the pacing's trim
 static double coreAspect; // how wide the core asks its frames to be shown (Dolphin's widescreen hack: 16:9); SET_GEOMETRY's own field doesn't carry it
 static bool ffNow, rewindingNow, ffQuick; // ffQuick: the quick menu's FF toggle, until it is turned off again
+static bool coreShutdown; // the core asked to close the game (RETRO_ENVIRONMENT_SHUTDOWN: WINGS' CLOSE GAME)
 static bool ffWait; // FF MODE > SMART: the core says the game is waiting for the player (PD_ENV_SET_FF_WAIT)
 // CHEATS: the core says a cheat of its own is running (PD_ENV_SET_CHEATS_ACTIVE); [coreCheatsSaid] = it has said so at all.
 static bool coreCheats, coreCheatsSaid;
@@ -2605,6 +2606,9 @@ static bool environment(unsigned cmd, void *data) {
     return true;
   case RETRO_ENVIRONMENT_GET_FASTFORWARDING:
     *(bool *)data = ffNow;
+    return true;
+  case RETRO_ENVIRONMENT_SHUTDOWN: // as the menu's QUIT: the game closes the usual way (its save, its resume state)
+    coreShutdown = true;
     return true;
   case PD_ENV_SET_FAST_FORWARD:
     ffQuick = data && *(const bool *)data;
@@ -4671,7 +4675,13 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
   quickOpen = false, quickSel = 0;
   web_clear_frame(); // the game list's own state stays out of the page
   pacing_start(hz);
+  coreShutdown = false;
   while (running && !leave) {
+    if (coreShutdown) { // WINGS' CLOSE GAME, pressed twice: the menu's QUIT
+      coreShutdown = false;
+      leave = true;
+      break;
+    }
     uint64_t frameStart = SDL_GetPerformanceCounter();
     // Back from a pause (a stopped process, sleep): no catching up.
     if (lastStart && (frameStart - lastStart) * 4 > SDL_GetPerformanceFrequency())

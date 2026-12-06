@@ -4596,6 +4596,10 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         // screen would float. Not in PICTURE IN PICTURE: the touch screen is in that corner already (as for a DS game).
         n3dsBattle.value = scene == com.pokedaisy.app.n3ds.Gen6Reader.Scene.BATTLE && n3dsFloats &&
             Prefs(this).dsLayout == com.pokedaisy.app.companion.DsLayout.ONE_SCREEN
+        // The battle's menu as it stands: a bag or party read while the scene wasn't a battle yet (or was a screen of the
+        // game's own a moment) floated nothing, and the menu doesn't change again until it closes (Discord, 1.7.0: X Legacy
+        // on a Retroid Pocket 6, BAG / POKEMON sometimes left the touch screen away until L2).
+        if (n3dsBattle.value) onN3dsBattle(n3ds?.battle)
         syncGameScreen()
     }
 

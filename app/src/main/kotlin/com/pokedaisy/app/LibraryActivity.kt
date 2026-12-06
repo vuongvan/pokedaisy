@@ -3155,29 +3155,36 @@ class LibraryActivity : ComponentActivity() {
         s?.checked = 0
         s?.toCheck = 0
         Thread({
-            // The library lists what a long scan has checked as it goes, and every game before the new DS carts are
-            // hashed for their names (up to 512 MB each): it used to redraw only after both, so 3DS games, checked by
-            // their header in a moment, showed up minutes later (Discord, 1.7.0: "the app was still refreshing").
+            // The library lists what a long scan has checked as it goes, and the scan ends (setup's LOOKING FOR GAMES too)
+            // before the new DS carts are hashed for their names (up to 512 MB each, on an SD card minutes): it waited for
+            // both, so 3DS games, checked by their header in a moment, showed up that much later (Discord, 1.7.0: "the app
+            // was still refreshing", setup stuck for 10 minutes on a Thor Max after linking DS and 3DS folders).
             val result = RomFolder.scan(this, prefs, onSaved = { runOnUiThread { bump() } }) { checked, total ->
                 if (s != null) runOnUiThread { s.checked = checked; s.toCheck = total }
             }
             RomFolder.checkImported(this)
-            runOnUiThread { bump() }
-            GameTitles.identify(this, listRoms())
-            // The linked folders' ROMs are dated now (as the library being set up, not NEW).
+            // The linked folders' ROMs are dated now (as the library being set up, not NEW), then named.
+            val roms = listRoms()
             if (result.readable) linkingFolder = false
             val found = RomFolder.found(this, prefs).map(::romLabel)
             runOnUiThread {
                 scanningFolder = false
                 s?.scanning = false
                 s?.found = found
-                if (result.added.isNotEmpty()) backfillCovers()
                 if (rescanAgain) { rescanAgain = false; rescanRomsFolder(); bump(); return@runOnUiThread }
                 if (reportScan) {
                     reportScan = false
                     showRefreshToast(refreshResult(result))
                 }
                 bump()
+            }
+            val named = GameTitles.identify(this, roms)
+            val foundNamed = if (named && s != null) RomFolder.found(this, prefs).map(::romLabel) else null
+            runOnUiThread {
+                if (foundNamed != null && s?.found != null) s.found = foundNamed
+                if (named) bump()
+                // Covers look games up by their names.
+                if (result.added.isNotEmpty()) backfillCovers()
             }
         }, "pokedaisy-rom-scan").apply { isDaemon = true; start() }
     }

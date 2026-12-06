@@ -28,7 +28,8 @@ A US cart holds the game in several languages, and the game plays in the one you
   library, and starting it says `ENCRYPTED 3DS GAME`. PokeDaisy never comes with a game or a console's keys, and it doesn't need any keys: a decrypted dump plays
   as it is.
 - The file unzipped, in one of your linked ROMs folders (see [Link your ROMs folders](library.md#link-your-roms-folders)).
-  A 3DS game is played where it is, never copied, so it can be several gigabytes.
+  A 3DS game is played where it is, never copied, so it can be several gigabytes. Picking one with `ADD A ROM FILE`
+  links the folder it's in for you.
 
 The first time you start a 3DS game, PokeDaisy asks to download the part of the app that plays them (about 10 MB). It
 isn't in the app's own download, so the app stays small for everyone who doesn't play 3DS games. Tap `DOWNLOAD` and the

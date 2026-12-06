@@ -2133,6 +2133,7 @@ class LibraryActivity : ComponentActivity() {
     private fun startImport(uri: Uri, play: Boolean) {
         // VIEW is exported: any app can point it anywhere. Never this app's own files (RomIntake).
         if (RomIntake.isOwn(this, uri)) return
+        if (!play && is3dsUri(uri)) return add3dsFile(uri)
         Thread({
             val pending = try {
                 var tmp = File(importDir, "import-${System.currentTimeMillis()}.gba")
@@ -2187,6 +2188,22 @@ class LibraryActivity : ComponentActivity() {
             val supported = CompanionSupport.isSupported(pending.tmp)
             runOnUiThread { if (supported) finishImport(pending) else pendingImport = pending }
         }, "pokedaisy-import").apply { isDaemon = true; start() }
+    }
+
+    /**
+     * ADD A ROM FILE on a 3DS game: it's gigabytes and plays where it is, never copied (the import's copy stopped at its cap
+     * and said nothing: Discord / in-app reports, 1.7.0, "my 3ds roms will not open"). Its folder is linked instead, as ADD A
+     * ROMS FOLDER does, so the scan lists it in place; a file with no path of its own (a provider's) says how to add it.
+     */
+    private fun add3dsFile(uri: Uri) {
+        Thread({
+            val file = runCatching { RomUris.originalPath(this, uri)?.let(::File)?.takeIf { it.isFile && it.canRead() } }.getOrNull()
+            val dir = file?.parentFile?.takeIf { it.listFiles() != null }?.absolutePath
+            runOnUiThread {
+                if (dir != null) linkRomsFolder(dir)
+                else Toast.makeText(this, tr("A 3DS game plays where it is and is never copied. Add the folder it's in with ADD A ROMS FOLDER."), Toast.LENGTH_LONG).show()
+            }
+        }, "pokedaisy-import-3ds").apply { isDaemon = true; start() }
     }
 
     /** Moves an accepted import into the library (replacing a same-named ROM, as before). */

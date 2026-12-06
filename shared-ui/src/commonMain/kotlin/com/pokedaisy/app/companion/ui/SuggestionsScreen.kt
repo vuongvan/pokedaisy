@@ -99,7 +99,7 @@ fun SuggestionsScreen(
             val styled = OptionColors.joined
             if (styled) {
                 // The foe in a cell of its own colours, the picks under it one table of connected cells.
-                val c = OptionColors.foeCells!!
+                val c = OptionColors.foeCellsOrPlain
                 Box(Modifier.fillMaxWidth().cell(c.a, c.line, m.u, top = true, bottom = true).padding(horizontal = m.u * 4, vertical = m.u * 2)) {
                     FoeLine(foe, foeHeading.substringAfter(" · ", ""), m, small)
                 }
@@ -196,7 +196,7 @@ private fun SuggestionRow(
     val move = numbered?.first
         ?: if (s.bestMove.power == 0) s.bestMove.copy(vs = emptyList()) else s.bestMove.copy(vs = listOf(MoveVsFoe(foe.name, formatMultiplier(s.movePct), s.movePct)))
     if (styled) {
-        val c = OptionColors.cells!!
+        val c = OptionColors.cellsOrPlain
         val u = m.u
         val fill = if (index % 2 == 0) c.a else c.b
         Row(modifier.height(IntrinsicSize.Min)) {

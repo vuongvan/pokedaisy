@@ -218,6 +218,9 @@ class N3dsSession(
     @Volatile private var stickX = 0f
     @Volatile private var stickY = 0f
     private var lastPadX = Float.NaN
+    /** When the player last pressed or held a button or the circle pad (uptime ms): the field's picture waits for them
+     * to stand still. */
+    @Volatile private var inputActiveAt = 0L
     private var lastPadY = Float.NaN
 
     private val pump = Thread({
@@ -239,6 +242,7 @@ class N3dsSession(
             val px = stickX * c - stickY * sn
             val py = stickX * sn + stickY * c
             if (px != lastPadX || py != lastPadY) { N3dsNative.setStick(px, py); lastPadX = px; lastPadY = py }
+            if (now != 0 || px != 0f || py != 0f) inputActiveAt = android.os.SystemClock.uptimeMillis()
             try { Thread.sleep(4) } catch (_: InterruptedException) { break }
         }
     }, "pokedaisy-n3ds-input")
@@ -364,6 +368,7 @@ class N3dsSession(
         var streak = 0
         var pass = 0
         var fieldReads = 0
+        var shotAtRead = -1   // fieldReads at the last field picture since the field came back (-1: none yet)
         while (running && config != null && config.staticModule != 0) {
             if (!paused) {
                 val modules = N3dsNative.modules(config.staticModule)
@@ -403,10 +408,17 @@ class N3dsSession(
                     readBattle(config, if (modules.split('\n').contains(config.battleModule)) modules else null)
                 }
                 // Each picture makes Azahar render the frame again and wait for the whole GPU on the game's thread (a
-                // hitch on a weak GPU): taken only where it can show, a second after the field came back, then every
-                // FIELD_SHOT_EVERY reads.
-                if (scene == Gen6Reader.Scene.FIELD) fieldReads++ else fieldReads = 0
-                if (fieldReads > 0 && (fieldReads == FIELD_SHOT_FIRST || fieldReads % FIELD_SHOT_EVERY == 0) && wantsFieldShots()) fieldShot()
+                // hitch: on an Odin 3 Pro too, a micro stutter every few seconds while walking, Discord 1.7.0): taken only
+                // where it can show, a second after the field came back, then every FIELD_SHOT_EVERY reads, each once the
+                // player stands still (no button or circle pad for FIELD_SHOT_IDLE_MS), where a frame shown twice can't be
+                // seen, or FIELD_SHOT_LATE reads past its time.
+                if (scene == Gen6Reader.Scene.FIELD) fieldReads++ else { fieldReads = 0; shotAtRead = -1 }
+                val overdue = if (shotAtRead < 0) fieldReads - FIELD_SHOT_FIRST else fieldReads - shotAtRead - FIELD_SHOT_EVERY
+                val still = android.os.SystemClock.uptimeMillis() - inputActiveAt >= FIELD_SHOT_IDLE_MS
+                if (fieldReads > 0 && overdue >= 0 && (still || overdue >= FIELD_SHOT_LATE) && wantsFieldShots()) {
+                    fieldShot()
+                    shotAtRead = fieldReads
+                }
                 pass++
                 if (com.pokedaisy.app.BuildConfig.DEBUG) debugCommands(pass % FIELD_SHOT_EVERY == 1)
             }
@@ -1079,6 +1091,9 @@ class N3dsSession(
          * thread), at the 3DS's own top-screen size; the first this many reads after the field comes back. */
         private const val FIELD_SHOT_EVERY = 50
         private const val FIELD_SHOT_FIRST = 10
+        /** The player standing still this long (ms) before a field picture; else it waits up to [FIELD_SHOT_LATE] reads. */
+        private const val FIELD_SHOT_IDLE_MS = 400L
+        private const val FIELD_SHOT_LATE = 250
         /** Scene reads the field must hold coming out of one of the game's screens (see the scene thread). */
         private const val SCREEN_TO_FIELD_READS = 11
         /** [screenshot]'s tries, a frame or so apart. */

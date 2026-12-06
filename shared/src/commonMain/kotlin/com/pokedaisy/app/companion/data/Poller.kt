@@ -54,6 +54,18 @@ class TelemetrySampler {
     private var romSha1: String? = null
     private var fireRedEngine = false
 
+    /** The whole cart, read off the bus. */
+    private fun readRom(reader: MemoryReader, size: Int): ByteArray {
+        val out = ByteArray(size)
+        var off = 0
+        while (off < size) {
+            val n = minOf(0x10000, size - off)
+            reader.readCoreMemory(0x08000000L + off, n).copyInto(out, off)
+            off += n
+        }
+        return out
+    }
+
     private fun romHash(reader: MemoryReader, size: Long): String = sha1HexChunked(reader, 0x08000000L, size).also { romSha1 = it }
     // A Game Boy game's (Gen 1) addresses instead of [nativeCfg].
     private var gen1Cfg: Gen1Config? = null
@@ -660,6 +672,7 @@ class TelemetrySampler {
         val size = runCatching { EmulatorCore.current.romSize() }.getOrDefault(0L)
         romSha1 = null
         retailEngine = null
+        ownRandomizedGuide = null
         fireRedEngine =code.startsWith("BPR") || code.startsWith("BPG")
 
         // LeafGreen / Ruby / Sapphire / the other Emeralds: retail only, read
@@ -677,7 +690,17 @@ class TelemetrySampler {
                     // The shiny marks, shiny icons and SHINY ODDS: only on a ROM whose hash is retail's (ShinyOdds.RETAIL_SHA1S).
                     // BOXES too: the configs' storage was checked on retail captures only (every box record's checksum held).
                     val hash = runCatching { romHash(reader, size) }.getOrNull()
-                    val retail = hash in ShinyOdds.RETAIL_SHA1S
+                    // A cart the library's RANDOMIZE made from retail counts as retail: it changes data only, never code or RAM.
+                    val made = if (size == 0x1000000L && hash !in ShinyOdds.RETAIL_SHA1S) runCatching {
+                        readRom(reader, size.toInt()).let { b ->
+                            RomRandomizer.recognise(b)?.let { g ->
+                                val id = when (g.code) { "BPGE" -> GuideId.LEAFGREEN; "AXVE" -> GuideId.RUBY; "AXPE" -> GuideId.SAPPHIRE; else -> null }
+                                id?.let { it to RomRandomizer.guide(b, g) }
+                            }
+                        }
+                    }.getOrNull() else null
+                    ownRandomizedGuide = made
+                    val retail = hash in ShinyOdds.RETAIL_SHA1S || made != null
                     retailRom = retail
                     // Retail LeafGreen's battle cursors: on its own configs, checked on the retail carts only.
                     val cfg = when {
@@ -1146,7 +1169,11 @@ class TelemetrySampler {
             digest.update(EmulatorCore.current.romRead(off, len) ?: break)
             off += len
         }
-        val hash = if (off == size && size > 0) digest.digest().hex() else null
+        val own = if (off == size && size > 0) digest.digest().hex() else null
+        // A cart the library's RANDOMIZE made is read as the one it came from (only data moved: species and moves).
+        val hash = own?.takeIf { it !in SUPPORTED_GB_SHA1S && size <= 0x200000 }?.let {
+            runCatching { GbRandomizer.recognise(EmulatorCore.current.romRead(0, size.toInt()) ?: ByteArray(0))?.retailSha1 }.getOrNull()
+        } ?: own
         gbBrownV601 = hash == BROWN_V6_0_1_SHA1
         gbGen2Graphics = hash == RED_GEN2_GRAPHICS_V2_0_SHA1 || hash == YELLOW_GEN2_GRAPHICS_V1_1_SHA1
         gbShin = hash == SHIN_RED_V1_25_0_SHA1 || hash == SHIN_BLUE_V1_25_0_SHA1

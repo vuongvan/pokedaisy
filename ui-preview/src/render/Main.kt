@@ -1234,6 +1234,7 @@ fun platformLibrary(view: com.pokedaisy.app.companion.data.LibraryView = com.pok
         "Pokemon - Crystal Version (USA, Europe) (Rev 1).gbc" to Triple("Pokémon Crystal", "GBC", "GBC"),
         "Pokemon Crystal Clear (v2.6.0).gbc" to Triple("Pokémon Crystal Clear", "HACK", "GBC"),
         "4997 - Pokemon - Platinum Version (USA).nds" to Triple("Pokémon Platinum", "NDS", "NDS"),
+        "Pokemon Emerald Randomized (seed 482913).gba" to Triple("Pokémon Emerald (Randomized)", "GBA", "GBA"),
     )
     extra.keys.forEach { File(roms, it).apply { writeText("x"); setLastModified(1_700_000_000_000L) } }
     // Dated a week ago like the others (datedLibrary), so they aren't NEW.
@@ -3401,6 +3402,7 @@ fun main(args: Array<String>) {
         Shot("library-views-gba", tw, th, td, activity { platformLibrary(com.pokedaisy.app.companion.data.LibraryView.GBA); LibraryActivity() }),
         Shot("library-views-ds", tw, th, td, activity { platformLibrary(com.pokedaisy.app.companion.data.LibraryView.DS); LibraryActivity() }),
         Shot("library-views-hacks", tw, th, td, activity { platformLibrary(com.pokedaisy.app.companion.data.LibraryView.HACKS); LibraryActivity() }),
+        Shot("library-views-randomized", tw, th, td, activity { platformLibrary(com.pokedaisy.app.companion.data.LibraryView.RANDOMIZED); LibraryActivity() }),
         // GAMES / TOOLS / SETTINGS: a rail down the left of a wide screen, a bar along the bottom of an upright one. Each with
         // the games, then TOOLS open.
         // A big game being got ready to start: the library dimmed under the rocking ball.
@@ -4070,6 +4072,28 @@ fun main(args: Array<String>) {
         Shot("library-patch-not-found", tw, th, td, activity { LibraryActivity().apply { patcher.flow.step = fakePatch("notfound") } }),
         Shot("library-patch-not-found-unknown", tw, th, td, activity { LibraryActivity().apply { patcher.flow.step = fakePatch("unknown") } }),
         Shot("library-patch-looking", tw, th, td, activity { LibraryActivity().apply { patcher.flow.step = fakePatch("looking") } }),
+        // RANDOMIZE's wizard: GAME (all three platforms: the platform, then its games), STYLE, CUSTOM's pages, READY;
+        // then randomizing, done, and no game to take.
+        Shot("library-randomize-platforms", tw, th, td, activity { LibraryActivity().apply { randomizer.wizard("platforms", null) } }),
+        Shot("library-randomize-games", tw, th, td, activity { LibraryActivity().apply { randomizer.wizard("ready", null) } }),
+        Shot("library-randomize-style", tw, th, td, activity { LibraryActivity().apply { randomizer.wizard("ready", com.pokedaisy.app.companion.ui.RomRandomizeFlow.Page.STYLE) } }),
+        Shot("library-randomize-style-phone", 1080, 2400, 2.625f, activity { LibraryActivity().apply { randomizer.wizard("ready", com.pokedaisy.app.companion.ui.RomRandomizeFlow.Page.STYLE) } }),
+        Shot("library-randomize-pokemon", tw, th, td, activity { LibraryActivity().apply { randomizer.wizard("ready", com.pokedaisy.app.companion.ui.RomRandomizeFlow.Page.POKEMON) } }),
+        Shot("library-randomize-wild-page", tw, th, td, activity { LibraryActivity().apply { randomizer.wizard("ready", com.pokedaisy.app.companion.ui.RomRandomizeFlow.Page.WILD) } }),
+        Shot("library-randomize-wild-types", tw, th, td, activity { LibraryActivity().apply { randomizer.wizard("ready", com.pokedaisy.app.companion.ui.RomRandomizeFlow.Page.WILD) } }) {
+            onNodeWithText("WILD TYPES").performClick()
+        },
+        Shot("library-randomize-rules", tw, th, td, activity { LibraryActivity().apply { randomizer.wizard("ready", com.pokedaisy.app.companion.ui.RomRandomizeFlow.Page.RULES) } }),
+        Shot("library-randomize-trainers", tw, th, td, activity { LibraryActivity().apply { randomizer.wizard("ready", com.pokedaisy.app.companion.ui.RomRandomizeFlow.Page.TRAINERS) } }),
+        Shot("library-randomize-items", tw, th, td, activity { LibraryActivity().apply { randomizer.wizard("ready", com.pokedaisy.app.companion.ui.RomRandomizeFlow.Page.ITEMS) } }),
+        Shot("library-randomize-extras", tw, th, td, activity { LibraryActivity().apply { randomizer.wizard("ready", com.pokedaisy.app.companion.ui.RomRandomizeFlow.Page.EXTRAS) } }),
+        Shot("library-randomize-moves", tw, th, td, activity { LibraryActivity().apply { randomizer.wizard("ready", com.pokedaisy.app.companion.ui.RomRandomizeFlow.Page.MOVES) } }),
+        Shot("library-randomize-ready", tw, th, td, activity { LibraryActivity().apply { randomizer.wizard("ready", com.pokedaisy.app.companion.ui.RomRandomizeFlow.Page.READY) } }),
+        Shot("library-randomize-ready-phone", 1080, 2400, 2.625f, activity { LibraryActivity().apply { randomizer.wizard("ready", com.pokedaisy.app.companion.ui.RomRandomizeFlow.Page.READY) } }),
+        Shot("library-randomize-ready-chaos", tw, th, td, activity { LibraryActivity().apply { randomizer.wizard("ready", com.pokedaisy.app.companion.ui.RomRandomizeFlow.Page.READY, com.pokedaisy.app.companion.ui.RomRandomizeFlow.Style.CHAOS) } }),
+        Shot("library-randomize-making", tw, th, td, activity { LibraryActivity().apply { randomizer.step = fakeRandomize("making") } }),
+        Shot("library-randomize-done", tw, th, td, activity { LibraryActivity().apply { randomizer.step = fakeRandomize("done") } }),
+        Shot("library-randomize-not-found", tw, th, td, activity { LibraryActivity().apply { randomizer.step = fakeRandomize("notfound") } }),
         Shot("library-patch-failed", tw, th, td, activity { LibraryActivity().apply { patcher.flow.step = fakePatch("failed") } }),
         // An .xdelta patch: its base matched block by block, and the closest ROM named when none fits.
         Shot("library-patch-xdelta-ready", tw, th, td, activity { LibraryActivity().apply { patcher.flow.step = fakePatch("xdelta") } }),
@@ -4888,6 +4912,40 @@ fun PreviewGame(content: @Composable () -> Unit) {
 }
 
 /** PATCH A ROM's window in each state, over a made-up hack (no real patch or ROM). */
+/** RANDOMIZE's window in each state (no ROM read). */
+private fun fakeRandomize(state: String): com.pokedaisy.app.companion.ui.RomRandomizeFlow.Step {
+    val dir = "/storage/emulated/0/ROMs/gba"
+    val bases = listOf(
+        com.pokedaisy.app.companion.ui.RomRandomizeFlow.Base("$dir/Pokemon - FireRed Version (USA, Europe) (Rev 1).gba", "Pokémon FireRed", "FireRed"),
+        com.pokedaisy.app.companion.ui.RomRandomizeFlow.Base("$dir/Pokemon - Emerald Version (USA, Europe).gba", "Pokémon Emerald", "Emerald"),
+    )
+    return when (state) {
+        "ready" -> com.pokedaisy.app.companion.ui.RomRandomizeFlow.Step.Ready(bases)
+        "platforms" -> com.pokedaisy.app.companion.ui.RomRandomizeFlow.Step.Ready(listOf(
+            com.pokedaisy.app.companion.ui.RomRandomizeFlow.Base("/storage/emulated/0/ROMs/nds/Platinum.nds", "Pokémon Platinum", "Platinum", ds = true),
+            com.pokedaisy.app.companion.ui.RomRandomizeFlow.Base("/storage/emulated/0/ROMs/nds/HeartGold.nds", "Pokémon HeartGold", "HeartGold", ds = true),
+        ) + bases + listOf(
+            com.pokedaisy.app.companion.ui.RomRandomizeFlow.Base("$dir/Pokemon - LeafGreen Version (USA, Europe) (Rev 1).gba", "Pokémon LeafGreen", "LeafGreen"),
+            com.pokedaisy.app.companion.ui.RomRandomizeFlow.Base("$dir/Pokemon - Ruby Version (USA, Europe) (Rev 2).gba", "Pokémon Ruby", "Ruby"),
+            com.pokedaisy.app.companion.ui.RomRandomizeFlow.Base("/storage/emulated/0/ROMs/gbc/Crystal.gbc", "Pokémon Crystal", "Crystal", gb = true),
+        ))
+        "making" -> com.pokedaisy.app.companion.ui.RomRandomizeFlow.Step.Making(bases[0])
+        "done" -> com.pokedaisy.app.companion.ui.RomRandomizeFlow.Step.Done(com.pokedaisy.app.companion.ui.RomRandomizeFlow.Made("$dir/Pokemon FireRed Randomized (seed 482913).gba",
+            "Pokemon FireRed Randomized (seed 482913).gba", dir, "Pokémon FireRed (Randomized, seed 482913)"))
+        else -> com.pokedaisy.app.companion.ui.RomRandomizeFlow.Step.NotFound
+    }
+}
+
+/** RANDOMIZE's wizard on [page] (null: its first) over [fakeRandomize]'s [state], the [style] picked for READY. */
+private fun com.pokedaisy.app.companion.ui.RomRandomizeFlow.wizard(state: String, page: com.pokedaisy.app.companion.ui.RomRandomizeFlow.Page?, style: com.pokedaisy.app.companion.ui.RomRandomizeFlow.Style = com.pokedaisy.app.companion.ui.RomRandomizeFlow.Style.CLASSIC) {
+    val ready = fakeRandomize(state) as com.pokedaisy.app.companion.ui.RomRandomizeFlow.Step.Ready
+    step = ready
+    this.page = firstPage(ready.bases)
+    if (page != null) {
+        if (page == com.pokedaisy.app.companion.ui.RomRandomizeFlow.Page.READY) { forward(com.pokedaisy.app.companion.ui.RomRandomizeFlow.Page.STYLE); pickStyle(style) } else forward(page)
+    }
+}
+
 private fun fakePatch(state: String): RomPatchFlow.Step {
     val info = RomPatchFlow.PatchInfo("Daisy Quest (v1.2).bps", 16L shl 20, 0x84EE4776L, 32L shl 20, "")
     val unknown = RomPatchFlow.PatchInfo("Daisy Quest (v1.2).bps", 16L shl 20, 0x12345678L, 32L shl 20, "")

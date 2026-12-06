@@ -191,6 +191,16 @@ class LibraryActivity : ComponentActivity() {
     }
     internal val patcher by patcherDelegate
 
+    /** TOOLS > RANDOMIZE: a shuffled new game made from one of the player's own carts (internal for ui-preview). */
+    private val randomizerDelegate = lazy {
+        AndroidRomRandomize.flow(this, { prefs }) { out ->
+            generateAutoCoverAsync(out)
+            identifyGames()
+            bump()
+        }
+    }
+    internal val randomizer by randomizerDelegate
+
     /** SETTINGS opened as the rail's / bar's tab: its own GAMES / TOOLS come back here as the place to show. */
     private val settingsTab = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
         when (r.data?.getStringExtra(SettingsActivity.EXTRA_SECTION)) {
@@ -455,6 +465,8 @@ class LibraryActivity : ComponentActivity() {
         val label: String, val hasSave: Boolean, val isNew: Boolean, val hasCover: Boolean,
         /** What kind of game it is (GameTitles.category), for the cover when there is no art; null until identified. */
         val category: RomCategory?,
+        /** A randomized copy (GameTitles.isRandomized): a die on its cover. */
+        val randomized: Boolean,
     )
     private val cardFacts = HashMap<String, CardFacts>()
     /** The [revision] each of [cardFacts] was worked out for; one behind = shown while the new one is worked out. */
@@ -479,6 +491,7 @@ class LibraryActivity : ComponentActivity() {
                         isNew = RomAdded.isNew(this, rom),
                         hasCover = coverFile(rom).let { it.isFile && it.length() > 0 },
                         category = GameTitles.category(this, rom),
+                        randomized = GameTitles.isRandomized(this, rom),
                     )
                 }.getOrNull()
                 runOnUiThread {
@@ -491,7 +504,7 @@ class LibraryActivity : ComponentActivity() {
         }
         // Until the first facts land: the file's name (or the player's RENAME), no tags.
         return cardFacts[key] ?: CardFacts(
-            prefs.romDisplayName(rom) ?: GameTitles.tidy(rom.nameWithoutExtension), false, false, false, null,
+            prefs.romDisplayName(rom) ?: GameTitles.tidy(rom.nameWithoutExtension), false, false, false, null, false,
         )
     }
 
@@ -629,6 +642,7 @@ class LibraryActivity : ComponentActivity() {
     override fun onDestroy() {
         saveImports.close()
         if (patcherDelegate.isInitialized()) patcher.flow.close()
+        if (randomizerDelegate.isInitialized()) randomizer.close()
         setup?.let { it.flow.close(); it.capture.cancel() }
         super.onDestroy()
     }
@@ -734,6 +748,9 @@ class LibraryActivity : ComponentActivity() {
             com.pokedaisy.app.companion.ui.LibraryTool("PATCH", "PATCH A ROM", "Turn a .bps, .ips, .ups or .xdelta patch into a game", nf.badge(nf.ROM_PATCH)) {
                 pickPatch.launch(arrayOf("*/*"))
             },
+            com.pokedaisy.app.companion.ui.LibraryTool("RANDOM", "RANDOMIZE", "A shuffled new game from one of yours", nf.badge(nf.RANDOMIZER)) {
+                randomizer.start()
+            },
             com.pokedaisy.app.companion.ui.LibraryTool("LINK", "LINK PLAY", "Trade and battle between your games", nf.badge(nf.LINK_PLAY)) {
                 startActivity(Intent(this, LinkActivity::class.java))
             },
@@ -793,7 +810,7 @@ class LibraryActivity : ComponentActivity() {
     /** Main thread: host metadata is cached once per game for the common projection. */
     private fun quickViewsOf(library: List<File>): com.pokedaisy.app.companion.LibraryProjection<File> =
         com.pokedaisy.app.companion.LibraryProjection(libraryPreferences, library, { it.absolutePath },
-            { GameTitles.platform(this, it) }, { GameTitles.category(this, it) })
+            { GameTitles.platform(this, it) }, { GameTitles.category(this, it) }, randomized = { GameTitles.isRandomized(this, it) })
 
     private fun pickQuickView(view: LibraryView) {
         library.selectView(view)
@@ -1074,6 +1091,8 @@ class LibraryActivity : ComponentActivity() {
                 onAskSupport = { rom -> Thread({ val url = RomSupportRequest.url(rom.toFile()); runOnUiThread { openUrl(url) } }, "pokedaisy-support-url").start() },
             )
 
+            com.pokedaisy.app.companion.ui.RandomizeWindow(randomizer, m, small, onPlay = { play(File(it)) })
+
             texturePack?.let { view ->
                 com.pokedaisy.app.companion.ui.TexturePackWindow(
                     view, m, small,
@@ -1257,7 +1276,9 @@ class LibraryActivity : ComponentActivity() {
                     m = m,
                     onDismiss = { deleting = null },
                     onConfirm = {
+                        val linked = RomFolder.isLinked(prefs, rom)
                         rom.delete()
+                        prefs.madeRoms = prefs.madeRoms - rom.absolutePath
                         libraryPreferences.forget(rom.absolutePath)
                         prefs.setRomDisplayName(rom, null)
                         prefs.setRomSourcePath(rom, null)
@@ -1266,6 +1287,8 @@ class LibraryActivity : ComponentActivity() {
                         coverFile(rom).delete()
                         GameMedia.forget(GameMedia.root(this@LibraryActivity), rom)
                         deleting = null
+                        // A linked folder's list is the scan's: look again so the game leaves it.
+                        if (linked) rescanRomsFolder()
                         bump()
                     },
                 )
@@ -1394,7 +1417,7 @@ class LibraryActivity : ComponentActivity() {
                 }?.also { coverBitmaps.put(key, it) }
             }
         }
-        com.pokedaisy.app.companion.ui.LibraryCover(bitmap, factsFor(rom).category, m, modifier)
+        com.pokedaisy.app.companion.ui.LibraryCover(bitmap, factsFor(rom).category, m, modifier, randomized = factsFor(rom).randomized)
     }
 
     /** The immersive views' look at a game: its card, console, cover, ScreenScraper's art where it's been fetched, PLAY and its menu. */
@@ -1605,8 +1628,9 @@ class LibraryActivity : ComponentActivity() {
                 }
             })
             add(RomMenuItem(tr("HIDE"), LibraryIcons.VisibilityOff) { hideRom(rom) })
-            // A linked folder's ROM is the player's own file: it can be hidden, never deleted.
-            if (!RomFolder.isLinked(prefs, rom)) {
+            // A linked folder's ROM is the player's own file: it can be hidden, never deleted - unless the app made it (RANDOMIZE).
+            if (!RomFolder.isLinked(prefs, rom) || com.pokedaisy.app.companion.ui.RomRandomizeFlow.madeByTool(
+                    prefs.madeRoms, rom.absolutePath, rom.name, GameTitles.isRandomized(this@LibraryActivity, rom))) {
                 add(RomMenuItem(tr("DELETE"), Icons.Filled.Delete, danger = true, opens = true, onClick = onDelete))
             }
         }
@@ -2296,7 +2320,7 @@ class LibraryActivity : ComponentActivity() {
     /** Every window over the main screen (pass keys to them, not the launcher). */
     private val libraryDialogOpen
         get() = searching || pickingSort || addMenu || renaming != null || deleting != null || gameInfo != null || coverPickerFor != null ||
-            pendingImport != null || patcher.flow.step != null || texturePack != null || wiiKeysFor != null || encryptedDs != null || cutShortDs != null || encrypted3ds != null || packView != null || saveImports.pending != null || saveImports.importing != null || backupPick != null || updates.release != null || crashAsk ||
+            pendingImport != null || patcher.flow.step != null || randomizer.step != null || texturePack != null || wiiKeysFor != null || encryptedDs != null || cutShortDs != null || encrypted3ds != null || packView != null || saveImports.pending != null || saveImports.importing != null || backupPick != null || updates.release != null || crashAsk ||
             (expandIntro && !crashAsk) || customizeIntroShown || battleStyleIntroShown || ssIntroShown || whatsNewShown || supportShown || seasonalShown ||
             raProxyAskShown || saveToolsFor != null
 

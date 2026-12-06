@@ -1774,6 +1774,74 @@ retail saves (UPR keeps the save format).
 - The starters' choice isn't shown anywhere new (the game's own lab shows them).
 - LeafGreen, Ruby, Sapphire, other languages and other randomizers.
 
+### Making one: TOOLS > RANDOMIZE
+
+`RomRandomizer.kt` (pure Kotlin, in the shared module) randomizes the player's own retail English FireRed / LeafGreen rev 1,
+Ruby / Sapphire rev 2 or Emerald (`RomRandomizer.GAMES`: each cart's table offsets, its SHA-1 and `madeSha1`). It writes only
+its `sites`: the starters' species words, FireRed / LeafGreen's Oak lines from the starter's name to the end of their 0xFF run,
+each wild slot's species and each trainer Pokémon's species (+ its moves where the trainer picks them). They're found through
+pointers it never writes (gWildMonHeaders' tables, gTrainers' parties), so the list is the same in the cart and in anything made
+from it, and a file hashes to `madeSha1` with them (and the clock registers 0xC4-0xC9) zeroed exactly when it is the tool's
+output (`recognise`): the Poller then sets `retailRom` for LeafGreen / Ruby / Sapphire (their battle cursors, SHINY ODDS,
+BOXES), and GameTitles names it "(Randomized)". FireRed and Emerald's sites all lie inside UPR's mask, so their output is
+randomized retail as above. `randomize` checks both before it returns. Same ROM, options and seed
+(`kotlin.random.Random(seed)`) = the same file.
+
+- Starters: FireRed / LeafGreen's six words in Oak's lab scripts (two per ball, `oaksLab`: UPR's `StarterPokemon`, FireRed
+  0x169C2D, LeafGreen 0x169C09) and Oak's lines rewritten in our own words; Ruby / Sapphire / Emerald's `sStarterMon`.
+  `THREE_STAGE` = not an evolution of anything, not legendary, and an evolution that evolves again (gEvolutionTable).
+- Wild Pokémon: every slot of every encounter table; per slot, per table or one map for the whole game.
+- Trainers: every party's species at +4; a party with its own moves (flag bit 0) gets the last four moves the new species
+  has learnt by the trainer's level (gLevelUpLearnsets), at +6 or +8 with a held item (bit 1).
+
+The DS games (`DsRandomizer.kt`, Platinum US rev 1 so far) keep this data in the cart's file system, so the tool copies the
+cart and writes a few files back in place, each its own size: overlay 78's three starter words (choose_starter_app.c's
+GetSelectedSpecies pool, 0x1BC0), every species word of `pl_enc_data.narc`'s WildEncounters records and `trpoke.narc`'s
+parties (their type from `trdata.narc`). Two more writes make the starter screen match: MakePokemonSprites builds its
+species inline (0x204 - 0x81 = TURTWIG), so its three calls (overlay 78 + 0x690, 42 bytes) become a loop over
+GetSelectedSpecies (`SpritePatch`), and `pl_msg.narc` bank 360's lines 1-3 ("... Pokémon TURTWIG! Will you take this
+Pokémon?") are rewritten in place as the new name plus the line's own "!..." (`Gen4Text.rewrite`, 0xFFFF-padded within
+the line's length). A cart is the tool's when those files with the sites zeroed hash to `madeSha1` (no 128 MB hash); then
+`DsRandomizer.shuffle` (read by NdsArt.prefetch) feeds Platinum's `Gen4World`: HERE's species slot for slot and NEXT
+BOSS's teams. Checked headless with nds_dump and field scripts (StartChooseStarterScene, StartTrainerBattle, Warp): the
+briefcase showed and gave the shuffled starters, Roark and Route 201's grass were shuffled. HG / SS and Gen 5 are next:
+each needs its starter places and `Game` row.
+Black 2 / White 2 (`gen = 5`, no decomp: the archives scripts/gen_gen5_guide.py reads) keep their wild sets as 0xE8-byte
+blocks (one, or four for the seasons) of 56 u16 species words, their parties at 8 bytes + item + moves (the moves 2 bytes later
+than Platinum's), learnsets as (move, level) pairs; a trainer Pokémon's form word goes with its species. The starters are
+30 u16 words in event scripts (`/a/0/5/6` members 794, 808, 854, 878: Aspertia's choice var 0x8025, the names its text
+buffers, the rival's comparison), the same in both, each swapped for its starter. Their GUIDE (`Gen5World`'s `code`) reads
+the shuffle like Platinum's. A zipped cart is unpacked into the new file and shuffled in place (`randomizeInPlace`); it's
+checked only then. Checked headless: the user's Black 2 save met a shuffled wild Pokémon in Route 19's grass.
+HeartGold / SoulSilver (`hgss`, pret/pokeheartgold): EncounterData records (0xC4, u16 species: morning / day / night grass,
+radio, surf, Rock Smash, three rods, swarms), Platinum's trainer layout. Their starters are in compressed code (`PackedStarters`):
+choose_starter.c's `species` in the ARM9 binary (0x108514 decompressed: what you're given, and what the screen draws, since it
+draws the Pokémon made from them) and choose_starter_app.c's `sSpecies` in overlay 61 (0x1A98: the cries). `Blz` decompresses
+both and recompresses them to their exact old size (an optimal parse, the front left raw as far as needed, padding), so the
+header, the secure area, the overlay table and the file table never change. msg_0190's lines 1-3 / 4-6 become
+"Professor Elm: So, you like <NAME>?" / "<NAME> is in this Poké Ball!". Later scenes pick the rival's team by comparing the
+starter with 152 / 155: a shuffled one always gets the third team (shuffled like the rest). Test it from a boot, never a save
+state: a state brings back the ARM9 binary as it was in RAM (the retail one), so only overlays and text show the change.
+Checked headless: Elm's machine showed and gave the shuffled starters, Falkner's team was shuffled.
+The Game Boy games (`GbRandomizer.kt`: English Red, Blue, Yellow, Gold, Silver, Crystal rev 1; pret's builds are these carts
+byte for byte, so every table is a symbol): Gen 1's WildDataPointers maps (grass / water: a rate, ten (level, species)) and
+TrainerDataPointers' parties (a level then species, or 0xFF then pairs; to TrainerAI), internal ids checked against
+PokedexOrder; Gen 2's six wild lists (grass: three times x seven slots; water: three) and TrainerGroups' parties (name, type,
+mons with item / moves). Red / Blue's starters are every byte STARTER1-3 become (the decomp rebuilt with one changed, diffed:
+Oak's lab, the rival's choice and Route 22 teams, read_trainer_party's check, the title screen); Gold / Silver / Crystal's
+Elm's three ball scripts (pokepic, cry, getmonname, givepoke); Yellow keeps its Pikachu and Eevee. The global checksum is
+rewritten. A cart the tool made (`recognise`: its bytes with every site and the checksum zeroed hash to `madeSha1`) is read as
+its original by the Poller, CompanionSupport, GameTitles and EXPAND (the original's CRC). Checked headless: the user's Blue
+save in the shuffled Blue met Route 1's swapped table; the shuffled Crystal boots a save.
+
+SIMILAR STRENGTH keeps a swap within 10% of the base stat total, widening by 5% until six candidates fit. Ruby / Sapphire have
+no GF header, so their base stats come from the records (`speciesInfo`). FireRed rev 0 / LeafGreen rev 0 / Ruby and Sapphire
+rev 0 / 1 aren't offered yet (a `Game` row each: its offsets, then `madeSha1` from its cart). `RomRandomizeFlow.kt` (shared-ui) is the
+library's window, `AndroidRomRandomize.kt` its Android side (finding the carts, writing the new file through a `.part` file to a
+name nothing has yet; iOS has no RANDOMIZE yet); `RomRandomizerTest` runs it on every cart it finds. Checked headless: a new Emerald game (the
+`emerald_coop_newgame.txt` boot) got a random starter, Route 101 a random wild Pokémon, and Roxanne (the
+`randomized_emerald_trainer.txt` script) a random team with learnset moves.
+
 ## Retail engine (unknown hacks edited in place)
 
 A hack made by editing retail FireRed or Emerald in place (a map editor, a hex editor, a patch tool) keeps retail's code

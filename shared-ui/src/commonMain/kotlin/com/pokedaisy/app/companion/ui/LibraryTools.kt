@@ -1,5 +1,7 @@
 package com.pokedaisy.app.companion.ui
 
+import androidx.compose.ui.focus.focusRequester
+
 import androidx.compose.ui.layout.layout
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
@@ -61,7 +63,7 @@ fun ToolsPage(
         onColumns(cols)
         val probe = subcompose("probe") { tools.forEach { ToolCard(it, m, small) } }.map { it.measure(Constraints(minWidth = w, maxWidth = w)) }
         val h = probe.maxOfOrNull { it.height } ?: 0
-        val cards = subcompose("cards") { tools.forEachIndexed { i, t -> ToolCard(t, m, small, cursor = i == cursor) } }.map { it.measure(Constraints.fixed(w, h)) }
+        val cards = subcompose("cards") { tools.forEachIndexed { i, t -> ToolCard(t, m, small, cursor = i == cursor, placed = true) } }.map { it.measure(Constraints.fixed(w, h)) }
         val rows = (cards.size + cols - 1) / cols
         // At least the page's height (its weight asks for it), the cards from the top: a smaller layout was centred in it.
         layout(c.maxWidth, (rows * h + (rows - 1).coerceAtLeast(0) * g).coerceAtLeast(c.minHeight)) {
@@ -73,15 +75,20 @@ fun ToolsPage(
 /** A tool's card: the title window's white box, its icon, the name (and NEW) over a line saying what it does,
  * both from the card's top-left padding, so every card's icon and name line up whatever its blurb's length. */
 @Composable
-private fun ToolCard(tool: LibraryTool, m: GbaTextMetrics, small: GbaTextMetrics, cursor: Boolean = false) {
+private fun ToolCard(tool: LibraryTool, m: GbaTextMetrics, small: GbaTextMetrics, cursor: Boolean = false, placed: Boolean = false) {
     val u = m.u
     val interaction = remember { MutableInteractionSource() }
     val focused = interaction.collectIsFocusedAsState().value || cursor
     val label = tr(tool.label)
     val short = LocalShortScreen.current
+    // In a pop-up (RANDOMIZE's STYLE page) the first card is where the D-pad's focus starts; the measuring copy never is.
+    val self = remember { androidx.compose.ui.focus.FocusRequester() }
+    if (placed) LocalOverlayStart.current?.register(self, current = false)
+    val overlays = LocalOverlayStack.current
     Row(
         Modifier
             .fillMaxWidth()
+            .focusRequester(self)
             .gbaFocusRing(focused, PixelRoundedShape(u * 3))
             .drawBehind {
                 val px = u.toPx()
@@ -93,7 +100,8 @@ private fun ToolCard(tool: LibraryTool, m: GbaTextMetrics, small: GbaTextMetrics
                 }
             }
             .keyDrivenFocus()
-            .soundClickable(interactionSource = interaction, indication = null, onClick = tool.open)
+            // A tool opening a pop-up (RANDOMIZE) gets the focus back when it closes.
+            .soundClickable(interactionSource = interaction, indication = null, onClick = { overlays?.lastClicked = self; tool.open() })
             .semantics { contentDescription = label }
             .padding(u * if (short) 4 else 6),
         verticalAlignment = Alignment.Top,
@@ -678,7 +686,31 @@ internal object ToolIcons {
         mapOf('k' to OUTLINE, 'g' to Color(0xFFD8B040), 'G' to Color(0xFFF0D480), 'b' to Color(0xFF4878D8), 'B' to Color(0xFF88B0F0), 'w' to WHITE, 'a' to Color(0xFFE85050), 'A' to Color(0xFFF89090), 'R' to Color(0xFFB83030)),
     )
 
+    /** RANDOMIZE: a white die, its pips red, lit from the top left. */
+    private val random = TabIcons.TabIcon(
+        listOf(
+            "................",
+            "..kkkkkkkkkkkk..",
+            ".kwwwwwwwwwwwwk.",
+            ".kwrrwwwwwwrrwk.",
+            ".kwrrwwwwwwrrwk.",
+            ".kwwwwwwwwwwwsk.",
+            ".kwwwwwrrwwwwsk.",
+            ".kwwwwwrrwwwwsk.",
+            ".kwwwwwwwwwwwsk.",
+            ".kwwwwwwwwwwwsk.",
+            ".kwrrwwwwwwrrsk.",
+            ".kwrrwwwwwwrrsk.",
+            ".kwssssssssssdk.",
+            "..kkkkkkkkkkkk..",
+            "................",
+            "................",
+        ),
+        mapOf('k' to OUTLINE, 'w' to WHITE, 's' to Color(0xFFC0C0D0), 'd' to Color(0xFF9090A8), 'r' to Color(0xFFE04040)),
+    )
+
     fun of(id: String): TabIcons.TabIcon? = when (id) {
+        "RANDOM" -> random
         "PATCH" -> patch
         "LINK" -> link
         "EDIT" -> edit

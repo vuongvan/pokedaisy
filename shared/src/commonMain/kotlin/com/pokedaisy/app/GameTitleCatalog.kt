@@ -317,8 +317,23 @@ object GameTitleCatalog {
 
     fun randomizedTitle(retailSha1: String): String? = RETAIL[retailSha1]?.let { it + RANDOMIZED }
 
-    fun shown(title: String): String =
-        if (title.endsWith(RANDOMIZED)) tr("{0} (Randomized)", title.removeSuffix(RANDOMIZED)) else title
+    /** A cart the library's RANDOMIZE made: retail's name for [retailSha1] when the catalog has it, else "Pokémon [game]". */
+    fun randomizedTitle(retailSha1: String?, game: String): String = (retailSha1?.let { RETAIL[it] } ?: "Pokémon $game") + RANDOMIZED
+
+    /** A cached title of a randomized game ([randomizedTitle]: UPR's or RANDOMIZE's). */
+    fun isRandomizedTitle(title: String?): Boolean = title?.endsWith(RANDOMIZED) == true
+
+    /** [title] in the app's language: a randomized cart's "(Randomized)" is translated, with its file's [seed] when it has one
+     * (two randomized copies of one game are told apart by it in the library). */
+    fun shown(title: String, seed: String? = null): String = when {
+        !title.endsWith(RANDOMIZED) -> title
+        seed != null -> tr("{0} (Randomized, seed {1})", title.removeSuffix(RANDOMIZED), seed)
+        else -> tr("{0} (Randomized)", title.removeSuffix(RANDOMIZED))
+    }
+
+    /** The seed a randomized game's file is named with (RANDOMIZE's "... (seed 874812)", most randomizers' "seed 874812"). */
+    fun seedIn(fileName: String): String? = SEED.find(fileName)?.groupValues?.get(1)
+    private val SEED = Regex("""\bseed[ _-]?(\d{1,20})""", RegexOption.IGNORE_CASE)
 
     /** Callers provide their own archive-aware filename or direct cartridge filename. */
     fun label(

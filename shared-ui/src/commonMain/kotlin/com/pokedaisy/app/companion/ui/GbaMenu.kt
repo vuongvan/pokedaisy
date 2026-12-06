@@ -1010,9 +1010,10 @@ fun OptionOverlay(onDismiss: () -> Unit, modifier: Modifier = Modifier, content:
             onDispose { starts.entries -= entry }
         }
     }
-    if (stack != null) {
-        val dismiss by androidx.compose.runtime.rememberUpdatedState(onDismiss)
-        val e = remember { OverlayStack.Entry({ dismiss() }, stack.lastClicked) }
+    val dismiss by androidx.compose.runtime.rememberUpdatedState(onDismiss)
+    val entry = if (stack != null) remember { OverlayStack.Entry({ dismiss() }, stack.lastClicked) } else null
+    if (stack != null && entry != null) {
+        val e = entry
         androidx.compose.runtime.DisposableEffect(e) {
             stack.entries += e
             onDispose {
@@ -1043,7 +1044,9 @@ fun OptionOverlay(onDismiss: () -> Unit, modifier: Modifier = Modifier, content:
     ) {
         Box(
             modifier
-                .focusProperties { exit = { FocusRequester.Cancel } }
+                // The focus stays in while this is the newest pop-up; one opened from it (a pick-list over RANDOMIZE's
+                // wizard) can take it.
+                .focusProperties { exit = { if (stack == null || stack.entries.lastOrNull() === entry) FocusRequester.Cancel else FocusRequester.Default } }
                 .focusGroup()
                 .focusProperties { canFocus = false }
                 .clickable(interactionSource = noRipple, indication = null, onClick = {}),
@@ -1051,6 +1054,24 @@ fun OptionOverlay(onDismiss: () -> Unit, modifier: Modifier = Modifier, content:
             androidx.compose.runtime.CompositionLocalProvider(LocalOverlayStart provides start.takeIf { stack != null }) { content() }
         }
     }
+}
+
+/**
+ * A pop-up's content whose D-pad focus starts afresh whenever [key] changes - a wizard's page or step in one [OptionOverlay]
+ * (RANDOMIZE): the page's current choice if it has one, else its first control, a frame after it composes. The overlay
+ * itself only places the focus once, when it opens, so a new page's rows had none and the D-pad did nothing.
+ */
+@Composable
+fun OverlayPage(key: Any?, content: @Composable () -> Unit) {
+    val stack = LocalOverlayStack.current
+    val start = remember(key) { OverlayStart() }
+    if (stack != null) {
+        androidx.compose.runtime.LaunchedEffect(start) {
+            androidx.compose.runtime.withFrameNanos { }
+            (start.preferred ?: start.first)?.let { runCatching { it.requestFocus() } }
+        }
+    }
+    androidx.compose.runtime.CompositionLocalProvider(LocalOverlayStart provides start.takeIf { stack != null }) { content() }
 }
 
 /** A pop-up's first control and its current choice, as they compose: where its focus starts. */

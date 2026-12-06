@@ -350,12 +350,21 @@ val runningRechargedEmerald: Boolean get() = runningEmeraldHack.let {
 @Volatile
 var randomizedRetail: HackText? = null
 
+/** A cart the library's RANDOMIZE made from LeafGreen, Ruby or Sapphire (read as retail): its item balls' and hidden items'
+ * items for HERE ([RomRandomizer.guide]); null for any other game. FireRed / Emerald's come through [randomizedRetail]. */
+@Volatile var ownRandomizedGuide: Pair<GuideId, RandomizedGuide>? = null
+
 /** The running game is a randomized retail FireRed / Emerald ([randomizedRetail]). */
 val runningRandomized: HackText? get() = randomizedRetail?.takeIf { activeGame == GameKind.FIRERED || activeGame == GameKind.EMERALD }
 
 /** Whether the running game is randomized ([runningRandomized]): what the GUIDE hand-wrote about its Pokémon and items
  * may not hold, and checks against retail's data (BULBASAUR's TMs, its evolution) don't apply. */
 val gameRandomized: Boolean get() = runningRandomized != null
+
+/** Whether the running game's species tables (evolutions) may not be retail's: a randomized game ([gameRandomized]) or a
+ * LeafGreen / Ruby / Sapphire the library's RANDOMIZE made ([ownRandomizedGuide]; its EVOLUTIONS move the targets), so the
+ * retail probes (BULBASAUR evolving at 16) don't hold. */
+val speciesTablesRandomized: Boolean get() = gameRandomized || ownRandomizedGuide != null
 
 /** The Emerald hack [cfg] is, or null. */
 fun emeraldHackFor(cfg: NativeConfig?): HackText? = when {

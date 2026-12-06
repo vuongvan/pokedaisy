@@ -59,7 +59,9 @@ object RomSupportClassifier {
         openSource: () -> Source,
     ): Boolean {
         if (reader.isGameBoy()) {
-            return TelemetrySampler.GAME_BOY_SUPPORT && reader.sha1() in TelemetrySampler.SUPPORTED_GB_SHA1S
+            return TelemetrySampler.GAME_BOY_SUPPORT && (reader.sha1() in TelemetrySampler.SUPPORTED_GB_SHA1S ||
+                // A cart the library's RANDOMIZE made from one of them (read as it: GbRandomizer.recognise).
+                size in 1..0x200000L && runCatching { GbRandomizer.recognise(openSource().buffer().use { it.readByteArray() }) }.getOrNull() != null)
         }
         if (reader.isNds()) {
             val code = reader.ndsGameCode()
@@ -91,6 +93,7 @@ object RomSupportClassifier {
         val rev = reader.revision()
         return sha1 in TelemetrySampler.RETAIL_SHA1S ||
             RetailDumps.matchStream(code, rev, size, openSource) != null ||
+            // UPR's, and the library's own RANDOMIZE output (its places all lie inside UPR's: RomRandomizerTest).
             RandomizedRetail.matchStream(code, rev, size, openSource) != null
     }
 

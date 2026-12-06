@@ -17,15 +17,16 @@ import okio.Path
  * the same pixel grid) filling in the kana / kanji it lacks, GalmuriKO
  * (scripts/gen_ko_font.py, likewise) the Hangul and PixelCJK (Fusion Pixel 12px zh_hans
  * re-declared at Pixel Operator's 1600 units, the same 100-unit pixel, cut to GB2312's
- * characters) the hanzi, glyph by glyph - so Japanese, Korean and Chinese stay pixel art
- * and Latin text keeps Pixel Operator. Android 10+ (Typeface.CustomFallbackBuilder);
+ * characters) the hanzi, and GalmuriCYR (scripts/gen_cyrillic_font.py, likewise: Black's
+ * Russian translation) the Cyrillic, glyph by glyph - so Japanese, Korean, Chinese and Russian
+ * stay pixel art and Latin text keeps Pixel Operator. Android 10+ (Typeface.CustomFallbackBuilder);
  * older ones fall back to the system's CJK font.
  *
  * Japanese and Korean don't overlap, so their order doesn't matter. Chinese does: the same
  * hanzi has its own glyph in Japanese and in Simplified Chinese (直, 骨, 化 ...), and one font
  * first for both would bleed one language's shapes into the other. So the chain follows the
  * language on screen, and both orders are kept: Chinese first while Chinese is on, after
- * Japanese and Korean for everything else.
+ * Japanese and Korean for everything else. Cyrillic overlaps none of them and goes last in both.
  *
  * Built once per process (per order) and shared by every text on both screens: building it
  * loads the 1 MB PixelMplusJP, 1.5 MB GalmuriKO and 1.3 MB PixelCJK, and a family per call site
@@ -108,20 +109,21 @@ private class AssetFonts(
     val japanese: AndroidFontFamily,
     val korean: AndroidFontFamily,
     val chinese: AndroidFontFamily,
+    val cyrillic: AndroidFontFamily,
 )
 
 /** The fallbacks after Pixel Operator, in the order the language on screen wants them (see the file's comment). */
 private fun chain(assets: AssetFonts, chineseFirst: Boolean): List<AndroidFontFamily> =
-    if (chineseFirst) listOf(assets.chinese, assets.japanese, assets.korean)
-    else listOf(assets.japanese, assets.korean, assets.chinese)
+    if (chineseFirst) listOf(assets.chinese, assets.japanese, assets.korean, assets.cyrillic)
+    else listOf(assets.japanese, assets.korean, assets.chinese, assets.cyrillic)
 
-/** Pixel Operator, PixelMplusJP, GalmuriKO and PixelCJK as platform families, loaded once (Android 10+ only). */
+/** Pixel Operator, PixelMplusJP, GalmuriKO, PixelCJK and GalmuriCYR as platform families, loaded once (Android 10+ only). */
 private fun assetFamilies(context: Context): AssetFonts = synchronized(fontLock) {
     assetFonts ?: run {
         fun family(path: String) = AndroidFontFamily.Builder(Font.Builder(context.assets, path).build()).build()
         AssetFonts(
             family("fonts/PixelOperator.ttf"), family("fonts/PixelMplusJP.ttf"), family("fonts/GalmuriKO.ttf"),
-            family("fonts/PixelCJK.ttf"),
+            family("fonts/PixelCJK.ttf"), family("fonts/GalmuriCYR.ttf"),
         ).also { assetFonts = it }
     }
 }

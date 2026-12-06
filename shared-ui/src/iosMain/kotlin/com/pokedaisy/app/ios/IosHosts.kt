@@ -109,13 +109,13 @@ private object BundleFonts : FontSource {
     private fun font(name: String, weight: FontWeight = FontWeight.Normal, style: FontStyle = FontStyle.Normal) =
         file(name)?.let { Font(name, it, weight, style) }
 
-    // Pixel Operator first; Japanese, Korean and Chinese after it, so a glyph it lacks falls through to them, then the system's.
+    // Pixel Operator first; Japanese, Korean, Chinese and Cyrillic after it, so a glyph it lacks falls through to them, then the system's.
     private val pixel by lazy {
-        listOfNotNull(font("PixelOperator"), font("PixelMplusJP"), font("GalmuriKO"), font("PixelCJK")).let { if (it.isEmpty()) FontFamily.Default else FontFamily(it) }
+        listOfNotNull(font("PixelOperator"), font("PixelMplusJP"), font("GalmuriKO"), font("PixelCJK"), font("GalmuriCYR")).let { if (it.isEmpty()) FontFamily.Default else FontFamily(it) }
     }
-    // SETTINGS > FONT's PIXEL SMALL: PixelSmall.ttf over Pixel Operator and its CJK fallbacks.
+    // SETTINGS > FONT's PIXEL SMALL: PixelSmall.ttf over Pixel Operator and its CJK / Cyrillic fallbacks.
     private val pixelSmall by lazy {
-        listOfNotNull(font("PixelSmall"), font("PixelOperator"), font("PixelMplusJP"), font("GalmuriKO"), font("PixelCJK"))
+        listOfNotNull(font("PixelSmall"), font("PixelOperator"), font("PixelMplusJP"), font("GalmuriKO"), font("PixelCJK"), font("GalmuriCYR"))
             .let { if (it.isEmpty()) FontFamily.Default else FontFamily(it) }
     }
     // VIEW MODERN's font: Nunito SemiBold (normal) and ExtraBold (bold).
@@ -144,7 +144,7 @@ private object BundleFonts : FontSource {
         val stamp = FileSystem.SYSTEM.metadataOrNull(file)?.let { "$file:${it.size}:${it.lastModifiedAtMillis}" } ?: return null
         return games.getOrPut(stamp) {
             runCatching { file.readBytes() }.getOrNull()
-                ?.let { FontFamily(listOfNotNull(Font(stamp, it), font("PixelOperator"), font("PixelMplusJP"), font("GalmuriKO"), font("PixelCJK"))) }
+                ?.let { FontFamily(listOfNotNull(Font(stamp, it), font("PixelOperator"), font("PixelMplusJP"), font("GalmuriKO"), font("PixelCJK"), font("GalmuriCYR"))) }
         }
     }
 }

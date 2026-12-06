@@ -119,7 +119,7 @@ class N3dsSession(
             com.pokedaisy.app.GameVolume.addListener(volumeListener)
             // The game's own texture pack, when the player added one (the library's TEXTURE PACK).
             N3dsNative.setCustomTextures(N3dsTexturePack.installed(java.io.File(userDir), titleId) != null)
-            val result = N3dsNative.run(rom.absolutePath, ONE_SURFACE_LAYOUT)
+            val result = N3dsNative.run(rom.absolutePath, ONE_SURFACE_LAYOUT, !oneSurface)
             running = false
             Log.i(TAG, "game ended: $result")
             ui.post { onEnded(result) }

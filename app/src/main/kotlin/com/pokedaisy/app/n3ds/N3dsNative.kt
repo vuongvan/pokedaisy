@@ -97,8 +97,9 @@ object N3dsNative {
     @JvmStatic external fun setSurface(which: Int, surface: Surface?)
     /** Boots the cart and runs it on the calling thread until [stop]; Azahar's Core::System::ResultStatus (0 = stopped).
      * [oneSurfaceLayout]: Azahar's Settings::LayoutOption for both screens on the main surface, used when there's no
-     * second surface (with one, the top screen goes alone on the main surface). */
-    @JvmStatic external fun run(path: String, oneSurfaceLayout: Int): Int
+     * second surface (with one, the top screen goes alone on the main surface). [useSecond]: the session booted with its
+     * own second surface; false = the main one alone, whatever an earlier game's session left in the second slot. */
+    @JvmStatic external fun run(path: String, oneSurfaceLayout: Int, useSecond: Boolean): Int
     @JvmStatic external fun stop()
     @JvmStatic external fun setPaused(paused: Boolean)
     @JvmStatic external fun setButtons(bits: Int)

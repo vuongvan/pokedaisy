@@ -23,33 +23,27 @@ class VsyncOwnerTest {
         }
     }
 
-    /** Two threads' ticks counted as one screen's strike the check (the timer then paced 1x); one thread's don't. */
-    @Test fun twoThreadsTickingAsOneWouldStrikeTheCheck() {
+    /** The old view's thread ticks alone, then both for a few seconds, then the new one alone: counted as one screen
+     * the rate jumps 60 -> 120 -> 60 and the check strikes (the timer then paced 1x); filtered it never does. */
+    @Test fun anOverlapStrikesTheCheckOnlyWhenBothThreadsCount() {
         val period = (1e9 / 60.0).toLong()
-        fun run(threads: Int): Boolean {
+        fun run(filtered: Boolean): Boolean {
             val check = VsyncCheck()
             val owner = VsyncOwner()
-            val ts = List(threads) { thread() }
+            val old = thread()
+            val new = thread()
             var t = 1L
-            repeat(60 * 10) {
-                ts.forEachIndexed { k, th ->
-                    val at = t + k * period / threads
-                    if (owner.tick(th) != VsyncOwner.IGNORED) check.tick(at, { 60f })
+            for (second in 0 until 12) repeat(60) {
+                val ticking = buildList {
+                    if (second < 6) add(old to t)
+                    if (second >= 3) add(new to t + period / 2)
                 }
+                for ((th, at) in ticking) if (!filtered || owner.tick(th) != VsyncOwner.IGNORED) check.tick(at, { 60f })
                 t += period
             }
             return check.unreliable
         }
-        assertFalse(run(1))
-        // Unfiltered, the old way: both threads' ticks.
-        val check = VsyncCheck()
-        var t = 1L
-        repeat(60 * 10) {
-            check.tick(t, { 60f }); check.tick(t + period / 2, { 60f })
-            t += period
-        }
-        assertTrue(check.unreliable)
-        // Filtered: the second thread took over, the first is left out.
-        assertFalse(run(2))
+        assertTrue(run(filtered = false))
+        assertFalse(run(filtered = true))
     }
 }

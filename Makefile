@@ -140,6 +140,11 @@ release-apk: ## Signed release APK (arm64 + 32-bit ARM) -> dist/PokeDaisy-<versi
 	cp app/build/outputs/apk/release/app-release.apk $(RELEASE_APK)
 	@echo ">> $(RELEASE_APK)"
 
+device-check: ## The rc's device check on APK=<file> (default the benchmark build): SERIAL=<your device>, else a Google DDP device is rented (docs/RELEASING.md)
+	@APK="$${APK:-app/build/outputs/apk/benchmark/app-benchmark.apk}"; \
+	 test -f "$$APK" || { echo "no $$APK: ./gradlew :app:assembleBenchmark first, or APK=<file>"; exit 1; }; \
+	 python3 scripts/device_check.py smoke --apk "$$APK" $${SERIAL:+--serial $$SERIAL} $(ARGS)
+
 symbols: ## Upload the release build's native symbols to Crashlytics (after release-apk)
 	@test -f app/google-services.json || { echo "needs app/google-services.json"; exit 1; }
 	./gradlew :app:uploadCrashlyticsSymbolFileRelease

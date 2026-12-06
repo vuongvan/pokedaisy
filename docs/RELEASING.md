@@ -179,6 +179,48 @@ numbers are real; it's debug-signed, so it installs over a debug build, not a re
 - the 32-bit Galaxy Tab A: a game, tab switches, the touch controls
 - a resume from a state, a Game Boy game, an update over the last release (the library keeps its games)
 
+`make device-check` runs the part a script can on one device: install, the library, our own diagnostic Game Boy ROM
+through `LaunchActivity` (its `fps=` lines, no crash or ANR of ours), eight screen turns, a screenshot of each step and a
+report in `build/device-check/<time>-<serial>/` (`scripts/device_check.py smoke`; `APK=<file>` for another build,
+`ARGS='--rotate 0'` and so on). It never picks a device of your own by itself: with one reachable it stops and asks for
+`SERIAL=<it>` (check no game is open there first) and never uninstalls there.
+
+### Without a device: Google's Developer Device Platform
+
+With no device reachable over adb, `make device-check` rents a real phone or tablet from Google Cloud's
+[Developer Device Platform](https://docs.cloud.google.com/developer-device-platform/overview) (DDP, Preview), reached
+over adb through Google's forwarder, and ends the session when the check is done (also on a failure or Ctrl-C;
+`ARGS=--keep` leaves it up, `python3 scripts/device_check.py release` ends it). `ARGS=--remote` rents one even with a
+device plugged in. Sessions are billed to the project while they run (20 minutes at most by default, `--minutes`).
+It's a stand-in for the list above, not a replacement: no handheld, no second screen, no 120 Hz Thor. It catches a
+build that doesn't install, start or play, and rotation crashes on Samsung's Android.
+
+Setup, once (a Google Cloud project with billing; the `pokedaisy` Firebase project is on Blaze):
+
+```bash
+gcloud components install beta
+gcloud services enable devicerun.googleapis.com devicestreaming.googleapis.com testing.googleapis.com --project=<project>
+gcloud auth application-default login
+gcloud auth application-default set-quota-project <project>
+git clone --depth 1 https://github.com/google/skills ~/.cache/pokedaisy/google-skills
+cd ~/.cache/pokedaisy/google-skills/skills/cloud/developer-device-platform-basics/scripts && python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+```
+
+Your account needs `roles/devicestreaming.admin`, `roles/devicerun.admin` and `roles/serviceusage.serviceUsageConsumer`
+on the project. Then `~/.config/pokedaisy/ddp.env` (never committed; the token is your gcloud login's, asked for on each
+call):
+
+```
+PROJECT=<project>
+# optional: the device (`python3 scripts/device_check.py ddp-list` shows today's catalog); default: a Galaxy Tab S10+,
+# then a Pixel Tablet, then a Pixel 9
+MODEL=gts10pwifi
+VERSION=36
+```
+
+Only our own diagnostic ROM goes onto a rented device unless you pass `ARGS='--rom <file>'`: a DDP device is Google's,
+not yours, so don't put a game dump there.
+
 **Promoting.** The release is the last rc rebuilt with the version changed and nothing else. If anything
 else has to change, it's another rc. Open #beta-feedback's reports and Crashlytics' crash-free users for the rc
 before you tag the release.

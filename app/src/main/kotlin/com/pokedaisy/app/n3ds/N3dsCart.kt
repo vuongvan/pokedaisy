@@ -4,12 +4,13 @@ import java.io.File
 import java.io.RandomAccessFile
 
 /**
- * A 3DS cart image (`.3ds` / `.cci`: NCSD), read from its header alone, without the native library: whether it is one,
+ * A 3DS cart image (`.3ds` / `.cci`: NCSD; or `.cxi`, its game partition alone: an NCCH, as decryption tools write it),
+ * read from its header alone, without the native library: whether it is one,
  * its title id and whether its contents are decrypted (only those play: PokeDaisy never has the console's keys).
  */
 object N3dsCart {
     /** The file extensions a 3DS cart image goes by. */
-    val EXTENSIONS = setOf("3ds", "cci")
+    val EXTENSIONS = setOf("3ds", "cci", "cxi")
 
     /** Pokemon X (USA, every language on the cart). */
     const val POKEMON_X_USA = 0x0004000000055D00L
@@ -56,11 +57,13 @@ object N3dsCart {
     /**
      * The NCSD header: "NCSD" at 0x100, the media (title) id at 0x108, the partition table at 0x120 (offset, size in
      * 0x200-byte units). Decrypted = the first partition's NCCH has the NoCrypto flag (flags[7] bit 2, NCCH +0x18F).
+     * A `.cxi` is that NCCH from the file's start: "NCCH" at 0x100, the program (title) id at 0x118.
      */
     fun header(f: File): Header? = runCatching {
         RandomAccessFile(f, "r").use { raf ->
             val h = ByteArray(0x200)
             raf.readFully(h)
+            if (String(h, 0x100, 4, Charsets.US_ASCII) == "NCCH") return Header(le64(h, 0x118), decrypted = (h[0x18F].toInt() and 0x04) != 0)
             if (String(h, 0x100, 4, Charsets.US_ASCII) != "NCSD") return null
             val titleId = le64(h, 0x108)
             val part0 = le32(h, 0x120).toLong() and 0xFFFFFFFFL

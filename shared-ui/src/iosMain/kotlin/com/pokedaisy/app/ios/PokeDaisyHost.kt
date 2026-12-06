@@ -3,6 +3,7 @@
 
 package com.pokedaisy.app.ios
 
+import com.pokedaisy.app.companion.data.isGen5
 import com.pokedaisy.app.companion.data.FfMenuWatch
 import com.pokedaisy.app.companion.data.GameField
 
@@ -703,7 +704,7 @@ object PokeDaisyHost {
                     val snap = telemetry.snapshot.value
                     if (snap !== hmOwnedFrom) {
                         hmOwnedFrom = snap
-                        if (snap.connected) g.dsHmOwned = com.pokedaisy.app.companion.data.DsHmFree.ownedMask(snap.game?.isGen5 == true, snap.items.map { it.itemId })
+                        if (snap.connected) g.dsHmOwned = com.pokedaisy.app.companion.data.DsHmFree.ownedMask(snap.game.isGen5, snap.items.map { it.itemId })
                     }
                     g.ndsCpuBoost = gamePrefs.dsCpuBoost
                     val dsScale = if (DsGpuBootGuard.recoveredAtLaunch && gamePrefs.dsResolution > 1) {

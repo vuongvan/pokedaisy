@@ -242,6 +242,9 @@ fun XyFieldHud(
     /** Previews: open with WILD's or MAP's panel up. */
     openWild: Boolean = false,
     openMap: Boolean = false,
+    /** HUD's parts the player keeps ([com.pokedaisy.app.companion.FieldHudStyle.shows]): PARTY, MINIMAP and WILD off leave
+     * theirs out here too (a 1.7.0 report: Pokemon Y's minimap stayed with MINIMAP off). */
+    shows: (com.pokedaisy.app.companion.FieldHudPart) -> Boolean = { true },
 ) {
     var panel by remember { mutableStateOf(if (openWild) XyPanel.WILD else if (openMap) XyPanel.MAP else null) }
     var summary by remember { mutableIntStateOf(0) }
@@ -262,7 +265,7 @@ fun XyFieldHud(
         // The bottom row steps away while the game holds the player (its text box is there): faded, not tappable.
         val bottom by animateFloatAsState(if (bottomHidden) 0f else 1f, tween(if (bottomHidden) 120 else 220), label = "xyHudBottom")
         // The party: one panel, a slot per Pokemon (its icon, HP under it, a status tag), bottom left.
-        val party = snapshot.party.take(6)
+        val party = if (shows(com.pokedaisy.app.companion.FieldHudPart.PARTY)) snapshot.party.take(6) else emptyList()
         // Slots narrower than the sprites (their frames have room round them), the panel see-through: the field shows.
         val slotW = 25f * p
         val slotH = 30f * p
@@ -299,12 +302,12 @@ fun XyFieldHud(
         // The minimap, top right: the Town Map round the player's place, the pin on it; a tap opens the whole map.
         // It steps away with the bottom row while the game holds the player: X / Y's speech bubbles come up at the top
         // too, and it sat over their text (a 1.7.0 beta 1 report, X / Y Legacy).
-        if (map != null && bottom > 0f) Box(Modifier.fillMaxSize().graphicsLayer { this.alpha = bottom }) {
+        if (map != null && shows(com.pokedaisy.app.companion.FieldHudPart.MAP) && bottom > 0f) Box(Modifier.fillMaxSize().graphicsLayer { this.alpha = bottom }) {
             XyMinimap(map, frame, p, tint) { if (!bottomHidden) open(if (panel == XyPanel.MAP) null else XyPanel.MAP) }
         }
         // The buttons, bottom right: WILD, TOUCH, COMPANION (each where there's something for it; the minimap is MAP's).
         val buttons = listOfNotNull(
-            if (wild.isNotEmpty()) WILD_BUTTON to { open(if (panel == XyPanel.WILD) null else XyPanel.WILD) } else null,
+            if (wild.isNotEmpty() && shows(com.pokedaisy.app.companion.FieldHudPart.WILD)) WILD_BUTTON to { open(if (panel == XyPanel.WILD) null else XyPanel.WILD) } else null,
             onTouchScreen?.let { TOUCH_BUTTON to { onTap(); it() } },
             onOpenCompanion?.let { COMPANION_BUTTON to { onTap(); it() } },
         )

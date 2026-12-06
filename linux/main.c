@@ -3789,13 +3789,28 @@ static bool rewind_pop(void) {
 /* ---- pacing: the screen's refresh when it's the game's (58-62 Hz and presents wait for it), else the timer ---- */
 static bool vsyncPaced;
 static int screenHz;
+/* Windows: the renderer's vsync follows the pacing while a game runs. Paced by the timer (a 120 / 165 Hz screen), presents
+ * that still waited for the refresh fought the timer in fullscreen (D3D with independent flip / FreeSync): the picture and
+ * the sound stuttered, windowed ran smooth (GitLab #8). The menus get it back when the game closes (pacing_end). */
+static void pacing_vsync(bool on) {
+#if defined(_WIN32) && SDL_VERSION_ATLEAST(2, 0, 18)
+  if (renderer && !getenv("POCKET_NO_VSYNC"))
+    SDL_RenderSetVSync(renderer, on ? 1 : 0);
+#else
+  (void)on;
+#endif
+}
 static void pacing_start(double gameHz) {
   SDL_DisplayMode mode = {0};
   screenHz = SDL_GetCurrentDisplayMode(0, &mode) == 0 ? mode.refresh_rate : 0;
+  pacing_vsync(true); // as created, so the check below reads what the renderer can do
   SDL_RendererInfo info;
   vsyncPaced = !getenv("POCKET_NO_VSYNC") && screenHz >= 58 && screenHz <= 62 &&
                SDL_GetRendererInfo(renderer, &info) == 0 && (info.flags & SDL_RENDERER_PRESENTVSYNC) && gameHz > 0;
+  if (!vsyncPaced)
+    pacing_vsync(false);
 }
+static void pacing_end(void) { pacing_vsync(true); }
 // A refresh-paced loop whose presents don't wait (a driver ignoring vsync) goes back to the timer.
 static void pacing_check(double frameMs) {
   static double sum;
@@ -5546,6 +5561,7 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
     }
     perf_frame(frameStart, hz);
   }
+  pacing_end();
   sram_write(sav, &sramCopy, true);
   const bool resumeSaved = hostSet.resume && !maxFrames && frames > 0 && state_file(resumeState, true);
   free(sramCopy.data);

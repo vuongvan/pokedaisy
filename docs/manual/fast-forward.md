@@ -89,6 +89,8 @@ Sped-up game music turns into chipmunk noise. `FF MUSIC` picks what you hear whi
 - **`SPED-UP`** plays the game's own sound at the game's speed.
 - **`OFF`** is silence while fast-forwarding.
 
+`STEADY` is in the Android, iPhone and iPad apps. On Linux, Windows and the 3DS, `FF MUSIC` offers `SPED-UP` (the default there) and `OFF` only.
+
 On iPhone and iPad, `SPED-UP` is the default. Choose `STEADY` to keep supported Game Boy, Game Boy Color, GBA and DS songs at their original tempo. Once ready, the music keeps playing through `SMART` menus. `OFF` restores game sound whenever `SMART` returns to normal speed.
 
 In Game Boy, Game Boy Color and GBA games, `STEADY` works by preparing a clean recording of each song from your ROM, in the background. The first time you play a game, it goes through the game's songs once; a song that isn't ready yet is silent during fast-forward. Once a song is done, it's kept and starts playing right away whenever the game switches to it, so this only happens the first time you hear it. In DS games, `STEADY` runs a live secondary audio instance instead, so no recordings are stored and songs play right away.

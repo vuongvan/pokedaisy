@@ -77,8 +77,11 @@ class EmulatorEngine(
     @Volatile private var ffToggled = false
     /** A new D-pad direction while FF HOLD is held, off the free field: the next frames run at GAME SPEED (up to
      *  [STEP_FRAMES], or until the direction is let go), so a tap moves a menu's cursor once instead of skipping
-     *  several; held on, FF picks up again. Walking keeps FF ([onField]). Emu thread. */
+     *  several; held on, FF picks up again. Walking keeps FF ([onField]). Only once this run has read the field
+     *  ([fieldSeen]): a game the field read doesn't know (an unsupported ROM, a Game Boy game the field read doesn't cover) is never "on the
+     *  field", and every turn dropped FF HOLD to 1x there (a 1.7.0 report). Emu thread. */
     private var stepFrames = 0
+    private var fieldSeen = false
     private var lastDpad = 0
     @Volatile private var slowmoHeld = false
     val rewindHold = com.pokedaisy.app.game.RewindHold()
@@ -1101,6 +1104,7 @@ class EmulatorEngine(
         // The last run's queue was cleared when it stopped: a companion sample waiting in it starts over.
         playback.coreStarted()
         onField.value = false
+        fieldSeen = false
         playback.fieldChanged(0)
         SaveBackups.snapshot(save)
         playSave = save
@@ -1487,7 +1491,7 @@ class EmulatorEngine(
             val dpad = keys and DPAD_BITS
             stepFrames = when {
                 dpad == 0 -> 0
-                dpad and lastDpad.inv() != 0 && ffHeld && !onField.value -> STEP_FRAMES
+                dpad and lastDpad.inv() != 0 && ffHeld && fieldSeen && !onField.value -> STEP_FRAMES
                 else -> (stepFrames - 1).coerceAtLeast(0)
             }
             lastDpad = dpad
@@ -1636,6 +1640,7 @@ class EmulatorEngine(
                 if (gba || nds) fieldScreen && !mapOpen && !textUp else wideScene == WideCamera.SCENE_FIELD,
                 wideScene, battleInput.gameState, battleInput.holdFrame, flying = flying)
             if (onField.value != gameSession.onField) onField.value = gameSession.onField
+            if (gameSession.onField) fieldSeen = true
         }
 
         /** The field read and everything driven from it (scene, look, ride, follower, tint). */

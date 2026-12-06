@@ -571,9 +571,10 @@ private fun MovesColumn(
                         rowMod.cell(if (i % 2 == 0) cells.a else cells.b, cells.line, m.u, top = i == 0 && !headed, bottom = i == count - 1),
                         oneLine = short, best = i == bestMove, showPower = damage.getOrNull(i) == null,
                     ) { mv ->
-                        if (showHints && foeCount >= 1) MoveVerdict(mv, foeCount, short = foeCount > 1 || short) else MoveKindIcon(mv, m)
-                        // A short companion's one-line cell keeps the name's room: the range, no hit count.
-                        damage.getOrNull(i)?.let { DamageLabel(it, small, hits = !short) }
+                        val tight = short || LocalMoveCellOneLine.current
+                        if (showHints && foeCount >= 1) MoveVerdict(mv, foeCount, short = foeCount > 1 || tight) else MoveKindIcon(mv, m)
+                        // A one-line cell keeps the name's room: the range, no hit count.
+                        damage.getOrNull(i)?.let { DamageLabel(it, small, hits = !tight) }
                     }
                 } else BattleMoveRow(mon.moves.getOrNull(i), showHints, foeCount, m, small, rowMod, damage = damage.getOrNull(i),
                     best = i == bestMove)
@@ -657,6 +658,41 @@ internal fun MoveCell(
     slot: @Composable (MoveView) -> Unit,
 ) {
     val u = m.u
+    if (!oneLine) {
+        // Two lines only where they fit: a phone's companion window gives the four cells less height than the Thor's
+        // bottom screen, and the second line (PWR, PP) came out cut in half under the name.
+        androidx.compose.ui.layout.SubcomposeLayout(modifier) { c ->
+            // The two lines' own height, measured; where the cell is shorter, one line with the PP at its end.
+            val natural = subcompose("probe") {
+                MoveCellBody(mv, m, small, Modifier, forget, oneLine = false, best, showPower, slot)
+            }.maxOfOrNull { it.measure(c.copy(minHeight = 0, maxHeight = androidx.compose.ui.unit.Constraints.Infinity)).height } ?: 0
+            // Its padding (4) and a GBA pixel of each line's leading may go: the Thor's cells were always that snug.
+            val fits = !c.hasBoundedHeight || natural - (u * 6).roundToPx() <= c.maxHeight
+            val placed = subcompose(fits) {
+                androidx.compose.runtime.CompositionLocalProvider(LocalMoveCellOneLine provides !fits) {
+                    MoveCellBody(mv, m, small, Modifier, forget, oneLine = !fits, best, showPower, slot, pp = true)
+                }
+            }.map { it.measure(c) }
+            val w = (placed.maxOfOrNull { it.width } ?: 0).coerceIn(c.minWidth, c.maxWidth)
+            val h = (placed.maxOfOrNull { it.height } ?: 0).coerceIn(c.minHeight, c.maxHeight)
+            layout(w, h) { placed.forEach { it.place(0, 0) } }
+        }
+        return
+    }
+    MoveCellBody(mv, m, small, modifier, forget, oneLine = true, best, showPower, slot)
+}
+
+/** True inside a [MoveCell] that fell back to one line for want of height: its slot keeps to the short verdict. */
+internal val LocalMoveCellOneLine = androidx.compose.runtime.compositionLocalOf { false }
+
+@Composable
+private fun MoveCellBody(
+    mv: MoveView?, m: GbaTextMetrics, small: GbaTextMetrics, modifier: Modifier, forget: Boolean, oneLine: Boolean,
+    best: Boolean, showPower: Boolean, slot: @Composable (MoveView) -> Unit,
+    /** One line for want of height (not a short companion's own layout): the PP still goes at its end. */
+    pp: Boolean = false,
+) {
+    val u = m.u
     if (oneLine) {
         Row(
             modifier.alpha(if (mv != null && mv.pp == 0) 0.45f else 1f).padding(horizontal = u * 3),
@@ -668,6 +704,7 @@ internal fun MoveCell(
             GbaText(mv.name, OptionColors.label, OptionColors.labelShadow, small, Modifier.weight(1f), maxLines = 1)
             if (best) BestMoveTag(Modifier.padding(end = u * 3))
             slot(mv)
+            if (pp) { Spacer(Modifier.width(u * 5)); Stat(tr("PP"), "${mv.pp}", small) }
         }
         return
     }

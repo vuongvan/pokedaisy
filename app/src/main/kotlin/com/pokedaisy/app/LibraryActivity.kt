@@ -2600,10 +2600,13 @@ class LibraryActivity : ComponentActivity() {
         val played = prefs.romLastPlayed(rom.absolutePath).takeIf { it > 0 }?.let {
             java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date(it))
         }
+        // The card's facts, worked out off the UI thread: finding the save looks in every saves folder, which froze the
+        // launcher's media screen on an SD card (Crashlytics, 1.7.0: RomIdentity / SavesLocation ANRs on the Thor).
+        val card = factsFor(rom)
         return LauncherFacts(
-            label = romLabel(rom),
+            label = card.label,
             lastPlayed = played,
-            hasSave = SavesLocation.saveFor(this, prefs, rom).exists(),
+            hasSave = card.hasSave,
             signedIn = prefs.screenScraperAccount != null,
             platform = GameTitles.platform(this, rom)?.label,
         )

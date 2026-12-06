@@ -48,7 +48,7 @@ DEFAULT_FORWARDER = SKILLS / "skills/cloud/developer-device-platform-basics/scri
 # Tried in order when DDP_MODEL isn't set (catalog modelCode, Android API level): a Samsung tablet first (held
 # sideways like a handheld, and Samsung's Android is where our worst device-only crashes were), then Google's.
 # The catalog changes: `ddp-list` shows what's there today.
-FALLBACK_MODELS = [("gts10pwifi", "36"), ("tangorpro", "36"), ("tokay", "35")]
+FALLBACK_MODELS = [("gts8uwifi", "33"), ("gts10pwifi", "36"), ("tangorpro", "36"), ("frankel", "36")]
 FPS = re.compile(r"fps=([\d.]+).*?late=(-?\d+)")
 
 
@@ -220,7 +220,8 @@ def start_forwarder(cfg: dict, name: str, project: str, model: str, version: str
     fwd = Path(cfg["FORWARDER"])
     log = STATE.parent / "forwarder.log"
     with open(log, "w") as f:
-        proc = subprocess.Popen([forwarder_python(fwd), str(fwd), "--device_session", name, "--ttl", str(minutes * 60)],
+        proc = subprocess.Popen([forwarder_python(fwd), str(fwd), "--device_session", name, "--ttl", str(minutes * 60),
+                                 "--logtostderr"],  # absl's log, where its "listening on localhost:PORT" line is
                                 stdout=f, stderr=subprocess.STDOUT, cwd=str(fwd.parent), start_new_session=True)
     state = {"name": name, "project": project, "model": model, "version": version, "pid": proc.pid,
              "started": time.time(), "minutes": minutes}

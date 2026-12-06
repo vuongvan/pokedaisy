@@ -5770,6 +5770,8 @@ static const char *pick_save_file(const char *title) {
   snprintf(out, sizeof out, "%s", file);
   return out;
 }
+#elif defined(PD_SWITCH)
+#define pick_save_file NULL // no file dialog on the console (and no popen in libnx): the game list says so
 #else
 /* zenity (GNOME / SteamOS), then kdialog (KDE): whichever the desktop has. */
 static const char *pick_save_file(const char *title) {

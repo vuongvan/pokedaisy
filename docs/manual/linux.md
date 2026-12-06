@@ -468,7 +468,9 @@ cave once a Pokémon in your party knows the move; it's greyed out where it isn'
 [HUD](hud.md) shows your party and a small map over the overworld, and [EXPAND](screen.md#expand-more-of-the-map)
 is `ASPECT` in the companion's `SETTINGS`, with `ZOOM` for even more of the map. The quick menu's tiles follow your HUD look, in two shades with an orange outline on the
 one you're on, and the HUD's panels have a battle-style shadow, with an HP bar and room for a status tag on each
-party Pokémon.
+party Pokémon. With `EXPAND` on, the HUD's `SIZE` has three steps in PokeDaisy for Linux and Windows. With `EXPAND`
+off, and in RetroArch or another frontend, `SMALL` and `NORMAL` are the same size, as the HUD is then drawn into the
+game's own pixels.
 
 The companion's `SETTINGS` is the app's page, with its group tabs down the side: `GAME`, `FF / SPEED`, `SOUND`,
 `GAMEPLAY`, `SCREENS`, `LOOK`, `COMPANION`, `CONTROLS` and `APP`. `FF` turns the program's fast-forward on or off (as

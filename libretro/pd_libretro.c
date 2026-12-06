@@ -1701,7 +1701,6 @@ static void draw_hud(void) {
     if (bw > 0 && bh > 0)
       w = bw, hh = bh;
   }
-  const bool small = settings.hudSize != PD_HUD_LARGE; // SIZE's smaller HUD: half the pixels, at the canvas's corners
   if (!hudPixels)
     hudPixels = malloc((size_t)CANVAS_MAX_W * CANVAS_MAX_H * sizeof *hudPixels);
   if (!hudPixels)
@@ -1718,17 +1717,18 @@ static void draw_hud(void) {
   }
 
   // A host that draws the HUD itself (PD_ENV_SET_HUD: the Linux / Windows host) gets it at the window's corners when the
-  // wide view is the screen (EXPAND / ZOOM: the game fills the canvas), whatever the step, half size for SMALL and
-  // NORMAL. A game with margins round it (the Game Boy games' picture, EXPAND off) keeps the HUD over its own picture,
-  // as any other frontend's does.
+  // wide view is the screen (EXPAND / ZOOM: the game fills the canvas), whatever the step: SMALL the mini HUD at half a
+  // game pixel, NORMAL the mini HUD at a whole one, LARGE the full HUD. (NORMAL used to be SMALL's half size too, so the
+  // two looked the same: a Linux report on 1.7.0.) A game with margins round it (the Game Boy games' picture, EXPAND off)
+  // keeps the HUD over its own picture, as any other frontend's does, where SMALL and NORMAL are both the mini HUD.
   if (scale == 1 && hudHost && wideReady) {
     hudOx = hudOy = 0;
     hudTW = CW;
     hudTH = CH;
-    hudPct = small ? 50 : 100;
+    hudPct = settings.hudSize == PD_HUD_SMALL ? 50 : 100;
     hudScale = 1;
     // A frontend that draws it takes the picture at its own size instead: the same quarters, each drawn once to the
-    // window, so SMALL and NORMAL are as sharp at 1x as they are at 2x (the spread below halves them at 1x).
+    // window, so SMALL is as sharp at 1x as it is at 2x (the spread below halves it at 1x).
     hudNativeOn = hudShown;
     hudNativePct = hudPct;
     return;

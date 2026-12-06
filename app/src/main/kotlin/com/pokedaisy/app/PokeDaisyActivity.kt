@@ -4742,6 +4742,10 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         // screen would float. Not in PICTURE IN PICTURE: the touch screen is in that corner already (as for a DS game).
         n3dsBattle.value = scene == com.pokedaisy.app.n3ds.Gen6Reader.Scene.BATTLE && n3dsFloats &&
             Prefs(this).dsLayout == com.pokedaisy.app.companion.DsLayout.ONE_SCREEN
+        // The battle's menu as it stands: a bag or party read while the scene wasn't a battle yet (or was a screen of the
+        // game's own a moment) floated nothing, and the menu doesn't change again until it closes (Discord, 1.7.0: X Legacy
+        // on a Retroid Pocket 6, BAG / POKEMON sometimes left the touch screen away until L2).
+        if (n3dsBattle.value) onN3dsBattle(n3ds?.battle)
         syncGameScreen()
     }
 
@@ -5345,17 +5349,19 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             CoopSpeedLayer()
             CloudLayer()
             // X sent the buttons to the other screen's companion: the strip pointing there; the game leaving the
-            // field (a battle, its PC opened from the companion) wants them back.
+            // field (a battle, its PC opened from the companion) wants them back. Not a DS or 3DS game's, whose companion
+            // has its own screen: a 3DS game never sets the idle engine's onField, so the COMPANION hotkey's companion
+            // closed again at once (Discord, 1.7.0: X Legacy on a Retroid Pocket Duo).
             val focused = bottomFocus.value
             androidx.compose.runtime.LaunchedEffect(focused, onField, snap.inBattle) {
-                if (focused && !romIsNds && (!onField || snap.inBattle)) setBottomFocus(false)
+                if (focused && !twoScreenGame && (!onField || snap.inBattle)) setBottomFocus(false)
             }
             CompanionFocusStripe(
                 focused, hudFrame.value, if (engine?.gba == false && engine?.nds == false) GB_ROWS else GBA_ROWS,
-                // A DS game's companion stays on its screen: the strip gives the game its buttons back (the touch
+                // A DS / 3DS game's companion stays on its screen: the strip gives the game its buttons back (the touch
                 // screen comes back with the COMPANION hotkey or BACK), else with COMPANION BUTTON off there was no way
                 // to play with the companion showing.
-                onClose = { setBottomFocus(false, keepScreen = romIsNds) },
+                onClose = { setBottomFocus(false, keepScreen = twoScreenGame) },
             )
             // A feature tip over the game, when the companion has no screen of its own: top centre, clear of the
             // minimap and the area's name.

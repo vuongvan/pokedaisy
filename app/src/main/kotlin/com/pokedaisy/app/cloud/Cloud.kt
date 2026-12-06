@@ -79,8 +79,15 @@ object Cloud {
         webClientId = BuildConfig.GOOGLE_WEB_CLIENT_ID,
     )
 
-    /** The flag is on and this build has the project's keys: the screens show CLOUD SYNC. */
-    fun available(context: Context) = preview != null || previewSignedOut || (FeatureFlags.cloudSync(context) && endpoints().configured)
+    /**
+     * The flag is on, this build has the project's keys and it's PokeDaisy's own APK (CloudOrigin: a fork's build has
+     * no cloud, keys or not): the screens show CLOUD SYNC.
+     */
+    fun available(context: Context) = preview != null || previewSignedOut ||
+        (FeatureFlags.cloudSync(context) && endpoints().configured && CloudOrigin.allowed(CloudSigner.of(context)))
+
+    /** Every request's transport, carrying this APK's package and certificate (CloudOrigin.headers). */
+    private fun transport() = UrlTransport(always = CloudOrigin.headers(CloudSigner.of(app)))
 
     /** The cloud is on and signed in, and SYNC SAVES is on. */
     fun active(context: Context) = available(context) && status.signedIn && Prefs(context).cloudSyncSaves
@@ -170,7 +177,7 @@ object Cloud {
     fun init(context: Context) {
         app = context.applicationContext
         if (auth != null || preview != null || previewSignedOut || !available(context)) return
-        auth = CloudAuth(endpoints(), UrlTransport(), CloudTokenStore(app))
+        auth = CloudAuth(endpoints(), transport(), CloudTokenStore(app))
         refreshStatus()
     }
 
@@ -601,7 +608,7 @@ object Cloud {
         val a = auth ?: return null
         val s = a.session ?: return null
         if (engine == null || engineUid != s.uid) {
-            val fresh = FirebaseCloudApi(a, UrlTransport(), deviceName(app))
+            val fresh = FirebaseCloudApi(a, transport(), deviceName(app))
             api = fresh
             engine = CloudSync(fresh, SyncState(File(app.filesDir, "cloud/${s.uid}/state.json")), hooks)
             engineUid = s.uid

@@ -1559,9 +1559,9 @@ ball counts kept an icon that could never arrive, and the bag panel stayed in it
 `activeItemSpriteDir` is null for them now, and those screens draw a Poke Ball and a list instead. Only Ruby,
 Sapphire, Royal Sapphire and Recharged Emerald have no table, so nothing else changes.
 
-**Left off.** FREE FLIGHT and the scenic FLY (`flightAllowed` is an allowlist and its world has not been flown),
-PLAYER LOOK (`PlayerLook.HACKS`: its hero graphics are not checked in this build) and the WILD PIN (not offered on
-retail Ruby / Sapphire either). Its `gamedata/gen3/area_maps.toml` row was scanned into a scratch copy and spliced in
+**Left off.** PLAYER LOOK (`PlayerLook.HACKS`: its hero graphics are not checked in this build) and the WILD PIN (not
+offered on retail Ruby / Sapphire either). FREE FLIGHT and the scenic FLY came later: see the flight section's "Which
+games". Its `gamedata/gen3/area_maps.toml` row was scanned into a scratch copy and spliced in
 by hand: `gen_area_maps.py --scan` rewrites the whole file, and only three ROMs sit on the machine it was mapped on.
 
 ### Hasep: a Heart and Soul fork that carries its own addresses
@@ -3495,6 +3495,12 @@ every frame by `pk_flight_tick` (native, so mgba_dump runs the same code headles
   through a bad pointer into the BIOS); retail had harmless bytes there. A state from before the fix is made inanimate on adoption.
   Debugging a reset like it: single-step whole frames (pk_flight_tick at each frame's end) into a big ring of PCs and stop when
   gMain.callback2 changes; the last ROM code before the BIOS names the culprit.
+- **Royal Sapphire** (`FLIGHT_ROYAL_SAPPHIRE`, retail Sapphire rev 1's record under its own name for `flightAllowed`): retail
+  Sapphire edited in place; its map groups, bird template and code are retail's, its heal locations (some doors moved) and map
+  headers (weather, music, four map types) its own, read from the ROM as it flies. Its Slateport is a tile wider than retail's
+  (Route 110 joins it one tile in), so a route planned on one ROM's maps doesn't fit the other's: plan on the ROM that flies.
+  Flown headless on the user's save: free flight, and scenic routes from Slateport to Mauville, Fortree, Lilycove and
+  Pacifidlog, each landing on its town's spot (`flightinfo`; SaveBlock1's position the destination's).
 - **Emerald Kaizo** (`FLIGHT_EMERALD_KAIZO`, Emerald's record under its own name for `flightAllowed`): its classic FLY's warp
   crashed from the field, so `FieldItemFns.classicFly` is false there: FLY flies over the map whatever FLY STYLE says, and a
   town with no route answers `FlyResult.NO_ROUTE` instead of falling back.

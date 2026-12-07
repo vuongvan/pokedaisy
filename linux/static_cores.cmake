@@ -8,12 +8,17 @@ set(PD_CORE_ARGS -DPD_CORE_OBJECT=ON -DCMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE} -DBU
 if(CMAKE_TOOLCHAIN_FILE)
   list(APPEND PD_CORE_ARGS -DCMAKE_TOOLCHAIN_FILE=${CMAKE_TOOLCHAIN_FILE})
 endif()
+# Each core's build runs from inside this build's make. cmake --build there finds make's jobserver in MAKEFLAGS but not
+# its pipe (make hands that only to recipes it knows run make) and stops with "write jobserver: Bad file descriptor"
+# (CI's Ubuntu 22.04, GNU make 4.3), so each core builds on its own with the machine's cores, MAKEFLAGS dropped.
+cmake_host_system_information(RESULT PD_CORE_JOBS QUERY NUMBER_OF_LOGICAL_CORES)
+set(PD_CORE_BUILD ${CMAKE_COMMAND} -E env --unset=MAKEFLAGS --unset=MFLAGS --unset=MAKELEVEL ${CMAKE_COMMAND} --build)
 set(PD_GBC_BIN ${CMAKE_BINARY_DIR}/static-core)
 ExternalProject_Add(pd_static_core
   SOURCE_DIR ${CMAKE_CURRENT_LIST_DIR}/../libretro
   BINARY_DIR ${PD_GBC_BIN}
   CMAKE_ARGS ${PD_CORE_ARGS}
-  BUILD_COMMAND ${CMAKE_COMMAND} --build ${PD_GBC_BIN} --target pokedaisy_gbc_core
+  BUILD_COMMAND ${PD_CORE_BUILD} ${PD_GBC_BIN} --target pokedaisy_gbc_core --parallel ${PD_CORE_JOBS}
   INSTALL_COMMAND ""
   BUILD_ALWAYS ON
   BUILD_BYPRODUCTS ${PD_GBC_BIN}/pokedaisy_gbc_core.o)
@@ -35,12 +40,16 @@ if(POCKET_STATIC_DS)
     set(PD_DS_SOURCE ${CMAKE_CURRENT_LIST_DIR}/../windows/ds-core)
     set(PD_DS_ARGS)
     find_package(ZLIB REQUIRED) # the melonDS core reads compressed things with it; the host links it
+    # Patch melonDS here, once: the recompiler's build and the fallback's configure side by side and would both patch
+    # an unpatched checkout at the same moment (one of them then fails).
+    set(MELONDS_DIR ${CMAKE_CURRENT_LIST_DIR}/../third_party/melonds)
+    include(${CMAKE_CURRENT_LIST_DIR}/../third_party/patches/apply_melonds_patch.cmake)
   endif()
   ExternalProject_Add(pd_static_ds
     SOURCE_DIR ${PD_DS_SOURCE}
     BINARY_DIR ${PD_DS_BIN}
     CMAKE_ARGS ${PD_CORE_ARGS} ${PD_DS_ARGS}
-    BUILD_COMMAND ${CMAKE_COMMAND} --build ${PD_DS_BIN} --target pokedaisy_ds_core
+    BUILD_COMMAND ${PD_CORE_BUILD} ${PD_DS_BIN} --target pokedaisy_ds_core --parallel ${PD_CORE_JOBS}
     INSTALL_COMMAND ""
     BUILD_ALWAYS ON
     BUILD_BYPRODUCTS ${PD_DS_BIN}/pokedaisy_ds_core.o)
@@ -55,7 +64,7 @@ if(POCKET_STATIC_DS)
       SOURCE_DIR ${PD_DS_SOURCE}
       BINARY_DIR ${PD_DSI_BIN}
       CMAKE_ARGS ${PD_CORE_ARGS} -DPD_DS_JIT=OFF -DPD_DS_OBJECT=pokedaisy_dsi_core -DPD_DS_PREFIX=pd_dsi_
-      BUILD_COMMAND ${CMAKE_COMMAND} --build ${PD_DSI_BIN} --target pokedaisy_dsi_core
+      BUILD_COMMAND ${PD_CORE_BUILD} ${PD_DSI_BIN} --target pokedaisy_dsi_core --parallel ${PD_CORE_JOBS}
       INSTALL_COMMAND ""
       BUILD_ALWAYS ON
       BUILD_BYPRODUCTS ${PD_DSI_BIN}/pokedaisy_dsi_core.o)

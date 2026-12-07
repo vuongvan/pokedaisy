@@ -28,14 +28,16 @@ make bump V=1.2.0          # versionName 1.2.0, versionCode + 1
 # + its notes at the top of website/src/data/releases.json ("prerelease": true for a beta), and for a release
 #   website/firebase.json's /downloads/latest/ and /releases/latest redirects moved to v1.2.0
 git commit -am "Version 1.2.0" && git push
-make release               # tags v1.2.0 on main and pushes the tag
+make release               # tags v1.2.0 on main and pushes the tag (SWITCH=0: a release without the Switch build)
 ```
 
 Then follow the tag's pipeline on GitLab (**Build > Pipelines**). Everything runs on your Mac, so it takes the Mac for
 a while (about an hour: CI, the ROM tests, every platform). When it's green, the release is a **draft**: the
 `stage-files` job's artifacts (**Browse**) hold `website/release-files/v1.2.0/` with every file
 (`PokeDaisy-1.2.0.apk`, since 1.7.0 the 3DS games' core it downloads, `libpk_n3ds-arm64-<hash>.so.gz`, which must sit beside
-it under this exact tag and name or no 3DS game starts, the six Linux zips, the Windows zip, the 3DS app, CIA and QR code, the Switch's `pokedaisy.nro`, the source archive, the iOS IPA and AltStore `source.json`) and the `release-files.json` that lists them. Nothing is public yet. Look at them,
+it under this exact tag and name or no 3DS game starts, the six Linux zips, the Windows zip, the 3DS app, CIA and QR code, the Switch's `pokedaisy.nro` (left out by `make release SWITCH=0`: the tag goes up
+with `-o ci.variable="SHIP_SWITCH=false"`, so the `switch` job doesn't run and `stage_files.sh` skips it; the site's
+SWITCH card keeps the newest release that has one), the source archive, the iOS IPA and AltStore `source.json`) and the `release-files.json` that lists them. Nothing is public yet. Look at them,
 then press **PUBLISH** (the `publish` job's play button). It:
 
 1. uploads the files to the R2 bucket `pokedaisy-downloads` (dl.pokedaisy.com, through the Mac's `wrangler` login),
@@ -67,8 +69,8 @@ deploy would show this one without them.
 > without `CI_JOB_TOKEN` its last step, the GitLab release, fails: make that one on GitLab's **Deploy > Releases**).
 > What the files and pages are:
 > 1. Every file sits in `website/release-files/v<x.y.z>/` (gitignored, never committed): the APK, the Linux,
->    PortMaster, NXRedux and libretro zips, the Windows zip, `pokedaisy.nro` (the Switch: `cmake -S switch -B build/switch`
->    in devkitPro's devkita64 image, `switch/CMakeLists.txt`'s header), `pokedaisy.3dsx`, `pokedaisy.cia` and its QR code
+>    PortMaster, NXRedux and libretro zips, the Windows zip, `pokedaisy.nro` (the Switch: `make switch`, which runs
+>    `scripts/ci/switch.sh` in the job's devkitA64 image, the legal rules' link check included), `pokedaisy.3dsx`, `pokedaisy.cia` and its QR code
 >    (`qrencode -s 8 -m 3 -o pokedaisy-cia-qr.png http://dl.pokedaisy.com/v<x.y.z>/pokedaisy.cia`: plain http, since the 3DS can't check Cloudflare's ECDSA certificate), and the source
 >    archive `pokedaisy-<x.y.z>-source.tar.gz` (the tracked files, submodules listed in its `SUBMODULES.txt`). Then
 >    `cd website && node scripts/release-files.mjs v<x.y.z> --upload`: it puts them in the R2 bucket `pokedaisy-downloads`
@@ -178,6 +180,48 @@ numbers are real; it's debug-signed, so it installs over a debug build, not a re
 - the Samsung S9: rotate in a game, many times, fast
 - the 32-bit Galaxy Tab A: a game, tab switches, the touch controls
 - a resume from a state, a Game Boy game, an update over the last release (the library keeps its games)
+
+`make device-check` runs the part a script can on one device: install, the library, our own diagnostic Game Boy ROM
+through `LaunchActivity` (its `fps=` lines, no crash or ANR of ours), eight screen turns, a screenshot of each step and a
+report in `build/device-check/<time>-<serial>/` (`scripts/device_check.py smoke`; `APK=<file>` for another build,
+`ARGS='--rotate 0'` and so on). It never picks a device of your own by itself: with one reachable it stops and asks for
+`SERIAL=<it>` (check no game is open there first) and never uninstalls there.
+
+### Without a device: Google's Developer Device Platform
+
+With no device reachable over adb, `make device-check` rents a real phone or tablet from Google Cloud's
+[Developer Device Platform](https://docs.cloud.google.com/developer-device-platform/overview) (DDP, Preview), reached
+over adb through Google's forwarder, and ends the session when the check is done (also on a failure or Ctrl-C;
+`ARGS=--keep` leaves it up, `python3 scripts/device_check.py release` ends it). `ARGS=--remote` rents one even with a
+device plugged in. Sessions are billed to the project while they run (20 minutes at most by default, `--minutes`).
+It's a stand-in for the list above, not a replacement: no handheld, no second screen, no 120 Hz Thor. It catches a
+build that doesn't install, start or play, and rotation crashes on Samsung's Android.
+
+Setup, once (a Google Cloud project with billing; the `pokedaisy` Firebase project is on Blaze):
+
+```bash
+gcloud components update && gcloud components install beta   # device-run needs a recent gcloud (594 has it, 523 didn't)
+gcloud services enable devicerun.googleapis.com devicestreaming.googleapis.com testing.googleapis.com --project=<project>
+gcloud auth application-default login
+gcloud auth application-default set-quota-project <project>
+git clone --depth 1 https://github.com/google/skills ~/.cache/pokedaisy/google-skills
+cd ~/.cache/pokedaisy/google-skills/skills/cloud/developer-device-platform-basics/scripts && python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+```
+
+Your account needs `roles/devicestreaming.admin`, `roles/devicerun.admin` and `roles/serviceusage.serviceUsageConsumer`
+on the project. Then `~/.config/pokedaisy/ddp.env` (never committed; the token is your gcloud login's, asked for on each
+call):
+
+```
+PROJECT=<project>
+# optional: the device, its MODEL code and OS_VERSION (`python3 scripts/device_check.py ddp-list` shows today's catalog
+# and availability); default: a Galaxy Tab S8 Ultra, then a Galaxy Tab S10+, a Pixel Tablet, a Pixel 10
+MODEL=gts8uwifi
+VERSION=33
+```
+
+Only our own diagnostic ROM goes onto a rented device unless you pass `ARGS='--rom <file>'`: a DDP device is Google's,
+not yours, so don't put a game dump there.
 
 **Promoting.** The release is the last rc rebuilt with the version changed and nothing else. If anything
 else has to change, it's another rc. Open #beta-feedback's reports and Crashlytics' crash-free users for the rc

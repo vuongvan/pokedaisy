@@ -6204,10 +6204,37 @@ static struct lib_host libraryHost = {HR_CONTROLLER + 1, lib_label, lib_group, l
 static int cmp(const void *a, const void *b);
 static char *libPaths[1024];
 static int libCount;
+/* One folder's games into libPaths from [count]; the folders inside it too, [depth] levels down (DATA/roms: players
+ * keep gba / nds / hacks folders there, which the list never opened: a Switch report on 1.7.1-beta.1, its DS games "not
+ * detected", and a Windows one). */
+static int scan_dir(const char *dir, bool firmware, int depth, int count) {
+  DIR *d = opendir(dir);
+  struct dirent *e;
+  char path[PATH_MAX * 2];
+  while (d && (e = readdir(d)) && count < 1024) {
+    // Hidden files never: a Mac copying to an SD card leaves a "._<name>.gba" beside each game (its resource fork),
+    // which listed as a second game that failed to load (a Steam Deck report on 1.7.0); the Android library skips them too.
+    if (e->d_name[0] == '.')
+      continue;
+    if ((size_t)snprintf(path, sizeof path, "%s/%s", dir, e->d_name) >= sizeof path)
+      continue;
+    if (!core_for(e->d_name) && !rom_zipped(e->d_name)) {
+      struct stat st;
+      if (depth > 0 && !stat(path, &st) && S_ISDIR(st.st_mode))
+        count = scan_dir(path, firmware, depth - 1, count);
+      continue;
+    }
+    char name[256];
+    if (rom_name(path, name, sizeof name) && core_for(name) && (!firmware || pokemon_rom(path, name)))
+      libPaths[count++] = strdup(path);
+  }
+  if (d)
+    closedir(d);
+  return count;
+}
 static int scan_roms(void) {
   int count = 0;
   char dirs[PATH_MAX * 2];
-  char path[PATH_MAX * 2];
 #ifdef _WIN32
   const char *dirSep = ";";
 #else
@@ -6217,24 +6244,9 @@ static int scan_roms(void) {
            getenv("POCKET_ROM_DIRS") ? getenv("POCKET_ROM_DIRS") : "");
   char *save = NULL;
   bool firmware = false;
-  for (char *dir = strtok_r(dirs, dirSep, &save); dir; dir = strtok_r(NULL, dirSep, &save), firmware = true) {
-    DIR *d = opendir(dir);
-    struct dirent *e;
-    while (d && (e = readdir(d)) && count < 1024) {
-      // Hidden files never: a Mac copying to an SD card leaves a "._<name>.gba" beside each game (its resource fork),
-      // which listed as a second game that failed to load (a Steam Deck report on 1.7.0); the Android library skips them too.
-      if (e->d_name[0] == '.')
-        continue;
-      if (!core_for(e->d_name) && !rom_zipped(e->d_name))
-        continue;
-      char name[256];
-      snprintf(path, sizeof path, "%s/%s", dir, e->d_name);
-      if (rom_name(path, name, sizeof name) && core_for(name) && (!firmware || pokemon_rom(path, name)))
-        libPaths[count++] = strdup(path);
-    }
-    if (d)
-      closedir(d);
-  }
+  // The firmware's own folders (POCKET_ROM_DIRS) as they are: they hold every other game too, and their own folders.
+  for (char *dir = strtok_r(dirs, dirSep, &save); dir; dir = strtok_r(NULL, dirSep, &save), firmware = true)
+    count = scan_dir(dir, firmware, firmware ? 0 : 3, count);
   return count;
 }
 static void library_reopen(void) {

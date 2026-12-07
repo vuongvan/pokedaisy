@@ -172,6 +172,28 @@ class RoyalSapphireDecodeTest {
         assertTrue(guideTablesMatchRom(rom, NATIVE_ROYAL_SAPPHIRE.guideTables!!))
     }
 
+    /**
+     * Ruby / Sapphire never had item pictures: the game's own bag lists names and counts alone, and no config of
+     * theirs carries an item icon table. Every item has to say so, because the screens that draw one fall back on a
+     * null asset (the HUD's LAST BALL and its ball counts draw a ball, the bag panel turns into a list); while they
+     * claimed an "items/<id>.png" nobody could decode, those came out blank.
+     */
+    @Test
+    fun `its items own up to having no pictures`() {
+        playing()
+        activeNativeConfig = NATIVE_ROYAL_SAPPHIRE
+        val (t, rom) = decodeRetail("royal_sapphire", NATIVE_ROYAL_SAPPHIRE, ROM)
+        assumeTrue("no Royal Sapphire ROM on this machine", rom != null)
+        assertTrue(t.items.isNotEmpty())
+        assertNull(activeItemSpriteDir)
+        assertTrue(buildSnapshotView(t).items.all { it.iconAsset == null })
+        // The games that do have them keep them.
+        activeNativeConfig = NATIVE_EMERALD_RETAIL
+        assertEquals("items", activeItemSpriteDir)
+        activeNativeConfig = NATIVE_SAPPHIRE
+        assertNull(activeItemSpriteDir)   // retail Ruby / Sapphire are the same case
+    }
+
     private companion object {
         const val ROM = "Pokemon Royal Sapphire (v1.7).gba"
         const val MOVES_COUNT = 355

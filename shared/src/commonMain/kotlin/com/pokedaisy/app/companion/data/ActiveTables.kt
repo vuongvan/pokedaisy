@@ -1031,6 +1031,11 @@ val activeItemSpriteDir: String? get() = when {
     dp -> NdsArt.DIAMOND_ITEMS
     platinum -> NdsArt.PLATINUM_ITEMS
     crystal -> null   // nor has Gen 2
+    // Nor did Ruby / Sapphire: their bag lists names and counts with no pictures at all (checked against the game's
+    // own bag screen), and no config of theirs carries an item icon table. Naming "items/<id>.png" anyway made every
+    // item claim a picture that can never arrive, and the screens that fall back on a null asset - the HUD's LAST
+    // BALL and its ball counts, the bag panel's list mode - kept their icon layout and drew blanks instead.
+    activeNativeConfig?.itemIconTable == 0L -> null
     else -> "items"
 }
 

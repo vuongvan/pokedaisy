@@ -1552,6 +1552,13 @@ location, landing outside its POKéMON CENTER with the controls free; FLASH in t
 circle visibly wider). `RoyalSapphireDecodeTest` pins the save's party, money, place, bag, dex, the overlay's names and
 the moved wild table, and checks every field table's CRCs against the ROM.
 
+**No item pictures.** Ruby and Sapphire never had any: their bag lists names and counts, which the game's own bag
+screen confirms, and no config of theirs carries an item icon table. The companion said otherwise anyway, naming an
+`items/<id>.png` for every item, so the screens that fall back on a null asset never did: the HUD's LAST BALL and its
+ball counts kept an icon that could never arrive, and the bag panel stayed in its icon layout with blank tiles.
+`activeItemSpriteDir` is null for them now, and those screens draw a Poke Ball and a list instead. Only Ruby,
+Sapphire, Royal Sapphire and Recharged Emerald have no table, so nothing else changes.
+
 **Left off.** FREE FLIGHT and the scenic FLY (`flightAllowed` is an allowlist and its world has not been flown),
 PLAYER LOOK (`PlayerLook.HACKS`: its hero graphics are not checked in this build) and the WILD PIN (not offered on
 retail Ruby / Sapphire either). Its `gamedata/gen3/area_maps.toml` row was scanned into a scratch copy and spliced in

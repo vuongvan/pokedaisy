@@ -219,6 +219,7 @@ val SETTING_KEYWORDS: Map<String, String> = mapOf(
     "RESET THIS GAME" to "per game reset game settings overrides back to all games",
     "SETTINGS FILE" to "export import backup restore transfer move new device phone reinstall settings file json copy",
     "SAVE STATES" to "states folder screenshots pictures thumbnails by game slots resume move sd card",
+    "3DS DATA" to "3ds folder saves azahar citra sd card sdmc nand main file share move pkforge storage android data",
     "TAB BAR" to "tabs layout bar order",
     "HOME TAB" to "home dashboard overview shortcuts cards widgets start page",
     "BATTLE HINTS" to "suggestions recommendations best move tips",

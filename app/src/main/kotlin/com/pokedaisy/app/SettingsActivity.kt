@@ -138,7 +138,7 @@ import okio.source
  */
 class SettingsActivity : ComponentActivity() {
 
-    private enum class Screen { HOME, SPEED, DISPLAY, MY_LOOK, THEME_EDIT, HOTKEYS, CONTROLS, SHADERS, FIELD_HUD, QUICK_MENU, TOUCH, OVERLAYS, FOLDERS, ROMS_FOLDERS, SAVES_FOLDER, SAVE_SEARCH, STATES_FOLDER, STATES_GAME, BACKUPS, SETTINGS_FILE, COVER_ART, SCREENSCRAPER, HIDDEN, GAME_KITS, ACHIEVEMENTS, CHEATS, CHEAT_ADD, LICENSES, HELP, COOP_PAIR, COOP_JOIN, COOP_PARTNERS, COOP_RELAY, CLOUD, BUG_REPORT }
+    private enum class Screen { HOME, SPEED, DISPLAY, MY_LOOK, THEME_EDIT, HOTKEYS, CONTROLS, SHADERS, FIELD_HUD, QUICK_MENU, TOUCH, OVERLAYS, FOLDERS, ROMS_FOLDERS, SAVES_FOLDER, SAVE_SEARCH, STATES_FOLDER, STATES_GAME, BACKUPS, N3DS_FOLDER, SETTINGS_FILE, COVER_ART, SCREENSCRAPER, HIDDEN, GAME_KITS, ACHIEVEMENTS, CHEATS, CHEAT_ADD, LICENSES, HELP, COOP_PAIR, COOP_JOIN, COOP_PARTNERS, COOP_RELAY, CLOUD, BUG_REPORT }
 
     private lateinit var prefs: Prefs
     private var screen by mutableStateOf(Screen.HOME)
@@ -424,6 +424,7 @@ class SettingsActivity : ComponentActivity() {
                         Screen.STATES_GAME -> statesGame?.name ?: tk("SAVE STATES")
                         Screen.SETTINGS_FILE -> tk("SETTINGS FILE")
                         Screen.BACKUPS -> tk("SAVE BACKUPS")
+                        Screen.N3DS_FOLDER -> tk("3DS DATA")
                         Screen.COVER_ART -> tk("COVER ART")
                         Screen.SCREENSCRAPER -> "ScreenScraper"
                         Screen.HIDDEN -> tk("HIDDEN GAMES")
@@ -469,6 +470,7 @@ class SettingsActivity : ComponentActivity() {
                     Screen.STATES_GAME -> StatesGameScreen(m, small)
                     Screen.SETTINGS_FILE -> SettingsFileScreen(m, small)
                     Screen.BACKUPS -> SaveBackupsScreen(m, small)
+                    Screen.N3DS_FOLDER -> N3dsFolderScreen(m, small)
                     Screen.COVER_ART -> CoverArtScreen(m, small)
                     Screen.SCREENSCRAPER -> ScreenScraperScreen(m, small)
                     Screen.HIDDEN -> HiddenScreen(m, small)
@@ -668,6 +670,7 @@ class SettingsActivity : ComponentActivity() {
             }
 
             if (screen == Screen.STATES_GAME) StatesOverlays(m, small)
+            if (screen == Screen.N3DS_FOLDER) N3dsFolderOverlays(m)
 
             deletingFile?.let { f ->
                 OptionConfirm(
@@ -2162,7 +2165,12 @@ class SettingsActivity : ComponentActivity() {
             else SettingRow(tk("SAVE STATES"), statesSize()?.let(::humanSize).orEmpty(), opensPage = true) {
                 screen = Screen.STATES_FOLDER
             },
-        )
+            if (FeatureFlags.n3ds()) SettingRow(
+                tk("3DS DATA"), if (com.pokedaisy.app.n3ds.N3dsSaves.customRoot(this) == null) tk("DEFAULT") else tk("CUSTOM"), opensPage = true,
+                subtitle = "Your 3DS games' saves and SD card",
+                labelBadge = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.N3DS_FOLDER),
+            ) { screen = Screen.N3DS_FOLDER } else null,
+        ).filterNotNull()
     }
 
     /** Every state's bytes, added up off the UI thread (one file stat each: FOLDERS froze on a big folder once), worked out
@@ -2281,6 +2289,106 @@ class SettingsActivity : ComponentActivity() {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
             AlsoLookInSection(folderTick, m, small, onAdd = { pickFolder(pick) })
         }
+    }
+
+    /** 3DS DATA: "done / total" while its files are copied to the new folder, else null; then what was copied. */
+    private var n3dsCopying by mutableStateOf<String?>(null)
+    private var n3dsCopied by mutableStateOf<com.pokedaisy.app.n3ds.N3dsSaves.Copied?>(null)
+
+    /** 3DS DATA: Azahar's user folder (every 3DS game's save, its SD card, texture packs), the app's own or one picked. */
+    @Composable
+    private fun N3dsFolderScreen(m: GbaTextMetrics, small: GbaTextMetrics) {
+        val tick = folderTick
+        val current = remember(tick) { com.pokedaisy.app.n3ds.N3dsSaves.root(this@SettingsActivity) }
+        val custom = remember(tick) { com.pokedaisy.app.n3ds.N3dsSaves.customRoot(this@SettingsActivity) }
+        val pick = rememberLauncherForActivityResult(StorageAccess.PickFolder()) { uri ->
+            val path = pickedFolder(uri) ?: return@rememberLauncherForActivityResult
+            changeN3dsFolder(path)
+        }
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+            OptionListWindow(m, Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(horizontal = m.u * 4)) {
+                    GbaText(current.absolutePath, OptionColors.muted, OptionColors.mutedShadow, small, maxLines = 3)
+                    GbaText(
+                        tr("Every 3DS game's save, texture packs and the rest of their SD card. Pick Azahar's own folder to play with the same saves there. What's here is copied over, and PokéDaisy starts again."),
+                        OptionColors.label, OptionColors.labelShadow, small, maxLines = Int.MAX_VALUE,
+                        modifier = Modifier.padding(top = m.u * 4),
+                    )
+                    n3dsCopying?.let { GbaText(tr("Copying files: {0}", it), OptionColors.muted, OptionColors.mutedShadow, small) }
+                    Row(Modifier.padding(vertical = m.u * 4), horizontalArrangement = Arrangement.spacedBy(m.u * 4)) {
+                        OptionButton(tk("COPY PATH"), small, onClick = { copyPath(this@SettingsActivity, current.absolutePath) })
+                        if (n3dsCopying == null) {
+                            OptionButton(tk("CHANGE FOLDER"), small, onClick = { pickFolder(pick) })
+                            if (custom != null) OptionButton(tk("USE DEFAULT"), small, onClick = { changeN3dsFolder(null) })
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /** 3DS DATA's notice once its files are copied: then the app starts again, so Azahar opens the new folder. */
+    @Composable
+    private fun N3dsFolderOverlays(m: GbaTextMetrics) {
+        val done = n3dsCopied ?: return
+        val both = done.savesInBoth.size
+        val message = tr("{0} file(s) copied. PokéDaisy starts again to use the new folder.", done.copied) +
+            (if (both > 0) "\n\n" + tr("{0} game(s) already had a save in the new folder: that save is the one played from now on, and the one from before stays in the old folder.", both) else "")
+        val restart = { n3dsCopied = null; SettingsFile.restart(this@SettingsActivity) }
+        OptionConfirm(
+            title = tk("3DS DATA MOVED"), message = message, confirmLabel = tk("RESTART"), m = m,
+            onConfirm = restart, onDismiss = restart, cancelLabel = null,
+        )
+    }
+
+    /**
+     * 3DS DATA's CHANGE FOLDER / USE DEFAULT ([path] null): the files of the folder in use are copied to the new one where
+     * it doesn't have them yet (nothing there written over, nothing here touched), the pick kept, and the app started again
+     * (Azahar takes its user folder once a process). Never while a game is open.
+     */
+    private fun changeN3dsFolder(path: String?) {
+        if (SaveStates.openGames.get() > 0) {
+            Toast.makeText(this, tr("Close the game first: its save is in use"), Toast.LENGTH_LONG).show()
+            return
+        }
+        val from = com.pokedaisy.app.n3ds.N3dsSaves.root(this)
+        val to = path?.let(::File) ?: com.pokedaisy.app.n3ds.N3dsSaves.defaultRoot(this)
+        val fromPath = runCatching { from.canonicalPath }.getOrDefault(from.absolutePath)
+        val toPath = runCatching { to.canonicalPath }.getOrDefault(to.absolutePath)
+        if (toPath == fromPath) {
+            com.pokedaisy.app.n3ds.N3dsSaves.setCustomRoot(this, path)
+            folderTick++
+            return
+        }
+        // One inside the other: the copy would walk into itself (or the old folder's files would land in the new one twice).
+        if (toPath.startsWith("$fromPath/") || fromPath.startsWith("$toPath/")) {
+            Toast.makeText(this, tr("Pick a folder that isn't inside the 3DS folder, nor holds it"), Toast.LENGTH_LONG).show()
+            return
+        }
+        if (!(to.isDirectory || to.mkdirs()) || !to.canWrite()) {
+            Toast.makeText(this, tr("Can't write to that folder"), Toast.LENGTH_LONG).show()
+            return
+        }
+        n3dsCopying = "0 / ?"
+        Thread({
+            val done = runCatching {
+                com.pokedaisy.app.n3ds.N3dsSaves.copyInto(from, to) { d, t -> runOnUiThread { n3dsCopying = "$d / $t" } }
+            }.getOrNull()
+            runOnUiThread {
+                n3dsCopying = null
+                if (done == null || done.failed > 0) {
+                    Toast.makeText(this@SettingsActivity,
+                        tr("{0} file(s) couldn't be copied, so the 3DS folder stays as it was", done?.failed ?: 1), Toast.LENGTH_LONG).show()
+                    return@runOnUiThread
+                }
+                if (!com.pokedaisy.app.n3ds.N3dsSaves.setCustomRoot(this@SettingsActivity, path)) {
+                    Toast.makeText(this@SettingsActivity, tr("Can't write to that folder"), Toast.LENGTH_LONG).show()
+                    return@runOnUiThread
+                }
+                folderTick++
+                n3dsCopied = done
+            }
+        }, "n3ds-folder-copy").start()
     }
 
     /** SAVE STATES: where they go, and every game's (StatesPages.kt). */
@@ -2659,7 +2767,7 @@ class SettingsActivity : ComponentActivity() {
     }
 
     companion object {
-        private val FOLDER_PAGES = setOf(Screen.ROMS_FOLDERS, Screen.SAVES_FOLDER, Screen.SAVE_SEARCH, Screen.STATES_FOLDER, Screen.BACKUPS)
+        private val FOLDER_PAGES = setOf(Screen.ROMS_FOLDERS, Screen.SAVES_FOLDER, Screen.SAVE_SEARCH, Screen.STATES_FOLDER, Screen.BACKUPS, Screen.N3DS_FOLDER)
         val RATES = floatArrayOf(0f, 1.5f, 2f, 3f, 4f, 5f, 6f, 8f, 10f)
         const val SITE_URL = com.pokedaisy.app.companion.ui.AppLinks.SITE_URL
         /** A ROM path: open straight on that game's CHEATS (its library menu). */

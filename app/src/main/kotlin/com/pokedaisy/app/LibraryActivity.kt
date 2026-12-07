@@ -218,7 +218,7 @@ class LibraryActivity : ComponentActivity() {
     internal var texturePack by mutableStateOf<com.pokedaisy.app.companion.ui.TexturePackView?>(null)
 
     /** Azahar's user folder ([com.pokedaisy.app.n3ds.N3dsSaves.root]). */
-    private fun n3dsRoot() = File(AppStorage.root(this), "n3ds")
+    private fun n3dsRoot() = com.pokedaisy.app.n3ds.N3dsSaves.root(this)
 
     private fun showTexturePack(rom: File, working: Float? = null, error: String? = null) {
         texturePackRom = rom

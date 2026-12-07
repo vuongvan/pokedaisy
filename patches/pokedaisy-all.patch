@@ -1,5 +1,5 @@
 diff --git a/app/build.gradle.kts b/app/build.gradle.kts
-index 87d0ca8..ce7f213 100644
+index 2e8077e..85a77fc 100644
 --- a/app/build.gradle.kts
 +++ b/app/build.gradle.kts
 @@ -73,7 +73,7 @@ android {
@@ -12,7 +12,7 @@ index 87d0ca8..ce7f213 100644
          targetSdk = 34
          // Bump both for every GitHub release: the updater compares versionName
 diff --git a/app/src/main/cpp/pokedaisy_jni.c b/app/src/main/cpp/pokedaisy_jni.c
-index 11ffd45..220cb1b 100644
+index 57ef493..880b850 100644
 --- a/app/src/main/cpp/pokedaisy_jni.c
 +++ b/app/src/main/cpp/pokedaisy_jni.c
 @@ -81,6 +81,23 @@ Java_com_pokedaisy_app_MgbaCore_pkInit(JNIEnv* env, jobject thiz,
@@ -40,10 +40,10 @@ index 11ffd45..220cb1b 100644
  Java_com_pokedaisy_app_MgbaCore_pkDeinit(JNIEnv* env, jobject thiz) {
      pkTeardown();
 diff --git a/app/src/main/kotlin/com/pokedaisy/app/EmulatorEngine.kt b/app/src/main/kotlin/com/pokedaisy/app/EmulatorEngine.kt
-index 996a77e..2fb7b39 100644
+index 74901b7..50ea9d9 100644
 --- a/app/src/main/kotlin/com/pokedaisy/app/EmulatorEngine.kt
 +++ b/app/src/main/kotlin/com/pokedaisy/app/EmulatorEngine.kt
-@@ -175,7 +175,7 @@ class EmulatorEngine(
+@@ -191,7 +191,7 @@ class EmulatorEngine(
      /** Desired option state for the loaded game. */
      val gameOptions get() = playback.options
      @Volatile var onShinyChanged: () -> Unit = {}
@@ -102,10 +102,10 @@ index 0000000..4a1e461
 +    }
 +}
 diff --git a/app/src/main/kotlin/com/pokedaisy/app/LibraryActivity.kt b/app/src/main/kotlin/com/pokedaisy/app/LibraryActivity.kt
-index 52a0eff..2eeb0a0 100644
+index fdbbf3a..c65e1ef 100644
 --- a/app/src/main/kotlin/com/pokedaisy/app/LibraryActivity.kt
 +++ b/app/src/main/kotlin/com/pokedaisy/app/LibraryActivity.kt
-@@ -179,6 +179,30 @@ class LibraryActivity : ComponentActivity() {
+@@ -181,6 +181,30 @@ class LibraryActivity : ComponentActivity() {
          uri?.let { startImport(it, play = false) }
      }
  
@@ -136,7 +136,7 @@ index 52a0eff..2eeb0a0 100644
      /** PATCH A ROM: a .bps / .xdelta applied to a ROM the library has (internal for ui-preview). */
      private val patcherDelegate = lazy {
          AndroidRomPatches(this) { out ->
-@@ -789,6 +813,7 @@ class LibraryActivity : ComponentActivity() {
+@@ -881,6 +905,7 @@ class LibraryActivity : ComponentActivity() {
      /** The header's +: one ROM file, a ROMs folder (several can be linked), or the folders linked so far. */
      private enum class AddChoice(val label: String) {
          FILE(tk("ADD A ROM FILE")), FOLDER(tk("ADD A ROMS FOLDER")), MANAGE(tk("MANAGE ROMS FOLDERS")), PATCH(tk("PATCH A ROM")),
@@ -144,7 +144,7 @@ index 52a0eff..2eeb0a0 100644
          /** Game kits (FeatureFlags.gameKits): GAME KITS' page, adding one. */
          KIT(tk("ADD A GAME KIT")),
      }
-@@ -805,6 +830,12 @@ class LibraryActivity : ComponentActivity() {
+@@ -897,6 +922,12 @@ class LibraryActivity : ComponentActivity() {
                  Intent(this, SettingsActivity::class.java).putExtra(SettingsActivity.EXTRA_SCREEN, SettingsActivity.SCREEN_ROMS_FOLDERS),
              )
              AddChoice.PATCH -> pickPatch.launch(arrayOf("*/*"))
@@ -157,7 +157,7 @@ index 52a0eff..2eeb0a0 100644
              AddChoice.KIT -> startActivity(
                  Intent(this, SettingsActivity::class.java).putExtra(SettingsActivity.EXTRA_SCREEN, SettingsActivity.SCREEN_GAME_KITS),
              )
-@@ -891,7 +922,12 @@ class LibraryActivity : ComponentActivity() {
+@@ -996,7 +1027,12 @@ class LibraryActivity : ComponentActivity() {
              if (addMenu) {
                  OptionSelector(
                      tr("ADD GAMES"), AddChoice.entries.filter { it != AddChoice.KIT || FeatureFlags.gameKits(this@LibraryActivity) },
@@ -171,18 +171,20 @@ index 52a0eff..2eeb0a0 100644
                      onPick = ::pickAdd,
                      onDismiss = { addMenu = false },
                      badge = {
-@@ -2048,8 +2084,7 @@ class LibraryActivity : ComponentActivity() {
+@@ -2232,10 +2268,7 @@ class LibraryActivity : ComponentActivity() {
              } catch (t: Throwable) {
                  null
              } ?: return@Thread
--            val supported = CompanionSupport.isSupported(pending.tmp)
+-            // Supported, or an expansion hack the app reads by itself: no "add anyway?" for a game the companion will read.
+-            val supported = CompanionSupport.isSupported(pending.tmp) ||
+-                runCatching { CompanionSupport.verdict(pending.tmp) }.getOrNull() == CompanionSupport.Verdict.PARTIAL
 -            runOnUiThread { if (supported) finishImport(pending) else pendingImport = pending }
 +            runOnUiThread { finishImport(pending) }
          }, "pokedaisy-import").apply { isDaemon = true; start() }
      }
  
 diff --git a/app/src/main/kotlin/com/pokedaisy/app/MgbaCore.kt b/app/src/main/kotlin/com/pokedaisy/app/MgbaCore.kt
-index 6b6b5f4..df3f5c1 100644
+index 755e2b0..993dcc3 100644
 --- a/app/src/main/kotlin/com/pokedaisy/app/MgbaCore.kt
 +++ b/app/src/main/kotlin/com/pokedaisy/app/MgbaCore.kt
 @@ -19,6 +19,12 @@ object MgbaCore {
@@ -199,10 +201,10 @@ index 6b6b5f4..df3f5c1 100644
      external fun pkVideoBuffer(): ByteBuffer?
      external fun pkVideoWidth(): Int
 diff --git a/app/src/main/kotlin/com/pokedaisy/app/PokeDaisyActivity.kt b/app/src/main/kotlin/com/pokedaisy/app/PokeDaisyActivity.kt
-index f23a184..1a61ffe 100644
+index f0838e5..3beb8ef 100644
 --- a/app/src/main/kotlin/com/pokedaisy/app/PokeDaisyActivity.kt
 +++ b/app/src/main/kotlin/com/pokedaisy/app/PokeDaisyActivity.kt
-@@ -1849,7 +1849,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
+@@ -1895,7 +1895,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
          override fun setShinyOdds(odds: Int) {
              if (::engine.isInitialized) engine.shiny.setOdds(odds)
          }
@@ -211,7 +213,7 @@ index f23a184..1a61ffe 100644
          override val shinyOddsSupported get() = ::engine.isInitialized && engine.shiny.supported
          override val playerLookSupported get() = lookSession.supported
          override val playerLooks get() = lookSession.choices
-@@ -2633,6 +2633,9 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
+@@ -2722,6 +2722,9 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
              input = input, writer = { a, b -> MgbaCore.pkWriteBytes(a, b) },
              caller = { fn, a0, a1, a2, a3 -> if (MgbaCore.pkCallSafe()) MgbaCore.pkCall(fn, a0, a1, a2, a3) else BattleInputController.CALL_NOT_NOW },
              retryUnshownBattle = true)
@@ -222,18 +224,21 @@ index f23a184..1a61ffe 100644
              onShinyChanged = ::syncShinyAchievements
              shiny
 diff --git a/app/src/main/kotlin/com/pokedaisy/app/RomFolder.kt b/app/src/main/kotlin/com/pokedaisy/app/RomFolder.kt
-index 29d49cf..205d01e 100644
+index 2ec8210..542ad45 100644
 --- a/app/src/main/kotlin/com/pokedaisy/app/RomFolder.kt
 +++ b/app/src/main/kotlin/com/pokedaisy/app/RomFolder.kt
-@@ -54,28 +54,22 @@ object RomFolder {
+@@ -54,31 +54,25 @@ object RomFolder {
          /** Read through a game kit ([CompanionSupport.Verdict.KIT]): supported, its KIT tag ("K"; an official one's "O"). */
          val kit: Boolean = false,
          val officialKit: Boolean = false,
 +        /** A playable cart (header read only, never hashed): listed with no tag ("G"). */
 +        val plain: Boolean = false,
      ) {
--        val listed get() = supported || partial || tryable || pokemon
-+        val listed get() = supported || partial || tryable || pokemon || plain
+         // A blocked game is listed too, BLOCKED over its name: it still plays as a plain game, and its saves and
+         // backups stay in reach. Left out ("X"), it vanished from a linked folder (Discord / Reddit, 2026-12-03: a
+         // Recharged Yellow player couldn't find the game or its save and lost the run in another emulator).
+-        val listed get() = supported || partial || tryable || pokemon || blocked
++        val listed get() = supported || partial || tryable || pokemon || blocked || plain
      }
  
 -    private fun entryOf(size: Long, modified: Long, f: File): Entry {
@@ -266,7 +271,7 @@ index 29d49cf..205d01e 100644
  
      /** The library: imported ROMs (`files/roms/`), then the linked folders' supported
       * ones from the last scan - minus hidden ones ([Prefs.hiddenRoms]) and any whose
-@@ -207,7 +201,7 @@ object RomFolder {
+@@ -214,7 +208,7 @@ object RomFolder {
          return ScanResult(
              added = fresh.filter { (path, e) -> e.listed && old[path]?.listed != true }.map { File(it.key) },
              files = fresh.size,
@@ -275,7 +280,7 @@ index 29d49cf..205d01e 100644
              unreadable = unread,
          )
      }
-@@ -234,7 +228,7 @@ object RomFolder {
+@@ -241,7 +235,7 @@ object RomFolder {
  
      /** Paths the cache knows the second screen can't read - cheap, never reads a ROM. */
      fun unsupported(context: Context): Set<String> =
@@ -284,7 +289,7 @@ index 29d49cf..205d01e 100644
  
      /** Paths of games on [com.pokedaisy.app.companion.data.BlockedGames]' list - the BLOCKED tag (over NOT SUPPORTED). */
      fun blocked(context: Context): Set<String> =
-@@ -304,7 +298,7 @@ object RomFolder {
+@@ -316,7 +310,7 @@ object RomFolder {
       * linked before Black was supported stayed out of the library). */
      private val SUPPORTED = "#supported\t" + Integer.toHexString(
          // "pokemon": the cache from before unsupported Pokémon games were listed ([Entry.pokemon]) read again once.
@@ -292,8 +297,8 @@ index 29d49cf..205d01e 100644
 +        (listOf("pokemon", "plain") + TelemetrySampler.SUPPORTED_HACK_SHA1S.sorted() + TelemetrySampler.SUPPORTED_GB_SHA1S.sorted() +
              com.pokedaisy.app.companion.data.RETAIL_DUMPS.map { it.sha1 } +
              TelemetrySampler.NDS_GAMES.map { (code, rev) -> "$code:$rev" }.sorted() +
-             com.pokedaisy.app.companion.data.OriginHeartGold.V4_0_3_EN_RC8_SHA1).hashCode(),
-@@ -355,7 +349,7 @@ object RomFolder {
+             com.pokedaisy.app.companion.data.OriginHeartGold.V4_0_3_EN_RC8_SHA1 +
+@@ -373,7 +367,7 @@ object RomFolder {
              val unlisted3ds = p[3] == "U" && p[0].substringAfterLast('.').lowercase() in com.pokedaisy.app.n3ds.N3dsCart.EXTENSIONS
              p[0] to Entry(
                  size, modified, p[3] == "1" || p[3] == "M" || p[3] == "B" || p[3] == "K" || p[3] == "O", partial = p[3] == "P", matched = p[3] == "M",
@@ -302,7 +307,7 @@ index 29d49cf..205d01e 100644
                  blocked = p[3] == "B" || p[3] == "X", kit = p[3] == "K" || p[3] == "O", officialKit = p[3] == "O",
              )
          }.toMap()
-@@ -367,7 +361,7 @@ object RomFolder {
+@@ -385,7 +379,7 @@ object RomFolder {
          val tmp = File(f.parentFile, "${f.name}.tmp")
          runCatching {
              tmp.writeText(SUPPORTED + "\n" + BLOCKED + "\n" + entries.entries.joinToString("") { (path, e) ->
@@ -345,22 +350,22 @@ index 3d2e61e..53847a8 100644
          contentAlignment = Alignment.Center,
          modifier = Modifier
 diff --git a/shared-ui/src/commonMain/kotlin/com/pokedaisy/app/companion/ui/SharedGameScreen.kt b/shared-ui/src/commonMain/kotlin/com/pokedaisy/app/companion/ui/SharedGameScreen.kt
-index d778321..03052c5 100644
+index 33dc24e..6ed583b 100644
 --- a/shared-ui/src/commonMain/kotlin/com/pokedaisy/app/companion/ui/SharedGameScreen.kt
 +++ b/shared-ui/src/commonMain/kotlin/com/pokedaisy/app/companion/ui/SharedGameScreen.kt
-@@ -97,8 +97,9 @@ fun GameScreen(
-         val close = items[6].measure(loose)
-         val open = items[7].measure(loose)
+@@ -99,8 +99,9 @@ fun GameScreen(
          val gh = gameHeight(w)
--        state.width = w; state.height = h; state.gameHeight = gh; state.gripHeight = grip.height
--        val frames = gameScreenFrames(w, h, gh, grip.height, side, portrait)
+         // Upright, everything starts under the camera cutout and the screen's rounded top corners ([GameScreenState.topSafe]).
+         val top = if (portrait.enabled && portrait.hinge == null) state.topSafe.coerceIn(0, h / 4) else 0
+-        state.width = w; state.height = h - top; state.gameHeight = gh; state.gripHeight = grip.height
+-        val frames = gameScreenFrames(w, h - top, gh, grip.height, side, portrait).shiftedDown(top)
 +        val gripH = if (PORTRAIT_GRIP_HIDDEN) 0 else grip.height
-+        state.width = w; state.height = h; state.gameHeight = gh; state.gripHeight = gripH
-+        val frames = gameScreenFrames(w, h, gh, gripH, side, portrait)
++        state.width = w; state.height = h - top; state.gameHeight = gh; state.gripHeight = gripH
++        val frames = gameScreenFrames(w, h - top, gh, gripH, side, portrait).shiftedDown(top)
          state.gripPlacement = frames.portrait?.grip ?: PortraitLayout.Grip.ABOVE
          val full = Rect(0f, 0f, w.toFloat(), h.toFloat())
          fun measured(index: Int, rect: Rect) = items[index].measure(Constraints.fixed(
-@@ -119,7 +120,8 @@ fun GameScreen(
+@@ -121,7 +122,8 @@ fun GameScreen(
          val slide = if (!portrait.enabled && !side.isWindow) ((frames.companion.width + handle.width) * (1f - reveal)).roundToInt() else 0
          val panelLeft = frames.companion.left.roundToInt() + slide
          fun chromeRect(x: Int, y: Int, width: Int, height: Int) = Rect(x.toFloat(), y.toFloat(), (x + width).toFloat(), (y + height).toFloat())
@@ -371,7 +376,7 @@ index d778321..03052c5 100644
          val closeRect = chromeRect(panelLeft - close.width, h - gap - close.height, close.width, close.height)
          val openRect = chromeRect(w - open.width, if (state.tabRaised) gap else h - gap - open.height, open.width, open.height)
 diff --git a/shared/src/commonMain/cpp/pk_api.h b/shared/src/commonMain/cpp/pk_api.h
-index f7cb518..91f9075 100644
+index b876ad0..8413a76 100644
 --- a/shared/src/commonMain/cpp/pk_api.h
 +++ b/shared/src/commonMain/cpp/pk_api.h
 @@ -34,6 +34,12 @@ enum {
@@ -388,10 +393,10 @@ index f7cb518..91f9075 100644
  void pk_api_deinit(void);
  /** PK_API_PLATFORM_GBA / _GB / _NDS, or _NONE with no game up. */
 diff --git a/shared/src/commonMain/cpp/pk_session.c b/shared/src/commonMain/cpp/pk_session.c
-index 46af6d6..eeda5af 100644
+index 658e845..072ddb4 100644
 --- a/shared/src/commonMain/cpp/pk_session.c
 +++ b/shared/src/commonMain/cpp/pk_session.c
-@@ -261,6 +261,38 @@ struct mCore* pkMainCore(void) {
+@@ -262,6 +262,38 @@ struct mCore* pkMainCore(void) {
      return g.core;
  }
  
@@ -430,7 +435,7 @@ index 46af6d6..eeda5af 100644
  bool pk_api_init(const char* romPath, const char* savePath) {
      if (g.core
  #ifdef PK_NDS_ENABLED
-@@ -334,6 +366,21 @@ bool pk_api_init(const char* romPath, const char* savePath) {
+@@ -335,6 +367,21 @@ bool pk_api_init(const char* romPath, const char* savePath) {
          return false;
      }
  
@@ -452,7 +457,7 @@ index 46af6d6..eeda5af 100644
      struct VFile* saveVf = NULL;
      g.saveReadOnly = false;
      if (savePath) {
-@@ -359,6 +406,12 @@ bool pk_api_init(const char* romPath, const char* savePath) {
+@@ -360,6 +407,12 @@ bool pk_api_init(const char* romPath, const char* savePath) {
      }
  
      core->reset(core);
@@ -466,7 +471,7 @@ index 46af6d6..eeda5af 100644
      pk_idle_detect(core, perf);   // the game's wait for VBlank skipped, not run (pk_perf.h)
      pk_heal_rtc(core);
 diff --git a/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/Gen3Mon.kt b/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/Gen3Mon.kt
-index 48d774c..9ff5dc0 100644
+index 833b787..7d8099c 100644
 --- a/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/Gen3Mon.kt
 +++ b/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/Gen3Mon.kt
 @@ -95,6 +95,9 @@ data class PartyMonLayout(
@@ -498,10 +503,10 @@ index 48d774c..9ff5dc0 100644
      }
      if (species == 0) return null
 diff --git a/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/KitFeatureFinds.kt b/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/KitFeatureFinds.kt
-index 7e71cb7..b14aa4b 100644
+index 47cb949..d47ce24 100644
 --- a/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/KitFeatureFinds.kt
 +++ b/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/KitFeatureFinds.kt
-@@ -38,7 +38,7 @@ class KitFeatureFinds(private val rom: Path, private val kit: KitFeatures?) {
+@@ -41,7 +41,7 @@ class KitFeatureFinds(private val rom: Path, private val kit: KitFeatures?) {
      fun cap(): LevelCap.Found? = if (kit?.offers(KitFeature.LEVEL_CAP) == false) null
          else pick(getexpFeature(), { LevelCap.find(rom) }) { r, p -> LevelCap.find(r, p[0]) }
  

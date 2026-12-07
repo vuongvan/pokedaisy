@@ -1741,7 +1741,8 @@ Hacks that are not in the table have no DEX, CARD or GUIDE yet. The MAP tab draw
     it keeps retail's 20-byte shape and holds 109 headers to retail's 97 (the towns and a few indoor maps gained grass),
     which is what GUIDE > HERE, the HUD's WILD and the DEX's AREA read. Everything else is retail's code at retail's
     addresses, each feature still gated on its own CRCs: the bag, PC anywhere, FLY, the TM screen and FLASH all match
-    AXPE rev 1's tables (`RoyalSapphireDecodeTest`), and the TM / FLASH candidate lists now offer retail Ruby / Sapphire's
+    AXPE rev 1's tables (`RoyalSapphireDecodeTest`), the PC with retail's whole menu (`Pc.kt`'s `PC_MENU_HACKS`: its ROM loads
+    nothing in `PcMenuScript.RAM` that retail doesn't, opened headless to SAM's PC's ITEM STORAGE and back to a free field), and the TM / FLASH candidate lists now offer retail Ruby / Sapphire's
     table to a hack with its own text (`tmCandidatesFor` / `flashCandidatesFor`'s rebuild branch returned nothing for an
     AXVE / AXPE header before). Flown and lit headless on the user's save: Slateport City to Rustboro City by heal
     location (the landing outside its POKeMON CENTER, controls free), and FLASH in the one map its headers mark dark

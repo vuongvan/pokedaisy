@@ -102,7 +102,13 @@ export function verdict(data, { platform, code, rev, size, sha1, retailOf, rando
 
   const retail = data.retail.find((r) => r.code === code);
   if (retail) {
-    if (size > data.maxBaseSize) return { status: 'unsupported', reason: 'retail-hack', base: retail.title };
+    if (size > data.maxBaseSize) {
+      // A hack edited into retail in place keeps its header and outgrows retail's size (Royal Sapphire under AXPE):
+      // known by its hash, as the app's detect() and RomSupportClassifier check it before the size.
+      const hack = data.hacks.find((h) => h.sha1 === sha1);
+      if (hack) return { status: 'supported', title: hack.title, version: hack.version, base: retail.title, ...inBeta(hack) };
+      return { status: 'unsupported', reason: 'retail-hack', base: retail.title };
+    }
     if (!retail.revs.includes(rev)) return { status: 'unsupported', reason: 'revision', base: retail.title };
     return { status: 'supported', title: data.titles[sha1] ?? retail.title, ...inBeta(retail) };
   }

@@ -1155,8 +1155,10 @@ fun battleSwitchAddrsFor(
         (romCode == "BPRE" && romRev == 0 || romCode == "BPGE" && (romRev == 0 || romRev == 1)) ->
         BattleInputController.SwitchAddrs(partyMenu = 0x0203B0A0L, party = 0x02024284L)
     // Recharged Emerald runs as Emerald (BPEE) but is a rebuild with its own RAM: its config carries gPartyMenu (Emerald's
-    // list; headless on all three builds: a written POKéMON cell, DOWN, A, SHIFT sent party slot 1 in).
-    game == com.pokedaisy.app.companion.data.GameKind.EMERALD && com.pokedaisy.app.companion.data.runningEmeraldHack != null ->
+    // list; headless on all three builds: a written POKéMON cell, DOWN, A, SHIFT sent party slot 1 in). Not a Ruby / Sapphire
+    // hack (Royal Sapphire): it has no gPartyMenu and steers by the cursor sprite, Ruby / Sapphire's line below.
+    game == com.pokedaisy.app.companion.data.GameKind.EMERALD && com.pokedaisy.app.companion.data.runningEmeraldHack != null &&
+        romCode?.let { it.startsWith("AXV") || it.startsWith("AXP") } != true ->
         telemetry.knownPartyMenu()?.let { (menu, party) -> BattleInputController.SwitchAddrs(partyMenu = menu, party = party) }
     // Japanese Emerald: its own RAM (NATIVE_EMERALD_JA).
     game == com.pokedaisy.app.companion.data.GameKind.EMERALD && romCode == "BPEJ" ->

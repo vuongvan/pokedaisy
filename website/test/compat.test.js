@@ -72,6 +72,13 @@ test('other retail games: revisions and size', () => {
   assert.equal(v('AGBJ', 0, 4 * MB).reason, 'other-game');
 });
 
+test('a hack edited into retail Ruby / Sapphire in place, past their size: Royal Sapphire by its hash', () => {
+  assert.deepEqual(v('AXPE', 1, 32 * MB, 'c4e74c4adbf161bc1f8584298f0030fe5fa81f1d'),
+    { status: 'supported', title: 'Pokémon Royal Sapphire', version: 'v1.7', base: 'Pokémon Sapphire' });
+  // Any other big ROM under that header is still a hack the app doesn't know.
+  assert.equal(v('AXPE', 1, 32 * MB).reason, 'retail-hack');
+});
+
 function nds(code, rev = 0) {
   const b = new Uint8Array(0x200);
   b.set([...code].map((c) => c.charCodeAt(0)), 0x0c);

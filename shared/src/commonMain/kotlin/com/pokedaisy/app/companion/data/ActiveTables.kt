@@ -1035,7 +1035,8 @@ val activeItemSpriteDir: String? get() = when {
     // own bag screen), and no config of theirs carries an item icon table. Naming "items/<id>.png" anyway made every
     // item claim a picture that can never arrive, and the screens that fall back on a null asset - the HUD's LAST
     // BALL and its ball counts, the bag panel's list mode - kept their icon layout and drew blanks instead.
-    activeNativeConfig?.itemIconTable == 0L -> null
+    // (Only for a game on a NativeConfig: a 3DS or PC game never clears it, so it may still be the last GBA game's.)
+    !activeGame.isN3ds && !activeGame.isPcGame && activeNativeConfig?.itemIconTable == 0L -> null
     else -> "items"
 }
 

@@ -29,10 +29,25 @@ p=[x for x in t if x['name'].endswith(' Pro')]
 print((p or t)[0]['identifier'] if t else '')" <<<"$runtimes")}"
 [ -n "$type" ] || { echo "no iPhone device type for $runtime"; exit 1; }
 
+# A job that was cancelled or timed out can be killed before its cleanup runs and leave its simulator booted: in CI
+# (one job at a time on pokedaisy-sim), delete every earlier job's first. Never a local run's, nor anyone else's.
+if [ -n "${CI_JOB_ID:-}" ]; then
+    for stale in $(xcrun simctl list devices -j | json '
+for ds in d["devices"].values():
+    for x in ds:
+        n = x["name"]
+        if n.startswith("pokedaisy-launch-") and n.split("-")[2].isdigit(): print(x["udid"])'); do
+        echo "deleting a simulator an earlier job left ($stale)"
+        xcrun simctl shutdown "$stale" >/dev/null 2>&1 || true; xcrun simctl delete "$stale" >/dev/null 2>&1 || true
+    done
+fi
+
 name="pokedaisy-launch-${CI_JOB_ID:-local}-$$"
 udid="$(xcrun simctl create "$name" "$type" "$runtime")"
 cleanup() { xcrun simctl shutdown "$udid" >/dev/null 2>&1 || true; xcrun simctl delete "$udid" >/dev/null 2>&1 || true; }
 trap cleanup EXIT
+# A cancel or the job's timeout sends TERM: exit through the EXIT trap so the simulator still goes.
+trap 'exit 143' TERM; trap 'exit 130' INT HUP
 echo "simulator $name: $type, $runtime ($udid)"
 
 xcrun simctl boot "$udid"

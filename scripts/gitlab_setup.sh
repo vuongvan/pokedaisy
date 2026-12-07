@@ -145,11 +145,14 @@ runners() {
         --docker-image ubuntu:24.04 --docker-volumes "$CHECK:/pokedaisy_job_check.sh:ro" \
         --pre-build-script "bash /pokedaisy_job_check.sh"
 
-    # Three jobs at a time in all, one per runner (the Mac is also where everything else gets built).
+    # One job at a time per runner, all of them at once (the Mac is also where everything else gets built). Never
+    # lowered: the config can hold other projects' runners too (the cloud repo's), each needing its own place.
     python3 - "$RUNNER_DIR/config.toml" <<'PY'
 import re, sys
 p = sys.argv[1]; s = open(p).read()
-s = re.sub(r'(?m)^concurrent = \d+', 'concurrent = 3', s)
+m = re.search(r'(?m)^concurrent = (\d+)', s)
+want = max(3, len(re.findall(r'(?m)^\[\[runners\]\]', s)), int(m.group(1)) if m else 0)
+s = re.sub(r'(?m)^concurrent = \d+', f'concurrent = {want}', s)
 s = re.sub(r'(?m)^(\[\[runners\]\]\n)(?!  limit)', r'\1  limit = 1\n', s)
 open(p, 'w').write(s)
 PY

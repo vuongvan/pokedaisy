@@ -47,7 +47,7 @@ change to any of the places listed under "Where it's decided" updates its rows h
 | FireRed, randomized (UPR ZX 4.6.1) | USA/Europe rev 1 | ✅ ²³ | ✅ | ✅ ²³ | ✅ | ✅ ²³ | ✅ ²³ ³⁴ | ✅ | ✅ ²³ | ✅ | ✅ ²³ | ✅ ²³ | ✅ ¹⁵ | ✅ ¹⁸ | ✅ ¹⁹ | ✅ | ✅ | ✅ | ✅ ⁶³ |
 | FireRed, randomized (UPR ZX 4.6.1) | USA/Europe rev 0 | ✅ ²³ | ✅ | ✅ ²³ | ✅ | ✅ ²³ | ✅ ²³ ³⁴ | — | ✅ ²³ | ✅ | ✅ ²³ | ✅ ²³ | ✅ ¹⁵ | ✅ ¹⁸ | ✅ ¹⁹ | ✅ | ✅ | ✅ | — |
 | Emerald, randomized (UPR ZX 4.6.1) | USA/Europe | ✅ ²³ | ✅ | ✅ ²³ | ✅ | ✅ ²³ | ✅ ²³ ³⁴ | ✅ | ✅ ²³ | ✅ | ✅ ²³ | ✅ ²³ | ✅ ¹⁵ | ✅ ¹⁸ | ✅ ¹⁹ | ✅ | ✅ | ✅ | ✅ ⁶³ |
-| Ruby / Sapphire | USA rev 1 and 2 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ ³⁴ | — | ◐ ⁵ | ✅ | ✅ | ✅ | ✅ ¹⁵ | ✅ ¹⁸ | ✅ ¹⁹ | ✅ ⁵³ | ✅ | ✅ | — |
+| Ruby / Sapphire | USA rev 1 and 2 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ ³⁴ | — | ◐ ⁵ | ✅ | ✅ | ✅ | ✅ ¹⁵ | ✅ ¹⁸ | ✅ ¹⁹ | ✅ ⁵³ | ✅ | ✅ | ✅ ⁶³ |
 | Ruby / Sapphire | USA rev 0 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ ³⁴ | — | ◐ ⁵ | ✅ | ✅ | ✅ | ✅ ¹⁵ | ✅ ¹⁸ | ✅ ¹⁹ | ✅ ⁵³ | ✅ | ✅ | — |
 | Ruby / Sapphire | ES / DE / FR / IT | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ ³⁴ | — | ◐ ⁵ | ✅ | ✅ | ✅ | ✅ ¹⁵ | ✅ ¹⁸ | ✅ ¹⁹ | — | ✅ | ✅ | — |
 | Ruby / Sapphire | JP | ✅ | ✅ | ✅ | — | ✅ | ✅ ³⁴ | — | ◐ ⁵ | ✅ | ✅ | ✅ | ✅ ¹⁵ | ✅ ¹⁸ | ✅ ¹⁹ | — | ✅ | ✅ | — |
@@ -140,7 +140,7 @@ change to any of the places listed under "Where it's decided" updates its rows h
 | Radical Red | 4.1 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ ³⁴ | — | ✅ | ✅ | ✅ | ✅ | ✅ ¹⁶ | — | ✅ ¹⁹ | ✅ | ✅ ³³ | ✅ | — |
 | Recharged Emerald (blocked ¹¹) | 2.2.5, 2.2.8, Rebalanced 2.2.8 | — | ✅ | ✅ | ✅ | ✅ | — | — | — | — | — | — | — | — | ✅ ¹⁹ | ✅ ³³ | ✅ ³³ | ✅ | — |
 | Recharged Yellow (blocked ¹¹) | 1.8.0, 1.9.0, 1.9.4, 1.9.7 | ✅ | ✅ | ✅ | ✅ | — | — | ✅ | ✅ | ✅ | ✅ | — | — | — | ✅ ¹⁹ | — | — | ✅ | — |
-| Royal Sapphire | 1.7 | ✅ ⁹⁹ | ✅ | ✅ | ✅ | ✅ | ✅ ⁹⁹ | — | ◐ ⁵ | ✅ | ✅ | ✅ | ✅ ¹⁵ | — ⁹⁹ | ✅ ¹⁹ | ✅ ⁵³ | ✅ ⁹⁹ | ✅ | — |
+| Royal Sapphire | 1.7 | ✅ ⁹⁹ | ✅ | ✅ | ✅ | ✅ | ✅ ⁹⁹ | — | ◐ ⁵ | ✅ | ✅ | ✅ | ✅ ¹⁵ | — ⁹⁹ | ✅ ¹⁹ | ✅ ⁵³ | ✅ ⁹⁹ | ✅ | ✅ ⁶³ |
 | SoulGold | 1.1.4, 1.2 (3 builds), 1.2.1 (2 builds) | ✅ | ✅ | ✅ | ✅ | ◐ ¹⁷ | ✅ ³⁴ | ✅ | ◐ ⁶ | — | ✅ | ✅ | ✅ ¹⁶ | — | ✅ ¹⁹ | — | ✅ ³³ | ✅ | — |
 | SoulGold | v1.2 German Alpha 1 ⁷⁴ | — | — | — | — | — | — | — | — | — | — | ✅ ⁷¹ | — | — | — | — | — | — |
 | Super Mariomon | 1.2.1-1.3, 1.5.1, 1.5.2 | ✅ | ✅ | ✅ | ✅ | — | ◐ ³⁴ | — | ✅ | ✅ | ✅ | ◐ | — | — | ✅ ¹⁹ | — | — | ✅ | — |
@@ -1399,7 +1399,10 @@ Hacks that are not in the table have no DEX, CARD or GUIDE yet. The MAP tab draw
     greyed in both), and with its core; RetroAchievements stay paused until that wild battle ends. Offered by the running GUIDE tables
     (`WildPin.offered`): retail English FireRed rev 1, LeafGreen rev 0 / 1 and Emerald, so their randomized builds too
     (the ROM's own species), and Monomyth v1.0 / v1.1 (vanilla's wild headers; every v1.1 water / rock smash / fishing
-    table checked: 93 / 39 / 87, all valid 5 / 5 / 10 slots, like retail Emerald's 55 / 6 / 53; not v1.2 yet). Headless:
+    table checked: 93 / 39 / 87, all valid 5 / 5 / 10 slots, like retail Emerald's 55 / 6 / 53; not v1.2 yet), English Ruby /
+    Sapphire rev 1 / 2 and Royal Sapphire (2026-12-06: Sapphire rev 1's Route 101 grass gave ZIGZAGOON Lv2 unpinned and
+    POOCHYENA Lv3 pinned, Royal Sapphire's Slateport grass SUNKERN Lv14 unpinned and SPEAROW, its 1% slot, Lv14 pinned;
+    Ruby rev 1 / 2 share the code and table shapes, not run; rev 0 and the other languages are port copies, left off). Headless:
     mgba_dump `romblocks` takes `WildPin.Pin.toText()`'s line.
 64. Bag USE on Gold / Silver (2026-11-24, `GEN2_ITEM_CALLS_GOLD` / `_SILVER` / `_GOLD_DE` / `_SILVER_DE` in `Gen2ItemUse.kt`,
     `GbField.GoldSilver(itemCalls)`; English and German, each by its code): note 62's whole set, the same way, from pret/pokegold's
@@ -1752,7 +1755,7 @@ Hacks that are not in the table have no DEX, CARD or GUIDE yet. The MAP tab draw
     known leftover for retail too, a battle 900/900 and standing still 600/600. FREE FLIGHT and the scenic FLY
     (`FLIGHT_ROYAL_SAPPHIRE`): flown headless on the user's save, free flight and scenic routes from Slateport to Mauville,
     Fortree, Lilycove and Pacifidlog, each landing on its town's spot. QUICK HATCH (`QuickHatch.kt`'s `QUICK_HATCH_HACKS`, with
-    retail Ruby / Sapphire's 0x30B6): an Egg made headless hatched on the next step, the game's own scene. Left off: PLAYER LOOK (its hero graphics aren't checked in this build) and the WILD PIN
-    (as for retail Ruby / Sapphire). Its area-map row was scanned into `gamedata/gen3/area_maps.toml` by hand rather than
+    retail Ruby / Sapphire's 0x30B6): an Egg made headless hatched on the next step, the game's own scene. WILD PIN by its own moved table (note 63). Left off: PLAYER LOOK (its hero graphics aren't
+    checked in this build). Its area-map row was scanned into `gamedata/gen3/area_maps.toml` by hand rather than
     by a full `gen_area_maps.py --scan` rerun: only three ROMs sit on the machine it was mapped on, and that rerun rewrites
     the whole file.

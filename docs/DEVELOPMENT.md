@@ -1559,9 +1559,9 @@ ball counts kept an icon that could never arrive, and the bag panel stayed in it
 `activeItemSpriteDir` is null for them now, and those screens draw a Poke Ball and a list instead. Only Ruby,
 Sapphire, Royal Sapphire and Recharged Emerald have no table, so nothing else changes.
 
-**Left off.** PLAYER LOOK (`PlayerLook.HACKS`: its hero graphics are not checked in this build) and the WILD PIN (not
-offered on retail Ruby / Sapphire either). FREE FLIGHT and the scenic FLY came later: see the flight section's "Which
-games". Its `gamedata/gen3/area_maps.toml` row was scanned into a scratch copy and spliced in
+**Left off.** PLAYER LOOK (`PlayerLook.HACKS`: its hero graphics are not checked in this build). FREE FLIGHT and the
+scenic FLY came later (the flight section's "Which games"), and so did the WILD PIN: `WildPin.offered` lists
+`GUIDE_TABLES_ROYAL_SAPPHIRE` beside retail Ruby / Sapphire's, the pin's block landing in the moved table's slots. Its `gamedata/gen3/area_maps.toml` row was scanned into a scratch copy and spliced in
 by hand: `gen_area_maps.py --scan` rewrites the whole file, and only three ROMs sit on the machine it was mapped on.
 
 ### Hasep: a Heart and Soul fork that carries its own addresses

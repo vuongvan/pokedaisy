@@ -1751,7 +1751,8 @@ Hacks that are not in the table have no DEX, CARD or GUIDE yet. The MAP tab draw
     (`wideon 22 bafedae5`): a Slateport walk came out 1677/1723 exact, the 46 misses one door-opening animation that is a
     known leftover for retail too, a battle 900/900 and standing still 600/600. FREE FLIGHT and the scenic FLY
     (`FLIGHT_ROYAL_SAPPHIRE`): flown headless on the user's save, free flight and scenic routes from Slateport to Mauville,
-    Fortree, Lilycove and Pacifidlog, each landing on its town's spot. Left off: PLAYER LOOK (its hero graphics aren't checked in this build) and the WILD PIN
+    Fortree, Lilycove and Pacifidlog, each landing on its town's spot. QUICK HATCH (`QuickHatch.kt`'s `QUICK_HATCH_HACKS`, with
+    retail Ruby / Sapphire's 0x30B6): an Egg made headless hatched on the next step, the game's own scene. Left off: PLAYER LOOK (its hero graphics aren't checked in this build) and the WILD PIN
     (as for retail Ruby / Sapphire). Its area-map row was scanned into `gamedata/gen3/area_maps.toml` by hand rather than
     by a full `gen_area_maps.py --scan` rerun: only three ROMs sit on the machine it was mapped on, and that rerun rewrites
     the whole file.

@@ -45,6 +45,29 @@ class HeartAndSoulGuideTest {
         assertEquals(100, e.grass.sumOf { it.percent })
     }
 
+    /** HERE follows the game's clock (a Discord report: the list ignored the time of day): its night table from 19:00 to
+     * 5:59, the day's otherwise (morning and evening have none of their own, so the game reads the day's). */
+    @Test fun `route29 by the clock`() {
+        assumeTrue(rom() != null)
+        fun at(hour: Int) = SaveProgress(ByteArray(0x130), ByteArray(0x200), varBanks = listOf(SaveBank(GBA_VAR_HOUR, 0, 1) to byteArrayOf(hour.toByte(), 0)))
+        for (h in listOf(19, 23, 0, 5)) assertEquals("$h:00", 3, t.wildSetOf(0, 11, at(h)))
+        for (h in listOf(10, 17)) assertEquals("$h:00", 1, t.wildSetOf(0, 11, at(h)))
+        assertEquals(0, t.wildSetOf(0, 11, at(7)))
+        assertEquals(2, t.wildSetOf(0, 11, at(18)))
+        assertEquals(1, t.wildSetOf(0, 11, null)) // no save read yet: the day's
+        assertEquals(3, t.otherTimeSetOf(0, 11, at(12)))
+        assertEquals(1, t.otherTimeSetOf(0, 11, at(22)))
+        assertTrue(t.isNightSet(3) && !t.isNightSet(1))
+        val day = GuideRomSource.encounters(t, 0, 11, 1)!!.grass.map { it.species }
+        val night = GuideRomSource.encounters(t, 0, 11, 3)!!.grass.map { it.species }
+        assertEquals(day, GuideRomSource.encounters(t, 0, 11, 0)!!.grass.map { it.species }) // morning reads the day's
+        assertTrue("night $night vs day $day", night.isNotEmpty() && night.toSet() != day.toSet())
+        assertEquals(100, GuideRomSource.encounters(t, 0, 11, 3)!!.grass.sumOf { it.percent })
+        // The save's clock is read (gLocalTime.hours).
+        val hour = readSaveProgress(FixtureMemoryReader.load("heart_and_soul"), NATIVE_HEART_AND_SOUL, t)!!.variable(GBA_VAR_HOUR)
+        assertTrue("hour $hour", hour in 0..23)
+    }
+
     /** The save (CYNDAQUIL, no badges yet) is up to FALKNER. */
     @Test fun `next boss from the real save`() {
         val progress = readSaveProgress(FixtureMemoryReader.load("heart_and_soul"), NATIVE_HEART_AND_SOUL, t)

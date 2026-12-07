@@ -123,6 +123,8 @@ static void write16(u32 addr, uint16_t v) { nds->ARM9Write16(addr, v); }
 static int expShareMode = 0;     // expshare MODE MASK: EXP SHARE as the app runs it (pk_nds_exp_share_tick), every frame
 static uint32_t expShareMask = 0;
 static bool expSharePatched = false;
+static int levelCap = 0;         // levelcap N: LEVEL CAP as the app runs it (pk_nds_level_cap_tick), every frame
+static int levelCapIn = 0;       // the cap the battle's checks hold now (0 = the game's own)
 
 static void onSave(PkNdsHost*, const uint8_t* data, uint32_t len, uint32_t, uint32_t)
 {
@@ -313,6 +315,9 @@ static void runFrames(int n, u32 keys)
             if (const PkNdsFieldGame* g = pk_nds_field_game_rom(cart->GetROM(), cart->GetROMLength())) {
                 int bits = pk_nds_field_state(g, read32, write32, wildOff);
                 expSharePatched = pk_nds_exp_share_tick(g, expShareMode, expShareMask, expSharePatched, read32, write32, write16);
+                const int capIn = pk_nds_level_cap_tick(g, levelCap, levelCapIn, read32, write16);
+                if (capIn != levelCapIn) printf("levelcap: %d in (frame %llu)\n", capIn, (unsigned long long) frameCount);
+                levelCapIn = capIn;
                 pk_nds_call_frame(nds, g);
                 pk_nds_call_hm_free_frame(nds, g, hmFree != 0);
                 battle = (bits & PK_NDS_FIELD_BATTLE) != 0;
@@ -830,6 +835,10 @@ int main(int argc, char** argv)
             expShareMode = (int) num(a);
             expShareMask = num(b);
             printf("expshare: mode %d mask %X\n", expShareMode, expShareMask);
+        } else if (!strcmp(cmd, "levelcap")) {
+            // levelcap N: LEVEL CAP from now on (1..99, 0 = none), as the app runs it; a line each time the cap goes in or out
+            levelCap = (int) num(a);
+            printf("levelcap: cap %d\n", levelCap);
         } else if (!strcmp(cmd, "wildoff")) {
             // wildoff 1 / 0: WILD ENCOUNTERS OFF / back on; battles counts the battles started since
             wildOff = (int) num(a);
@@ -1077,6 +1086,16 @@ int main(int argc, char** argv)
             fflush(stdout);
         } else if (!strcmp(cmd, "fieldinfo")) {
             fieldInfo();
+        } else if (!strcmp(cmd, "fieldtouch")) {
+            // fieldtouch: HeartGold / SoulSilver's field touch task (FieldSystem +0xD8): its mode, phase and the script
+            // touch task's state (pk_nds_field.cpp's fieldScriptMenu), with the field bits
+            auto* cart = nds->NDSCartSlot.GetCart();
+            const PkNdsFieldGame* g = cart ? pk_nds_field_game_rom(cart->GetROM(), cart->GetROMLength()) : nullptr;
+            u32 fs = g ? read32(g->fieldSystemPtr) : 0, task = fs ? read32(fs + 0xD8) : 0, data = task ? read32(task + 0x10) : 0;
+            u32 hdr = data ? read32(data) : 0, sub = data ? read32(data + 4) : 0, subData = sub >> 24 == 2 ? read32(sub + 0x10) : 0;
+            printf("fieldtouch %llu: mode %u phase %u next %u state %d bits 0x%X\n", (unsigned long long) frameCount, hdr & 0xFF,
+                (hdr >> 8) & 0xFF, (hdr >> 16) & 0xFF, subData >> 24 == 2 ? (int) read32(subData) : -1,
+                g ? pk_nds_field_state(g, read32, write32, wildOff) : 0);
         } else if (!strcmp(cmd, "frame")) {
             printf("frame %llu\n", (unsigned long long) frameCount);
             fflush(stdout);

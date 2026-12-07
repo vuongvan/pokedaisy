@@ -97,8 +97,10 @@ fun GameScreen(
         val close = items[6].measure(loose)
         val open = items[7].measure(loose)
         val gh = gameHeight(w)
-        state.width = w; state.height = h; state.gameHeight = gh; state.gripHeight = grip.height
-        val frames = gameScreenFrames(w, h, gh, grip.height, side, portrait)
+        // Upright, everything starts under the camera cutout and the screen's rounded top corners ([GameScreenState.topSafe]).
+        val top = if (portrait.enabled && portrait.hinge == null) state.topSafe.coerceIn(0, h / 4) else 0
+        state.width = w; state.height = h - top; state.gameHeight = gh; state.gripHeight = grip.height
+        val frames = gameScreenFrames(w, h - top, gh, grip.height, side, portrait).shiftedDown(top)
         state.gripPlacement = frames.portrait?.grip ?: PortraitLayout.Grip.ABOVE
         val full = Rect(0f, 0f, w.toFloat(), h.toFloat())
         fun measured(index: Int, rect: Rect) = items[index].measure(Constraints.fixed(

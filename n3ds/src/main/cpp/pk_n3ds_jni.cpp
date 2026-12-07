@@ -407,7 +407,7 @@ JNIEXPORT void JNICALL Java_com_pokedaisy_app_n3ds_N3dsNative_setSurface(JNIEnv*
 
 // Boots path and runs it on this thread until stop(); returns Core::System::ResultStatus (0 = stopped normally).
 JNIEXPORT jint JNICALL Java_com_pokedaisy_app_n3ds_N3dsNative_run(JNIEnv* env, jclass, jstring jpath,
-                                                                 jint oneSurfaceLayout) {
+                                                                 jint oneSurfaceLayout, jboolean useSecond) {
     std::scoped_lock runLock(runMutex);
     const std::string path = nativePath(fromJava(env, jpath));
     auto& system = Core::System::GetInstance();
@@ -424,7 +424,11 @@ JNIEXPORT jint JNICALL Java_com_pokedaisy_app_n3ds_N3dsNative_run(JNIEnv* env, j
         PKLOG("no surface to draw on: not started");
         return static_cast<jint>(Core::System::ResultStatus::ErrorNotInitialized);
     }
-    const bool two = surfaces[1] != nullptr;
+    // The second surface only when this game's session booted with one. A stopped session's views never clear their
+    // slots (the next game may own them by then), so [1] can still hold the last game's touch screen, long destroyed:
+    // a game started on one surface built its second window on that and Vulkan refused it (Crashlytics, 1.7.0: a
+    // SIGTRAP in CreateSurface as 3DS games started on the Thor, 9 players).
+    const bool two = useSecond && surfaces[1] != nullptr;
     // Two surfaces: the top screen alone on the main one, the touch screen alone on the second. One: both, the way the
     // app asks (DS LAYOUT's SIDE BY SIDE / LARGE + SMALL / STACKED as Azahar's SideScreen / LargeScreen / Default).
     Settings::values.layout_option = two ? Settings::LayoutOption::SingleScreen
@@ -600,6 +604,11 @@ JNIEXPORT jbyteArray JNICALL Java_com_pokedaisy_app_n3ds_N3dsNative_readMemory(J
 // Speed in percent of real time; 0 = as fast as it goes.
 JNIEXPORT void JNICALL Java_com_pokedaisy_app_n3ds_N3dsNative_setSpeed(JNIEnv*, jclass, jint percent) {
     Settings::values.frame_limit = static_cast<double>(std::max(percent, 0));
+}
+
+// SOUND > GAME VOLUME / MUTE GAME: the output's gain in thousandths (0 = silent), which the audio sink reads as it mixes.
+JNIEXPORT void JNICALL Java_com_pokedaisy_app_n3ds_N3dsNative_setVolume(JNIEnv*, jclass, jint thousandths) {
+    Settings::values.volume = static_cast<float>(std::clamp(thousandths, 0, 1000)) / 1000.0f;
 }
 
 // Frames presented on the main surface so far, and the game's frames a second (Azahar's own measure).

@@ -65,6 +65,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.zIndex
+import com.pokedaisy.app.companion.data.isN3ds
 import com.pokedaisy.app.companion.data.GENDER_SYMBOL_FEMALE
 import com.pokedaisy.app.companion.data.GENDER_SYMBOL_MALE
 import com.pokedaisy.app.companion.data.MonStats
@@ -111,6 +112,8 @@ fun MonDetailScreen(
     learn: LearnContext? = null,
     /** Open on the LEARN page with this option (a move id) picked (screenshot tests). */
     initialLearnPick: Int? = null,
+    /** Open on this move's page (screenshot tests, which can't tap). */
+    initialMove: Int? = null,
     /** TAKE (a held item back to the bag); null or a game without it = no button. */
     itemUse: com.pokedaisy.app.companion.ItemUse? = null,
     /** Open with TAKE's question up (screenshot tests). */
@@ -145,7 +148,9 @@ fun MonDetailScreen(
     var showLearn by remember { mutableStateOf(initialLearnPick != null) }
     // The picked CAN LEARN option, by move id (0 = none); kept while cycling through the party.
     var learnPick by remember { mutableStateOf(initialLearnPick ?: 0) }
-    val canLearn = learn != null && com.pokedaisy.app.companion.data.MoveLearning.available(learn.tables, learn.guide)
+    // A 3DS game: its own list from the cart (XyLearnSection), the shared tables aren't filled for it.
+    val xyLearn = com.pokedaisy.app.companion.data.activeGame.isN3ds && XyDexNow.detail != null
+    val canLearn = xyLearn || learn != null && com.pokedaisy.app.companion.data.MoveLearning.available(learn.tables, learn.guide)
     // SWITCH: the party takes the summary's place and the Pokémon tapped there trades places with this one, as in the game's
     // party menu (the column beside the summary only steps through the Pokémon).
     val reorders = itemUse?.takeIf { partyOrder && it.canReorderParty() && party.size > 1 }
@@ -178,7 +183,7 @@ fun MonDetailScreen(
     val evoTarget = party.getOrNull(index)?.takeIf { !it.isEgg }?.let { tradeTargets[it.personality] }
     var evolveAsk by remember { mutableStateOf(initialEvolveAsk) }
     // A tapped move's own page (its slot, 0..3), in the summary's window; null = the summary.
-    var openMove by remember { mutableStateOf<Int?>(null) }
+    var openMove by remember { mutableStateOf(initialMove) }
     var evolveResult by remember { mutableStateOf<String?>(null) }
     // The POKéMON CENTER (PokemonCenter.kt): its list, then FORGET's moves and its question.
     val center = itemUse?.takeIf { partyOrder }?.center()
@@ -252,7 +257,11 @@ fun MonDetailScreen(
                     val moveOpen = openMove?.takeIf { !showLearn && mon.moves.getOrNull(it) != null }
                     if (moveOpen != null) MoveDetailPage(mon, moveOpen, { openMove = it }, m, small)
                     else Row(Modifier.fillMaxSize()) {
-                        if (showLearn && canLearn) {
+                        if (showLearn && xyLearn) {
+                            MovesSection(mon, m, small, Modifier.weight(0.5f).fillMaxHeight().padding(end = gap), forget = 0)
+                            Separator(m, Modifier.fillMaxHeight(), vertical = true)
+                            XyLearnSection(mon.species, mon.level, mon.moves.map { it.name }, m, small, Modifier.weight(0.5f).fillMaxHeight().padding(start = gap))
+                        } else if (showLearn && canLearn) {
                             val options = rememberLearnOptions(learn!!, mon)
                             val pick = options?.firstOrNull { it.move == learnPick }
                             val forget = pick?.advice?.forget?.takeIf { learn.showHints } ?: 0

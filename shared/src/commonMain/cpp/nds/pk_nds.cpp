@@ -69,6 +69,7 @@ using namespace melonDS;
 
 extern "C" {
 static void expShareTick(void);   // EXP SHARE, after every frame (below; the definition is in the C API block)
+static void levelCapTick(void);   // LEVEL CAP, after every frame (below)
 }
 
 namespace {
@@ -98,6 +99,8 @@ struct Ds {
     int expShare = 0;                        // EXP SHARE: 0 off, 1 SPLIT, 2 FULL EXP (expShareTick)
     uint32_t expMask = 0;                    // the party slots that aren't eggs (sideGetExpMask's bits)
     bool expPatched = false;                 // FULL EXP's patch is ours, so taking it out puts the game's back
+    int levelCap = 0;                        // LEVEL CAP: 1..99, 0 = none (levelCapTick)
+    int levelCapIn = 0;                      // the cap the battle's checks hold now (0 = the game's own)
     bool hmFree = false;                     // NO HMS NEEDED (pk_nds_call_hm_free_frame: its hooks in or out)
     bool cpuBoost = false;                   // DS CPU BOOST: the ARM9 at twice the DS's clock (setArm9Shift)
     int menuLitFrames = 0;                   // frames this menu screen has been lit (its closing fade comes after)
@@ -287,8 +290,17 @@ bool pk_ndsm_init(const char* romPath, const char* savePath, int sampleRate)
     // page or sending the access to the slow path. The fault handler (ARMJIT_Memory::SigsegvHandler) is melonDS's own,
     // set up with the JIT whether fast memory is on or not; it takes only faults in compiled code and passes the rest to
     // the handler before it (crash reporting's, set up at app start; pk_wide.c's guard). Off where melonDS can't
-    // (IsFastMemSupported: page sizes other than 4 / 16 KB); 32-bit ARM has no JIT at all.
-    args.JIT = JITArgs {32, true, true, true};
+    // (IsFastMemSupported: page sizes other than 4 / 16 KB), or by us running translated (pk_nds_abi_translated); 32-bit
+    // ARM has no JIT at all.
+    // A host may ask for less (no host but the Switch's does): PK_NDS_INTERP = the interpreter, PK_NDS_NOFASTMEM = the
+    // JIT without fast memory. The Switch's host sets them for a start after one with more didn't get going
+    // (switch_host.c); there fast memory's misses go through libnx's exception handler (switch/melonds/melonds_switch.py).
+    const bool translated = pk_nds_abi_translated();
+    if (translated) LOGI("translated ABI (an x86 device): the JIT without fast memory");
+    if (getenv("PK_NDS_INTERP"))
+        args.JIT = std::nullopt;
+    else
+        args.JIT = JITArgs {32, true, true, !translated && getenv("PK_NDS_NOFASTMEM") == nullptr};
 #else
     args.JIT = std::nullopt;
 #endif
@@ -436,6 +448,7 @@ static void runFrame(bool flushSave)
     ds->audioFrames = nds->SPU.ReadOutput(ds->audio.data(), (int) ds->audio.size() / 2);
     ds->fieldBits = pk_ndsm_field_bits();
     expShareTick();
+    levelCapTick();
     pk_nds_call_frame(nds, ds->field);
     pk_nds_call_hm_free_frame(nds, ds->field, ds->hmFree);
     if (ds->wide) {
@@ -845,6 +858,18 @@ void pk_ndsm_set_exp_share(int mode, uint32_t mask)
     if (ds) { ds->expShare = mode; ds->expMask = mask; }
 }
 
+// LEVEL CAP (pk_nds_level_cap_tick): the battle's EXP checks at the cap while its code is loaded.
+static void levelCapTick(void)
+{
+    if (!ds || !ds->field) return;
+    ds->levelCapIn = pk_nds_level_cap_tick(ds->field, ds->levelCap, ds->levelCapIn, mainRead32, expWrite16);
+}
+
+void pk_ndsm_set_level_cap(int level)
+{
+    if (ds) ds->levelCap = level;
+}
+
 void pk_ndsm_set_cpu_boost(bool on)
 {
     if (!ds || ds->cpuBoost == on) return;
@@ -859,6 +884,14 @@ int pk_nds_set_kit_port(int base, const char code[4], int revision, const uint32
     pk_ndsb_set_kit_port(ok ? base : 0, code, revision, words, count);   // BananaDS's own copy of the field read
 #endif
     return ok;
+}
+
+void pk_nds_set_kit_arm9(uint32_t size)
+{
+    pk_nds_field_set_kit_arm9(size);
+#ifdef PK_NDS_MULTI_CORE
+    pk_ndsb_set_kit_arm9(size);   // BananaDS's own copy of the field read
+#endif
 }
 
 void pk_nds_keep_itcm(uint32_t addr, const uint8_t* bytes, uint32_t len)

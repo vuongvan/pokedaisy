@@ -41,18 +41,35 @@ object DsWildRates {
             (code == SacredGold.CODE_SACRED_GOLD || code == SacredGold.CODE_STORM_SILVER) && SacredGold.matches(path)
     }.getOrDefault(true)
 
-    /** Resolves which proved melonDS features ([DsBag], [DsHmFree], [DsTradeEvo]) apply to the cart at [path]. */
+    /**
+     * Resolves which proved melonDS features ([DsBag], [DsHmFree], [DsTradeEvo]) apply to the cart at [path]. One of the
+     * hacks on a retail header gets a helper only where its own file proves the helper's code is the retail cart's
+     * ([DsRetailCode]: Renegade Platinum, Sacred Gold / Storm Silver and the Redux pair all of them, Heartfelt Gold the party
+     * move checks alone).
+     */
     fun cartFeatures(path: Path?, code: String, revision: Int?): DsCartFeatures {
         if (code.isEmpty()) return DsCartFeatures()
-        if (path != null && isBattleHack(path, code)) return DsCartFeatures()
-        val bag = DsBag.proved(code, revision)
+        val proven = path?.takeIf { isBattleHack(it, code) }?.let { p ->
+            DsRetailCode.proof(p, code, revision).also { Logs.i("DS hack on $code's header, ${it.report}") }.helpers
+        }
+        fun ok(h: DsHelper) = proven == null || h in proven
+        // Gen 5's USE applies the effects the app lists for the retail items (DsBag.effect), which a hack's item data may
+        // not match: the bag stays the game's own there until that data is checked too.
+        val bag = DsBag.proved(code, revision) && ok(DsHelper.BAG) && !(proven != null && DsBag.gen5(code))
         return DsCartFeatures(
             bag = bag,
             bagGen5 = bag && DsBag.gen5(code),
-            hmFree = DsHmFree.proved(code, revision),
-            tradeEvo = DsTradeEvo.proved(code, revision),
+            // Origin HeartGold sits on the Japanese HeartGold's header with an engine of its own: never its checks.
+            hmFree = DsHmFree.proved(code, revision) && ok(DsHelper.HM) &&
+                !(code == OriginHeartGold.CODE && path != null && OriginHeartGold.matches(path)),
+            tradeEvo = DsTradeEvo.proved(code, revision) && ok(DsHelper.EVO),
         )
     }
+
+    /** EXP SHARE's answer for [ExpShare.dsFind]'s `hack`: a hack on a retail header whose battle EXP code isn't proven the
+     * retail cart's ([DsRetailCode]: Heartfelt Gold's is its own engine's). */
+    fun expShareUnproven(path: Path, code: String, revision: Int?): Boolean =
+        isBattleHack(path, code) && DsHelper.EXP !in DsRetailCode.proven(path, code, revision)
 
     /** Whether [game] is a DS game whose Repel step counter offset is known (Platinum, HG/SS, B/W/B2/W2). */
     fun repelKnown(game: GameKind?): Boolean =

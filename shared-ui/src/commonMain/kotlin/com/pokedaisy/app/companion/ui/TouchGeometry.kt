@@ -102,7 +102,7 @@ object TouchGeometry {
         if (w <= 0f || h <= 0f) return Placed(w, h, emptyList(), style.preset, dp)
         val buttons = style.shown(gameBoy, ds, unavailable)
         val (preset, presetItems) = presetItems(style, buttons, w, h, dp, portrait, gameAspect, ds)
-        val custom = layout?.places.orEmpty()
+        val custom = layout?.forGame(ds).orEmpty()
         if (custom.isEmpty()) return Placed(w, h, presetItems, preset, dp)
         // A moved control keeps the preset's size times its own (SIZE and the area's fit still apply).
         val items = presetItems.mapNotNull { item ->

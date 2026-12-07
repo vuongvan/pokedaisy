@@ -55,7 +55,18 @@ class GameScreenView(
         private set
     private var reserved: List<IntRect> = emptyList()
 
-    init { addView(contentView, LayoutParams(-1, -1)) }
+    init {
+        addView(contentView, LayoutParams(-1, -1))
+        // Upright: the camera cutout and the rounded top corners stay above the game ([GameScreenState.topSafe]).
+        setOnApplyWindowInsetsListener { _, insets ->
+            val cutout = if (android.os.Build.VERSION.SDK_INT >= 28) insets.displayCutout?.safeInsetTop ?: 0 else 0
+            val corner = if (android.os.Build.VERSION.SDK_INT >= 31) maxOf(
+                insets.getRoundedCorner(android.view.RoundedCorner.POSITION_TOP_LEFT)?.radius ?: 0,
+                insets.getRoundedCorner(android.view.RoundedCorner.POSITION_TOP_RIGHT)?.radius ?: 0) else 0
+            panels.topSafe = maxOf(cutout, corner)
+            insets
+        }
+    }
 
     /** Install native rendering/input leaves and the existing shared HUD composables before first composition. */
     fun install(controls: View, backdrop: View, dsTouch: View, click: () -> Unit,

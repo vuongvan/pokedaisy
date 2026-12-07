@@ -209,6 +209,9 @@ object MgbaCore {
     /** ZOOM: what the last frame is ([WideCamera.SCENE_FIELD] ... [WideCamera.SCENE_OFF]), known a frame early so the
      * pull-in starts before anything shows (a battle's flashes, a text box). Emu thread. */
     external fun pkWideScene(): Int
+    /** AUTO ZOOM IN: that scene's battle / menu kind (a battle's party / bag counts as a menu). Emu thread. */
+    external fun pkWideInBattle(): Boolean
+    external fun pkWideInMenu(): Boolean
 
     /** REWIND: keep [entries] states, one every 2 frames (0 = off, its memory freed). Emu thread. */
     external fun pkSetRewind(entries: Int)
@@ -276,6 +279,8 @@ object MgbaCore {
     /** EXP SHARE on the DS (Gen 4, melonDS: pk_nds.cpp's expShareTick): [mode] 0 off / 1 SPLIT / 2 FULL EXP, [mask] the
      * party slots that aren't eggs. Emu thread. */
     external fun pkNdsExpShare(mode: Int, mask: Int)
+    /** LEVEL CAP on the DS (pk_nds_field.cpp's pk_nds_level_cap_tick): 1..99, 0 = none. Emu thread. */
+    external fun pkNdsLevelCap(level: Int)
 
     /** Code of ours into a DS game ([com.pokedaisy.app.companion.data.DsInstantText]): main RAM or the spare ITCM, the JIT
      * told. False on DSperate. Emu thread. */
@@ -283,6 +288,8 @@ object MgbaCore {
 
     /** NO HMS NEEDED on Platinum / HeartGold / SoulSilver (melonDS): the party move checks' hooks in or out. Emu thread. */
     external fun pkNdsHmFree(on: Boolean)
+    /** NO HMS NEEDED in Gen 5: the HMs the bag holds ([com.pokedaisy.app.companion.data.DsHmFree.ownedMask]). */
+    external fun pkNdsHmOwned(mask: Int)
 
     /** A DS game's screens fading by master brightness (towards black or white): the factor 0-16, the top screen's in
      * bits 0-7, the touch screen's in 8-15; 0 = no fade. Emu thread, after [pkRunFrame]. */
@@ -293,6 +300,28 @@ object MgbaCore {
 
     /** DS CORE (companion.DsCore): the DS core the next [pkInit] of a DS cart starts, companion.DsCore.CORE_*. Emu thread. */
     external fun pkNdsSetCore(core: Int)
+    /** The console's language the next DS game boots with: 0 Japanese, 1 English, 2 French, 3 German, 4 Italian, 5 Spanish
+     * ([dsFirmwareLanguage]); -1 = English. Emu thread. */
+    external fun pkNdsSetLanguage(language: Int)
+
+    /** A 7z archive opened natively (pk_7z.c): [handle, SRes]; handle 0 on failure (SRes 2 = out of memory). */
+    external fun pk7zOpen(path: String): LongArray?
+    external fun pk7zCount(handle: Long): Int
+    external fun pk7zIsDir(handle: Long, index: Int): Boolean
+    external fun pk7zName(handle: Long, index: Int): String?
+    /** Entry [index] written to [outPath]: 0, an SRes (2 = out of memory) or -1 when the file couldn't be written. */
+    external fun pk7zExtract(handle: Long, index: Int, outPath: String): Int
+    external fun pk7zClose(handle: Long)
+
+    /** The DS firmware's language for the app's: a European cart shows the console's (Portuguese, Korean: English). */
+    fun dsFirmwareLanguage(lang: com.pokedaisy.app.companion.i18n.AppLanguage): Int = when (lang) {
+        com.pokedaisy.app.companion.i18n.AppLanguage.JA -> 0
+        com.pokedaisy.app.companion.i18n.AppLanguage.FR -> 2
+        com.pokedaisy.app.companion.i18n.AppLanguage.DE -> 3
+        com.pokedaisy.app.companion.i18n.AppLanguage.IT -> 4
+        com.pokedaisy.app.companion.i18n.AppLanguage.ES -> 5
+        else -> 1
+    }
     /** The DS core that's up (companion.DsCore.CORE_*), -1 with no DS game. */
     external fun pkNdsCore(): Int
     /** [pkStateMatchesSave]'s answer for a DS state the other core made: it won't load. */
@@ -333,6 +362,10 @@ object MgbaCore {
      *  the game starts ([base] 0 clears it; com.pokedaisy.app.companion.data.NdsPortBase.native / nativeWords). False =
      *  refused. */
     external fun pkNdsKitPort(base: Int, code: String?, revision: Int, words: IntArray?): Boolean
+
+    /** A game kit's Boundless Black 2 build ([com.pokedaisy.app.companion.kits.GameKit.boundless]): its header's ARM9 size,
+     *  so the native side runs it on Black 2's table like the builds it knows. 0 clears it. Before the game starts. */
+    external fun pkNdsKitArm9(size: Int)
 
     /** STEADY FF music for a DS game (nds/pk_nds_music.h): the song the game plays (its BGM id; 0 = none or fading to the
      * next, -1 = this cart's sound system isn't mapped), a copy of the game that plays on from now at 1x by itself, one
@@ -455,6 +488,9 @@ object MgbaCore {
 
     /** The last blocks the bridge refused as malformed (records of check u16, where u8, kind u8, size u16, bytes; see pk_coop_link_bad_blocks); null = none. */
     external fun pkCoopLinkBadBlocks(): ByteArray?
+
+    /** The bridge's position as one log line (pk_coop_link_diag: counters, seqs, the game's link and battle state); null = no core. */
+    external fun pkCoopLinkDiag(): String?
 
     /** Ends the link battle: [blackout] = a story battle lost to a link drop. The native pk_coop_link_leave (task 7): [blackout] = the game's whiteout, else back
      * to the field, no prize, set-aside party restored; the bridge is reset. Emu thread; pump state / take (CoopLinkBattle.afterFrame) every frame. */

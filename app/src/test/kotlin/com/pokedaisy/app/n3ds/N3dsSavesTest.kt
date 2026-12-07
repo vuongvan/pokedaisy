@@ -17,6 +17,28 @@ class N3dsSavesTest {
 
     private val xy = 0x65600
 
+    /** 3DS DATA's CHANGE FOLDER: what the new folder lacks is copied, nothing there is written over, a save in both is
+     * reported, and the shader caches stay behind. */
+    @Test fun changingTheFolderCopiesOnlyWhatIsMissing() {
+        val from = tmp.newFolder("old")
+        val to = tmp.newFolder("azahar")
+        fun main(root: File, id: Long, b: Byte) = File(N3dsSaves.saveFolder(root, id), "main").apply { parentFile.mkdirs(); writeBytes(ByteArray(64) { b }) }
+        main(from, N3dsCart.POKEMON_X_USA, 1)
+        main(from, N3dsCart.POKEMON_Y_USA, 2)
+        File(from, "shaders/vulkan/cache.bin").apply { parentFile.mkdirs(); writeBytes(ByteArray(8)) }
+        main(to, N3dsCart.POKEMON_Y_USA, 9)   // Azahar's own Y save
+        val done = N3dsSaves.copyInto(from, to)
+        assertEquals(1, done.copied)
+        assertEquals(1, done.kept)
+        assertEquals(0, done.failed)
+        assertEquals(listOf(N3dsCart.POKEMON_Y_USA), done.savesInBoth)
+        assertArrayEquals(ByteArray(64) { 1 }, File(N3dsSaves.saveFolder(to, N3dsCart.POKEMON_X_USA), "main").readBytes())
+        assertArrayEquals(ByteArray(64) { 9 }, File(N3dsSaves.saveFolder(to, N3dsCart.POKEMON_Y_USA), "main").readBytes())
+        assertArrayEquals(ByteArray(64) { 2 }, File(N3dsSaves.saveFolder(from, N3dsCart.POKEMON_Y_USA), "main").readBytes())
+        assertFalse(File(to, "shaders").exists())
+        assertTrue(to.walkTopDown().none { it.name.endsWith(".pokedaisy-copy") })
+    }
+
     @Test fun aNewSaveGetsItsFormatFile() {
         val root = tmp.newFolder("n3ds")
         val picked = ByteArray(xy) { (it * 7).toByte() }

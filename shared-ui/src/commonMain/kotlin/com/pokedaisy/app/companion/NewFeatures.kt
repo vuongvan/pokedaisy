@@ -354,6 +354,8 @@ object NewFeatures {
     const val SPOILER_FREE = "spoiler_free"
     /** Settings > FOLDERS > SAVE STATES: a folder of the player's own, the states listed by game with their pictures. */
     const val STATES_FOLDER = "states_folder"
+    /** Settings > FOLDERS > 3DS DATA: the 3DS games' folder (saves, SD card) where the player picks, Azahar's own included. */
+    const val N3DS_FOLDER = "n3ds_folder"
     /** Settings > SUPPORTED ONLY: the library without the games the companion can't read. */
     const val SUPPORTED_ONLY = "supported_only"
     /** Settings > LIBRARY > GAME KITS (docs/plans/game-kits.md; FeatureFlags.gameKits). */
@@ -526,6 +528,7 @@ object NewFeatures {
         WILD_PIN, QUICK_HATCH, FOLLOWER_GOLD_SILVER, FOLLOWER_RED_BLUE, HOME_TAB, MISSIONS_TAB,
         CLOUD_SYNC, CLOUD_COVERS, BUG_REPORTS, RA_PROXY, PC_ITEMS, MAP_OPENS_ON, MAP_ITEMS, QUICK_SOFT_RESET, HUNT_STEP, PC_GAMES,
         SHINY_ODDS_GIFTS, EXPAND_MENUS, AUTO_ZOOM_SCREENS, EXPORT_SAVE, BATTLE_NUMBERS, BATTLE_COACH, HUD_WINGS, RANDOMIZER,
+        N3DS_FOLDER,
     )
 
     private const val DAYS = 7

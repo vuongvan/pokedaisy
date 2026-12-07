@@ -41,7 +41,9 @@ pictures are prepared for your device. That goes away as you play.
 
 ## Saves and backups
 
-A 3DS game keeps its save in PokeDaisy's files, in the folders the 3DS itself uses on its SD card:
+A 3DS game keeps its save in the 3DS folder, in the folders the 3DS itself uses on its SD card. Unless you pick
+another one (see [Keep 3DS saves in a folder of your own](#keep-3ds-saves-in-a-folder-of-your-own)), that's in
+PokeDaisy's files:
 
 `Android/data/com.pokedaisy.app/files/n3ds/sdmc/Nintendo 3DS/00000000000000000000000000000000/00000000000000000000000000000000/title/00040000/<game>/data/00000001/main`
 
@@ -65,7 +67,19 @@ aren't there yet). A new game makes its own save there the first time you save i
 A 3DS game has no `SAVE FOLDER`, and `GAME SAVES` in the settings doesn't move its save: it's always that `main` file
 (the game's `INFO` shows where), so `LOAD SAVE` and `EXPORT SAVE` are how you bring one in or take a copy out.
 
-Before every start, the save is copied to `n3ds/backups/`, one folder per game, so you can always go back. The newest
+### Keep 3DS saves in a folder of your own
+
+Android hides the app's own files from most file managers and from other apps, such as save editors. To keep your 3DS
+saves where you can reach them, open Settings > `FOLDERS` > `3DS DATA`, tap `CHANGE FOLDER` and pick a folder. Everything
+in the 3DS folder is copied there (your saves, their backups and texture packs), and PokeDaisy starts again to use it.
+`USE DEFAULT` goes back to the app's own folder the same way.
+
+To play with the same saves as Azahar, pick Azahar's own folder (the one with `sdmc` in it): both apps then read and write
+the same `main` files. Play a game in one app at a time. If the folder you pick already has a save for a game, that save
+is the one you play from then on, and the one you had before stays in the old folder: nothing is written over. The old
+folder is never emptied for you.
+
+Before every start, the save is copied to `backups/` in the 3DS folder (`n3ds/backups/` in PokeDaisy's files), one folder per game, so you can always go back. The newest
 10 different copies are kept. To go back to one, open the game's menu in the library and choose `RESTORE BACKUP`: it
 lists them by date, and the save you have now is backed up first.
 

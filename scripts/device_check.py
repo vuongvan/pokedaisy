@@ -117,9 +117,12 @@ def shell(serial: str, cmd: str, check: bool = False, timeout: float = 60) -> st
 
 def screencap(serial: str, out: Path) -> bool:
     r = subprocess.run(["adb", "-s", serial, "exec-out", "screencap", "-p"], capture_output=True, timeout=60)
-    if r.returncode == 0 and r.stdout.startswith(b"\x89PNG"):
-        out.write_bytes(r.stdout)
+    # A device with two displays (a Pixel Fold) prints a warning about them before the PNG, on the same stream.
+    start = r.stdout.find(b"\x89PNG") if r.returncode == 0 else -1
+    if start >= 0:
+        out.write_bytes(r.stdout[start:])
         return True
+    print(f"screenshot {out.name}: none ({r.stdout[:120]!r})")
     return False
 
 

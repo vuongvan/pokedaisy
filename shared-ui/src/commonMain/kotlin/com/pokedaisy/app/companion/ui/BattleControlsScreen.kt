@@ -646,9 +646,11 @@ internal fun MoveGrid(
             fill = HgBlue, frame = HgBlueLow,
             modifier = Modifier.fillMaxWidth().height(moveBarHeight(compactStrip)),
             enabled = battleInput != null && !busy,
-            contentPadding = if (LocalShortCompanion.current) PaddingValues(0.dp) else PaddingValues(8.dp),
+            // ONE-TAP's row's room and sizes: no padding over or under the word (8 dp each way left a 46 dp bar 30 dp for a
+            // 34 sp label, cut in half), its BAG / RUN size where the bar is the short one.
+            contentPadding = if (LocalShortCompanion.current) PaddingValues(0.dp) else PaddingValues(horizontal = 8.dp),
             pressesGame = onCancel == null, onClick = { onCancel?.invoke() ?: battleInput?.back() },
-        ) { ButtonLabel(tr("CANCEL"), if (LocalShortCompanion.current) 24.sp else 34.sp, outlined = true) }
+        ) { ButtonLabel(tr("CANCEL"), if (LocalShortCompanion.current) 24.sp else if (compactStrip) 28.sp else 34.sp, outlined = true) }
     }
     }
         // The card over the row away from the held move.
@@ -865,13 +867,16 @@ private fun moveBarHeight(paneShort: Boolean): Dp = if (paneShort) 46.dp else 60
  * These cards' text sizes are Pixel Operator's: its capitals are 0.5625 em and its letters are narrow. A proportional
  * font (VIEW MODERN's Nunito, SMOOTH, the device's own) draws the same sp taller and much wider, so the type, the
  * power and the verdict stopped fitting the row and the last of them was measured away. Step the card's text down by
- * the cap heights' ratio, never up, so every font gets the fit the pixel one was given.
+ * the cap heights' ratio, never up, so every font gets the fit the pixel one was given. An added font (MY LOOK) goes by
+ * its own file's cap height, not [AppFont.CUSTOM]'s stand-in 0.7.
  */
 @Composable
-private fun moveTextScale(): Float = minOf(
-    1f,
-    com.pokedaisy.app.companion.ui.theme.AppFont.PIXEL.capHeight / com.pokedaisy.app.companion.ui.theme.AppFonts.current.capHeight,
-)
+private fun moveTextScale(): Float {
+    val font = com.pokedaisy.app.companion.ui.theme.AppFonts.current
+    val cap = if (font == com.pokedaisy.app.companion.ui.theme.AppFont.CUSTOM) com.pokedaisy.app.companion.ui.theme.AppFonts.custom?.capHeight
+        ?: com.pokedaisy.app.companion.ui.theme.AppFont.SMOOTH.capHeight else font.capHeight
+    return if (cap > 0f) minOf(1f, com.pokedaisy.app.companion.ui.theme.AppFont.PIXEL.capHeight / cap) else 1f
+}
 
 /** A coloured button in HeartGold's battle-menu style (rather than this app's
  * FR/LG chrome - this screen is a distinct "touch controls" mode): pixel-stepped

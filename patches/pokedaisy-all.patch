@@ -1,0 +1,572 @@
+diff --git a/app/build.gradle.kts b/app/build.gradle.kts
+index 87d0ca8..ce7f213 100644
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -73,7 +73,7 @@ android {
+     ndkVersion = "28.2.13676358"
+ 
+     defaultConfig {
+-        applicationId = "com.pokedaisy.app"
++        applicationId = "com.pokedaisy.emu"
+         minSdk = 26
+         targetSdk = 34
+         // Bump both for every GitHub release: the updater compares versionName
+diff --git a/app/src/main/cpp/pokedaisy_jni.c b/app/src/main/cpp/pokedaisy_jni.c
+index 11ffd45..220cb1b 100644
+--- a/app/src/main/cpp/pokedaisy_jni.c
++++ b/app/src/main/cpp/pokedaisy_jni.c
+@@ -81,6 +81,23 @@ Java_com_pokedaisy_app_MgbaCore_pkInit(JNIEnv* env, jobject thiz,
+     return ok ? JNI_TRUE : JNI_FALSE;
+ }
+ 
++// GBA BIOS: the player's own gba_bios.bin for the next GBA game pkInit starts (null = the built-in BIOS). Emu thread.
++JNIEXPORT void JNICALL
++Java_com_pokedaisy_app_MgbaCore_pkSetBiosPath(JNIEnv* env, jobject thiz, jstring jPath) {
++    if (!jPath) {
++        pk_api_set_bios(NULL);
++        return;
++    }
++    const char* path = (*env)->GetStringUTFChars(env, jPath, NULL);
++    pk_api_set_bios(path);
++    (*env)->ReleaseStringUTFChars(env, jPath, path);
++}
++
++JNIEXPORT void JNICALL
++Java_com_pokedaisy_app_MgbaCore_pkSetBiosSkipBoot(JNIEnv* env, jobject thiz, jboolean always) {
++    pk_api_set_bios_skip_boot(always == JNI_TRUE);
++}
++
+ JNIEXPORT void JNICALL
+ Java_com_pokedaisy_app_MgbaCore_pkDeinit(JNIEnv* env, jobject thiz) {
+     pkTeardown();
+diff --git a/app/src/main/kotlin/com/pokedaisy/app/EmulatorEngine.kt b/app/src/main/kotlin/com/pokedaisy/app/EmulatorEngine.kt
+index 996a77e..2fb7b39 100644
+--- a/app/src/main/kotlin/com/pokedaisy/app/EmulatorEngine.kt
++++ b/app/src/main/kotlin/com/pokedaisy/app/EmulatorEngine.kt
+@@ -175,7 +175,7 @@ class EmulatorEngine(
+     /** Desired option state for the loaded game. */
+     val gameOptions get() = playback.options
+     @Volatile var onShinyChanged: () -> Unit = {}
+-    val shiny by lazy { playback.bindShiny(gameCalls, BuildConfig.DEBUG) { onShinyChanged() } }
++    val shiny by lazy { playback.bindShiny(gameCalls, true) { onShinyChanged() } }
+ 
+     private val playerLook = com.pokedaisy.app.companion.GamePlayerLook(
+         object : com.pokedaisy.app.game.PlayerLookCore {
+diff --git a/app/src/main/kotlin/com/pokedaisy/app/GbaBios.kt b/app/src/main/kotlin/com/pokedaisy/app/GbaBios.kt
+new file mode 100644
+index 0000000..4a1e461
+--- /dev/null
++++ b/app/src/main/kotlin/com/pokedaisy/app/GbaBios.kt
+@@ -0,0 +1,43 @@
++package com.pokedaisy.app
++
++import android.content.Context
++import android.util.Log
++import java.io.File
++import java.security.MessageDigest
++
++/**
++ * The player's own GBA BIOS. None is bundled: copy a dump of your own console's BIOS (16 KB) into the app's folder,
++ * `<external files>/bios/gba_bios.bin`, and the next GBA game starts with it (its boot logo and SWI code) instead of
++ * mGBA's built-in BIOS. Without the file nothing changes. Game Boy and DS games never use it.
++ */
++object GbaBios {
++    /** Names looked for in `<root>/bios/`, in this order. */
++    val NAMES = listOf("gba_bios.bin", "GBA_BIOS.BIN", "gba_bios.gba", "bios.gba", "bios.bin")
++
++    /** A GBA BIOS is exactly 16 KB. */
++    const val SIZE = 0x4000L
++
++    /** SHA-1 of the retail GBA BIOS (the one mGBA recognises); other sizes-right files still load, with a log line. */
++    const val OFFICIAL_SHA1 = "300c20df6731a33952ded8c436f7f186d25d3492"
++
++    private const val PREFS = "gba_bios"
++    private const val KEY_SKIP_BOOT = "skip_boot"
++
++    /** Whether the BIOS's boot animation is skipped for every game (off: it plays, except for carts that fail the BIOS's logo check). */
++    fun skipBoot(context: Context): Boolean = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_SKIP_BOOT, false)
++
++    fun setSkipBoot(context: Context, skip: Boolean) {
++        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_SKIP_BOOT, skip).apply()
++    }
++
++    /** The BIOS file under [root] (the app's folder: [AppStorage.root]), or null when there is none of the right size. */
++    fun find(root: File): File? {
++        val dir = File(root, "bios")
++        val file = NAMES.map { File(dir, it) }.firstOrNull { it.isFile && it.length() == SIZE } ?: return null
++        runCatching {
++            val sha1 = MessageDigest.getInstance("SHA-1").digest(file.readBytes()).joinToString("") { "%02x".format(it) }
++            if (sha1 != OFFICIAL_SHA1) Log.w("pokedaisy/bios", "${file.name}: not the retail GBA BIOS (sha1 $sha1); loading it anyway")
++        }
++        return file
++    }
++}
+diff --git a/app/src/main/kotlin/com/pokedaisy/app/LibraryActivity.kt b/app/src/main/kotlin/com/pokedaisy/app/LibraryActivity.kt
+index 52a0eff..2eeb0a0 100644
+--- a/app/src/main/kotlin/com/pokedaisy/app/LibraryActivity.kt
++++ b/app/src/main/kotlin/com/pokedaisy/app/LibraryActivity.kt
+@@ -179,6 +179,30 @@ class LibraryActivity : ComponentActivity() {
+         uri?.let { startImport(it, play = false) }
+     }
+ 
++    private val pickBios = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
++        uri?.let(::importBios)
++    }
++
++    private fun importBios(uri: Uri) {
++        if (RomIntake.isOwn(this, uri)) return
++        Thread({
++            val dir = File(AppStorage.root(this), "bios").apply { mkdirs() }
++            val tmp = File(dir, "gba_bios.tmp")
++            val copied = runCatching {
++                contentResolver.openInputStream(uri)!!.use { input ->
++                    tmp.outputStream().use { RomIntake.copyCapped(input, it, GbaBios.SIZE) }
++                }
++                tmp.length() == GbaBios.SIZE
++            }.getOrDefault(false)
++            val out = File(dir, "gba_bios.bin")
++            val done = copied && (tmp.renameTo(out) || runCatching { tmp.copyTo(out, overwrite = true); true }.getOrDefault(false))
++            tmp.delete()
++            runOnUiThread {
++                Toast.makeText(this, if (done) tr("GBA BIOS set") else tr("Not a GBA BIOS (it must be 16 KB)"), Toast.LENGTH_LONG).show()
++            }
++        }, "pokedaisy-bios").apply { isDaemon = true; start() }
++    }
++
+     /** PATCH A ROM: a .bps / .xdelta applied to a ROM the library has (internal for ui-preview). */
+     private val patcherDelegate = lazy {
+         AndroidRomPatches(this) { out ->
+@@ -789,6 +813,7 @@ class LibraryActivity : ComponentActivity() {
+     /** The header's +: one ROM file, a ROMs folder (several can be linked), or the folders linked so far. */
+     private enum class AddChoice(val label: String) {
+         FILE(tk("ADD A ROM FILE")), FOLDER(tk("ADD A ROMS FOLDER")), MANAGE(tk("MANAGE ROMS FOLDERS")), PATCH(tk("PATCH A ROM")),
++        BIOS(tk("SET GBA BIOS")), BIOS_BOOT(tk("GBA BIOS INTRO")),
+         /** Game kits (FeatureFlags.gameKits): GAME KITS' page, adding one. */
+         KIT(tk("ADD A GAME KIT")),
+     }
+@@ -805,6 +830,12 @@ class LibraryActivity : ComponentActivity() {
+                 Intent(this, SettingsActivity::class.java).putExtra(SettingsActivity.EXTRA_SCREEN, SettingsActivity.SCREEN_ROMS_FOLDERS),
+             )
+             AddChoice.PATCH -> pickPatch.launch(arrayOf("*/*"))
++            AddChoice.BIOS -> pickBios.launch(arrayOf("*/*"))
++            AddChoice.BIOS_BOOT -> {
++                val skip = !GbaBios.skipBoot(this)
++                GbaBios.setSkipBoot(this, skip)
++                Toast.makeText(this, tr(if (skip) "GBA BIOS intro: skipped" else "GBA BIOS intro: shown"), Toast.LENGTH_SHORT).show()
++            }
+             AddChoice.KIT -> startActivity(
+                 Intent(this, SettingsActivity::class.java).putExtra(SettingsActivity.EXTRA_SCREEN, SettingsActivity.SCREEN_GAME_KITS),
+             )
+@@ -891,7 +922,12 @@ class LibraryActivity : ComponentActivity() {
+             if (addMenu) {
+                 OptionSelector(
+                     tr("ADD GAMES"), AddChoice.entries.filter { it != AddChoice.KIT || FeatureFlags.gameKits(this@LibraryActivity) },
+-                    AddChoice.FILE, { tr(it.label) }, m,
++                    AddChoice.FILE,
++                    {
++                        if (it == AddChoice.BIOS_BOOT) tr(if (GbaBios.skipBoot(this@LibraryActivity)) "GBA BIOS INTRO: SKIP" else "GBA BIOS INTRO: SHOW")
++                        else tr(it.label)
++                    },
++                    m,
+                     onPick = ::pickAdd,
+                     onDismiss = { addMenu = false },
+                     badge = {
+@@ -2048,8 +2084,7 @@ class LibraryActivity : ComponentActivity() {
+             } catch (t: Throwable) {
+                 null
+             } ?: return@Thread
+-            val supported = CompanionSupport.isSupported(pending.tmp)
+-            runOnUiThread { if (supported) finishImport(pending) else pendingImport = pending }
++            runOnUiThread { finishImport(pending) }
+         }, "pokedaisy-import").apply { isDaemon = true; start() }
+     }
+ 
+diff --git a/app/src/main/kotlin/com/pokedaisy/app/MgbaCore.kt b/app/src/main/kotlin/com/pokedaisy/app/MgbaCore.kt
+index 6b6b5f4..df3f5c1 100644
+--- a/app/src/main/kotlin/com/pokedaisy/app/MgbaCore.kt
++++ b/app/src/main/kotlin/com/pokedaisy/app/MgbaCore.kt
+@@ -19,6 +19,12 @@ object MgbaCore {
+     external fun pkInit(romPath: String, savePath: String?): Boolean
+     external fun pkDeinit()
+ 
++    /** The player's own GBA BIOS file for the next GBA game [pkInit] starts; null = the built-in BIOS (see [GbaBios]). */
++    external fun pkSetBiosPath(path: String?)
++
++    /** true: the GBA BIOS's boot animation is skipped for every game; false: shown, except for carts the BIOS wouldn't boot (see [GbaBios]). */
++    external fun pkSetBiosSkipBoot(always: Boolean)
++
+     /** Direct buffer over the native RGBA8888 framebuffer, [pkVideoWidth] x [pkVideoHeight]. */
+     external fun pkVideoBuffer(): ByteBuffer?
+     external fun pkVideoWidth(): Int
+diff --git a/app/src/main/kotlin/com/pokedaisy/app/PokeDaisyActivity.kt b/app/src/main/kotlin/com/pokedaisy/app/PokeDaisyActivity.kt
+index f23a184..1a61ffe 100644
+--- a/app/src/main/kotlin/com/pokedaisy/app/PokeDaisyActivity.kt
++++ b/app/src/main/kotlin/com/pokedaisy/app/PokeDaisyActivity.kt
+@@ -1849,7 +1849,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
+         override fun setShinyOdds(odds: Int) {
+             if (::engine.isInitialized) engine.shiny.setOdds(odds)
+         }
+-        override val shinyOddsChoices get() = com.pokedaisy.app.companion.data.ShinyOdds.choices(BuildConfig.DEBUG)
++        override val shinyOddsChoices get() = com.pokedaisy.app.companion.data.ShinyOdds.DEBUG_CHOICES
+         override val shinyOddsSupported get() = ::engine.isInitialized && engine.shiny.supported
+         override val playerLookSupported get() = lookSession.supported
+         override val playerLooks get() = lookSession.choices
+@@ -2633,6 +2633,9 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
+             input = input, writer = { a, b -> MgbaCore.pkWriteBytes(a, b) },
+             caller = { fn, a0, a1, a2, a3 -> if (MgbaCore.pkCallSafe()) MgbaCore.pkCall(fn, a0, a1, a2, a3) else BattleInputController.CALL_NOT_NOW },
+             retryUnshownBattle = true)
++        // GBA BIOS: bios/gba_bios.bin in the app's folder, when the player put one there (GbaBios).
++        MgbaCore.pkSetBiosPath(GbaBios.find(AppStorage.root(this))?.absolutePath)
++        MgbaCore.pkSetBiosSkipBoot(GbaBios.skipBoot(this))
+         engine = EmulatorEngine(input, states!!, ffMusicCache, battleSession, Prefs(this), telemetry, musicSource).apply {
+             onShinyChanged = ::syncShinyAchievements
+             shiny
+diff --git a/app/src/main/kotlin/com/pokedaisy/app/RomFolder.kt b/app/src/main/kotlin/com/pokedaisy/app/RomFolder.kt
+index 29d49cf..205d01e 100644
+--- a/app/src/main/kotlin/com/pokedaisy/app/RomFolder.kt
++++ b/app/src/main/kotlin/com/pokedaisy/app/RomFolder.kt
+@@ -54,28 +54,22 @@ object RomFolder {
+         /** Read through a game kit ([CompanionSupport.Verdict.KIT]): supported, its KIT tag ("K"; an official one's "O"). */
+         val kit: Boolean = false,
+         val officialKit: Boolean = false,
++        /** A playable cart (header read only, never hashed): listed with no tag ("G"). */
++        val plain: Boolean = false,
+     ) {
+-        val listed get() = supported || partial || tryable || pokemon
++        val listed get() = supported || partial || tryable || pokemon || plain
+     }
+ 
+-    private fun entryOf(size: Long, modified: Long, f: File): Entry {
+-        val e = verdictEntry(size, modified, f)
+-        if (e.kit) return e
+-        val blocked = runCatching { CompanionSupport.listed(f) }.getOrNull() != null
+-        return if (blocked) Entry(size, modified, e.supported, blocked = true) else e
+-    }
++    private fun entryOf(size: Long, modified: Long, f: File): Entry =
++        Entry(size, modified, false, plain = runCatching { playable(f) }.getOrDefault(false))
+ 
+-    private fun verdictEntry(size: Long, modified: Long, f: File): Entry =
+-        when (runCatching { CompanionSupport.verdict(f) }.getOrDefault(CompanionSupport.Verdict.UNSUPPORTED)) {
+-            CompanionSupport.Verdict.SUPPORTED -> Entry(size, modified, true)
+-            CompanionSupport.Verdict.MATCHED -> Entry(size, modified, true, matched = true)
+-            CompanionSupport.Verdict.KIT -> Entry(size, modified, true, kit = true)
+-            CompanionSupport.Verdict.OFFICIAL_KIT -> Entry(size, modified, true, kit = true, officialKit = true)
+-            CompanionSupport.Verdict.PARTIAL -> Entry(size, modified, false, partial = true)
+-            CompanionSupport.Verdict.TRYABLE -> Entry(size, modified, false, tryable = true)
+-            CompanionSupport.Verdict.UNSUPPORTED ->
+-                Entry(size, modified, false, pokemon = runCatching { CompanionSupport.looksPokemon(f) }.getOrDefault(false))
+-        }
++    /** Whether [f] is a game the app can start, by its header only (no hashing): a cart image, or an archive holding one. */
++    private fun playable(f: File): Boolean {
++        val ext = f.extension.lowercase()
++        if (ext in com.pokedaisy.app.n3ds.N3dsCart.EXTENSIONS || ext in com.pokedaisy.app.wii.WiiDisc.EXTENSIONS) return true
++        if (RomArchive.isArchive(f)) return RomArchive.romEntry(f) != null
++        return RomIdentity.looksLikeRom(f)
++    }
+ 
+     /** The library: imported ROMs (`files/roms/`), then the linked folders' supported
+      * ones from the last scan - minus hidden ones ([Prefs.hiddenRoms]) and any whose
+@@ -207,7 +201,7 @@ object RomFolder {
+         return ScanResult(
+             added = fresh.filter { (path, e) -> e.listed && old[path]?.listed != true }.map { File(it.key) },
+             files = fresh.size,
+-            supported = fresh.values.count { it.supported },
++            supported = fresh.values.count { it.supported || it.plain },
+             unreadable = unread,
+         )
+     }
+@@ -234,7 +228,7 @@ object RomFolder {
+ 
+     /** Paths the cache knows the second screen can't read - cheap, never reads a ROM. */
+     fun unsupported(context: Context): Set<String> =
+-        load(context).filterValues { !it.supported && !it.partial }.keys
++        load(context).filterValues { !it.supported && !it.partial && !it.plain }.keys
+ 
+     /** Paths of games on [com.pokedaisy.app.companion.data.BlockedGames]' list - the BLOCKED tag (over NOT SUPPORTED). */
+     fun blocked(context: Context): Set<String> =
+@@ -304,7 +298,7 @@ object RomFolder {
+      * linked before Black was supported stayed out of the library). */
+     private val SUPPORTED = "#supported\t" + Integer.toHexString(
+         // "pokemon": the cache from before unsupported Pokémon games were listed ([Entry.pokemon]) read again once.
+-        (listOf("pokemon") + TelemetrySampler.SUPPORTED_HACK_SHA1S.sorted() + TelemetrySampler.SUPPORTED_GB_SHA1S.sorted() +
++        (listOf("pokemon", "plain") + TelemetrySampler.SUPPORTED_HACK_SHA1S.sorted() + TelemetrySampler.SUPPORTED_GB_SHA1S.sorted() +
+             com.pokedaisy.app.companion.data.RETAIL_DUMPS.map { it.sha1 } +
+             TelemetrySampler.NDS_GAMES.map { (code, rev) -> "$code:$rev" }.sorted() +
+             com.pokedaisy.app.companion.data.OriginHeartGold.V4_0_3_EN_RC8_SHA1).hashCode(),
+@@ -355,7 +349,7 @@ object RomFolder {
+             val unlisted3ds = p[3] == "U" && p[0].substringAfterLast('.').lowercase() in com.pokedaisy.app.n3ds.N3dsCart.EXTENSIONS
+             p[0] to Entry(
+                 size, modified, p[3] == "1" || p[3] == "M" || p[3] == "B" || p[3] == "K" || p[3] == "O", partial = p[3] == "P", matched = p[3] == "M",
+-                tryable = p[3] == "T", pokemon = p[3] == "N" || p[3] == "Z", legacy = p[3] == "0" || oldArchive || unlisted3ds,
++                tryable = p[3] == "T", pokemon = p[3] == "N" || p[3] == "Z", legacy = p[3] == "0" || oldArchive || unlisted3ds, plain = p[3] == "G",
+                 blocked = p[3] == "B" || p[3] == "X", kit = p[3] == "K" || p[3] == "O", officialKit = p[3] == "O",
+             )
+         }.toMap()
+@@ -367,7 +361,7 @@ object RomFolder {
+         val tmp = File(f.parentFile, "${f.name}.tmp")
+         runCatching {
+             tmp.writeText(SUPPORTED + "\n" + BLOCKED + "\n" + entries.entries.joinToString("") { (path, e) ->
+-                "$path\t${e.size}\t${e.modified}\t${if (e.blocked) (if (e.supported) "B" else "X") else if (e.officialKit) "O" else if (e.kit) "K" else if (e.matched) "M" else if (e.supported) "1" else if (e.partial) "P" else if (e.tryable) "T" else if (e.pokemon) (if (RomArchive.isArchive(File(path))) "Z" else "N") else "U"}\n"
++                "$path\t${e.size}\t${e.modified}\t${if (e.blocked) (if (e.supported) "B" else "X") else if (e.officialKit) "O" else if (e.kit) "K" else if (e.matched) "M" else if (e.supported) "1" else if (e.partial) "P" else if (e.tryable) "T" else if (e.plain) "G" else if (e.pokemon) (if (RomArchive.isArchive(File(path))) "Z" else "N") else "U"}\n"
+             })
+             tmp.renameTo(f)
+         }
+diff --git a/shared-ui/src/commonMain/kotlin/com/pokedaisy/app/companion/ui/PortraitPanel.kt b/shared-ui/src/commonMain/kotlin/com/pokedaisy/app/companion/ui/PortraitPanel.kt
+index 3d2e61e..53847a8 100644
+--- a/shared-ui/src/commonMain/kotlin/com/pokedaisy/app/companion/ui/PortraitPanel.kt
++++ b/shared-ui/src/commonMain/kotlin/com/pokedaisy/app/companion/ui/PortraitPanel.kt
+@@ -175,6 +175,12 @@ fun portraitPlaceLabel(underGame: Boolean) = if (underGame) tk("UNDER GAME") els
+  */
+ val LocalCompanionTopInset = compositionLocalOf { 0 }
+ 
++/**
++ * The portrait grip is invisible and takes no room of its own: the game and the companion get the strip it used to
++ * hold, and dragging or tapping where it was (the companion's top edge) still resizes the companion.
++ */
++const val PORTRAIT_GRIP_HIDDEN = true
++
+ /**
+  * The grip on the portrait companion: a white title-window tab with arrows up and
+  * down, running into the companion from above ([PortraitLayout.Grip.ABOVE]) or
+@@ -187,6 +193,15 @@ fun PortraitGrip(grip: PortraitLayout.Grip = PortraitLayout.Grip.ABOVE, onClick:
+     val m = rememberGbaTextMetrics()
+     val u = m.u
+     val noRipple = remember { MutableInteractionSource() }
++    if (PORTRAIT_GRIP_HIDDEN) {
++        Box(
++            modifier = Modifier
++                .size(u * 48, u * 16)
++                .semantics { contentDescription = tr("Resize the companion") }
++                .soundClickable(interactionSource = noRipple, indication = null, onClick = onClick),
++        )
++        return
++    }
+     Box(
+         contentAlignment = Alignment.Center,
+         modifier = Modifier
+diff --git a/shared-ui/src/commonMain/kotlin/com/pokedaisy/app/companion/ui/SharedGameScreen.kt b/shared-ui/src/commonMain/kotlin/com/pokedaisy/app/companion/ui/SharedGameScreen.kt
+index d778321..03052c5 100644
+--- a/shared-ui/src/commonMain/kotlin/com/pokedaisy/app/companion/ui/SharedGameScreen.kt
++++ b/shared-ui/src/commonMain/kotlin/com/pokedaisy/app/companion/ui/SharedGameScreen.kt
+@@ -97,8 +97,9 @@ fun GameScreen(
+         val close = items[6].measure(loose)
+         val open = items[7].measure(loose)
+         val gh = gameHeight(w)
+-        state.width = w; state.height = h; state.gameHeight = gh; state.gripHeight = grip.height
+-        val frames = gameScreenFrames(w, h, gh, grip.height, side, portrait)
++        val gripH = if (PORTRAIT_GRIP_HIDDEN) 0 else grip.height
++        state.width = w; state.height = h; state.gameHeight = gh; state.gripHeight = gripH
++        val frames = gameScreenFrames(w, h, gh, gripH, side, portrait)
+         state.gripPlacement = frames.portrait?.grip ?: PortraitLayout.Grip.ABOVE
+         val full = Rect(0f, 0f, w.toFloat(), h.toFloat())
+         fun measured(index: Int, rect: Rect) = items[index].measure(Constraints.fixed(
+@@ -119,7 +120,8 @@ fun GameScreen(
+         val slide = if (!portrait.enabled && !side.isWindow) ((frames.companion.width + handle.width) * (1f - reveal)).roundToInt() else 0
+         val panelLeft = frames.companion.left.roundToInt() + slide
+         fun chromeRect(x: Int, y: Int, width: Int, height: Int) = Rect(x.toFloat(), y.toFloat(), (x + width).toFloat(), (y + height).toFloat())
+-        val gripRect = chromeRect((w - grip.width) / 2, frames.portrait?.gripTop ?: 0, grip.width, grip.height)
++        val gripY = (frames.portrait?.gripTop ?: 0) - if (PORTRAIT_GRIP_HIDDEN) grip.height / 2 else 0
++        val gripRect = chromeRect((w - grip.width) / 2, gripY.coerceAtLeast(0), grip.width, grip.height)
+         val handleRect = chromeRect(panelLeft - handle.width, gap, handle.width, handle.height)
+         val closeRect = chromeRect(panelLeft - close.width, h - gap - close.height, close.width, close.height)
+         val openRect = chromeRect(w - open.width, if (state.tabRaised) gap else h - gap - open.height, open.width, open.height)
+diff --git a/shared/src/commonMain/cpp/pk_api.h b/shared/src/commonMain/cpp/pk_api.h
+index f7cb518..91f9075 100644
+--- a/shared/src/commonMain/cpp/pk_api.h
++++ b/shared/src/commonMain/cpp/pk_api.h
+@@ -34,6 +34,12 @@ enum {
+ /** Starts the game at [romPath] (a .gba, .gb, .gbc or .nds), any game before it closed first. [savePath] (may be NULL) is
+  * its battery save, created if missing and written as the game saves; a file it can't write still loads. */
+ bool pk_api_init(const char* romPath, const char* savePath);
++/** The player's own GBA BIOS (gba_bios.bin, 16 KB) for the next GBA game pk_api_init starts; NULL or "" = mGBA's built-in
++ * (HLE) BIOS, as before. A file that isn't 16384 bytes is ignored. Not for Game Boy / DS games. */
++void pk_api_set_bios(const char* path);
++/** With a BIOS from pk_api_set_bios: true skips the BIOS's boot animation for every GBA game; false (the default) runs it for carts with the
++ * standard Nintendo logo and skips it only for carts that fail the BIOS's logo check. */
++void pk_api_set_bios_skip_boot(bool always);
+ /** Closes the game: its save written and closed, everything it held freed. Nothing up = nothing to do. */
+ void pk_api_deinit(void);
+ /** PK_API_PLATFORM_GBA / _GB / _NDS, or _NONE with no game up. */
+diff --git a/shared/src/commonMain/cpp/pk_session.c b/shared/src/commonMain/cpp/pk_session.c
+index 46af6d6..eeda5af 100644
+--- a/shared/src/commonMain/cpp/pk_session.c
++++ b/shared/src/commonMain/cpp/pk_session.c
+@@ -261,6 +261,38 @@ struct mCore* pkMainCore(void) {
+     return g.core;
+ }
+ 
++// The player's GBA BIOS file for the next pk_api_init (pk_api_set_bios); empty = mGBA's built-in one.
++static char pkBiosPath[1024];
++
++// Whether the cart's header carries the standard Nintendo logo (bytes 0x04..0x9F): the real BIOS checks it at boot and stops at its
++// logo screen on a cart that fails (a ROM that bypasses the BIOS, like Pokemon Epsilon Emerald, whose logo has one byte changed).
++// Only its CRC32 is kept here, not the logo.
++static bool pk_cart_logo_ok(struct mCore* core) {
++    struct GBA* gba = (struct GBA*) core->board;
++    if (!gba->memory.rom || gba->memory.romSize < 0xA0) return false;
++    const uint8_t* p = (const uint8_t*) gba->memory.rom + 4;
++    uint32_t c = 0xFFFFFFFFu;
++    for (int i = 0; i < 156; i++) {
++        c ^= p[i];
++        for (int k = 0; k < 8; k++) c = (c >> 1) ^ (0xEDB88320u & (0u - (c & 1u)));
++    }
++    return ~c == 0xD0BEB55Eu;
++}
++
++void pk_api_set_bios(const char* path) {
++    if (path && *path && strlen(path) < sizeof pkBiosPath) {
++        strcpy(pkBiosPath, path);
++    } else {
++        pkBiosPath[0] = '\0';
++    }
++}
++
++static bool pkBiosSkipBoot;
++
++void pk_api_set_bios_skip_boot(bool always) {
++    pkBiosSkipBoot = always;
++}
++
+ bool pk_api_init(const char* romPath, const char* savePath) {
+     if (g.core
+ #ifdef PK_NDS_ENABLED
+@@ -334,6 +366,21 @@ bool pk_api_init(const char* romPath, const char* savePath) {
+         return false;
+     }
+ 
++    // The player's own GBA BIOS, when they gave one (gba_bios.bin, exactly 16 KB): mGBA then runs it - its boot logo and
++    // its SWI code - instead of the built-in HLE one. mGBA owns the file from here on (it closes it with the core).
++    bool biosLoaded = false;
++    if (pkBiosPath[0] && pk_is_gba(core)) {
++        struct VFile* bios = VFileOpen(pkBiosPath, O_RDONLY);
++        if (bios && bios->size(bios) == 0x4000) {
++            core->loadBIOS(core, bios, 0);
++            biosLoaded = true;
++            LOGI("GBA BIOS loaded: %s", pkBiosPath);
++        } else {
++            LOGE("GBA BIOS ignored (not a 16 KB file): %s", pkBiosPath);
++            if (bios) bios->close(bios);
++        }
++    }
++
+     struct VFile* saveVf = NULL;
+     g.saveReadOnly = false;
+     if (savePath) {
+@@ -359,6 +406,12 @@ bool pk_api_init(const char* romPath, const char* savePath) {
+     }
+ 
+     core->reset(core);
++    // The BIOS's boot animation is skipped when the player's setting says so, and for a game whose cart fails the BIOS's logo check (it starts
++    // at its entry, as with the built-in BIOS); the others go through the real BIOS's logo first.
++    if (biosLoaded && (pkBiosSkipBoot || !pk_cart_logo_ok(core))) {
++        GBASkipBIOS(core->board);
++        LOGI("GBA BIOS: boot skipped");
++    }
+     bool perf = pkPerfOn();
+     pk_idle_detect(core, perf);   // the game's wait for VBlank skipped, not run (pk_perf.h)
+     pk_heal_rtc(core);
+diff --git a/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/Gen3Mon.kt b/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/Gen3Mon.kt
+index 48d774c..9ff5dc0 100644
+--- a/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/Gen3Mon.kt
++++ b/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/Gen3Mon.kt
+@@ -95,6 +95,9 @@ data class PartyMonLayout(
+     /** A plaintext box's attacks are bit fields ([plainAttacks]): SoulGold v1.2.1's four 11-bit moves at bits 0, 16, 32
+      * and 43 (move 4 across the third and fourth u16), and the PP four 7-bit fields of the u32 after them. */
+     val packedAttacks: Boolean = false,
++    /** Where a plaintext box's IV word is, from [plainBox] (vanilla's Misc +4 is 0x28; SoulGold v1.2.1's is 0x20: on a Lv 60 party
++     * Pokémon read headless the EVs at +0x18 sum to 510 and the word at +0x20 holds 31 / 31 / 31 / 31 / 31 / 20). */
++    val plainIvWord: Int = 0x28,
+ )
+ 
+ val VANILLA_PARTY_MON = PartyMonLayout()
+@@ -248,7 +251,7 @@ val SOULGOLD_PARTY_MON = PartyMonLayout(
+ /** SoulGold v1.2.1: v1.2's struct but its attacks bit-packed ([PartyMonLayout.packedAttacks]). The game's own SetMonData
+  * headless (moves 242 / 423 / 349 / 701, PP 15 / 15 / 20 / 10) wrote `f2 00 a7 01 5d e9 15 00 8f 07 45 31`; read as
+  * v1.2's, move 4 came out 701 >> 5 = 21 and the PP 143 / 7 / 69 / 49 (a player's FISHIOUS REND read as SLAM). */
+-val SOULGOLD_V1_2_1_PARTY_MON = SOULGOLD_PARTY_MON.copy(packedAttacks = true)
++val SOULGOLD_V1_2_1_PARTY_MON = SOULGOLD_PARTY_MON.copy(packedAttacks = true, plainIvWord = 0x20, hasStats = true)
+ 
+ /** A plaintext box's moves and PP from its attacks substruct at [a]: four u16 moves and four PP bytes, or bit-packed
+  * ([PartyMonLayout.packedAttacks]). The configs' moveMask / ppMask still apply after this. */
+@@ -301,7 +304,7 @@ fun decodePartyMon(raw: ByteArray, off: Int, layout: PartyMonLayout = VANILLA_PA
+         pp = p
+         // Plaintext boxes keep the substructs in G-A-E-M order: EVs at +0x18, IVs at Misc +4.
+         evs = List(6) { raw[box + 0x18 + it].toInt() and 0xFF }
+-        ivWord = u32(raw, box + 0x28)
++        ivWord = u32(raw, box + layout.plainIvWord)
+         if (layout.plainExp) exp = u32(raw, box + 4)
+     }
+     if (species == 0) return null
+diff --git a/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/KitFeatureFinds.kt b/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/KitFeatureFinds.kt
+index 7e71cb7..b14aa4b 100644
+--- a/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/KitFeatureFinds.kt
++++ b/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/KitFeatureFinds.kt
+@@ -38,7 +38,7 @@ class KitFeatureFinds(private val rom: Path, private val kit: KitFeatures?) {
+     fun cap(): LevelCap.Found? = if (kit?.offers(KitFeature.LEVEL_CAP) == false) null
+         else pick(getexpFeature(), { LevelCap.find(rom) }) { r, p -> LevelCap.find(r, p[0]) }
+ 
+-    fun center(): PokemonCenter.Found? = pick(KitFeature.POKEMON_CENTER, { PokemonCenter.find(rom) }) { r, p -> PokemonCenter.findAt(r, p[0]) }
++    fun center(): PokemonCenter.Found? = pick(KitFeature.POKEMON_CENTER, { PokemonCenter.find(rom) ?: PokemonCenter.findHealOnly(rom, PokemonCenter.HEAL_ONLY_CANDIDATES) }) { r, p -> PokemonCenter.findAt(r, p[0]) }
+ 
+     fun quiet(): QuietPatches.Found? {
+         val beep = pick(KitFeature.LOW_HP_BEEP, { QuietPatches.find(rom)?.beep }) { r, p -> QuietPatches.findAt(r, p[0], NONE)?.beep }
+diff --git a/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/PokemonCenter.kt b/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/PokemonCenter.kt
+index 02f03b7..964eb93 100644
+--- a/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/PokemonCenter.kt
++++ b/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/PokemonCenter.kt
+@@ -480,6 +480,55 @@ object PokemonCenter {
+         return hasVar8004 && has64 && hasThumbCb && hasNamingArg && blCount >= 4
+     }
+ 
++    /**
++     * HEAL alone, for a build whose code the signatures above don't know (SoulGold: pokeemerald-expansion, built by a newer gcc,
++     * no source). gSpecials' first entry is HealPlayerParty in every build, and [fns]' own addresses name what it must do: call
++     * GetMonData and SetMonData ([PartyItemFns]) and hold gPlayerPartyCount in its literals. A build that matches all three
++     * gets the nurse's special at index 0 and Emerald's jingle (a wrong song id only silences it); one that doesn't gets null.
++     * The Name Rater, the Move Deleter and the Move Tutor are left out (nothing here knows their specials). Played headless on
++     * SoulGold v1.2.1: the script ran ScriptContext_SetupScript on the field, both damaged party Pokémon came back to full HP.
++     */
++    fun healOnly(rom: LittleEndianReader, fns: FieldItemFns): Found? {
++        val pc = fns.pc ?: return null
++        val party = fns.party ?: return null
++        val table = (pc.specials - 0x08000000L).toInt()
++        if (table < 0 || table + 4 > rom.limit()) return null
++        val entry = word(rom, table)
++        if (!isThumbRom(entry)) return null
++        val f = fn(entry)
++        if (f + 0x240 > rom.limit()) return null
++        var getMon = false
++        var setMon = false
++        var countLiteral = false
++        var o = 0
++        while (o < 0x200) {
++            val h1 = rom.getShort(f + o).toInt() and 0xFFFF
++            val h2 = rom.getShort(f + o + 2).toInt() and 0xFFFF
++            if (h1 and 0xF800 == 0xF000 && h2 and 0xF800 == 0xF800) {
++                var off = ((h1 and 0x7FF) shl 12) or ((h2 and 0x7FF) shl 1)
++                if (off and (1 shl 22) != 0) off -= 1 shl 23
++                val target = 0x08000000L + f + o + 4 + off
++                if (target == party.getMonData) getMon = true
++                if (target == party.setMonData) setMon = true
++            }
++            if (o and 3 == 0 && word(rom, f + o) == party.partyCount) countLiteral = true
++            o += 2
++        }
++        if (!getMon || !setMon || !countLiteral) return null
++        return Found(pc.specials, 0, null, null, null, null, null, 0L, 0L, 368, 378)
++    }
++
++    /** [healOnly] for the first of [candidates] that matches the ROM at [rom]; null if none. Off the UI thread. */
++    fun findHealOnly(rom: Path, candidates: List<FieldItemFns>): Found? = runCatching {
++        withRomFile(rom) { f -> val r = FileLittleEndian(f); candidates.firstNotNullOfOrNull { healOnly(r, it) } }
++    }.getOrNull()
++
++    /** The builds [findHealOnly] tries: SoulGold's field-function sets. */
++    val HEAL_ONLY_CANDIDATES: List<FieldItemFns> by lazy {
++        listOf(FIELD_ITEMS_SOULGOLD, FIELD_ITEMS_SOULGOLD_V1_2, FIELD_ITEMS_SOULGOLD_V1_2B,
++            FIELD_ITEMS_SOULGOLD_V1_2C, FIELD_ITEMS_SOULGOLD_V1_2_1)
++    }
++
+     /** Every ROM offset (2-byte steps) [s] matches at. */
+     private fun scan(rom: LittleEndianReader, s: IntArray): List<Int> {
+         val out = ArrayList<Int>()

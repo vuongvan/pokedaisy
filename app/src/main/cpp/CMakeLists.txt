@@ -63,6 +63,18 @@ endif()
 # ---------------------------------------------------------------------------
 add_library(pokedaisy SHARED pokedaisy_jni.c pokedaisy_ra.c pk_coop_lock_jni.c pk_link_jni.c pk_pc.c
     nds/pk_nds_dsp.cpp nds/pk_nds_bnd_load.cpp)
+# 7z patch sets (pk_7z.c): the LZMA SDK's decoder from mGBA's tree (public domain; mGBA's own copy stays off,
+# pk_api.cmake's USE_LZMA). Native, because their 384 MB dictionary doesn't fit in an app's Java heap.
+set(PK_LZMA_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../../../../third_party/mgba/src/third-party/lzma")
+add_library(pk_lzma STATIC
+    ${PK_LZMA_DIR}/7zArcIn.c ${PK_LZMA_DIR}/7zBuf.c ${PK_LZMA_DIR}/7zCrc.c ${PK_LZMA_DIR}/7zCrcOpt.c
+    ${PK_LZMA_DIR}/7zDec.c ${PK_LZMA_DIR}/7zFile.c ${PK_LZMA_DIR}/7zStream.c ${PK_LZMA_DIR}/CpuArch.c
+    ${PK_LZMA_DIR}/Delta.c ${PK_LZMA_DIR}/LzmaDec.c ${PK_LZMA_DIR}/Lzma2Dec.c ${PK_LZMA_DIR}/Bra.c
+    ${PK_LZMA_DIR}/Bra86.c ${PK_LZMA_DIR}/BraIA64.c ${PK_LZMA_DIR}/Bcj2.c)
+target_include_directories(pk_lzma PUBLIC ${PK_LZMA_DIR})
+target_compile_definitions(pk_lzma PUBLIC _7ZIP_ST)
+target_compile_options(pk_lzma PRIVATE -w)
+target_sources(pokedaisy PRIVATE pk_7z.c)
 set_target_properties(pokedaisy PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)
 # PC fan games (pk_pc.c): a libretro host for the mkxp-z core, which is loaded from the app's files, never linked.
 # libretro.h from mGBA's tree (the API header, the same in every core).
@@ -76,6 +88,7 @@ endif()
 # pk_nds brings melonDS and the portable DS C++ (pk_nds.cmake).
 target_link_libraries(pokedaisy
     pk_api
+    pk_lzma
     pk_nds
     pk_ra_client
     core

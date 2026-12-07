@@ -6,6 +6,7 @@ import Downloads from '../components/Downloads.astro';
 import HeroDevice from '../components/HeroDevice.astro';
 import HeroSingleDevice from '../components/HeroSingleDevice.astro';
 import data from '../data/compat.json';
+import kits from '../data/kits.json';
 import { formatDate, getReleases, getDownloads, downloadsBefore, highlights, COUNT_API } from '../lib/releases.js';
 import { REDDIT_URL, DISCORD_URL, KOFI_URL, PATREON_URL, COFFEE_URL } from '../lib/links.js';
 import { trFor, msg } from '../i18n/index.js';
@@ -73,11 +74,15 @@ const HERO_SIZES = {
 const ticker = ['GB · GBC · GBA · DS', msg('TWO SCREENS OR ONE'), msg('PARTY'), msg('BAG'), msg('BATTLE'), msg('MAP'), msg('DEX'), msg('GUIDE'), msg('TRAINER CARD'), msg('SAVE STATES'), msg('HUD'), msg('QUICK MENU'), msg('EXPAND'), msg('PC ANYWHERE'), msg('FREE FLIGHT'), msg('FAST-FORWARD'), msg('SHADERS'), msg('ACHIEVEMENTS')]
   .map((t) => tr(t)).concat(tr('{n} GAMES', { n: gameCount }));
 const title = 'POKEDAISY'.split('');
+// The site's name in search results (Google reads it from the home page's WebSite data, else shows the domain).
+const siteUrl = (Astro.site ?? new URL('https://pokedaisy.com')).href;
+const websiteLd = { '@context': 'https://schema.org', '@type': 'WebSite', name: 'PokeDaisy', alternateName: ['Poke Daisy', 'pokedaisy.com'], url: siteUrl };
 ---
 <Base
   title={tr('PokeDaisy: Game Boy Pokémon with a live companion')}
   description={tr('A free player for Game Boy, Game Boy Color, Game Boy Advance and Nintendo DS Pokémon games on Android handhelds with two screens or one: the game, and a live companion with your party, battles, map, dex and guide on the second screen or right beside it, plus a HUD and a quick menu on the game screen.')}
 >
+  <script slot="head" type="application/ld+json" set:html={JSON.stringify(websiteLd)} />
   <!-- Hero -->
   <section class="hero container">
     <div class="hero-copy" data-track-where="hero">
@@ -95,9 +100,9 @@ const title = 'POKEDAISY'.split('');
         <a class="btn f-primary h-primaryHot primary big" href={download} data-download-open>
           <Pixel name="download" scale={1} /> {tr('DOWNLOAD')}{latest && <span class="ver">v{latest.version}</span>}
         </a>
-        <!-- The APK is one tap; Linux and the 3DS are a card each further down. -->
+        <!-- The APK is one tap; every other platform is a card further down. -->
         <a class="platforms" href="#download">
-          <Pixel name="android" scale={0.334} /><Pixel name="tux" scale={0.334} /><Pixel name="n3ds" scale={0.334} />
+          <Pixel name="android" scale={0.334} /><Pixel name="iphone" scale={0.334} /><Pixel name="tux" scale={0.334} /><Pixel name="windows" scale={0.334} /><Pixel name="n3ds" scale={0.334} /><Pixel name="handheld" scale={0.334} />
           <span>{tr('ALL PLATFORMS')}</span>
         </a>
       </div>
@@ -288,6 +293,20 @@ const title = 'POKEDAISY'.split('');
     <!-- The whole table is the compatibility page's: here it was most of the page's length. -->
     <div class="cta" data-reveal="fade">
       <a class="btn f-primary h-primaryHot primary" href={tr.path('/compatibility/')}><Pixel name="logo" scale={0.334} /> {tr('SEE ALL {n} GAMES', { n: gameCount })}</a>
+    </div>
+  </section>
+
+  <!-- Game kits: new games between app updates (the /kits/ page) -->
+  <section class="block container" id="kits">
+    <div class="kits-strip f-card" data-reveal data-track-where="home">
+      <span class="kits-art"><Pixel name="download" scale={2} /></span>
+      <div class="kits-copy">
+        <span class="eyebrow">{tr('GAME KITS')}</span>
+        <h2 class="heading">{tr('New games between app updates')}</h2>
+        <p class="lead small">{tr('Official game kits add a game or a new version to the companion without waiting for the next release. The app fetches them by itself, or get them here.')}</p>
+        <p class="small muted kits-titles" lang="en">{kits.kits.map((k) => k.title).join(' · ')}</p>
+      </div>
+      <a class="btn f-primary h-primaryHot primary" href={tr.path('/kits/')}>{tr('SEE THE KITS')}</a>
     </div>
   </section>
 
@@ -518,6 +537,11 @@ const title = 'POKEDAISY'.split('');
   @media (max-width: 560px) {
     .player-grid { grid-template-columns: 1fr; }
   }
+  /* Game kits: one card, the copy beside the button. */
+  .kits-strip { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 28px; padding: calc(var(--px) * 8); }
+  .kits-strip .heading { font-size: var(--t-xl, var(--t-l)); }
+  .kits-titles { margin-top: 8px; font-family: var(--font-pixel); }
+  @media (max-width: 760px) { .kits-strip { grid-template-columns: 1fr; justify-items: start; } }
 </style>
 
 <script>

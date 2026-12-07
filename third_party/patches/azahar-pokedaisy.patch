@@ -162,6 +162,23 @@ index b8659892d..76f3a894d 100644
  
  if (UNIX AND NOT APPLE)
    target_sources(citra_common PRIVATE
+diff --git a/src/common/slot_vector.h b/src/common/slot_vector.h
+index 204630acd..026be5872 100644
+--- a/src/common/slot_vector.h
++++ b/src/common/slot_vector.h
+@@ -53,6 +53,12 @@ public:
+         return values[id.index].object;
+     }
+ 
++    /// True while [id] holds an object (a PokeDaisy addition: a late custom texture upload checks its surface).
++    [[nodiscard]] bool contains(SlotId id) const noexcept {
++        return id && id.index / 64 < stored_bitset.size() &&
++               ((stored_bitset[id.index / 64] >> (id.index % 64)) & 1) != 0;
++    }
++
+     template <typename... Args>
+     [[nodiscard]] SlotId insert(Args&&... args) noexcept {
+         const u32 index = FreeValueIndex();
 diff --git a/src/core/memory.cpp b/src/core/memory.cpp
 index b5eb9b829..510efceb5 100644
 --- a/src/core/memory.cpp
@@ -203,6 +220,68 @@ index b5eb9b829..510efceb5 100644
  
      constexpr std::array memory_areas = {
          std::make_pair(VRAM_PADDR, VRAM_SIZE),
+diff --git a/src/video_core/rasterizer_cache/rasterizer_cache.h b/src/video_core/rasterizer_cache/rasterizer_cache.h
+index d90c63821..2f4ee3f7d 100644
+--- a/src/video_core/rasterizer_cache/rasterizer_cache.h
++++ b/src/video_core/rasterizer_cache/rasterizer_cache.h
+@@ -1114,10 +1114,20 @@ bool RasterizerCache<T>::UploadCustomSurface(SurfaceId surface_id, SurfaceInterv
+     }
+ 
+     surface.flags |= SurfaceFlagBits::Custom;
+-
+-    const auto upload = [this, level, surface_id, material]() -> bool {
+-        ASSERT_MSG(True(slot_surfaces[surface_id].flags & SurfaceFlagBits::Custom),
+-                   "Surface is not suitable for custom upload, aborting!");
++    if (surface.custom_generation == 0) {
++        surface.custom_generation = ++next_custom_generation;
++    }
++
++    // With async loading this runs frames later, once the picture is decoded: by then the surface may be gone (its
++    // slot freed, or reused by another surface). An upload there wrote into a freed image (a driver crash) or tripped
++    // the assert below (PokeDaisy's 3DS texture packs, 1.7.0), so it's dropped instead.
++    const auto upload = [this, level, surface_id, material,
++                         generation = surface.custom_generation]() -> bool {
++        if (!slot_surfaces.contains(surface_id) ||
++            slot_surfaces[surface_id].custom_generation != generation ||
++            False(slot_surfaces[surface_id].flags & SurfaceFlagBits::Custom)) {
++            return false;
++        }
+         if (!slot_surfaces[surface_id].IsCustom()) {
+             const SurfaceBase old_surface{slot_surfaces[surface_id]};
+             const SurfaceId old_id =
+@@ -1385,6 +1395,7 @@ SurfaceId RasterizerCache<T>::CreateSurface(const SurfaceParams& params,
+         return slot_surfaces.insert(runtime, params, initial_flags);
+     }();
+     Surface& surface = slot_surfaces[surface_id];
++    surface.custom_generation = ++next_custom_generation;
+     if (params.res_scale > surface.res_scale) {
+         // Texture is going to be upscaled, remove any previous framebuffer references
+         RemoveFramebuffers(surface_id);
+diff --git a/src/video_core/rasterizer_cache/rasterizer_cache_base.h b/src/video_core/rasterizer_cache/rasterizer_cache_base.h
+index 071235e1a..7482a4a04 100644
+--- a/src/video_core/rasterizer_cache/rasterizer_cache_base.h
++++ b/src/video_core/rasterizer_cache/rasterizer_cache_base.h
+@@ -221,6 +221,7 @@ private:
+     std::unordered_map<FramebufferParams, FramebufferId> framebuffers;
+     std::unordered_map<SamplerParams, SamplerId> samplers;
+     std::list<std::pair<SurfaceId, u64>> sentenced;
++    u64 next_custom_generation = 0;
+     Common::SlotVector<Surface> slot_surfaces;
+     Common::SlotVector<Sampler> slot_samplers;
+     Common::SlotVector<Framebuffer> slot_framebuffers;
+diff --git a/src/video_core/rasterizer_cache/surface_base.h b/src/video_core/rasterizer_cache/surface_base.h
+index e5bab2260..e695ef2fb 100644
+--- a/src/video_core/rasterizer_cache/surface_base.h
++++ b/src/video_core/rasterizer_cache/surface_base.h
+@@ -90,6 +90,8 @@ public:
+     u32 fill_size = 0;
+     std::array<u8, 4> fill_data{};
+     u64 modification_tick = 1;
++    /// Set when CreateSurface hands this surface out; an async custom upload runs only on the same one.
++    u64 custom_generation = 0;
+ };
+ 
+ } // namespace VideoCore
 diff --git a/src/video_core/renderer_software/sw_rasterizer.cpp b/src/video_core/renderer_software/sw_rasterizer.cpp
 index a64c9513e..36989f3c6 100644
 --- a/src/video_core/renderer_software/sw_rasterizer.cpp

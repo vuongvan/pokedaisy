@@ -274,6 +274,33 @@ class TouchGeometryTest {
         assertTrue(preset.hasCustom)
     }
 
+    /** Discord, 2026-12-04: B moved in a GBA game landed among the DS preset's diamond, and moving it there moved it in
+     * the GBA games too. A DS game's A, B, X and Y have places of their own; everything else is shared. */
+    @Test fun aDsGameKeepsItsOwnFaceButtons() {
+        val style = TouchControlsStyle()
+        val gba = TouchGeometry.place(style, 2400f, 1080f, dp, false)
+        val ds = TouchGeometry.place(style, 2400f, 1080f, dp, false, ds = true)
+        val b = gba.item(TouchButton.B)!!
+        val gbaB = TouchGeometry.placeOf(b.copy(cx = b.cx - 60f), gba.w, gba.h, dp, 1f)
+        val start = gba.item(TouchButton.START)!!
+        val gbaStart = TouchGeometry.placeOf(start.copy(cy = start.cy - 50f), gba.w, gba.h, dp, 1f)
+        var custom = style.withLayout(false, TouchLayout(mapOf(TouchButton.B to gbaB, TouchButton.START to gbaStart)))
+        // The GBA game's B stays out of the DS game; START is every game's.
+        val inDs = TouchGeometry.place(custom, 2400f, 1080f, dp, false, ds = true)
+        assertEquals(ds.item(TouchButton.B)!!.cx, inDs.item(TouchButton.B)!!.cx, 0.5f)
+        assertEquals(start.cy - 50f, inDs.item(TouchButton.START)!!.cy, 0.5f)
+        // B moved in the DS game: the DS game's alone.
+        val dsB = TouchGeometry.placeOf(ds.item(TouchButton.B)!!.copy(cy = 200f), ds.w, ds.h, dp, 1f)
+        val layout = custom.layoutFor(false)
+        custom = custom.withLayout(false, layout.withGame(true, layout.forGame(true) + (TouchButton.B to dsB)))
+        assertEquals(200f, TouchGeometry.place(custom, 2400f, 1080f, dp, false, ds = true).item(TouchButton.B)!!.cy, 0.5f)
+        assertEquals(b.cx - 60f, TouchGeometry.place(custom, 2400f, 1080f, dp, false).item(TouchButton.B)!!.cx, 0.5f)
+        // Kept across a restart.
+        val text = custom.layoutFor(false).encode()
+        assertEquals(text, TouchLayout.decode(text).encode())
+        assertEquals(setOf(TouchButton.B), TouchLayout.decode(text).ds.keys)
+    }
+
     @Test fun layoutEncodesAndDecodes() {
         val layout = TouchLayout(mapOf(
             TouchButton.A to TouchPlace(TouchPlace.Anchor.END, 52.5f, TouchPlace.Anchor.END, 80f, 1.25f),

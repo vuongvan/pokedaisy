@@ -123,6 +123,9 @@ object ShinyOdds {
         "b9f4d332d30fc88c379f9e037f9eae3b2755ead4" to 16, // Emerald Seaglass v3.0 (expansion)
         "3fa8e61ec1727cc51540c54677623f736a446e1b" to 16, // Too Many Types 2 v1.5.2 (expansion)
         "1d20091c4d936f5eb122db8780554dd0829ffb63" to 36, // Emerald Imperium v1.3.1 (35 shiny, 36 not, on the save checked) (expansion)
+        // Dreamstone Mysteries: its own 1 in 256 (GetBoxMonData's MON_DATA_IS_SHINY at 0x081A40B2: shiny value <= 0xFF, XOR
+        // the shinyModifier bit, Lazarus's code with 0xFF for 0xF); read off the ROM, tried on a device (expansion)
+        "20e91aecb3243eea7cd610659846f37062f5d709" to 256,
         "06e79d12afa578db97c23c1f7ba771fe2f8fe905" to 16, // Super Mariomon v1.5.2 (expansion)
         "831fe0f97301f17b24a9cd4a64ef0520835c4dde" to 16, // Super Mariomon v1.5.1 (expansion)
         "043512c2497871c018df606fb90ffbd4c81430f4" to 16, // Super Mariomon v1.3 (expansion)
@@ -180,6 +183,7 @@ object ShinyOdds {
         val storageDirect: Boolean = false,
         val storageBoxes: Int = 0,
         val storageRecord: Int = 0,
+        val storageMonsOff: Int = 4,
     ) : FoeTarget {
         override fun roller(): FoeRoller = Roller(this)
 
@@ -241,6 +245,7 @@ object ShinyOdds {
             // Vanilla's struct PokemonStorage only (CFRU spreads its boxes over EWRAM: not read here).
             storagePtr = cfg.pokemonStoragePtr.takeIf { cfg.pcStorage.cfru == null } ?: 0L,
             storageDirect = cfg.pcStorage.direct, storageBoxes = cfg.pcStorage.boxes, storageRecord = cfg.pcStorage.recordSize,
+            storageMonsOff = cfg.pcStorage.monsOff,
         )
     }
 
@@ -309,6 +314,7 @@ object ShinyOdds {
         "b9f4d332d30fc88c379f9e037f9eae3b2755ead4", // Emerald Seaglass v3.0
         "3fa8e61ec1727cc51540c54677623f736a446e1b", // Too Many Types 2 v1.5.2
         "1d20091c4d936f5eb122db8780554dd0829ffb63", // Emerald Imperium v1.3.1
+        "20e91aecb3243eea7cd610659846f37062f5d709", // Dreamstone Mysteries
         "06e79d12afa578db97c23c1f7ba771fe2f8fe905", // Super Mariomon v1.5.2
         "831fe0f97301f17b24a9cd4a64ef0520835c4dde", // Super Mariomon v1.5.1
         "043512c2497871c018df606fb90ffbd4c81430f4", // Super Mariomon v1.3
@@ -499,13 +505,13 @@ object ShinyOdds {
             if (target.storagePtr == 0L || target.storageRecord <= 0) return
             val at = (if (target.storageDirect) target.storagePtr else u32(read(target.storagePtr, 4), 0))
             val records = target.storageBoxes * PC_SLOTS
-            val end = at + 4 + records.toLong() * target.storageRecord
+            val end = at + target.storageMonsOff + records.toLong() * target.storageRecord
             if (!inRam(at) || !inRam(end - 1)) return
             val bytes = ByteArray(records * target.storageRecord)
             var o = 0
             while (o < bytes.size) {
                 val n = minOf(4096, bytes.size - o)
-                read(at + 4 + o, n).copyInto(bytes, o)
+                read(at + target.storageMonsOff + o, n).copyInto(bytes, o)
                 o += n
             }
             for (i in 0 until records) key(bytes, i * target.storageRecord).takeIf { it != 0L }?.let(known::add)

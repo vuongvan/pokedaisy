@@ -20,7 +20,8 @@
 
 </div>
 
-PokeDaisy plays Game Boy, Game Boy Color, GBA and Nintendo DS games on Android handhelds, made for the Pokemon games
+PokeDaisy plays Game Boy, Game Boy Color, GBA and Nintendo DS games on Android handhelds (and iPhone, iPad, Linux,
+Windows, the 3DS and the Switch), made for the Pokemon games
 from Red to Black 2 and White 2 and dozens of ROM hacks. Next to the game runs a live companion that reads it as you
 play: your party, bag, map, battle matchups, Pokedex and a spoiler-free guide, drawn in the game's own menu style. On
 a dual-screen handheld it gets the bottom screen; on one screen it opens over the game.
@@ -117,7 +118,7 @@ EXPAND works in every Gen 3 game, many hacks and the Game Boy's Red, Blue, Yello
 - **Tools**: link play (two to four games on one cable), a save editor (with what your Pokédex is missing), save trades (and trade and back for trade evolutions), Pal Park from a GBA game to a DS one, Poké Transfer on to Black and White, one collection of every save's Pokémon, BPS patching.
 - **Your files**: standard `.sav` / `.srm` saves shared with RetroArch and mGBA, a backup every start, zipped ROMs,
   launching from ES-DE, Cocoon and iiSU ([iiSU](docs/iisu/README.md), [ES-DE](docs/es-de/README.md) setup).
-- **Nine languages**: English, Japanese, Korean, French, German, Italian, Spanish and both Portugueses.
+- **Ten languages**: English, Japanese, Korean, Simplified Chinese, French, German, Italian, Spanish and both Portugueses.
 
 Everything is explained in the [manual](https://pokedaisy.com/docs/).
 
@@ -137,7 +138,7 @@ Everything is explained in the [manual](https://pokedaisy.com/docs/).
 | Folding phones             | Should work with FOLD LAYOUT, not yet tried by us                   |
 | A phone cast to a TV       | Should work: the game on the TV, the companion on the phone         |
 
-Any Android 8.0+ device runs the games. PokeDaisy also runs on Linux (Steam Deck and Linux handhelds), Windows and the Nintendo 3DS: see below.
+Any Android 8.0+ device runs the games. PokeDaisy also runs on iPhone and iPad, Linux (Steam Deck and Linux handhelds), Windows, the Nintendo 3DS and a Nintendo Switch that runs homebrew: see below.
 
 ## Download and install
 
@@ -146,7 +147,8 @@ Any Android 8.0+ device runs the games. PokeDaisy also runs on Linux (Steam Deck
   <a href="#linux"><img src="https://img.shields.io/badge/Linux-Steam%20Deck%20%C2%B7%20handhelds-FCC624?style=for-the-badge&logo=linux&logoColor=black" alt="Linux"></a>
   <a href="#nintendo-3ds"><img src="https://img.shields.io/badge/Nintendo%203DS-preview-D12228?style=for-the-badge&logo=nintendo3ds&logoColor=white" alt="Nintendo 3DS"></a>
   <a href="#windows"><img src="https://img.shields.io/badge/Windows-beta-0078D6?style=for-the-badge&logo=windows&logoColor=white" alt="Windows"></a>
-  <img src="https://img.shields.io/badge/iOS-beta-3d6fe0?style=for-the-badge&logo=apple&logoColor=white" alt="iOS: beta">
+  <a href="#ios"><img src="https://img.shields.io/badge/iOS-beta-3d6fe0?style=for-the-badge&logo=apple&logoColor=white" alt="iOS: beta"></a>
+  <a href="#nintendo-switch"><img src="https://img.shields.io/badge/Nintendo%20Switch-preview-555555?style=for-the-badge" alt="Nintendo Switch: preview"></a>
 </p>
 
 Every file is on [PokeDaisy's website](https://pokedaisy.com/#download). **No games are included:**
@@ -186,9 +188,17 @@ Windows 10 or 11, on a 64-bit PC: `PokeDaisy-<version>-windows-x86_64.zip` on
 
 ### iOS
 
-iPhone and iPad on iOS 16 or newer: `PokeDaisy.ipa` on each release's page on
-[PokeDaisy's website](https://pokedaisy.com/releases/), installed with AltStore, SideStore or Sideloadly (it isn't on the
-App Store). Guide: [Install on iPhone and iPad](docs/manual/ios-install.md).
+iPhone and iPad on iOS 16 or newer: `PokeDaisy.ipa` on
+[PokeDaisy's website](https://pokedaisy.com/#download-ios), installed with AltStore, SideStore or Sideloadly (it isn't on
+the App Store). Guide: [Install on iPhone and iPad](docs/manual/ios-install.md), then
+[Playing on iPhone and iPad](docs/manual/ios.md).
+
+### Nintendo Switch
+
+An early preview, for a Nintendo Switch that already runs homebrew: `pokedaisy.nro` on
+[PokeDaisy's website](https://pokedaisy.com/#download-switch), opened from the Homebrew Menu. It plays Game Boy, Game Boy
+Color, GBA and DS games with the companion, like the Linux version. It comes with no firmware, keys or patches, and we
+don't explain how to set up a console for homebrew. Guide: [Nintendo Switch (homebrew)](docs/manual/switch.md).
 
 ## Supported games
 
@@ -213,6 +223,8 @@ ROM hacks, **in the exact version listed** (another version shows a "not support
 | Yellow Legacy (GB)             | 1.0.10                     |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   ✅   |
 | Red Gen II Graphics (GB)       | 2.0                        |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   ✅   |
 | Yellow Gen II Graphics (GB)    | 1.1                        |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   ✅   |
+| Shin Pokémon Red (GB)          | 1.25.0                     |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   —   |
+| Shin Pokémon Blue (GB)         | 1.25.0                     |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   —   |
 | Brown (GB)                     | 6.0.1, 6.1.2               |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   —   |
 | Green (Translated) (GB)        | JP v1.0, LandaR            |  ✅   | ✅  |   ◐    | ✅  |   ✅    |  ✅   |
 | Gold / Silver (GBC)            | USA/Europe                 |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   —   |
@@ -253,13 +265,15 @@ ROM hacks, **in the exact version listed** (another version shows a "not support
 | Sacred Gold (DS)               | 1.05 (+ Classic)           |  ✅   | ✅  |   —    | ✅  |   ✅    |   —   |
 | Storm Silver (DS)              | 1.05                       |  ✅   | ✅  |   —    | ✅  |   ✅    |   —   |
 | Renegade Platinum (DS)         | 1.2.0, 1.3.0 (+ patches)   |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   —   |
+| Following Renegade Platinum (DS) | 1.2.0                    |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   —   |
+| Following Platinum (DS)        | 1.1.3                      |  ✅   | ✅  |   ◐    | ✅  |   ✅    |  ✅   |
 | Blaze Black 2 Redux (DS)       | 1.4.1 (+ Classic, EVless)  |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   —   |
 | Volt White 2 Redux (DS)        | 1.4.1 (+ Classic, EVless)  |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   —   |
-| Boundless Black 2 (DS)         | 1.0, 1.0.8                 |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   —   |
-| X / Y (3DS, Android only) | USA |  ✅   | ✅  |   —    | ◐  |   —    |   —   |
-| Omega Ruby / Alpha Sapphire (3DS, Android only) | USA rev 2 |  ✅   | ✅  |   —    | ◐  |   —    |   —   |
-| Sun / Moon (3DS, Android only) | USA |  ✅   | ✅  |   —    | ◐  |   —    |   —   |
-| X Legacy / Y Legacy (3DS, Android only) | 1.0 |  ✅   | ✅  |   —    | ◐  |   —    |   —   |
+| Boundless Black 2 (DS)         | 1.0, 1.0.8, 1.0.9          |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   —   |
+| X / Y (3DS, Android only) | USA |  ✅   | ✅  |   ◐    |  ✅ |   ◐    |   ◐   |
+| Omega Ruby / Alpha Sapphire (3DS, Android only) | USA rev 2 |  ✅   | ✅  |   ◐    |  ✅ |   ◐    |   ◐   |
+| Sun / Moon (3DS, Android only) | USA |  ✅   | ✅  |   ◐    |  ✅ |   ◐    |   ◐   |
+| X Legacy / Y Legacy (3DS, Android only) | 1.0 |  ✅   | ✅  |   ◐    |  ✅ |   ◐    |   ◐   |
 | Unbound                        | 2.1.1.1                    |  ✅   | ✅  |   ◐    | ✅  |   ✅    |  ✅   |
 | Unbound                        | 2.1.1.1 French             |  ✅   | ✅  |   ◐    | ✅  |   ✅    |  ✅   |
 | Unbound                        | 2.1.1.1 Italian (patch v7) |  ✅   | ✅  |   ◐    | ✅  |   ✅    |  ✅   |
@@ -269,7 +283,8 @@ ROM hacks, **in the exact version listed** (another version shows a "not support
 | Odyssey                        | 4.1.1                      |  ✅   | ✅  |   ◐    | ✅  |   ✅    |  ✅   |
 | Heart and Soul                 | 2.0.6                      |  ✅   | ✅  |   ✅   | ✅  |   ✅    |  ✅   |
 | Heart and Soul                 | German patch (CRC32 DCC4406E) |  ✅   | ✅  |   ◐    |  ◐  |   —     |   —   |
-| Heart and Soul Legends         | M9.16                      |  ✅   | ✅  |   —    | ✅  |   —     |   —   |
+| Hasep (Heart and Soul fork)    | 2.0.6.PLUS.11 and later    |  ✅   | ✅  |   ✅   | ✅  |   ✅    |  ✅   |
+| Heart and Soul Legends         | M9.16, M9.17f              |  ✅   | ✅  |   —    | ✅  |   —     |   —   |
 | Heart and Soul Legends         | M8.1b                      |  ✅   | ✅  |   —    |  ◐  |   —     |   —   |
 | Amethyst                       | 1.3.0, 1.4.1, 1.4.3        |  ✅   | ✅  |   ◐    | ✅  |   ✅    |  ✅   |
 | Celia's Stupid Romhack         | 1.1.4                      |  ✅   | ✅  |   ◐    | ✅  |   ✅    |  ✅   |
@@ -278,6 +293,7 @@ ROM hacks, **in the exact version listed** (another version shows a "not support
 | FireRed Rocket Edition         | the one release            |  ✅   | ✅  |   ◐    | ✅  |   ✅    |  ✅   |
 | Ash Gray                       | 4.5.3, Fork Bug Fix 1.0    |  ✅   | ✅  |   ◐    | ✅  |   ✅    |  ✅   |
 | Let's Go Pikachu / Eevee       | English (4 builds)         |  ✅   | ✅  |   ◐    | ✅  |   ✅    |  ✅   |
+| Royal Sapphire                 | 1.7                        |  ✅   | ✅  |   ◐    | ✅  |   ✅    |  ✅   |
 | Clover                         | 1.3.3                      |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   ◐   |
 | Elysium (Part A)               | 2.5.0                      |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   ◐   |
 | Elysium (Part B)               | 2.5.0                      |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   ◐   |
@@ -286,6 +302,11 @@ ROM hacks, **in the exact version listed** (another version shows a "not support
 | GS Chronicles                  | 2.7.6                      |  ✅   | ✅  |   ◐    | ✅  |   ✅    |  ✅   |
 | Rhythm                         | 1.4.0, 1.6.0               |  ✅   | ✅  |   ◐    | ✅  |   —    |   —   |
 | Oops All Eevees!               | 1.3.2                      |  ✅   | ✅  |   ◐    | ✅  |   —    |   —   |
+| Super Dark Worship             | 2.0.3 (English)            |  ✅   | ✅  |   ◐    | ✅  |   —    |   —   |
+| Azoth                          | Beta 33 (English)          |  ✅   | ✅  |   ◐    | ✅  |   —    |   —   |
+| FireRed & LeafGreen+           | 1.5.1                      |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   ◐   |
+| Pisces                         | 1.5.4                      |  ✅   | ✅  |   ◐    | ◐  |   —    |   —   |
+| Platinum Emerald               | 0.52.1                     |  ✅   | ✅  |   ◐    | ◐  |   —    |   —   |
 | Ceruleum                       | 1.1.1 (2 builds)           |  ✅   | ✅  |   ◐    | ◐  |   —    |   —   |
 | RecordKeepers                  | 1.2.1                      |  ✅   | ✅  |   ◐    | ◐  |   —    |   —   |
 | Generation 3 Evolved           | 1.0.17, 1.0.22, 1.0.26     |  ✅   | ✅  |   ◐    | ◐  |   —    |   —   |
@@ -304,7 +325,7 @@ ROM hacks, **in the exact version listed** (another version shows a "not support
 | Moemon Quetzal                 | Alpha 0.8.4 Hotfix (EN/ES) |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   ◐   |
 | Super Mariomon                 | 1.2.1-1.3, 1.5.1, 1.5.2    |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   ◐   |
 | Modern Emerald                 | 3.6                        |  ✅   | ✅  |   ◐    |  ◐  |    —    |   —   |
-| Epsilon Emerald                | 1.0.0, 1.0.3               |  ✅   | ✅  |   ◐    |  ◐  |   ✅    |   ◐   |
+| Epsilon Emerald                | 1.0.0, 1.0.3, 1.0.4, 1.0.5 |  ✅   | ✅  |   ◐    |  ◐  |   ✅    |   ◐   |
 | Elite Redux                    | 2.65.3b, 2.65.4.1b         |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   ◐   |
 | Team Rocket Dragonsden         | 1.5                        |  ✅   | ✅  |   ◐    |  ◐  |    —    |   ◐   |
 | Team Rocket Dragonsden         | 2026 3.0.9, 3.1 (Spanish)  |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   ◐   |
@@ -392,7 +413,8 @@ This project may use AI-assisted development tools, such as Claude Code, to help
 - [Pixel Operator](https://www.dafont.com/pixel-operator.font) font by Jayvee Enaguas (CC0), and
   [Atkinson Hyperlegible](https://www.brailleinstitute.org/freefont/) by the Braille Institute (OFL 1.1) for the manual's text.
 - [PixelMplus](https://github.com/itouhiro/PixelMplus) (M+ FONT LICENSE, M+ FONTS PROJECT) for Japanese text, converted to Pixel Operator's pixel grid by `scripts/gen_jp_font.py`.
-- [Galmuri](https://github.com/quiple/galmuri) by Lee Minseo (OFL 1.1) for Korean text, converted to Pixel Operator's pixel grid by `scripts/gen_ko_font.py`.
+- [Galmuri](https://github.com/quiple/galmuri) by Lee Minseo (OFL 1.1) for Korean and Cyrillic text, converted to Pixel Operator's pixel grid by `scripts/gen_ko_font.py` and `scripts/gen_cyrillic_font.py`.
+- [Fusion Pixel Font](https://github.com/TakWolf/fusion-pixel-font) by TakWolf (OFL 1.1) for Simplified Chinese text, converted to Pixel Operator's pixel grid.
 - The [pret](https://github.com/pret) decompilation projects (pokered, pokeyellow, pokegold, pokecrystal, pokefirered,
   pokeemerald, pokeruby, pokeplatinum, pokeheartgold), [pokeemerald-expansion](https://github.com/rh-hideout/pokeemerald-expansion)
   and [Polished Crystal](https://github.com/Rangi42/polishedcrystal)'s, [PureRGB](https://github.com/Vortyne/pureRGB)'s, [Yellow Legacy](https://github.com/cRz-Shadows/Pokemon_Yellow_Legacy)'s and [Crystal Legacy](https://github.com/cRz-Shadows/Pokemon_Crystal_Legacy)'s source, which the game data and guides were checked against.

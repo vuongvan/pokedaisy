@@ -231,6 +231,7 @@ fun quickViewLabel(view: LibraryView): String = when (view) {
     LibraryView.FAVORITES -> tr("FAVORITES")
     LibraryView.RECENT -> tr("RECENT")
     LibraryView.HACKS -> tr("HACKS")
+    LibraryView.RANDOMIZED -> tr("RANDOM")
     else -> view.label
 }
 
@@ -249,6 +250,7 @@ object QuickViewLooks {
         LibraryView.ALL -> ALL
         LibraryView.FAVORITES -> FAVORITES
         LibraryView.RECENT -> RECENT
+        LibraryView.RANDOMIZED -> RandomLook
         else -> CategoryLooks.of(view.platform ?: view.category!!)
     }
 }
@@ -292,6 +294,7 @@ private fun ModernQuickViewPill(
         val glyph = when (view) {
             LibraryView.FAVORITES -> ModernGlyph.STAR
             LibraryView.RECENT -> ModernGlyph.STATES
+            LibraryView.RANDOMIZED -> ModernGlyph.RANDOM
             else -> null
         }
         val mark = if (on) Color.White else look.back.let { if (dark) androidx.compose.ui.graphics.lerp(it, Color.White, 0.25f) else it }

@@ -8,6 +8,25 @@
 
 #include "pk_nds.h"
 #include <stddef.h>
+#include <string.h>
+#ifdef __ANDROID__
+#include <sys/system_properties.h>
+#endif
+
+// True when this ARM64 code runs translated on an x86 Android (an Intel Chromebook's ARC through houdini, an emulator's
+// ndk_translation): the device's own ABI is x86. Every core's JIT takes deliberate faults in its compiled code for fast
+// memory and patches the faulting instruction; the translator never sees the patch, and every DS game stayed on a white
+// screen while it ran underneath (a Lenovo 500e Chromebook, 1.7.0; GBA fine). Fast memory is off there, the JIT kept.
+// Header-only: libpkbananads.so has its own copy.
+static inline bool pk_nds_abi_translated(void)
+{
+#if defined(__ANDROID__) && defined(__aarch64__)
+    char abi[PROP_VALUE_MAX] = "";
+    return __system_property_get("ro.product.cpu.abi", abi) > 0 && strncmp(abi, "x86", 3) == 0;
+#else
+    return false;
+#endif
+}
 
 // X(return type, name, (parameters), (arguments)): the calls that go to the running core. pk_nds_core.cpp defines the
 // public ones from it; both cores define theirs. The ones not here are the cores' own (pk_nds.h says which).
@@ -36,6 +55,7 @@
     X(void, set_wild_off, (bool off), (off)) \
     X(void, set_keep_start_menu, (bool on), (on)) \
     X(void, set_exp_share, (int mode, uint32_t mask), (mode, mask)) \
+    X(void, set_level_cap, (int level), (level)) \
     X(void, set_hm_free, (bool on), (on)) \
     X(void, set_cpu_boost, (bool on), (on)) \
     X(int, set_cheats, (const uint32_t* words, int nWords, const int32_t* lengths, int nCheats), (words, nWords, lengths, nCheats)) \
@@ -105,6 +125,8 @@ bool pk_ndsb_active(void);
 void pk_ndsb_set_wild_rates(const int32_t* triples, int n);
 // ... and a game kit's DS cart (pk_nds_field_set_kit).
 void pk_ndsb_set_kit_port(int base, const char* code, int revision, const uint32_t* words, int count);
+// ... and a game kit's Boundless Black 2 build (pk_nds_field_set_kit_arm9).
+void pk_ndsb_set_kit_arm9(uint32_t size);
 // DS RESOLUTION's window goes to BananaDS too (it puts its hires frames there itself); takes the reference.
 struct ANativeWindow;
 void pk_ndsb_set_window(struct ANativeWindow* window);

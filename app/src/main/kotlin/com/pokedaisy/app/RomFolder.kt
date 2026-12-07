@@ -55,7 +55,10 @@ object RomFolder {
         val kit: Boolean = false,
         val officialKit: Boolean = false,
     ) {
-        val listed get() = supported || partial || tryable || pokemon
+        // A blocked game is listed too, BLOCKED over its name: it still plays as a plain game, and its saves and
+        // backups stay in reach. Left out ("X"), it vanished from a linked folder (Discord / Reddit, 2026-12-03: a
+        // Recharged Yellow player couldn't find the game or its save and lost the run in another emulator).
+        val listed get() = supported || partial || tryable || pokemon || blocked
     }
 
     private fun entryOf(size: Long, modified: Long, f: File): Entry {
@@ -166,10 +169,13 @@ object RomFolder {
      * Walks the linked folders and checks every new or changed ROM file. Blocking
      * (may hash several 32 MB files) - never on the UI thread. [onProgress] gets
      * (checked, total) as it goes. A folder that can't be read (no All files
-     * access, SD card out) keeps its games from the scan before.
+     * access, SD card out) keeps its games from the scan before. [onSaved] runs (on the scan's thread) each time a long
+     * scan has saved what it checked so far, so the library can list those games before the scan ends.
      */
     @Synchronized
-    fun scan(context: Context, prefs: Prefs, onProgress: (Int, Int) -> Unit = { _, _ -> }): ScanResult {
+    fun scan(
+        context: Context, prefs: Prefs, onSaved: () -> Unit = {}, onProgress: (Int, Int) -> Unit = { _, _ -> },
+    ): ScanResult {
         val folders = prefs.romsFolders
         if (folders.isEmpty()) return ScanResult(emptyList(), 0, 0)
         val (roots, unreadable) = folders.map(::File).partition { it.listFiles() != null }
@@ -198,6 +204,7 @@ object RomFolder {
             if (cached == null && System.nanoTime() - savedAt > PARTIAL_SAVE_NANOS) {
                 save(context, LinkedHashMap(old).apply { putAll(fresh) })
                 savedAt = System.nanoTime()
+                onSaved()
             }
             onProgress(i + 1, candidates.size)
         }
@@ -278,7 +285,12 @@ object RomFolder {
     fun useBestEffortStore(context: Context) {
         val app = context.applicationContext
         com.pokedaisy.app.companion.data.BestEffortStore.dir = app.filesDir.toOkioPath()
-        com.pokedaisy.app.companion.data.BestEffortStore.onChanged = { forgetUnsupported(app) }
+        com.pokedaisy.app.companion.data.BestEffortStore.onChanged = {
+            // Never on the UI thread: a running scan holds the lock while it hashes ROMs (see [forgetLater]).
+            if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) {
+                Thread({ runCatching { forgetUnsupported(app) } }, "pokedaisy-rom-forget").start()
+            } else forgetUnsupported(app)
+        }
     }
 
     /** [forget] on a thread of its own: a running [scan] holds the lock while it hashes ROMs, and REMOVE waiting for it
@@ -307,7 +319,9 @@ object RomFolder {
         (listOf("pokemon") + TelemetrySampler.SUPPORTED_HACK_SHA1S.sorted() + TelemetrySampler.SUPPORTED_GB_SHA1S.sorted() +
             com.pokedaisy.app.companion.data.RETAIL_DUMPS.map { it.sha1 } +
             TelemetrySampler.NDS_GAMES.map { (code, rev) -> "$code:$rev" }.sorted() +
-            com.pokedaisy.app.companion.data.OriginHeartGold.V4_0_3_EN_RC8_SHA1).hashCode(),
+            com.pokedaisy.app.companion.data.OriginHeartGold.V4_0_3_EN_RC8_SHA1 +
+            // Hasep by its table (RomSupportClassifier), so a Hasep ROM turned away before is read again.
+            "hasep:${com.pokedaisy.app.companion.data.HasepSymbols.FORMAT_VERSION}.${com.pokedaisy.app.companion.data.HasepSymbols.LAYOUT_VERSION}").hashCode(),
     )
 
     /** Which games were blocked when the cache was written ([com.pokedaisy.app.companion.data.BlockedGames]): a newly
@@ -330,6 +344,10 @@ object RomFolder {
 
     /** The paths [load] keeps from a cache file's [lines], for tests: which answers stand after an app update. */
     internal fun cachedPaths(lines: List<String>): Set<String> = parseCache(lines).keys
+
+    /** The paths a cache file's [lines] list in the library, after this version's header lines (tests). */
+    internal fun listedPaths(lines: List<String>): Set<String> =
+        parseCache(listOf(SUPPORTED, BLOCKED) + lines).filterValues { it.listed }.keys
 
     private fun parseCache(lines: List<String>): Map<String, Entry> {
         // Written before a game got its companion (an app update): only SUPPORTED answers still stand.

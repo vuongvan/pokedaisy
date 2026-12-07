@@ -40,6 +40,7 @@ const nav = [
   [msg('GAMES'), '/#games'],
   [msg('DOCS'), '/docs/'],
   [msg('ROM CHECK'), '/compatibility/'],
+  [msg('GAME KITS'), '/kits/'],
   [msg('SUPPORT'), '/#support'],
 ];
 // Petals drifting behind the page: [left %, top %, size, delay s, duration s].
@@ -66,6 +67,7 @@ const petals = [[4, 22, 1, 0, 22], [91, 10, 2, 4, 26], [70, 62, 1, 9, 24], [10, 
     <link rel="preload" href="/fonts/PixelOperator-Bold-site.ttf" as="font" type="font/ttf" crossorigin />
     <link rel="preload" href="/fonts/AtkinsonHyperlegible-Regular.ttf" as="font" type="font/ttf" crossorigin />
     <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="PokeDaisy" />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:image" content={ogImage} />
@@ -239,6 +241,7 @@ const petals = [[4, 22, 1, 0, 22], [91, 10, 2, 4, 26], [70, 62, 1, 9, 24], [10, 
           <a href={tr.path('/releases/')} data-download-open>{tr('DOWNLOAD')}</a>
           <a href="/docs/">{tr('DOCS')}</a>
           <a href={tr.path('/compatibility/')}>{tr('ROM CHECK')}</a>
+          <a href={tr.path('/kits/')}>{tr('GAME KITS')}</a>
           <a href={tr.path('/releases/')}>{tr('RELEASES')}</a>
           <a href={tr.path('/feedback/#bug')}>{tr('REPORT A BUG')}</a>
           <a href="/contact/">{tr('CONTACT')}</a>

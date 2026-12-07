@@ -1229,6 +1229,7 @@ class EmulatorEngine(
         } finally {
             // A loop that died mid-game mustn't look alive, or leave a suspend for the next start.
             running = false
+            GpuClocks.want(false)
             gameSession.close()
             onField.value = false
             playback.fieldChanged(0)
@@ -1385,6 +1386,7 @@ class EmulatorEngine(
             if (rewindHold.active && !canRewind) rewindHold.revoke()
             if (loopAction(coopStartupPending || CoopGuards.held || pausedByMenu, !running, pendingSave >= 0) != LoopAction.RUN) {
                 wasHeld = true
+                GpuClocks.want(false)   // no frames, so no GPU waits: the GPU may sleep again
                 // Co-op holds the game: no frame, the last picture stays; saves, suspend, sleep and stop still served.
                 gameAudioPaused = true
                 if (!paused) { paused = true; runCatching { track?.pause(); track?.flush() }; framesWritten = 0L }
@@ -1539,6 +1541,8 @@ class EmulatorEngine(
             val coreStart = System.nanoTime()
             MgbaCore.pkRunFrame()
             val coreEnd = System.nanoTime()
+            // DS RESOLUTION's GPU path waiting on the GPU every frame: full GPU clocks meanwhile (GpuClocks).
+            if (nds) GpuClocks.want(MgbaCore.pkNdsGpuWaits())
             // Before the frame is shown: the frame a menu transition starts fading on is never seen.
             if (nds) stepDsHold()
             onFrame?.invoke()

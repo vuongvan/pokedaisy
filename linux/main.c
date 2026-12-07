@@ -4453,12 +4453,14 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
   if (!coreName || !core_open(corePath)) {
     // The second DS core is optional, and needs a newer system library than the rest of the package: a firmware without
     // it still plays the game on the default DS core.
+#ifndef POCKET_STATIC_CORES // linked-in cores have no second DS core (and GCC's -Wstring-compare sees none can match)
     if (coreName && !strcmp(coreName, DS_CORE_MELON)) {
       coreName = "pokedaisy_ds_libretro" PD_CORE_EXT;
       core_path(corePath, sizeof corePath, coreName);
       if (core_open(corePath))
         notice("melonDS won't start here: using DSperate");
     }
+#endif
     if (!core.dl) {
       appError = 1;
       notice(coreName ? "Core missing: put it beside " PD_HOST_NAME : "Unsupported ROM");

@@ -194,6 +194,37 @@ class RoyalSapphireDecodeTest {
         assertNull(activeItemSpriteDir)   // retail Ruby / Sapphire are the same case
     }
 
+    /**
+     * No item icons, but the battle's twelve ball sprites (gBallSpriteSheets / gBallSpritePalettes) are in the ROM: the
+     * HUD's ball counts and LAST BALL draw each kind from them (Gen3BallArt), not one red and white ball for all.
+     */
+    @Test
+    fun `its balls come from the battle's ball sprites`() {
+        val b = java.io.File(RETAIL_ROM_DIR + ROM).takeIf { it.isFile }?.readBytes()
+        assumeTrue("no Royal Sapphire ROM on this machine", b != null)
+        assertEquals(0x20A8D4, Gen3BallArt.findTable(b!!))
+        val balls = Gen3BallArt.images(b)
+        assertEquals((1..12).toSet(), balls.keys)
+        balls.values.forEach {
+            assertEquals(16, it.width); assertEquals(16, it.height)
+            assertEquals(0, it.argb[0])   // the corner is see-through
+        }
+        // Twelve different pictures, not one ball twelve times.
+        assertEquals(12, balls.values.map { it.argb.toList() }.toSet().size)
+        // The POKE BALL's top half is red; the GREAT BALL's blue.
+        fun reddest(img: RomArt.Image) = img.argb.filter { it != 0 }.maxOf { ((it shr 16) and 0xFF) - (it and 0xFF) }
+        fun bluest(img: RomArt.Image) = img.argb.filter { it != 0 }.maxOf { (it and 0xFF) - ((it shr 16) and 0xFF) }
+        assertTrue(reddest(balls[4]!!) > 100)
+        assertTrue(bluest(balls[3]!!) > 60)
+
+        playing()
+        activeNativeConfig = NATIVE_ROYAL_SAPPHIRE
+        assertEquals("balls3/2.png", Gen3BallArt.ballAsset(2))
+        assertNull(Gen3BallArt.ballAsset(13))
+        activeNativeConfig = NATIVE_EMERALD_RETAIL
+        assertNull(Gen3BallArt.ballAsset(2))   // its own item icons win
+    }
+
     private companion object {
         const val ROM = "Pokemon Royal Sapphire (v1.7).gba"
         const val MOVES_COUNT = 355

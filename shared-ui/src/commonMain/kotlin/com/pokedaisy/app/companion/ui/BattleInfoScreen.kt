@@ -672,18 +672,25 @@ internal fun MoveCell(
     if (!oneLine) {
         // Two lines only where they fit: a phone's companion window gives the four cells less height than the Thor's
         // bottom screen, and the second line (PWR, PP) came out cut in half under the name.
-        androidx.compose.ui.layout.SubcomposeLayout(modifier) { c ->
-            // The two lines' own height, measured; where the cell is shorter, one line with the PP at its end.
-            val natural = subcompose("probe") {
-                MoveCellBody(mv, m, small, Modifier, forget, oneLine = false, best, showPower, slot)
-            }.maxOfOrNull { it.measure(c.copy(minHeight = 0, maxHeight = androidx.compose.ui.unit.Constraints.Infinity)).height } ?: 0
+        // Both layouts composed, one measured: a plain Layout, never a SubcomposeLayout, since SUGGESTIONS and INFO put
+        // the cells in rows sized by their intrinsic height (IntrinsicSize.Min), which a SubcomposeLayout can't answer.
+        androidx.compose.ui.layout.Layout(
+            contents = listOf(
+                { MoveCellBody(mv, m, small, Modifier, forget, oneLine = false, best, showPower, slot, pp = true) },
+                {
+                    androidx.compose.runtime.CompositionLocalProvider(LocalMoveCellOneLine provides true) {
+                        MoveCellBody(mv, m, small, Modifier, forget, oneLine = true, best, showPower, slot, pp = true)
+                    }
+                },
+            ),
+            modifier = modifier,
+        ) { (twoLines, oneLine), c ->
+            // The two lines' own height; where the cell is shorter, one line with the PP at its end.
+            val width = if (c.hasBoundedWidth) c.maxWidth else androidx.compose.ui.unit.Constraints.Infinity
+            val natural = twoLines.maxOfOrNull { it.maxIntrinsicHeight(width) } ?: 0
             // Its padding (4) and a GBA pixel of each line's leading may go: the Thor's cells were always that snug.
             val fits = !c.hasBoundedHeight || natural - (u * 6).roundToPx() <= c.maxHeight
-            val placed = subcompose(fits) {
-                androidx.compose.runtime.CompositionLocalProvider(LocalMoveCellOneLine provides !fits) {
-                    MoveCellBody(mv, m, small, Modifier, forget, oneLine = !fits, best, showPower, slot, pp = true)
-                }
-            }.map { it.measure(c) }
+            val placed = (if (fits) twoLines else oneLine).map { it.measure(c) }
             val w = (placed.maxOfOrNull { it.width } ?: 0).coerceIn(c.minWidth, c.maxWidth)
             val h = (placed.maxOfOrNull { it.height } ?: 0).coerceIn(c.minHeight, c.maxHeight)
             layout(w, h) { placed.forEach { it.place(0, 0) } }

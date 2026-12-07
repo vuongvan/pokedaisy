@@ -368,6 +368,7 @@ val speciesTablesRandomized: Boolean get() = gameRandomized || ownRandomizedGuid
 
 /** The Emerald hack [cfg] is, or null. */
 fun emeraldHackFor(cfg: NativeConfig?): HackText? = when {
+    cfg === NATIVE_ROYAL_SAPPHIRE -> hackTextRoyalSapphire
     cfg === NATIVE_RECHARGED_EMERALD_V2_2_5 || cfg === NATIVE_RECHARGED_EMERALD_V2_2_8 -> hackTextRechargedEmerald
     cfg === NATIVE_RECHARGED_EMERALD_REBALANCED_V2_2_8 -> hackTextRechargedEmeraldRebalanced
     cfg === NATIVE_EPSILON_EMERALD || cfg === NATIVE_EPSILON_EMERALD_V1_0_3 -> hackTextEpsilonEmerald

@@ -140,6 +140,7 @@ change to any of the places listed under "Where it's decided" updates its rows h
 | Radical Red | 4.1 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ ³⁴ | — | ✅ | ✅ | ✅ | ✅ | ✅ ¹⁶ | — | ✅ ¹⁹ | ✅ | ✅ ³³ | ✅ | — |
 | Recharged Emerald (blocked ¹¹) | 2.2.5, 2.2.8, Rebalanced 2.2.8 | — | ✅ | ✅ | ✅ | ✅ | — | — | — | — | — | — | — | — | ✅ ¹⁹ | ✅ ³³ | ✅ ³³ | ✅ | — |
 | Recharged Yellow (blocked ¹¹) | 1.8.0, 1.9.0, 1.9.4, 1.9.7 | ✅ | ✅ | ✅ | ✅ | — | — | ✅ | ✅ | ✅ | ✅ | — | — | — | ✅ ¹⁹ | — | — | ✅ | — |
+| Royal Sapphire | 1.7 | ✅ ⁹⁹ | ✅ | ✅ | ✅ | ✅ | ✅ ⁹⁹ | — | ◐ ⁵ | ✅ | ✅ | ✅ | ✅ ¹⁵ | — ⁹⁹ | ✅ ¹⁹ | ✅ ⁵³ | ✅ ⁹⁹ | ✅ | — |
 | SoulGold | 1.1.4, 1.2 (3 builds), 1.2.1 (2 builds) | ✅ | ✅ | ✅ | ✅ | ◐ ¹⁷ | ✅ ³⁴ | ✅ | ◐ ⁶ | — | ✅ | ✅ | ✅ ¹⁶ | — | ✅ ¹⁹ | — | ✅ ³³ | ✅ | — |
 | SoulGold | v1.2 German Alpha 1 ⁷⁴ | — | — | — | — | — | — | — | — | — | — | ✅ ⁷¹ | — | — | — | — | — | — |
 | Super Mariomon | 1.2.1-1.3, 1.5.1, 1.5.2 | ✅ | ✅ | ✅ | ✅ | — | ◐ ³⁴ | — | ✅ | ✅ | ✅ | ◐ | — | — | ✅ ¹⁹ | — | — | ✅ | — |
@@ -1732,3 +1733,23 @@ Hacks that are not in the table have no DEX, CARD or GUIDE yet. The MAP tab draw
     every function's code): off from New Bark Town into Route 27 and down on land, the controls free; the balloon the same;
     the scenic route ScenicFly worked out over its 106 map groups (111 steps) flown to Cherrygrove, landing on its heal
     location (0.1 at 47,8) in front of the Pokemon Center. Not tried on a device yet.
+99. Royal Sapphire v1.7 (`NATIVE_ROYAL_SAPPHIRE`, 2026-12-05): retail Sapphire rev 1 edited in place and padded out to
+    32 MB, so it is found by its SHA-1 over the 16 MB retail limit (`TelemetrySampler.rubySapphireHackConfig`, in detect()'s
+    `OTHER_RETAIL_CODES` branch) and reads on Sapphire's config with its own names laid over it (`hackTextRoyalSapphire`:
+    4 species, 17 re-typed, 56 moves, 1 item, 17 places, and every move's stats for the move advice). One table moved,
+    gWildMonHeaders, to 0x0859E840 (`GUIDE_TABLES_ROYAL_SAPPHIRE`): all ten literal-pool sites that load it point there,
+    it keeps retail's 20-byte shape and holds 109 headers to retail's 97 (the towns and a few indoor maps gained grass),
+    which is what GUIDE > HERE, the HUD's WILD and the DEX's AREA read. Everything else is retail's code at retail's
+    addresses, each feature still gated on its own CRCs: the bag, PC anywhere, FLY, the TM screen and FLASH all match
+    AXPE rev 1's tables (`RoyalSapphireDecodeTest`), and the TM / FLASH candidate lists now offer retail Ruby / Sapphire's
+    table to a hack with its own text (`tmCandidatesFor` / `flashCandidatesFor`'s rebuild branch returned nothing for an
+    AXVE / AXPE header before). Flown and lit headless on the user's save: Slateport City to Rustboro City by heal
+    location (the landing outside its POKeMON CENTER, controls free), and FLASH in the one map its headers mark dark
+    (SetUpFieldMove_Flash 1, the post-menu callback the record's FieldCallback_Flash, the lit flag set after it, the cave's
+    circle wider). EXPAND and the field reads borrow retail Sapphire rev 1's WIDE row through `retailTablesCrc`
+    (`wideon 22 bafedae5`): a Slateport walk came out 1677/1723 exact, the 46 misses one door-opening animation that is a
+    known leftover for retail too, a battle 900/900 and standing still 600/600. Left off: FREE FLIGHT and the scenic FLY
+    (`flightAllowed` wants its world flown), PLAYER LOOK (its hero graphics aren't checked in this build) and the WILD PIN
+    (as for retail Ruby / Sapphire). Its area-map row was scanned into `gamedata/gen3/area_maps.toml` by hand rather than
+    by a full `gen_area_maps.py --scan` rerun: only three ROMs sit on the machine it was mapped on, and that rerun rewrites
+    the whole file.

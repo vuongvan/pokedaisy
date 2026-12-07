@@ -2177,6 +2177,15 @@ Guides for the three (live pages only, no area data): Glazed's Tunod gyms; Imper
 by map group, NORMAL / HARD variants, Johto / Kanto trainers in `altTrainers`, `GuideTables.flagBanks` / `varBanks` for
 its 0x1000+ flags and 0x5000+ vars). Quetzal's Johto maps (groups 34-35) name their sections from a
 table of their own (0x0922A7E8): `NativeConfig.altMapSecGroups` reads them as 0x100 + id, where the generator puts them.
+**Royal Sapphire v1.7 (2026-12-05)** (`NATIVE_ROYAL_SAPPHIRE`): retail **Sapphire rev 1** edited in place but padded to 32 MB,
+so detect()'s `OTHER_RETAIL_CODES` branch hashes an oversized AXVE / AXPE ROM before bailing on the 16 MB limit
+(`TelemetrySampler.rubySapphireHackConfig`); both ROMs hold zeros at 0xC4-0xC9, so mGBA's RTC leaves the bus hash equal to the
+file's. Its names / types / moves / places are a diff over Sapphire's (`hackTextRoyalSapphire`, `scripts/gen_royal_sapphire_tables.py`),
+and **only gWildMonHeaders moved** (0x0839D2B4 -> 0x0859E840, 109 headers to 97): that's `GUIDE_TABLES_ROYAL_SAPPHIRE`, and without
+it HERE / the HUD's WILD / the DEX's AREA silently find nothing. A hack with its own text counts as a `rebuild` to
+`tmCandidatesFor` / `flashCandidatesFor`, whose rebuild branch knew only BPEE - an AXVE / AXPE header got an empty list, so the TM
+screen and FLASH were off until that branch learned those codes. EXPAND and the field reads take retail Sapphire rev 1's row
+through `retailTablesCrc` (no `gen_wide_tables.py` row). docs/DEVELOPMENT.md's "Royal Sapphire", ROM_FEATURES' note 99.
 **Emerald Kaizo v2.0 (2026-10-11)**: retail Emerald edited in place (16 MB, 95% byte for byte): retail's code, RAM and
 save, so `NATIVE_EMERALD_KAIZO` is `NATIVE_EMERALD_RETAIL` + its moves and its wild table. It replaced 29 moves and
 rebalanced 217 (names, types and powers from its gBattleMoves) - a `GameText` (`KAIZO_TEXT`, `gen_emerald_lang_tables.py

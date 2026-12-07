@@ -3348,13 +3348,16 @@ static void present_game(const struct pd_menu *menu) {
       const float sx = (float)hudRect.w / (float)frameW, sy = (float)hudRect.h / (float)frameH;
       const float bx = (float)hudRect.x + hudMsg.x * sx, by = (float)hudRect.y + hudMsg.y * sy;
       const float bw = hudMsg.w * sx, bh = hudMsg.h * sy;
+      // A box wider than the picture's shape (the DS core's EXPAND: the whole window) puts the quarters in its corners at
+      // the picture's own shape, measured from the box's height, as the core's in-canvas blend does.
+      const float fit = bh * hudMsg.src_w / hudMsg.src_h, aw = fit < bw - 0.5f ? fit : bw;
       // SMALL / NORMAL: each quarter of the picture at its own corner of the box, a quarter of the box's size, as the core's
       // in-canvas blend places it. Drawn from the picture's own pixels in one go, a quarter is as sharp here as at 2x.
-      if (hudMsg.pct >= 100) {
+      if (hudMsg.pct >= 100 && aw >= bw) {
         SDL_FRect dst = {bx, by, bw, bh};
         SDL_RenderCopyF(renderer, hudTexture, NULL, &dst);
       } else {
-        const float qw = bw * hudMsg.pct / 200.0f, qh = bh * hudMsg.pct / 200.0f;
+        const float qw = aw * hudMsg.pct / 200.0f, qh = bh * hudMsg.pct / 200.0f;
         const float sw = (float)hudMsg.src_w / 2, sh = (float)hudMsg.src_h / 2;
         if (qw >= 1 && qh >= 1)
           for (int qy = 0; qy < 2; qy++)

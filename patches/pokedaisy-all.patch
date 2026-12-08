@@ -316,6 +316,20 @@ index 2ec8210..542ad45 100644
              })
              tmp.renameTo(f)
          }
+diff --git a/shared-ui/src/commonMain/kotlin/com/pokedaisy/app/BattleInputController.kt b/shared-ui/src/commonMain/kotlin/com/pokedaisy/app/BattleInputController.kt
+index 6ea8e11..45ec369 100644
+--- a/shared-ui/src/commonMain/kotlin/com/pokedaisy/app/BattleInputController.kt
++++ b/shared-ui/src/commonMain/kotlin/com/pokedaisy/app/BattleInputController.kt
+@@ -1313,6 +1313,9 @@ fun battleSwitchAddrsFor(
+     game == com.pokedaisy.app.companion.data.GameKind.FIRERED &&
+         com.pokedaisy.app.companion.data.RETAIL_PORTS.containsKey("$romCode$romRev") ->
+         telemetry.knownPartyMenu()?.let { (menu, party) -> BattleInputController.SwitchAddrs(partyMenu = menu, party = party) }
++    // A game kit that names its gPartyMenu: the config's list (one column, slotId at +9), as for a hash-matched hack.
++    com.pokedaisy.app.companion.kits.GameKitRegistry.active?.config?.partyMenu?.let { it != 0L } == true ->
++        telemetry.knownPartyMenu()?.let { (menu, party) -> BattleInputController.SwitchAddrs(partyMenu = menu, party = party) }
+     else -> null
+ }
+ 
 diff --git a/shared-ui/src/commonMain/kotlin/com/pokedaisy/app/companion/ui/PortraitPanel.kt b/shared-ui/src/commonMain/kotlin/com/pokedaisy/app/companion/ui/PortraitPanel.kt
 index 3d2e61e..53847a8 100644
 --- a/shared-ui/src/commonMain/kotlin/com/pokedaisy/app/companion/ui/PortraitPanel.kt
@@ -575,3 +589,18 @@ index 02f03b7..964eb93 100644
      /** Every ROM offset (2-byte steps) [s] matches at. */
      private fun scan(rom: LittleEndianReader, s: IntArray): List<Int> {
          val out = ArrayList<Int>()
+diff --git a/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/Poller.kt b/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/Poller.kt
+index e76e46e..f6dd668 100644
+--- a/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/Poller.kt
++++ b/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/Poller.kt
+@@ -300,7 +300,9 @@ class TelemetrySampler {
+         fireRedEngine = kit.game.engine == com.pokedaisy.app.companion.kits.KitEngine.FIRERED
+         nativeCfg = kit.config!!
+         baseCfg = kit.baseKey?.let(::kitBaseConfig)
+-        ramVerified = false
++        // A kit that names the battle menus' cursors and their controller (the player checked a battle, as the kit docs say)
++        // vouches for that RAM: the one-press picks write its cursor cells. A kit without them stays unverified.
++        ramVerified = kit.config!!.let { it.actionCursor != 0L && it.moveCursor != 0L && it.battlerControllerFuncs != 0L }
+         retailRom = false
+         retailEngine = null
+         // A game the app supports by itself had its own text picked as it was detected: the kit's names replace it.

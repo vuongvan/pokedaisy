@@ -309,11 +309,17 @@ A shiny one you catch or get stays shiny when you set the odds back to `NORMAL`,
 
 While the odds are raised, [achievements](achievements.md) are paused, since some sets reward catching a shiny.
 
-It works in the original FireRed, LeafGreen, Ruby, Sapphire and Emerald, in every language and revision, and in these hacks: Unbound (French too), Radical Red, Gaia, Odyssey, Amethyst, Sword and Shield Ultimate Plus, GS Chronicles, Emerald Kaizo, Emerald Legacy, Glazed, Ultra Violet, Orange Islands, FireRed Rocket Edition, Ash Gray, Recharged Yellow, Lazarus, Emerald Seaglass, Too Many Types 2, Emerald Imperium, Super Mariomon, SoulGold, Team Rocket Edition, Elite Redux, R.O.W.E. and Dreamstone Mysteries Many hacks have better odds of their own (1 in 4096 in Unbound, Glazed, the newer Amethyst and most of the hacks rebuilt from newer source code, about 1 in 1800 in Emerald Imperium, 1 in 256 in SoulGold and Dreamstone Mysteries, about 1 in 257 in Odyssey): there `NORMAL` keeps theirs, and a choice that isn't better changes nothing.
+It works in the original FireRed, LeafGreen, Ruby, Sapphire and Emerald, in every language and revision, and in these hacks: Unbound (French too), Radical Red, Gaia, Odyssey, Amethyst, Sword and Shield Ultimate Plus, GS Chronicles, Emerald Kaizo, Emerald Legacy, Glazed, Ultra Violet, Orange Islands, FireRed Rocket Edition, Ash Gray, Recharged Yellow, Lazarus, Emerald Seaglass, Too Many Types 2, Emerald Imperium, Super Mariomon, SoulGold, Team Rocket Edition, Elite Redux, R.O.W.E., Dreamstone Mysteries and Heart and Soul. Many hacks have better odds of their own (1 in 4096 in Unbound, Glazed, the newer Amethyst and most of the hacks rebuilt from newer source code, about 1 in 1800 in Emerald Imperium, 1 in 256 in SoulGold and Dreamstone Mysteries, about 1 in 257 in Odyssey): there `NORMAL` keeps theirs, and a choice that isn't better changes nothing.
 
 On the DS it works in Platinum (the US release), HeartGold and SoulSilver (the US and European releases), and Black, White, Black 2 and White 2 (the US and European release). There it counts for wild Pokémon in grass, caves, water and from a rod, the Safari Zone, the Bug-Catching Contest and the special ones the story puts in your path. In Platinum, HeartGold and SoulSilver the roaming ones stay as they are: the game makes one again each time you meet it, so a shiny one that ran away would come back plain. Other languages of the DS games and the DS hacks show `N/A` for now.
 
 On the Game Boy it works in Gold, Silver and Crystal (the English and German releases). There a Pokémon's shininess comes from its hidden strength values, so a shiny made this way gets new ones: its stats come out a little different, as any shiny's would, and it keeps its gender. It counts for wild Pokémon in grass, caves, water, from a rod or a shaken tree, in the Bug-Catching Contest and the special ones the story puts in your path. The roaming ones and the letter-shaped Pokémon of the ruins stay as they are, and so does a female of a kind that's nearly always male, since the game can't make one of those shiny. Red, Blue and Yellow have no shinies, so they show `N/A`.
+
+## GAME CLOCK
+
+Some Pokémon only come out at night, some evolve only by day, and Black and White change with the seasons. If you can't play at the right time, set `GAME CLOCK` in the companion's `GAMEPLAY` > `QUALITY OF LIFE`: `MORNING`, `DAY` or `NIGHT` starts this game at that time of day, and its clock keeps running from there. `REAL` gives it your device's time again. In Black, White, Black 2 and White 2, `SEASON` picks the season the same way.
+
+Each game keeps its own pick, and it's set again each time the game starts. A save you make in the game keeps the time it was made at, the way changing the clock on a real console would. It works for the Game Boy, Game Boy Advance and DS games with a clock. On a DS game it needs the melonDS core (`DS CORE` in Settings); on the other DS cores the row says so.
 
 ## LOW HP BEEP and FIELD POISON
 
@@ -322,7 +328,7 @@ Two of the games' old habits, each a switch in the companion's `GAMEPLAY` > `QUA
 - **`LOW HP BEEP`** `OFF`: no more beeping in battle while your Pokémon's health bar is in the red. Every other sound stays.
 - **`FIELD POISON`** `OFF`: a poisoned Pokémon no longer loses health while you walk around, and never faints from it on the way. In battle poison works as ever, and it stays poisoned until you heal it.
 
-They work in FireRed, LeafGreen, Emerald, Ruby and Sapphire (every language and release PokeDaisy supports) and in many hacks built on their code. On the Game Boy they work too, in Red, Blue, Yellow, Gold, Silver and Crystal, Green (Translated) and the hacks built on them. Elsewhere they show `N/A`. The change applies at once, no restart needed.
+They work in FireRed, LeafGreen, Emerald, Ruby and Sapphire (every language and release PokeDaisy supports) and in many hacks built on their code, Heart and Soul too; `FIELD POISON` also works in Dreamstone Mysteries and Platinum Emerald. On the Game Boy they work too, in Red, Blue, Yellow, Gold, Silver and Crystal, Green (Translated) and the hacks built on them. Elsewhere they show `N/A`. The change applies at once, no restart needed.
 
 On the Windows and Linux desktop cores these two rows are for the Game Boy Advance games for now: the Game Boy, DS and
 GameCube cores don't offer them yet.
@@ -378,7 +384,7 @@ A Pokémon at the cap gains nothing from a win until you beat that boss. One tha
 
 Only EXP from battles is capped: items that raise a level and the day care still work. Pair it with `EXP SHARE` to keep the whole team at the cap.
 
-It works in FireRed, LeafGreen, Emerald, Ruby and Sapphire, in every language and release PokeDaisy supports, and in many hacks built on their code. On the Game Boy it works in Red, Blue, Yellow and Crystal, the games with a NEXT BOSS page. On the DS it works in the American Platinum, HeartGold and SoulSilver, and in the American and European Black, White, Black 2 and White 2, with `DS CORE` set to `MELONDS`. In Platinum, HeartGold and SoulSilver a Pokémon that reaches the cap during a win keeps the rest of that win's EXP, as those games keep it: it stays at the cap and gets those levels once the cap moves up, or when it comes out of the PC or the day care. Where it can't work, or the game has no NEXT BOSS page to follow, the row shows `N/A`. Turning it off puts the game back as it was.
+It works in FireRed, LeafGreen, Emerald, Ruby and Sapphire, in every language and release PokeDaisy supports, and in many hacks built on their code. In Heart and Soul, which has a level cap of its own in its challenge settings, `LEVEL CAP` on puts the companion's cap in its place for battles. On the Game Boy it works in Red, Blue, Yellow and Crystal, the games with a NEXT BOSS page. On the DS it works in the American Platinum, HeartGold and SoulSilver, and in the American and European Black, White, Black 2 and White 2, with `DS CORE` set to `MELONDS`. In Platinum, HeartGold and SoulSilver a Pokémon that reaches the cap during a win keeps the rest of that win's EXP, as those games keep it: it stays at the cap and gets those levels once the cap moves up, or when it comes out of the PC or the day care. Where it can't work, or the game has no NEXT BOSS page to follow, the row shows `N/A`. Turning it off puts the game back as it was.
 
 ## NO HMS NEEDED
 
@@ -390,7 +396,7 @@ The companion's own `FLY`, `TAKE OFF` and `FLASH` (on the [map](map.md) and in t
 
 It works in the original FireRed, LeafGreen, Emerald, Ruby and Sapphire, in every language and revision, and in many hacks built on their code.
 
-It also works in most hacks rebuilt from newer source code, such as Lazarus, SoulGold, Emerald Imperium, Emerald Seaglass, Wishes of Tomorrow, Too Many Types 2, Dreamstone Mysteries, Ceruleum, Recharged Yellow, Quetzal, Monomyth and Super Mariomon, and in newer hacks PokeDaisy has never seen. Two things differ there: your first Pokémon always does the move, even when another one knows it, and anything else the game checks the same way passes too, like the move that opens a secret base. A hack with a rule of its own shows `N/A`: Generation 3 Evolved asks for the HM in your bag, and Heart and Soul lets a Pokémon that could learn the move use it.
+It also works in most hacks rebuilt from newer source code, such as Heart and Soul, Lazarus, SoulGold, Emerald Imperium, Emerald Seaglass, Wishes of Tomorrow, Too Many Types 2, Dreamstone Mysteries, Ceruleum, Recharged Yellow, Quetzal, Monomyth and Super Mariomon, and in newer hacks PokeDaisy has never seen. Two things differ there: your first Pokémon always does the move, even when another one knows it, and anything else the game checks the same way passes too, like the move that opens a secret base. A hack with a rule of its own shows `N/A`: Generation 3 Evolved asks for the HM in your bag. In Heart and Soul you no longer need the HM in your bag either.
 
 On the Game Boy it works in Red, Blue, Yellow, Gold, Silver and Crystal, in English, French, German, Italian and Spanish:
 

@@ -265,7 +265,9 @@ The `SPEED OPTIONS` page:
 | `BOSS RETRY` | `ON`, **`OFF`** | Keeps a state as each trainer battle starts, and after a loss offers to go back to it. | [Controls](controls.md#boss-retry) |
 | `UNDO TURN` | `ON`, **`OFF`** | Keeps a state at each turn of a single battle, so the `BATTLE` page can take a turn back. | [Controls](controls.md#undo-turn) |
 | `LOW HP BEEP` | **`ON`**, `OFF` | `OFF` stops the beeping while your Pokémon's health is in the red. `N/A` where it can't work. | [Controls](controls.md#low-hp-beep-and-field-poison) |
-| `FIELD POISON` | **`ON`**, `OFF` | `OFF` stops poison hurting your Pokémon while you walk. `N/A` where it can't work. | [Controls](controls.md#low-hp-beep-and-field-poison) |
+| `FIELD POISON` | **`ON`**, `OFF` | `OFF` stops poison hurting your Pokémon while you walk. `N/A` where it can't work. |
+| `GAME CLOCK` | **`REAL`**, `MORNING`, `DAY`, `NIGHT` | The time of day this game starts at, its clock running on from there. Kept per game. | [Controls](controls.md#game-clock) |
+| `SEASON` | **`REAL`**, `SPRING`, `SUMMER`, `AUTUMN`, `WINTER` | Black, White, Black 2 and White 2: the season this game is in. Kept per game. | [Controls](controls.md#game-clock) | [Controls](controls.md#low-hp-beep-and-field-poison) |
 
 ### Game screen
 
@@ -358,7 +360,7 @@ The `DISPLAY OPTIONS` page:
 | `ONE-TAP MOVES` | `ON`, **`OFF`** | Puts your moves on the battle's first menu, so one tap picks FIGHT and the move. | [Battle](battle.md#one-tap-moves) |
 | `BATTLE COACH` | `ON`, **`OFF`** | A line of advice on your turn's screen, and over your moves the foe's HP and Speed, who moves first, its hardest hit and how the turn ends with each move. | [Battle](battle.md#battle-coach) |
 | `LAST BALL` | **`ON`**, `OFF` | A button on your turn's screen in a wild battle that throws the ball you threw last, without the bag. | [Battle](battle.md#last-ball) |
-| `FOE IVS` | `ON`, **`OFF`** | A STATS page in battle with the foe's IVs, EVs and nature. | [Battle](battle.md) |
+| `FOE IVS` | `ON`, **`OFF`** | A STATS page in battle with the foe's IVs, EVs and nature, and the foe's nature and IVs beside its stats on its own page (`BATTLE FOCUS` too). | [Battle](battle.md) |
 | `BATTLE FOCUS` | `ON`, **`OFF`** | Battle `INFO` as one page with no scrolling: one Pokémon's ability, item, stats, moves and matchups, a button to turn from the foe to yours, the foe's team down the side. No `SUGGESTIONS` or `STATS` there. | [Battle](battle.md) |
 
 ### Achievements

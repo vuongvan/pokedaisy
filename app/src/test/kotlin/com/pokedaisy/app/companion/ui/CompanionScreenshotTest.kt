@@ -848,6 +848,12 @@ open class CompanionScreenshotTest {
     @Test
     fun battleFocus() = trainerBattle(foeDetails = false, focus = true)
 
+    /** BATTLE FOCUS and FOE DETAILS with SETTINGS > FOE IVS on: the nature and each stat's IV beside the foe's stats. */
+    @Test
+    fun battleFocusFoeIvs() = trainerBattle(foeDetails = false, focus = true, ivs = true)
+    @Test
+    fun battleInfoFoeDetailsIvs() = trainerBattle(foeDetails = true, ivs = true)
+
     /** FOE DETAILS in a double battle: two sprites / HP bars on the player's strip, two foe cards. */
     @Test
     fun battleInfoFoeDetailsDouble() = snapshot {
@@ -864,8 +870,8 @@ open class CompanionScreenshotTest {
         }
     }
 
-    private fun trainerBattle(foeDetails: Boolean, focus: Boolean = false) = snapshot {
-        AppTheme {
+    private fun trainerBattle(foeDetails: Boolean, focus: Boolean = false, ivs: Boolean = false) = snapshot {
+        AppTheme { androidx.compose.runtime.CompositionLocalProvider(LocalFoeIvs provides ivs) {
             fun foe(species: Int, level: Int, hp: Int, maxHp: Int): MonView {
                 val mu = com.pokedaisy.app.companion.data.typeMatchups(
                     com.pokedaisy.app.companion.data.typeIdOf("Rock"),
@@ -882,6 +888,8 @@ open class CompanionScreenshotTest {
                     // Brock's Onix after a Harden: Defense +1.
                     abilityName = "STURDY", heldItem = "",
                     battleStats = listOf(18, 41, 21, 13, 16), statStages = listOf(0, 1, 0, 0, 0, 0, 0),
+                    // Its IVs (HP, Attack, Defense, Speed, Sp. Atk, Sp. Def) and a Bold nature.
+                    stats = com.pokedaisy.app.companion.data.MonStats(listOf(12, 7, 31, 20, 3, 25), List(6) { 0 }, 5, listOf(40, 18, 41, 21, 13, 16)),
                 )
             }
             val team = listOf(foe(74, 12, 0, 33), foe(95, 14, 21, 40), foe(74, 12, 33, 33))
@@ -897,7 +905,7 @@ open class CompanionScreenshotTest {
                 foeTeam = team, seenFoes = setOf(0, 1), shownFoe = 1,
                 foeDetails = foeDetails, onToggleFoeDetails = {},
             )
-        }
+        } }
     }
 
     @Test
@@ -1726,6 +1734,15 @@ open class CompanionScreenshotTest {
     @Test fun yellowLegacyGuideRoute() = yellowLegacy("yellow_legacy", "GUIDE", guidePage = "HERE", onMap = 12)
     @Test fun yellowLegacyGuideNextBoss() = yellowLegacy("yellow_legacy", "GUIDE", guidePage = "NEXT BOSS")
     @Test fun crystalBoxes() = crystal("crystal_boxes", "BOXES")
+    @Test fun crystalBoxesModern() = modern { crystal("crystal_boxes", "BOXES") }
+    /** The Pokédex number on the summary and beside the box, in German. */
+    @Test fun crystalBoxesGerman() = german { modern { crystal("crystal_boxes", "BOXES") } }
+    @Test fun crystalSummary() = crystal("crystal", "PARTY", summaryOf = 0)
+    @Test fun crystalSummaryGerman() = german { modern { crystal("crystal", "PARTY", summaryOf = 0) } }
+    private fun german(run: () -> Unit) {
+        com.pokedaisy.app.companion.i18n.L10n.apply("DE", null)
+        try { run() } finally { com.pokedaisy.app.companion.i18n.L10n.apply("EN", null) }
+    }
     @Test fun crystalBoxesDark() {
         DarkMode.override = true
         try { crystal("crystal_boxes", "BOXES") } finally { DarkMode.override = null }
@@ -1996,7 +2013,7 @@ open class CompanionScreenshotTest {
     private fun crystal(fixture: String, tab: String, controls: Boolean = false, dexEntry: Int? = null, statusBar: Boolean = false,
                         clear: Boolean = false, prism: Boolean = false, gold: Boolean = false, silver: Boolean = false,
                         polished: Boolean = false, describe: Boolean = false, guidePage: String? = null,
-                        guideOpen: Pair<String, Int>? = null, legacy: Boolean = false, pokemonPictures: Boolean = false, settingsRow: String? = null, shinySlot: Int? = null, shinyFoe: Boolean = false) {
+                        guideOpen: Pair<String, Int>? = null, legacy: Boolean = false, pokemonPictures: Boolean = false, settingsRow: String? = null, shinySlot: Int? = null, shinyFoe: Boolean = false, summaryOf: Int? = null) {
         val game = if (legacy) GameKind.CRYSTAL_LEGACY else if (polished) GameKind.POLISHED_CRYSTAL else if (prism) GameKind.PRISM else if (clear) GameKind.CRYSTAL_CLEAR else if (gold) GameKind.GOLD
             else if (silver) GameKind.SILVER else GameKind.CRYSTAL
         var cfg = if (legacy) com.pokedaisy.app.companion.data.GEN2_CRYSTAL_LEGACY else if (polished) com.pokedaisy.app.companion.data.GEN2_POLISHED_CRYSTAL
@@ -2098,7 +2115,7 @@ open class CompanionScreenshotTest {
             CompanionScreen(
                 v, SampleCompanion.Slots, SampleCompanion.Settings(pokemonPics = pokemonPictures, rowsShown = settingsRow?.let {
                     setOf(SharedSetting.BATTLE_INFO, SharedSetting.POKEMON_PICTURES, SharedSetting.ONE_TAP_MOVES, SharedSetting.LANGUAGE, SharedSetting.HELP)
-                }), initialTab = tab, battleInput = input, initialSettingsRow = settingsRow,
+                }), initialTab = tab, battleInput = input, initialSettingsRow = settingsRow, initialMonIndex = summaryOf,
                 statusBar = if (!statusBar) null else ({ GameStatusBar(if (clear) "Pokémon Crystal Clear" else "Pokémon Crystal", v.location.mapSecName, t.money, "12:34") }),
             )
         }
@@ -2200,7 +2217,7 @@ open class CompanionScreenshotTest {
                 }
             }
             else if (summary == "withdraw") AppTheme {
-                MonDetailScreen(boxSummaryList(v.pcBoxes!!.boxes[v.pcBoxes!!.currentBox]), 0, {}, {}, onWithdraw = {})
+                MonDetailScreen(boxSummaryList(v.pcBoxes!!.boxes[v.pcBoxes!!.currentBox]), 0, {}, {}, onWithdraw = {}, dexTables = dex?.tables)
             }
             else if (summary != null) androidx.compose.foundation.layout.Box {
                 // The party summary as the tab opens it, its PC moves on.

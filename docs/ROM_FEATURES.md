@@ -120,7 +120,7 @@ change to any of the places listed under "Where it's decided" updates its rows h
 | RecordKeepers | 1.2.1 | ✅ ⁹⁴ | — ⁴⁷ | — ⁴⁷ | — ⁴⁷ | — | — | — | ◐ ⁶ | — | ✅ ⁹⁷ | — | — | — | — | — | — | ◐ ³⁶ | — |
 | Generation 3 Evolved | 1.0.17, 1.0.22, 1.0.26 | ✅ ⁸⁴ | ✅ ⁶⁶ | ✅ ⁶⁶ | ✅ ⁶⁶ | — | — | — | ◐ ⁶ | — | ✅ ⁹⁷ | — | ✅ ¹⁶ | — | — | — | — | ◐ ³⁶ | — |
 | Generation 3 Evolved | 1.0.0 ⁷⁴ | — | — | — | — | — | — | — | — | — | — | ✅ ⁷¹ | — | — | — | — | — | — |
-| Heart and Soul | 2.0.6 | ✅ | ✅ | ✅ | ✅ | — | ✅ ³⁴ | — | ◐ ⁶ | — | ✅ | ✅ | ✅ ¹⁵ | — | — | — | ✅ ³³ | ✅ | — |
+| Heart and Soul | 2.0.6 ¹⁰⁰ | ✅ | ✅ | ✅ | ✅ | — | ✅ ³⁴ | — | ◐ ⁶ | — | ✅ | ✅ | ✅ ¹⁵ | — | ✅ | — | ✅ ³³ | ✅ | — |
 | Heart and Soul | German patch (CRC32 DCC4406E) ⁷⁴ | — | — | — | — | — | — | — | — | — | — | ✅ ⁷¹ | — | — | — | — | — | — |
 | Hasep | 2.0.6.PLUS.11+ | ✅ ⁹⁸ | ✅ | ✅ | ✅ | ◐ ⁹⁸ | ✅ ⁹⁸ | — | ✅ ⁹⁸ | ✅ ⁹⁸ | ✅ | ✅ ⁹⁸ | — | — | ✅ ⁹⁸ | — | ✅ ⁹⁸ | — | — |
 | Heart and Soul Legends | M9.16, M9.17f ⁶⁹ | ✅ ⁸³ | — | — | — | — | — | — | ◐ ⁶ | — | — | — | ✅ ¹⁵ | — | — | — | — | ◐ ³⁶ | — |
@@ -762,6 +762,25 @@ change to any of the places listed under "Where it's decided" updates its rows h
     its objects keep the sprite id at +0x23 (24 slots, 16-bit graphics ids); 9v1 creates the bird through a field-effect
     helper of its own (template from that helper's table). Emerald Rogue: no FLY at all - its party menu refuses FLY, Dig,
     Teleport and Secret Power always (party_menu.c's CursorCb_FieldMove), so no flight either.
+    **Water** (2026-12-07; English FireRed / LeafGreen rev 0 / 1, Emerald, Ruby / Sapphire rev 0 / 1 / 2, Royal Sapphire): a take-off from the surf blob, and a landing on still water when the game would let the
+    player surf there (the fifth badge, FlagGet, and the game's own PartyHasMonWithSurf, which NO HMS NEEDED patches).
+    B (and LAND) lands on the tile under the shadow's centre (two tiles south of the player at full height) when it can be
+    landed on, ground winning a tie with water; shallow water (MB_SHALLOW_WATER 0x17) is on every record's `landOk` as ground. Both ends are the game's
+    own SetPlayerAvatarTransitionFlags (SURFING puts the blob under the player; ON_FOOT before the take-off, the blob's sprite
+    kept in the bird's data[7] and destroyed) and its MUS_SURF / map music calls. Its functions are a CRC list of their own
+    (`surfCrcs`, `flightSurfMatches`): a mismatch turns water off, never the flight. Played headless on Royal Sapphire's save in
+    Slateport: B over the harbour landing straight down on the blob (avatar flags 0x28, surf music, the player moving on
+    the water), a take-off from there and a landing on ground (on foot, the map's music back), and with the badge cleared
+    (FlagClear 0x80B) B over the same tile landing on the nearest shore; B from full height landing two tiles south, under
+    the shadow; and on Route 109's beach B over its shallow water (0x17) landing in it on foot. Then each of the others headless, from the
+    tile the shadow covered to the water, surfing (avatar 0x28, the game's own MUS_SURF header), and up again on foot: Sapphire
+    rev 0 / 2 and Ruby rev 0 / 1 / 2 on Royal Sapphire's save (it loads in each; the music checked as gSongTable's entry 365), Emerald on emerald_coop_newgame.txt's new game (Route 103),
+    FireRed / LeafGreen rev 0 and rev 1 on a new game warped to Pallet Town by the game's own `warp` (its pond), each with the
+    fifth badge set by FlagSet and Surf put on the lead by SetMonData. Ruby rev 1 has rev 2's addresses, Sapphire rev 1 rev 2's;
+    rev 0 of both is a port (`port_field_items.py` maps the routines by code, `surfCrcs` from the cart, 0x20 under rev 1's).
+    Off: the other languages until `port_field_items.py` is rerun with their carts (their entries copy the English records,
+    whose CRCs fail there), and every hack but Royal Sapphire (`surfCrcs = []` on the records that inherit
+    one: never played there, Emerald Kaizo included).
 35. Blaze Black 2 Redux and Volt White 2 Redux (Drayano and AphexCubed's, 1.4.1, and their Classic, EVless and Classic
     EVless patches) are US / Europe Black 2 and White 2 edited in place: the same headers (`IREO` / `IRDO` rev 0), RAM and
     save, and the field code the native side calls, so it runs them as Black 2 / White 2. The app tells them apart by
@@ -1043,7 +1062,7 @@ change to any of the places listed under "Where it's decided" updates its rows h
 - **Shiny alert**: GAMEPLAY > SHINY ALERT (`ShinyHunt.kt`): counts wild battles per game and, on a shiny foe, turns FF off, lets go of turbo, plays the fanfare and says so on the game screen. Where battlers read shiny (the configs SHINY ODDS marks: retail FireRed / LeafGreen / Ruby / Sapphire / Emerald and the hacks in its list), and (2026-11-18) the Game Boy Color and DS games by their own rules (`shinyAlertWorks`): Gen 2's DVs (`gen2Shiny`: Gold / Silver, Crystal and its hacks, not Polished Crystal's own bit), Gen 4 / 5's trainer and secret IDs against the personality (`gen45Shiny`; a hack with other odds, Renegade Platinum's shiny-rate build, is read at the retail rule); and (2026-12-04) X / Y and Omega Ruby / Alpha Sapphire, whose foe is read as its own record through the battle's objects (`Gen6Reader.foeSide`: wild = it carries the player's trainer ID; found in dumps of two Omega Ruby wild battles and read the same in one of X's; not yet seen on a trainer battle or on a device); else N/A. Checked on the `firered_shiny_battle` / `emerald_shiny_battle` fixtures (`ShinyHuntTest`) and the rules alone (`GbDsShinyTest`); no Game Boy / DS shiny battle fixture yet.
 - **Last ball**: the BATTLE tab's ball button (COMPANION > LAST BALL, `BattleBall.kt`): BAG picked, then the player's controller caught at `OpenBagAndChooseItem` before the bag opens: RemoveBagItem (the bag's own ItemUseInBattle_PokeBall does it), the ball into `gSpecialVar_ItemId`, the controller on `CompleteWhenChoseItem`, the fade's active bit cleared and `BeginNormalPaletteFade(all, 0, 0, 0)`. The functions come from the ROM through the config's `completeWhenChoseItem` / `battlerControllerFuncs` (agbcc's shape), RemoveBagItem from the field items' table; shown only in a wild battle with one foe and room for a catch, GEN 4 look. Played headless: FireRed rev 1 (a POKé BALL, through "Gotcha!" and the nickname question, the bag's last one gone) and Emerald (an ULTRA BALL); then (2026-11-18) Japanese Emerald (an ULTRA BALL) and German FireRed (a POKé BALL), and `BattleBallTest` reads the functions from every retail FireRed / LeafGreen / Emerald / Ruby / Sapphire cart in every language (Ruby / Sapphire's OpenBagAndChooseItem is 0x38 before CompleteWhenChoseItem, not 0x3C); Ruby rev 1 caught a PIKACHU with an ULTRA BALL headless.
 - **Boss retry**: GAMEPLAY > BOSS RETRY (`updateBattleRetry`, `SaveStates.retryFile`): a state on the first sample of a trainer battle (`isTrainerBattle`), and after a battle that ended with the whole party fainted the TIP-style card (`BattleRetryAsk`); RETRY loads it like a slot (undoable). Wherever the reader says trainer or wild: the Gen 3 GBA reads, Black / White / Black 2 / White 2, and (2026-11-18) the Game Boy games (wIsInBattle / wBattleMode: 1 wild, 2 trainer) and HeartGold / SoulSilver / Platinum and the hacks on them (the battle type's trainer bit), checked on the `gold_trainer`, `origin_heartgold_trainer` and wild fixtures. Not played on a device yet.
-- **Low HP beep / field poison**: GAMEPLAY > LOW HP BEEP / FIELD POISON, OFF = a game-option patch each (`QuietPatches.kt`): HandleLowHpMusicChange's `bl PlaySE` (SE_LOW_HEALTH 83 FireRed family / 90 Emerald family: the one call of that id whose target the m4aSongNumStop ones don't share) becomes two `nop`s; UpdatePoisonStepCounter's `bl DoPoisonFieldEffect` (after the SECRET_BASE map type check, before its switch) becomes `movs r0, #0`. Every retail FireRed / LeafGreen / Emerald / Ruby / Sapphire cart (`QuietPatchesTest`) and the hacks on that code. Played headless on FireRed rev 1: a poisoned lead walking ten steps, 127 HP -> 125 without, 127 with.
+- **Low HP beep / field poison**: GAMEPLAY > LOW HP BEEP / FIELD POISON, OFF = a game-option patch each (`QuietPatches.kt`): HandleLowHpMusicChange's `bl PlaySE` (SE_LOW_HEALTH 83 FireRed family / 90 Emerald family: the one call of that id whose target the m4aSongNumStop ones don't share) becomes two `nop`s; UpdatePoisonStepCounter's `bl DoPoisonFieldEffect` (after the SECRET_BASE map type check, before its switch) becomes `movs r0, #0`. Every retail FireRed / LeafGreen / Emerald / Ruby / Sapphire cart (`QuietPatchesTest`) and the hacks on that code. Played headless on FireRed rev 1: a poisoned lead walking ten steps, 127 HP -> 125 without, 127 with. gcc's builds (`QuietPatches.poisonNewer`, the expansion's inlined UpdatePoisonStepCounter): Heart and Soul (note 100), Dreamstone Mysteries (0x08125E4C) and Platinum Emerald v0.52.1 (0x081058CC), each walked headless on its own save with the lead poisoned by its status word: Dreamstone 24 tiles, 35 HP -> 29 and the poison mosaic each fourth tile without, 35 and no mosaic with; Platinum Emerald 12 steps in the bedroom, 27 -> 24 without, 27 with.
 - **POKéMON CENTER**: the summary's CENTER (heal, relearn, forget a move, nickname) and the QUICK MENU's HEAL (`PokemonCenter.kt`): the game's own specials - HealPlayerParty, TeachMoveRelearnerMove's screen, MoveDeleterForgetMove, ChangePokemonNickname - found in gSpecials by agbcc's code, run by a few script commands in free EWRAM (0x0203FFD8). Every retail FireRed / LeafGreen / Emerald / Ruby / Sapphire (all languages) and most binary hacks; CFRU rewrote ChangePokemonNickname (no NICKNAME there); RELEARN needs a TM screen table (`tmFnsFor`) and the learnsets; Ruby / Sapphire, with no TM screen table, run the Fallarbor tutor's own script instead (`centerRelearnScript`: `special DisplayMoveTutorMenu`, which fades, opens the screen and hands the field back by itself; Ruby rev 1 headless, 2026-11-18). FireRed's relearner needs LoadStdWindowFrameGfx first: its words use the message box's palette, which the recap after a loaded save replaces. Played headless on FireRed rev 1 (all four, the relearner right after loading), Emerald (relearner) and Ruby (the move checks).
 - **Shiny odds**: GAMEPLAY > SHINY ODDS, a new wild foe made shiny at the odds picked (`ShinyOdds.kt`).
 - **Player look**: MAKEOVER > PLAYER LOOK, the player as another game's hero (`PlayerLook.kt`); RIVAL LOOK dresses the rival too (Emerald, Ruby, Sapphire). ◐ on Crystal: FOLLOWER alone (note 58).
@@ -1759,3 +1778,20 @@ Hacks that are not in the table have no DEX, CARD or GUIDE yet. The MAP tab draw
     checked in this build). Its area-map row was scanned into `gamedata/gen3/area_maps.toml` by hand rather than
     by a full `gen_area_maps.py --scan` rerun: only three ROMs sit on the machine it was mapped on, and that rerun rewrites
     the whole file.
+100. Heart and Soul v2.0.6's quality-of-life helpers (2026-12-06), each played headless on the player's Goldenrod save. NO HMS
+    NEEDED: its checkfieldmove asks MonKnowsMove first and, only with the HM in the bag, who could learn it; `HmFree.locateNewer`
+    now also takes a command with tests of several routines, making the earliest test of the one also asked about Surf pass,
+    and checkpartymove's own test the same way (`HmFree.Newer.more`; the badge check kept). Cut and Surf run through its
+    script runner and PartyHasMonWithSurf called, without and with the three writes. LEVEL CAP: its gcc getexp has a cap of
+    its own behind its challenge option (`tx_Challenges_LevelCap`); `LevelCap.findChallengeCap` makes that test a `nop` and
+    the GetCurrentLevelCap call `movs r0, #cap` (getexp only). A Lv 27 two EXP short of Lv 28 beat a Lv 5 wild foe: 17286 EXP
+    and Lv 28 uncapped, exactly Lv 28's 17242 capped at 28, nothing capped at 27. QUICK HATCH: its daycare's step counter is a
+    u32 at SaveBlock1 + 0x386C that hatches past 255 (`FieldItemFns.daycareCounterU32`); an Egg hatched on the next step with
+    the game's scene and nickname screen. SHINY ODDS / SHINY ALERT: SHINY_ODDS 8 XOR the box's shinyModifier (+0x1F's 0x40),
+    by its hash like every other hack (`ShinyOdds.HACK_SHINY_BELOW`; `HNS_PARTY_MON` carries the bit), never on its config,
+    which game kits and BEST EFFORT matches copy (QUICK HATCH asks `activeUnmarkedNativeConfig` for its identity); passed
+    `scripts/verify_shiny.py --only HEART_AND_SOUL` (the foe rewritten, drawn shiny, the plain one not). FIELD POISON: gcc's
+    UpdatePoisonStepCounter (`QuietPatches.poisonNewer`); a poisoned party walking a dozen steps lost 3 HP each
+    without the write, none with it. LOW HP BEEP was found
+    already. FREE FLIGHT needed no change: its record was right, flown and landed headless; TAKE OFF follows FLY's rule there,
+    the fifth badge.

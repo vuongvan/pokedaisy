@@ -277,6 +277,7 @@ internal fun kitBuildFieldItemFns(t: KitNode, base: FieldItemFns?): FieldItemFns
         lastRepelVar = t.int("lastRepelVar", b.lastRepelVar, null),
         pc = t.record("pc", b.pc, true, ::kitRefFieldItemFnsPc) { node, base, current -> kitBuildPcFns(node, base?.let { kitBasePcFns(it) } ?: current) },
         bagActions = t.bool("bagActions", b.bagActions, null),
+        daycareCounterU32 = t.bool("daycareCounterU32", b.daycareCounterU32, null),
         repelItems = t.intSet("repelItems", b.repelItems, null),
         repelLureBit = t.int("repelLureBit", b.repelLureBit, null),
         itemFieldUseOffset = t.intOrNull("itemFieldUseOffset", b.itemFieldUseOffset, null),
@@ -399,6 +400,16 @@ internal fun kitBuildFlightFns(t: KitNode, base: FlightFns?): FlightFns {
         followerRemove = t.long("followerRemove", b.followerRemove, null),
         followerUpdate = t.long("followerUpdate", b.followerUpdate, null),
         mapGridUndefined = t.int("mapGridUndefined", b.mapGridUndefined, null),
+        setAvatarTransition = t.long("setAvatarTransition", b.setAvatarTransition, null),
+        flagGet = t.long("flagGet", b.flagGet, null),
+        surfBadgeFlag = t.int("surfBadgeFlag", b.surfBadgeFlag, null),
+        partyHasSurf = t.long("partyHasSurf", b.partyHasSurf, null),
+        musicChangeTo = t.long("musicChangeTo", b.musicChangeTo, null),
+        musicDefault = t.long("musicDefault", b.musicDefault, null),
+        musicCanOverride = t.long("musicCanOverride", b.musicCanOverride, null),
+        musSurf = t.int("musSurf", b.musSurf, null),
+        waterOk = t.intSet("waterOk", b.waterOk, null),
+        surfCrcs = t.longList("surfCrcs", b.surfCrcs, null),
     )
 }
 
@@ -1063,6 +1074,7 @@ private fun kitRefNativeConfigBattleMonLayout(name: String): BattleMonLayout = w
 private fun kitRefNativeConfigPartyMonLayout(name: String): PartyMonLayout = when (name) {
     "ELITE_REDUX_PARTY_MON" -> ELITE_REDUX_PARTY_MON
     "EXPANSION_LONG_NAME_PARTY_MON" -> EXPANSION_LONG_NAME_PARTY_MON
+    "HNS_PARTY_MON" -> HNS_PARTY_MON
     "MONOMYTH_PARTY_MON" -> MONOMYTH_PARTY_MON
     "QUETZAL_PARTY_MON" -> QUETZAL_PARTY_MON
     "ROWE_PARTY_MON" -> ROWE_PARTY_MON

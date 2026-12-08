@@ -318,6 +318,14 @@ Java_com_pokedaisy_app_MgbaCore_pkPartnerPlace(JNIEnv* env, jobject thiz, jboole
     pk_api_partner_place(visible, fineX, fineY, frame, hflip, blobFrame, bob);
 }
 
+// GAME CLOCK (companion.data.GameClock): the game's clock [seconds] off the device's, mGBA's and melonDS's alike. Before
+// the game starts (kept for its reset), or the emu thread while it runs.
+JNIEXPORT void JNICALL
+Java_com_pokedaisy_app_MgbaCore_pkSetClockOffset(JNIEnv* env, jobject thiz, jlong seconds) {
+    pk_api_set_clock_offset((int64_t) seconds);
+    pk_nds_set_clock_offset((int64_t) seconds);
+}
+
 // DAY AND NIGHT: the map's and sprites' palettes tinted (256 = as is). Emu thread.
 JNIEXPORT void JNICALL
 Java_com_pokedaisy_app_MgbaCore_pkSetTint(JNIEnv* env, jobject thiz, jint r, jint gr, jint b) {
@@ -1336,6 +1344,12 @@ Java_com_pokedaisy_app_MgbaCore_pkNdsFade(JNIEnv* env, jobject thiz) {
 JNIEXPORT void JNICALL
 Java_com_pokedaisy_app_MgbaCore_pkNdsSetScale(JNIEnv* env, jobject thiz, jint scale) {
     if (pk_nds_active()) pk_nds_set_scale(scale);
+}
+
+// The GPU path waits on the GPU every frame (pk_nds_gpu_waits: the game keeps capturing the 3D). Emu thread, after a frame.
+JNIEXPORT jboolean JNICALL
+Java_com_pokedaisy_app_MgbaCore_pkNdsGpuWaits(JNIEnv* env, jobject thiz) {
+    return pk_nds_active() && pk_nds_gpu_waits() ? JNI_TRUE : JNI_FALSE;
 }
 
 // The scale in effect (1: software), and whether the GPU path can run here (-1 not tried yet, 0 no, 1 yes).

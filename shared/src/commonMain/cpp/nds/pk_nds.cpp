@@ -107,6 +107,8 @@ struct Ds {
     int scaleWant = 1;                       // DS RESOLUTION: 1 = the software renderer, 2-8 the GPU's (pk_nds_gl.h)
     bool scalePending = false;
     bool presented = false;                  // the last frame went out through the GPU path's window
+    int captureRun = 0;                      // GPU path: frames that captured the 3D since the last long gap (pk_nds_gpu_waits)
+    int sinceCapture = 1 << 20;              // ...and frames since the last one
     int winX = 0, winY = 0, winW = PK_NDS_W, winH = PK_NDS_H;   // EXPAND's window (the screen without it)
     u32 topArgb[PK_NDS_W * PK_NDS_H] {};     // GPU mode: the top screen's 1x copy as melonDS draws (EXPAND reads it)
     bool romIsMmap = false;                  // true when ROM buffer is MAP_PRIVATE mmap-backed
@@ -165,9 +167,13 @@ void convert(const u32* src, u32* dst)
 
 u32 saveCrc(const u8* data, size_t len) { return (u32) crc32(0, data, (uInt) len); }
 
+// GAME CLOCK (pk_nds_set_clock_offset): seconds added to the device's time when the DS clock is set (at boot, after a
+// state load, and as it changes). File-wide, so it's there before the core starts.
+int64_t clockOffset = 0;
+
 void setClock()
 {
-    time_t now = time(nullptr);
+    time_t now = time(nullptr) + (time_t) clockOffset;
     struct tm t {};
     localtime_r(&now, &t);
     ds->nds->RTC.SetDateTime(t.tm_year + 1900, t.tm_mon + 1, t.tm_mday, t.tm_hour, t.tm_min, t.tm_sec);
@@ -399,6 +405,8 @@ void pk_ndsm_touch(bool down, int x, int y)
 static uint32_t mainRead32(uint32_t addr);
 static void mainWrite32(uint32_t addr, uint32_t v);
 
+static constexpr int CAPTURE_GAP_FRAMES = 120;   // pk_nds_gpu_waits
+
 static void runFrame(bool flushSave)
 {
     if (!ds) return;
@@ -446,6 +454,23 @@ static void runFrame(bool flushSave)
         convert(nds->GPU.Framebuffer[fb][1].get(), ds->bottom);
     }
     ds->audioFrames = nds->SPU.ReadOutput(ds->audio.data(), (int) ds->audio.size() / 2);
+#ifdef PK_NDS_GL
+    // A display capture of the 3D on the next frame (the game arms it in VBlank: two screens of 3D, motion blur) makes
+    // the GPU path read the 3D back at its line 0 and wait for the GPU (GLRenderer::GetLine): pk_nds_gpu_waits.
+    if (gpu) {
+        u32 cc = nds->GPU.GPU2D_A.CaptureCnt;
+        if ((cc & (1u << 31)) && ((cc >> 29) & 0x3) != 1) {
+            ds->sinceCapture = 0;
+            if (ds->captureRun < (1 << 20)) ds->captureRun++;
+        } else {
+            if (ds->sinceCapture < (1 << 20)) ds->sinceCapture++;
+            if (ds->sinceCapture > CAPTURE_GAP_FRAMES) ds->captureRun = 0;
+        }
+    } else {
+        ds->captureRun = 0;
+        ds->sinceCapture = 1 << 20;
+    }
+#endif
     ds->fieldBits = pk_ndsm_field_bits();
     expShareTick();
     levelCapTick();
@@ -870,6 +895,12 @@ void pk_ndsm_set_level_cap(int level)
     if (ds) ds->levelCap = level;
 }
 
+void pk_ndsm_set_clock_offset(int64_t seconds)
+{
+    clockOffset = seconds;
+    if (ds) setClock();
+}
+
 void pk_ndsm_set_cpu_boost(bool on)
 {
     if (!ds || ds->cpuBoost == on) return;
@@ -983,6 +1014,19 @@ int pk_ndsm_scale(void)
     return ds ? pk_nds_gl_scale() : 1;
 #else
     return 1;
+#endif
+}
+
+// A run of frames that capture the 3D on the GPU path: from CAPTURE_RUN_FRAMES of them (one transition's capture
+// doesn't count) until CAPTURE_GAP_FRAMES go by without one.
+static constexpr int CAPTURE_RUN_FRAMES = 30;
+
+bool pk_nds_gpu_waits(void)
+{
+#ifdef PK_NDS_GL
+    return ds && pk_nds_gl_scale() > 1 && ds->captureRun >= CAPTURE_RUN_FRAMES && ds->sinceCapture <= CAPTURE_GAP_FRAMES;
+#else
+    return false;
 #endif
 }
 

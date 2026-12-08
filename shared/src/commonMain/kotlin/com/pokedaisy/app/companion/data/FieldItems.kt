@@ -55,6 +55,9 @@ data class FieldItemFns(
      * doesn't know the ids / gItems layout of: the expansion hacks) - and the Repels, where [checkBagHasItem],
      * [removeBagItem] and [items] are mapped (SoulGold). */
     val bagActions: Boolean = true,
+    /** QUICK HATCH: the daycare's step counter is a u32 that hatches past 255 (pokeemerald-expansion's struct DayCare,
+     * P_EGG_CYCLE_LENGTH GEN_3: Heart and Soul), not retail's byte that hatches at 255. */
+    val daycareCounterU32: Boolean = false,
     /** The Repels' item ids (REPEL, SUPER, MAX: [REPEL_ITEMS] in every Gen 3 game; SoulGold's own 114..116). */
     val repelItems: Set<Int> = REPEL_ITEMS,
     /** The [repelVar] bit a Lure sets (newer expansion: 0x8000, its steps below it); a Repel can go on while a Lure
@@ -345,6 +348,7 @@ val FIELD_ITEMS_HEART_AND_SOUL = FieldItemFns(
         ),
     ),
     flight = FLIGHT_HEART_AND_SOUL,
+    daycareCounterU32 = true,
 )
 
 /** Heart & Soul Deutsch: the native storage menu opened and closed headless with this script and field lock. */
@@ -1229,6 +1233,9 @@ class FieldItemSupport(
     val canPc: Boolean = false,
     /** Where TAKE sends a Mail (its own PC mailbox, not the bag); null = this game's mailbox isn't known. */
     val mailbox: MailboxLayout? = null,
+    /** FREE FLIGHT takes off from water and lands on it: [canFlight] and the water routines where expected
+     * ([flightSurfMatches]). */
+    val canFlightWater: Boolean = false,
 ) {
     private val party = fns.party
     /** USE: a Repel on the spot, or medicine / a PP item on a picked Pokémon. */
@@ -1263,16 +1270,17 @@ fun fieldItemSupport(
     val pc = fns.pc?.let { pcCodeMatches(it, read) } == true
     // FREE FLIGHT needs FLY's checks (the badge, the move, SetUpFieldMove_Fly) and its own code where the record says.
     val flight = fly && fns.flight?.let { flightCodeMatches(it, read) } == true
+    val water = flight && fns.flight?.let { flightSurfMatches(it, read) } == true
     if (!fns.bagActions) {
         // FLY and the PC; the Repels too where the table names its own (the expansion renumbered items) and their
         // functions are mapped (SoulGold, GitHub #242).
         val repels = if (fns.repelItems != REPEL_ITEMS && fns.checkBagHasItem != 0L && fns.removeBagItem != 0L && fns.items != 0L) fns.repelItems else emptySet()
-        return FieldItemSupport(fns, emptySet(), repels, canFly = fly, canPc = pc, canFlight = flight)
+        return FieldItemSupport(fns, emptySet(), repels, canFly = fly, canPc = pc, canFlight = flight, canFlightWater = water)
     }
     val items = read(fns.items, party.itemCount * fns.itemSize)
     return FieldItemSupport(
         fns, holdableItems(fns, items), usableItems(fns, items),
-        canFly = fly, canPc = pc, canFlight = flight, mailbox = mailbox,
+        canFly = fly, canPc = pc, canFlight = flight, mailbox = mailbox, canFlightWater = water,
     )
 }
 

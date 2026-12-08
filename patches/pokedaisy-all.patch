@@ -52,6 +52,20 @@ index 74901b7..50ea9d9 100644
  
      private val playerLook = com.pokedaisy.app.companion.GamePlayerLook(
          object : com.pokedaisy.app.game.PlayerLookCore {
+diff --git a/app/src/main/kotlin/com/pokedaisy/app/GameScreenView.kt b/app/src/main/kotlin/com/pokedaisy/app/GameScreenView.kt
+index d81a5f7..237f3bb 100644
+--- a/app/src/main/kotlin/com/pokedaisy/app/GameScreenView.kt
++++ b/app/src/main/kotlin/com/pokedaisy/app/GameScreenView.kt
+@@ -63,7 +63,8 @@ class GameScreenView(
+             val corner = if (android.os.Build.VERSION.SDK_INT >= 31) maxOf(
+                 insets.getRoundedCorner(android.view.RoundedCorner.POSITION_TOP_LEFT)?.radius ?: 0,
+                 insets.getRoundedCorner(android.view.RoundedCorner.POSITION_TOP_RIGHT)?.radius ?: 0) else 0
+-            panels.topSafe = maxOf(cutout, corner)
++            // Full screen: the game draws under the camera cutout and the rounded corners (no strip kept clear).
++            panels.topSafe = 0
+             insets
+         }
+     }
 diff --git a/app/src/main/kotlin/com/pokedaisy/app/GbaBios.kt b/app/src/main/kotlin/com/pokedaisy/app/GbaBios.kt
 new file mode 100644
 index 0000000..4a1e461

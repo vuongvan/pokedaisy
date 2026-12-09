@@ -403,14 +403,19 @@ class Gen3SaveEditor(val file: Gen3SaveFile) : MonSaveEditor, TrainerBagEditor {
         }
     }
 
-    /** Every pocket's empty slots as the game writes them (see [writePocket]): mends a save an older editor wrote, so its
-     * BERRIES / TM CASE show again. Only empty slots change. */
-    private fun mendEmptySlots() {
+    /** [sb1] (a copy of SaveBlock1 on its way to the file) with the empty slots of every pocket that holds an item as
+     * the game writes them (see [writePocket]): mends a save an older editor wrote, so its BERRIES / TM CASE show again.
+     * Only empty slots change; a pocket with nothing in it shows nothing either way and is left as it is. */
+    private fun mendEmptySlots(sb1: ByteArray): ByteArray {
         val empty = 0 xor key16
-        for (l in f.pockets) for (i in 0 until l.slots) {
-            val o = l.off + i * 4
-            if (u16(saveBlock1, o) == 0 && u16(saveBlock1, o + 2) != empty) putU16(saveBlock1, o + 2, empty)
+        for (l in f.pockets) {
+            if ((0 until l.slots).none { u16(sb1, l.off + it * 4) != 0 }) continue
+            for (i in 0 until l.slots) {
+                val o = l.off + i * 4
+                if (u16(sb1, o) == 0 && u16(sb1, o + 2) != empty) putU16(sb1, o + 2, empty)
+            }
         }
+        return sb1
     }
 
     private fun recordAt(at: MonRef): Int = when (at) {
@@ -797,10 +802,7 @@ class Gen3SaveEditor(val file: Gen3SaveFile) : MonSaveEditor, TrainerBagEditor {
     }
 
     /** The whole file with the edits saved into its other slot ([Gen3SaveFile.withBlocks]). */
-    override fun build(): ByteArray {
-        mendEmptySlots()
-        return file.withBlocks(saveBlock2, saveBlock1, storage)
-    }
+    override fun build(): ByteArray = file.withBlocks(saveBlock2, mendEmptySlots(saveBlock1.copyOf()), storage)
 
     companion object {
         const val NATIONAL_DEX_COUNT = 386

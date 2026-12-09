@@ -387,8 +387,11 @@ class Gen3SaveEditor(val file: Gen3SaveFile) : MonSaveEditor, TrainerBagEditor {
         require(quantity in 1..f.stackMax(pocket, item) { rules.isHm(it) }) { "$quantity of item $item" }
     }
 
-    /** The pocket packed from its first slot, the rest zeroed (CompactItemsInBagPocket); TMs and berries by id, as the
-     * game sorts them. */
+    /** The pocket packed from its first slot, the rest emptied the game's way (CompactItemsInBagPocket); TMs and berries
+     * by id, as the game sorts them. An empty slot's quantity is 0 XOR the key, as ClearItemSlots / RemoveBagItem leave
+     * it: a raw 0 reads as "no item, [key] of it", which SortBerriesOrTMHMs puts first, and the bag menu counts a pocket
+     * only up to its first empty item, so the whole BERRIES / TM CASE pocket showed empty in the game (a 1.7.0 report:
+     * Emerald's berries gone from the bag, the Pokeblock maker frozen). */
     private fun writePocket(pocket: BagPocket, stacks: List<ItemStack>) {
         val l = f.pocket(pocket)
         val sorted = if (pocket == BagPocket.TMHM || pocket == BagPocket.BERRIES) stacks.sortedBy { it.item } else stacks
@@ -396,7 +399,17 @@ class Gen3SaveEditor(val file: Gen3SaveFile) : MonSaveEditor, TrainerBagEditor {
         for (i in 0 until l.slots) {
             val s = sorted.getOrNull(i)
             putU16(saveBlock1, l.off + i * 4, s?.item ?: 0)
-            putU16(saveBlock1, l.off + i * 4 + 2, if (s == null) 0 else s.quantity xor key16)
+            putU16(saveBlock1, l.off + i * 4 + 2, (s?.quantity ?: 0) xor key16)
+        }
+    }
+
+    /** Every pocket's empty slots as the game writes them (see [writePocket]): mends a save an older editor wrote, so its
+     * BERRIES / TM CASE show again. Only empty slots change. */
+    private fun mendEmptySlots() {
+        val empty = 0 xor key16
+        for (l in f.pockets) for (i in 0 until l.slots) {
+            val o = l.off + i * 4
+            if (u16(saveBlock1, o) == 0 && u16(saveBlock1, o + 2) != empty) putU16(saveBlock1, o + 2, empty)
         }
     }
 
@@ -784,7 +797,10 @@ class Gen3SaveEditor(val file: Gen3SaveFile) : MonSaveEditor, TrainerBagEditor {
     }
 
     /** The whole file with the edits saved into its other slot ([Gen3SaveFile.withBlocks]). */
-    override fun build(): ByteArray = file.withBlocks(saveBlock2, saveBlock1, storage)
+    override fun build(): ByteArray {
+        mendEmptySlots()
+        return file.withBlocks(saveBlock2, saveBlock1, storage)
+    }
 
     companion object {
         const val NATIONAL_DEX_COUNT = 386

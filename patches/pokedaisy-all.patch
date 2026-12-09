@@ -498,6 +498,19 @@ index 658e845..072ddb4 100644
      bool perf = pkPerfOn();
      pk_idle_detect(core, perf);   // the game's wait for VBlank skipped, not run (pk_perf.h)
      pk_heal_rtc(core);
+diff --git a/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/ExpansionMoveEffects.kt b/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/ExpansionMoveEffects.kt
+index 39a9e39..63dc8a6 100644
+--- a/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/ExpansionMoveEffects.kt
++++ b/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/ExpansionMoveEffects.kt
+@@ -147,7 +147,7 @@ object ExpansionMoveEffects {
+      * effects' lists; null when the table doesn't read or the plain hit's number can't be told.
+      */
+     fun read(reader: MemoryReader, base: Long, stride: Int, count: Int): Array<MoveEffect?>? {
+-        if (base <= 0L || stride < 0x10 || count <= 0) return null
++        if (base <= 0L || stride < 0x10 || stride == MoveSplit.PLAIN_STRIDE || count <= 0) return null
+         val n = count.coerceAtMost(MAX_MOVES)
+         val rom = { addr: Long, len: Int -> runCatching { reader.readCoreMemory(addr, len) }.getOrNull() }
+         val records = rom(base, n * stride) ?: return null
 diff --git a/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/Gen3Mon.kt b/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/Gen3Mon.kt
 index 833b787..7d8099c 100644
 --- a/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/Gen3Mon.kt
@@ -543,6 +556,85 @@ index 47cb949..d47ce24 100644
  
      fun quiet(): QuietPatches.Found? {
          val beep = pick(KitFeature.LOW_HP_BEEP, { QuietPatches.find(rom)?.beep }) { r, p -> QuietPatches.findAt(r, p[0], NONE)?.beep }
+diff --git a/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/MoveSplit.kt b/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/MoveSplit.kt
+index e614e9d..cd42a64 100644
+--- a/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/MoveSplit.kt
++++ b/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/MoveSplit.kt
+@@ -18,13 +18,18 @@ object MoveSplit {
+     var categories: ByteArray? = null
+         private set
+ 
+-    /** The running game's (from the Poller, once per game); null for a game without an expansion move table. */
+-    fun use(c: ByteArray?) {
++    /** True when [categories] came from a [PLAIN_STRIDE] table (Epsilon Emerald's own move data), not an expansion game's. */
++    @Volatile
++    private var plain = false
++
++    /** The running game's (from the Poller, once per game); null for a game without a move table of categories. */
++    fun use(c: ByteArray?, plain: Boolean = false) {
+         categories = c
++        this.plain = plain
+     }
+ 
+-    /** How damage is worked out in the running game ([damageRange]). */
+-    val formula: DamageFormula get() = if (categories != null) DamageFormula.EXPANSION else DamageFormula.GEN3
++    /** How damage is worked out in the running game ([damageRange]): the later games' way only for an expansion game. */
++    val formula: DamageFormula get() = if (categories != null && !plain) DamageFormula.EXPANSION else DamageFormula.GEN3
+ 
+     /** Move [id]'s kind from the table, or null when there's no table or the id is past it. */
+     fun kind(id: Int): MoveKind? = when (categories?.getOrNull(id)?.toInt()) {
+@@ -40,7 +45,7 @@ object MoveSplit {
+      * them (too few to check: under [MIN_CHECKED]). An entry that disagrees is left unknown ([kind] null).
+      */
+     fun read(reader: MemoryReader, base: Long, stride: Int, moves: Map<Int, MoveInfo>): ByteArray? {
+-        if (base <= 0L || stride < BITS_OFF + 2 || moves.isEmpty()) return null
++        if (base <= 0L || stride < (if (stride == PLAIN_STRIDE) PLAIN_CATEGORY_OFF + 1 else BITS_OFF + 2) || moves.isEmpty()) return null
+         val count = (moves.keys.max() + 1).coerceAtMost(MAX_MOVES)
+         val records = runCatching { reader.readCoreMemory(base, count * stride) }.getOrNull() ?: return null
+         val out = ByteArray(count) { UNKNOWN }
+@@ -48,18 +53,36 @@ object MoveSplit {
+         var agree = 0
+         for ((id, info) in moves) {
+             if (id !in 1 until count) continue
+-            val at = id * stride + BITS_OFF
+-            val bits = (records[at].toInt() and 0xFF) or ((records[at + 1].toInt() and 0xFF) shl 8)
+-            checked++
+-            // An entry whose type or power disagrees with the move table is left unknown: its category is no surer.
+-            if ((bits and 0x1F) != info.type || (bits ushr 7) != info.power) continue
+-            out[id] = ((bits ushr 5) and 3).toByte()
++            val at = id * stride
++            if (stride == PLAIN_STRIDE) {
++                // Epsilon Emerald's gBattleMoves: effect u16, power u16 at +2, type at +4, the category (0 physical, 1 special, 2 status) at +0x10.
++                // Only the Gen 3 ids (up to [PLAIN_CHECKED_MAX]) have a type in the app's table to check against; the later moves of a
++                // game kit are named from the ROM and carry none, so they take their category on its word. The type only: the game
++                // updated many powers (82% of Gen 3's agree), but its types agree for 98% (Fairy and the like are the rest).
++                val cat = records[at + PLAIN_CATEGORY_OFF].toInt() and 0xFF
++                if (cat > 2) continue
++                if (id > PLAIN_CHECKED_MAX) { out[id] = cat.toByte(); continue }
++                checked++
++                if ((records[at + 4].toInt() and 0xFF) != info.type) continue
++                out[id] = cat.toByte()
++            } else {
++                checked++
++                val bits = (records[at + BITS_OFF].toInt() and 0xFF) or ((records[at + BITS_OFF + 1].toInt() and 0xFF) shl 8)
++                // An entry whose type or power disagrees with the move table is left unknown: its category is no surer.
++                if ((bits and 0x1F) != info.type || (bits ushr 7) != info.power) continue
++                out[id] = ((bits ushr 5) and 3).toByte()
++            }
+             agree++
+         }
+         return out.takeIf { checked >= MIN_CHECKED && agree * 10 >= checked * 9 }
+     }
+ 
+     private const val BITS_OFF = 0x0A
++
++    /** Epsilon Emerald's 24-byte gBattleMoves records (no expansion game's gMovesInfo is this size). */
++    const val PLAIN_STRIDE = 24
++    private const val PLAIN_CATEGORY_OFF = 0x10
++    private const val PLAIN_CHECKED_MAX = 354
+     private const val MAX_MOVES = 4096
+     private const val MIN_CHECKED = 50
+     private const val UNKNOWN: Byte = 3
 diff --git a/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/PokemonCenter.kt b/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/PokemonCenter.kt
 index 02f03b7..964eb93 100644
 --- a/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/PokemonCenter.kt
@@ -604,7 +696,7 @@ index 02f03b7..964eb93 100644
      private fun scan(rom: LittleEndianReader, s: IntArray): List<Int> {
          val out = ArrayList<Int>()
 diff --git a/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/Poller.kt b/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/Poller.kt
-index e76e46e..f6dd668 100644
+index e76e46e..db4565b 100644
 --- a/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/Poller.kt
 +++ b/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/Poller.kt
 @@ -300,7 +300,9 @@ class TelemetrySampler {
@@ -618,3 +710,12 @@ index e76e46e..f6dd668 100644
          retailRom = false
          retailEngine = null
          // A game the app supports by itself had its own text picked as it was detected: the kit's names replace it.
+@@ -605,7 +607,7 @@ class TelemetrySampler {
+                 moveSplitChosen = true
+                 val cfg = nativeCfg
+                 val split = cfg?.let { MoveSplit.read(reader, it.movesInfoBase, it.movesInfoStride, activeMoveData) }
+-                MoveSplit.use(split)
++                MoveSplit.use(split, plain = cfg?.movesInfoStride == MoveSplit.PLAIN_STRIDE)
+                 // ... and each move's effect, learned from the same table (only where its categories checked out).
+                 ExpansionMoveEffects.use(
+                     if (cfg != null && split != null) ExpansionMoveEffects.read(reader, cfg.movesInfoBase, cfg.movesInfoStride, split.size) else null

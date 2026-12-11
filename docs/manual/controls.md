@@ -242,7 +242,7 @@ While you edit, the [HUD](hud.md) stays where it is. It makes room only for butt
 
 A phone held upright and held sideways each get their own layout: you edit the one for the way you're holding the phone, so turn it to edit the other. A layout stays put on another phone or with the status bar on: each button keeps its distance from the nearest edge.
 
-A DS game puts A, B, X and Y round each other the way the DS does, so they keep their own places there: move them in a DS game and the GBA and Game Boy games keep theirs, and the other way round. Every other button is shared, so moving START or the D-pad moves it in every game.
+A DS game puts A, B, X and Y round each other the way the DS does, so they keep their own places there: move them in a DS game and the GBA and Game Boy games keep theirs, and the other way round. Every other button is shared, so moving START or the D-pad moves it in every game. Until you move one of them in a DS game, a DS game uses the places you gave all four elsewhere (in `EDIT LAYOUT` from Settings, say), as long as none of the four is hidden; if you only moved some of them, it keeps the DS's own arrangement.
 
 ## Running: AUTO-RUN and RUN INDOORS
 

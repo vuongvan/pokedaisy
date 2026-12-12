@@ -1,5 +1,5 @@
 diff --git a/app/build.gradle.kts b/app/build.gradle.kts
-index 2e8077e..85a77fc 100644
+index 2f24651..e5db9d2 100644
 --- a/app/build.gradle.kts
 +++ b/app/build.gradle.kts
 @@ -73,7 +73,7 @@ android {
@@ -12,7 +12,7 @@ index 2e8077e..85a77fc 100644
          targetSdk = 34
          // Bump both for every GitHub release: the updater compares versionName
 diff --git a/app/src/main/cpp/pokedaisy_jni.c b/app/src/main/cpp/pokedaisy_jni.c
-index 57ef493..880b850 100644
+index a404399..3ec5bc6 100644
 --- a/app/src/main/cpp/pokedaisy_jni.c
 +++ b/app/src/main/cpp/pokedaisy_jni.c
 @@ -81,6 +81,23 @@ Java_com_pokedaisy_app_MgbaCore_pkInit(JNIEnv* env, jobject thiz,
@@ -40,7 +40,7 @@ index 57ef493..880b850 100644
  Java_com_pokedaisy_app_MgbaCore_pkDeinit(JNIEnv* env, jobject thiz) {
      pkTeardown();
 diff --git a/app/src/main/kotlin/com/pokedaisy/app/EmulatorEngine.kt b/app/src/main/kotlin/com/pokedaisy/app/EmulatorEngine.kt
-index 74901b7..50ea9d9 100644
+index c3a8b5c..d3701aa 100644
 --- a/app/src/main/kotlin/com/pokedaisy/app/EmulatorEngine.kt
 +++ b/app/src/main/kotlin/com/pokedaisy/app/EmulatorEngine.kt
 @@ -191,7 +191,7 @@ class EmulatorEngine(
@@ -53,7 +53,7 @@ index 74901b7..50ea9d9 100644
      private val playerLook = com.pokedaisy.app.companion.GamePlayerLook(
          object : com.pokedaisy.app.game.PlayerLookCore {
 diff --git a/app/src/main/kotlin/com/pokedaisy/app/GameScreenView.kt b/app/src/main/kotlin/com/pokedaisy/app/GameScreenView.kt
-index d81a5f7..237f3bb 100644
+index e427861..65d0a82 100644
 --- a/app/src/main/kotlin/com/pokedaisy/app/GameScreenView.kt
 +++ b/app/src/main/kotlin/com/pokedaisy/app/GameScreenView.kt
 @@ -63,7 +63,8 @@ class GameScreenView(
@@ -116,7 +116,7 @@ index 0000000..4a1e461
 +    }
 +}
 diff --git a/app/src/main/kotlin/com/pokedaisy/app/LibraryActivity.kt b/app/src/main/kotlin/com/pokedaisy/app/LibraryActivity.kt
-index fdbbf3a..c65e1ef 100644
+index b1a9f49..eb9808a 100644
 --- a/app/src/main/kotlin/com/pokedaisy/app/LibraryActivity.kt
 +++ b/app/src/main/kotlin/com/pokedaisy/app/LibraryActivity.kt
 @@ -181,6 +181,30 @@ class LibraryActivity : ComponentActivity() {
@@ -185,7 +185,7 @@ index fdbbf3a..c65e1ef 100644
                      onPick = ::pickAdd,
                      onDismiss = { addMenu = false },
                      badge = {
-@@ -2232,10 +2268,7 @@ class LibraryActivity : ComponentActivity() {
+@@ -2237,10 +2273,7 @@ class LibraryActivity : ComponentActivity() {
              } catch (t: Throwable) {
                  null
              } ?: return@Thread
@@ -198,7 +198,7 @@ index fdbbf3a..c65e1ef 100644
      }
  
 diff --git a/app/src/main/kotlin/com/pokedaisy/app/MgbaCore.kt b/app/src/main/kotlin/com/pokedaisy/app/MgbaCore.kt
-index 755e2b0..993dcc3 100644
+index a6fe592..761f057 100644
 --- a/app/src/main/kotlin/com/pokedaisy/app/MgbaCore.kt
 +++ b/app/src/main/kotlin/com/pokedaisy/app/MgbaCore.kt
 @@ -19,6 +19,12 @@ object MgbaCore {
@@ -215,10 +215,10 @@ index 755e2b0..993dcc3 100644
      external fun pkVideoBuffer(): ByteBuffer?
      external fun pkVideoWidth(): Int
 diff --git a/app/src/main/kotlin/com/pokedaisy/app/PokeDaisyActivity.kt b/app/src/main/kotlin/com/pokedaisy/app/PokeDaisyActivity.kt
-index f0838e5..3beb8ef 100644
+index 187730c..ba8bf7b 100644
 --- a/app/src/main/kotlin/com/pokedaisy/app/PokeDaisyActivity.kt
 +++ b/app/src/main/kotlin/com/pokedaisy/app/PokeDaisyActivity.kt
-@@ -1895,7 +1895,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
+@@ -1904,7 +1904,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
          override fun setShinyOdds(odds: Int) {
              if (::engine.isInitialized) engine.shiny.setOdds(odds)
          }
@@ -227,7 +227,7 @@ index f0838e5..3beb8ef 100644
          override val shinyOddsSupported get() = ::engine.isInitialized && engine.shiny.supported
          override val playerLookSupported get() = lookSession.supported
          override val playerLooks get() = lookSession.choices
-@@ -2722,6 +2722,9 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
+@@ -2737,6 +2737,9 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
              input = input, writer = { a, b -> MgbaCore.pkWriteBytes(a, b) },
              caller = { fn, a0, a1, a2, a3 -> if (MgbaCore.pkCallSafe()) MgbaCore.pkCall(fn, a0, a1, a2, a3) else BattleInputController.CALL_NOT_NOW },
              retryUnshownBattle = true)
@@ -330,11 +330,24 @@ index 2ec8210..542ad45 100644
              })
              tmp.renameTo(f)
          }
+diff --git a/scripts/kit_check.py b/scripts/kit_check.py
+index e9c5220..7534336 100644
+--- a/scripts/kit_check.py
++++ b/scripts/kit_check.py
+@@ -39,7 +39,7 @@ KINDS = {"FIRERED", "EMERALD", "UNBOUND", "GAIA", "RADICAL_RED", "ODYSSEY", "HEA
+          "EMERALD_ROGUE", "AMETHYST", "EMERALD_SEAGLASS", "CELIA", "TMT2", "SOULGOLD", "GLAZED", "IMPERIUM", "QUETZAL",
+          "ORANGE_ISLANDS", "RECHARGED_YELLOW", "MARIOMON", "SWORD_SHIELD", "GS_CHRONICLES", "ELITE_REDUX", "TEAM_ROCKET",
+          "WISHES", "DREAMSTONE", "MONOMYTH", "RHYTHM", "OOPS_ALL_EEVEES", "CERULEUM", "RECORDKEEPERS", "GEN3_EVOLVED",
+-         "HNS_LEGENDS"}
++         "HNS_LEGENDS", "PISCES", "AZOTH", "SUPER_DARK_WORSHIP", "PLATINUM_EMERALD"}
+ OFFICIAL = [False]   # --official: one of PokeDaisy's own kits (kits/official/), signed by scripts/sign_kit.py
+ BOUNDLESS_CODE = "IMWE"
+ BOUNDLESS_BASES = ("v1.0", "v1.0.8", "v1.0.9")   # BoundlessBlack2.BUILDS
 diff --git a/shared-ui/src/commonMain/kotlin/com/pokedaisy/app/BattleInputController.kt b/shared-ui/src/commonMain/kotlin/com/pokedaisy/app/BattleInputController.kt
-index 6ea8e11..45ec369 100644
+index 92a8dc6..d5f4ddd 100644
 --- a/shared-ui/src/commonMain/kotlin/com/pokedaisy/app/BattleInputController.kt
 +++ b/shared-ui/src/commonMain/kotlin/com/pokedaisy/app/BattleInputController.kt
-@@ -1313,6 +1313,9 @@ fun battleSwitchAddrsFor(
+@@ -1318,6 +1318,9 @@ fun battleSwitchAddrsFor(
      game == com.pokedaisy.app.companion.data.GameKind.FIRERED &&
          com.pokedaisy.app.companion.data.RETAIL_PORTS.containsKey("$romCode$romRev") ->
          telemetry.knownPartyMenu()?.let { (menu, party) -> BattleInputController.SwitchAddrs(partyMenu = menu, party = party) }
@@ -378,10 +391,10 @@ index 3d2e61e..53847a8 100644
          contentAlignment = Alignment.Center,
          modifier = Modifier
 diff --git a/shared-ui/src/commonMain/kotlin/com/pokedaisy/app/companion/ui/SharedGameScreen.kt b/shared-ui/src/commonMain/kotlin/com/pokedaisy/app/companion/ui/SharedGameScreen.kt
-index 33dc24e..6ed583b 100644
+index a4279c6..94b9c13 100644
 --- a/shared-ui/src/commonMain/kotlin/com/pokedaisy/app/companion/ui/SharedGameScreen.kt
 +++ b/shared-ui/src/commonMain/kotlin/com/pokedaisy/app/companion/ui/SharedGameScreen.kt
-@@ -99,8 +99,9 @@ fun GameScreen(
+@@ -103,8 +103,9 @@ fun GameScreen(
          val gh = gameHeight(w)
          // Upright, everything starts under the camera cutout and the screen's rounded top corners ([GameScreenState.topSafe]).
          val top = if (portrait.enabled && portrait.hinge == null) state.topSafe.coerceIn(0, h / 4) else 0
@@ -393,7 +406,7 @@ index 33dc24e..6ed583b 100644
          state.gripPlacement = frames.portrait?.grip ?: PortraitLayout.Grip.ABOVE
          val full = Rect(0f, 0f, w.toFloat(), h.toFloat())
          fun measured(index: Int, rect: Rect) = items[index].measure(Constraints.fixed(
-@@ -121,7 +122,8 @@ fun GameScreen(
+@@ -125,7 +126,8 @@ fun GameScreen(
          val slide = if (!portrait.enabled && !side.isWindow) ((frames.companion.width + handle.width) * (1f - reveal)).roundToInt() else 0
          val panelLeft = frames.companion.left.roundToInt() + slide
          fun chromeRect(x: Int, y: Int, width: Int, height: Int) = Rect(x.toFloat(), y.toFloat(), (x + width).toFloat(), (y + height).toFloat())
@@ -404,7 +417,7 @@ index 33dc24e..6ed583b 100644
          val closeRect = chromeRect(panelLeft - close.width, h - gap - close.height, close.width, close.height)
          val openRect = chromeRect(w - open.width, if (state.tabRaised) gap else h - gap - open.height, open.width, open.height)
 diff --git a/shared/src/commonMain/cpp/pk_api.h b/shared/src/commonMain/cpp/pk_api.h
-index b876ad0..8413a76 100644
+index 57b519d..820fc67 100644
 --- a/shared/src/commonMain/cpp/pk_api.h
 +++ b/shared/src/commonMain/cpp/pk_api.h
 @@ -34,6 +34,12 @@ enum {
@@ -421,7 +434,7 @@ index b876ad0..8413a76 100644
  void pk_api_deinit(void);
  /** PK_API_PLATFORM_GBA / _GB / _NDS, or _NONE with no game up. */
 diff --git a/shared/src/commonMain/cpp/pk_session.c b/shared/src/commonMain/cpp/pk_session.c
-index 658e845..072ddb4 100644
+index 5846bef..80822af 100644
 --- a/shared/src/commonMain/cpp/pk_session.c
 +++ b/shared/src/commonMain/cpp/pk_session.c
 @@ -262,6 +262,38 @@ struct mCore* pkMainCore(void) {
@@ -512,7 +525,7 @@ index 39a9e39..63dc8a6 100644
          val rom = { addr: Long, len: Int -> runCatching { reader.readCoreMemory(addr, len) }.getOrNull() }
          val records = rom(base, n * stride) ?: return null
 diff --git a/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/Gen3Mon.kt b/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/Gen3Mon.kt
-index 833b787..7d8099c 100644
+index 78e6843..98bc693 100644
 --- a/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/Gen3Mon.kt
 +++ b/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/Gen3Mon.kt
 @@ -95,6 +95,9 @@ data class PartyMonLayout(
@@ -525,7 +538,7 @@ index 833b787..7d8099c 100644
  )
  
  val VANILLA_PARTY_MON = PartyMonLayout()
-@@ -248,7 +251,7 @@ val SOULGOLD_PARTY_MON = PartyMonLayout(
+@@ -250,7 +253,7 @@ val SOULGOLD_PARTY_MON = PartyMonLayout(
  /** SoulGold v1.2.1: v1.2's struct but its attacks bit-packed ([PartyMonLayout.packedAttacks]). The game's own SetMonData
   * headless (moves 242 / 423 / 349 / 701, PP 15 / 15 / 20 / 10) wrote `f2 00 a7 01 5d e9 15 00 8f 07 45 31`; read as
   * v1.2's, move 4 came out 701 >> 5 = 21 and the PP 143 / 7 / 69 / 49 (a player's FISHIOUS REND read as SLAM). */
@@ -534,7 +547,7 @@ index 833b787..7d8099c 100644
  
  /** A plaintext box's moves and PP from its attacks substruct at [a]: four u16 moves and four PP bytes, or bit-packed
   * ([PartyMonLayout.packedAttacks]). The configs' moveMask / ppMask still apply after this. */
-@@ -301,7 +304,7 @@ fun decodePartyMon(raw: ByteArray, off: Int, layout: PartyMonLayout = VANILLA_PA
+@@ -303,7 +306,7 @@ fun decodePartyMon(raw: ByteArray, off: Int, layout: PartyMonLayout = VANILLA_PA
          pp = p
          // Plaintext boxes keep the substructs in G-A-E-M order: EVs at +0x18, IVs at Misc +4.
          evs = List(6) { raw[box + 0x18 + it].toInt() and 0xFF }
@@ -696,10 +709,10 @@ index 02f03b7..964eb93 100644
      private fun scan(rom: LittleEndianReader, s: IntArray): List<Int> {
          val out = ArrayList<Int>()
 diff --git a/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/Poller.kt b/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/Poller.kt
-index e76e46e..db4565b 100644
+index 6cabae5..3c7dad3 100644
 --- a/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/Poller.kt
 +++ b/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/Poller.kt
-@@ -300,7 +300,9 @@ class TelemetrySampler {
+@@ -301,7 +301,9 @@ class TelemetrySampler {
          fireRedEngine = kit.game.engine == com.pokedaisy.app.companion.kits.KitEngine.FIRERED
          nativeCfg = kit.config!!
          baseCfg = kit.baseKey?.let(::kitBaseConfig)
@@ -710,7 +723,7 @@ index e76e46e..db4565b 100644
          retailRom = false
          retailEngine = null
          // A game the app supports by itself had its own text picked as it was detected: the kit's names replace it.
-@@ -605,7 +607,7 @@ class TelemetrySampler {
+@@ -606,7 +608,7 @@ class TelemetrySampler {
                  moveSplitChosen = true
                  val cfg = nativeCfg
                  val split = cfg?.let { MoveSplit.read(reader, it.movesInfoBase, it.movesInfoStride, activeMoveData) }

@@ -344,10 +344,23 @@ index e9c5220..7534336 100644
  BOUNDLESS_CODE = "IMWE"
  BOUNDLESS_BASES = ("v1.0", "v1.0.8", "v1.0.9")   # BoundlessBlack2.BUILDS
 diff --git a/shared-ui/src/commonMain/kotlin/com/pokedaisy/app/BattleInputController.kt b/shared-ui/src/commonMain/kotlin/com/pokedaisy/app/BattleInputController.kt
-index 92a8dc6..d5f4ddd 100644
+index 92a8dc6..9f0cfaf 100644
 --- a/shared-ui/src/commonMain/kotlin/com/pokedaisy/app/BattleInputController.kt
 +++ b/shared-ui/src/commonMain/kotlin/com/pokedaisy/app/BattleInputController.kt
-@@ -1318,6 +1318,9 @@ fun battleSwitchAddrsFor(
+@@ -1279,8 +1279,11 @@ fun battleSwitchAddrsFor(
+     // (DOWN walks 0 -> 2 -> 4 -> 5 -> CANCEL, headless).
+     // Pokemon Platinum Emerald: Emerald's list at its own gPartyMenu (NATIVE_PLATINUM_EMERALD). Headless: a written POKéMON
+     // cell + A opened it, DOWN walked slotId 0 -> 1 -> 2, A, SHIFT sent slot 1 in.
++    // The config's own gPartyMenu and gPlayerParty first (a game kit's build moves them: 0.54.5's are 0x0203592C / 0x020395C4);
++    // v0.52.1's (NATIVE_PLATINUM_EMERALD has the same two) when the config has none.
+     game == com.pokedaisy.app.companion.data.GameKind.PLATINUM_EMERALD ->
+-        BattleInputController.SwitchAddrs(partyMenu = 0x02035998L, party = 0x02039418L)
++        telemetry.knownPartyMenu()?.let { (menu, party) -> BattleInputController.SwitchAddrs(partyMenu = menu, party = party) }
++            ?: BattleInputController.SwitchAddrs(partyMenu = 0x02035998L, party = 0x02039418L)
+     // Pokemon Pisces: Emerald's list at its own gPartyMenu (NATIVE_PISCES). Headless: a written POKéMON cell + A opened it,
+     // DOWN walked slotId 0 -> 1, A, SHIFT sent slot 1 in (gBattlerPartyIndexes[0] = 1).
+     game == com.pokedaisy.app.companion.data.GameKind.PISCES ->
+@@ -1318,6 +1321,9 @@ fun battleSwitchAddrsFor(
      game == com.pokedaisy.app.companion.data.GameKind.FIRERED &&
          com.pokedaisy.app.companion.data.RETAIL_PORTS.containsKey("$romCode$romRev") ->
          telemetry.knownPartyMenu()?.let { (menu, party) -> BattleInputController.SwitchAddrs(partyMenu = menu, party = party) }

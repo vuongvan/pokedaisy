@@ -1,5 +1,5 @@
 diff --git a/app/build.gradle.kts b/app/build.gradle.kts
-index 2f24651..e5db9d2 100644
+index 0030ad3..e23920c 100644
 --- a/app/build.gradle.kts
 +++ b/app/build.gradle.kts
 @@ -73,7 +73,7 @@ android {
@@ -12,7 +12,7 @@ index 2f24651..e5db9d2 100644
          targetSdk = 34
          // Bump both for every GitHub release: the updater compares versionName
 diff --git a/app/src/main/cpp/pokedaisy_jni.c b/app/src/main/cpp/pokedaisy_jni.c
-index a404399..3ec5bc6 100644
+index 21ad9e4..b17b3e6 100644
 --- a/app/src/main/cpp/pokedaisy_jni.c
 +++ b/app/src/main/cpp/pokedaisy_jni.c
 @@ -81,6 +81,23 @@ Java_com_pokedaisy_app_MgbaCore_pkInit(JNIEnv* env, jobject thiz,
@@ -40,7 +40,7 @@ index a404399..3ec5bc6 100644
  Java_com_pokedaisy_app_MgbaCore_pkDeinit(JNIEnv* env, jobject thiz) {
      pkTeardown();
 diff --git a/app/src/main/kotlin/com/pokedaisy/app/EmulatorEngine.kt b/app/src/main/kotlin/com/pokedaisy/app/EmulatorEngine.kt
-index c3a8b5c..d3701aa 100644
+index 47a5e41..3a6c7ee 100644
 --- a/app/src/main/kotlin/com/pokedaisy/app/EmulatorEngine.kt
 +++ b/app/src/main/kotlin/com/pokedaisy/app/EmulatorEngine.kt
 @@ -191,7 +191,7 @@ class EmulatorEngine(
@@ -116,7 +116,7 @@ index 0000000..4a1e461
 +    }
 +}
 diff --git a/app/src/main/kotlin/com/pokedaisy/app/LibraryActivity.kt b/app/src/main/kotlin/com/pokedaisy/app/LibraryActivity.kt
-index b1a9f49..eb9808a 100644
+index d37803b..aa526f2 100644
 --- a/app/src/main/kotlin/com/pokedaisy/app/LibraryActivity.kt
 +++ b/app/src/main/kotlin/com/pokedaisy/app/LibraryActivity.kt
 @@ -181,6 +181,30 @@ class LibraryActivity : ComponentActivity() {
@@ -150,7 +150,7 @@ index b1a9f49..eb9808a 100644
      /** PATCH A ROM: a .bps / .xdelta applied to a ROM the library has (internal for ui-preview). */
      private val patcherDelegate = lazy {
          AndroidRomPatches(this) { out ->
-@@ -881,6 +905,7 @@ class LibraryActivity : ComponentActivity() {
+@@ -884,6 +908,7 @@ class LibraryActivity : ComponentActivity() {
      /** The header's +: one ROM file, a ROMs folder (several can be linked), or the folders linked so far. */
      private enum class AddChoice(val label: String) {
          FILE(tk("ADD A ROM FILE")), FOLDER(tk("ADD A ROMS FOLDER")), MANAGE(tk("MANAGE ROMS FOLDERS")), PATCH(tk("PATCH A ROM")),
@@ -158,7 +158,7 @@ index b1a9f49..eb9808a 100644
          /** Game kits (FeatureFlags.gameKits): GAME KITS' page, adding one. */
          KIT(tk("ADD A GAME KIT")),
      }
-@@ -897,6 +922,12 @@ class LibraryActivity : ComponentActivity() {
+@@ -900,6 +925,12 @@ class LibraryActivity : ComponentActivity() {
                  Intent(this, SettingsActivity::class.java).putExtra(SettingsActivity.EXTRA_SCREEN, SettingsActivity.SCREEN_ROMS_FOLDERS),
              )
              AddChoice.PATCH -> pickPatch.launch(arrayOf("*/*"))
@@ -171,7 +171,7 @@ index b1a9f49..eb9808a 100644
              AddChoice.KIT -> startActivity(
                  Intent(this, SettingsActivity::class.java).putExtra(SettingsActivity.EXTRA_SCREEN, SettingsActivity.SCREEN_GAME_KITS),
              )
-@@ -996,7 +1027,12 @@ class LibraryActivity : ComponentActivity() {
+@@ -999,7 +1030,12 @@ class LibraryActivity : ComponentActivity() {
              if (addMenu) {
                  OptionSelector(
                      tr("ADD GAMES"), AddChoice.entries.filter { it != AddChoice.KIT || FeatureFlags.gameKits(this@LibraryActivity) },
@@ -185,7 +185,7 @@ index b1a9f49..eb9808a 100644
                      onPick = ::pickAdd,
                      onDismiss = { addMenu = false },
                      badge = {
-@@ -2237,10 +2273,7 @@ class LibraryActivity : ComponentActivity() {
+@@ -2240,10 +2276,7 @@ class LibraryActivity : ComponentActivity() {
              } catch (t: Throwable) {
                  null
              } ?: return@Thread
@@ -198,7 +198,7 @@ index b1a9f49..eb9808a 100644
      }
  
 diff --git a/app/src/main/kotlin/com/pokedaisy/app/MgbaCore.kt b/app/src/main/kotlin/com/pokedaisy/app/MgbaCore.kt
-index a6fe592..761f057 100644
+index debdd62..7abb48f 100644
 --- a/app/src/main/kotlin/com/pokedaisy/app/MgbaCore.kt
 +++ b/app/src/main/kotlin/com/pokedaisy/app/MgbaCore.kt
 @@ -19,6 +19,12 @@ object MgbaCore {
@@ -215,7 +215,7 @@ index a6fe592..761f057 100644
      external fun pkVideoBuffer(): ByteBuffer?
      external fun pkVideoWidth(): Int
 diff --git a/app/src/main/kotlin/com/pokedaisy/app/PokeDaisyActivity.kt b/app/src/main/kotlin/com/pokedaisy/app/PokeDaisyActivity.kt
-index 187730c..ba8bf7b 100644
+index ad27b64..a34612a 100644
 --- a/app/src/main/kotlin/com/pokedaisy/app/PokeDaisyActivity.kt
 +++ b/app/src/main/kotlin/com/pokedaisy/app/PokeDaisyActivity.kt
 @@ -1904,7 +1904,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
@@ -238,7 +238,7 @@ index 187730c..ba8bf7b 100644
              onShinyChanged = ::syncShinyAchievements
              shiny
 diff --git a/app/src/main/kotlin/com/pokedaisy/app/RomFolder.kt b/app/src/main/kotlin/com/pokedaisy/app/RomFolder.kt
-index 2ec8210..542ad45 100644
+index c7d6606..42e07c3 100644
 --- a/app/src/main/kotlin/com/pokedaisy/app/RomFolder.kt
 +++ b/app/src/main/kotlin/com/pokedaisy/app/RomFolder.kt
 @@ -54,31 +54,25 @@ object RomFolder {
@@ -285,7 +285,7 @@ index 2ec8210..542ad45 100644
  
      /** The library: imported ROMs (`files/roms/`), then the linked folders' supported
       * ones from the last scan - minus hidden ones ([Prefs.hiddenRoms]) and any whose
-@@ -214,7 +208,7 @@ object RomFolder {
+@@ -227,7 +221,7 @@ object RomFolder {
          return ScanResult(
              added = fresh.filter { (path, e) -> e.listed && old[path]?.listed != true }.map { File(it.key) },
              files = fresh.size,
@@ -294,7 +294,7 @@ index 2ec8210..542ad45 100644
              unreadable = unread,
          )
      }
-@@ -241,7 +235,7 @@ object RomFolder {
+@@ -254,7 +248,7 @@ object RomFolder {
  
      /** Paths the cache knows the second screen can't read - cheap, never reads a ROM. */
      fun unsupported(context: Context): Set<String> =
@@ -303,7 +303,7 @@ index 2ec8210..542ad45 100644
  
      /** Paths of games on [com.pokedaisy.app.companion.data.BlockedGames]' list - the BLOCKED tag (over NOT SUPPORTED). */
      fun blocked(context: Context): Set<String> =
-@@ -316,7 +310,7 @@ object RomFolder {
+@@ -329,7 +323,7 @@ object RomFolder {
       * linked before Black was supported stayed out of the library). */
      private val SUPPORTED = "#supported\t" + Integer.toHexString(
          // "pokemon": the cache from before unsupported Pokémon games were listed ([Entry.pokemon]) read again once.
@@ -312,7 +312,7 @@ index 2ec8210..542ad45 100644
              com.pokedaisy.app.companion.data.RETAIL_DUMPS.map { it.sha1 } +
              TelemetrySampler.NDS_GAMES.map { (code, rev) -> "$code:$rev" }.sorted() +
              com.pokedaisy.app.companion.data.OriginHeartGold.V4_0_3_EN_RC8_SHA1 +
-@@ -373,7 +367,7 @@ object RomFolder {
+@@ -386,7 +380,7 @@ object RomFolder {
              val unlisted3ds = p[3] == "U" && p[0].substringAfterLast('.').lowercase() in com.pokedaisy.app.n3ds.N3dsCart.EXTENSIONS
              p[0] to Entry(
                  size, modified, p[3] == "1" || p[3] == "M" || p[3] == "B" || p[3] == "K" || p[3] == "O", partial = p[3] == "P", matched = p[3] == "M",
@@ -321,7 +321,7 @@ index 2ec8210..542ad45 100644
                  blocked = p[3] == "B" || p[3] == "X", kit = p[3] == "K" || p[3] == "O", officialKit = p[3] == "O",
              )
          }.toMap()
-@@ -385,7 +379,7 @@ object RomFolder {
+@@ -398,7 +392,7 @@ object RomFolder {
          val tmp = File(f.parentFile, "${f.name}.tmp")
          runCatching {
              tmp.writeText(SUPPORTED + "\n" + BLOCKED + "\n" + entries.entries.joinToString("") { (path, e) ->
@@ -331,7 +331,7 @@ index 2ec8210..542ad45 100644
              tmp.renameTo(f)
          }
 diff --git a/scripts/kit_check.py b/scripts/kit_check.py
-index e9c5220..7534336 100644
+index 100acb3..9cc866b 100644
 --- a/scripts/kit_check.py
 +++ b/scripts/kit_check.py
 @@ -39,7 +39,7 @@ KINDS = {"FIRERED", "EMERALD", "UNBOUND", "GAIA", "RADICAL_RED", "ODYSSEY", "HEA
@@ -342,7 +342,7 @@ index e9c5220..7534336 100644
 +         "HNS_LEGENDS", "PISCES", "AZOTH", "SUPER_DARK_WORSHIP", "PLATINUM_EMERALD"}
  OFFICIAL = [False]   # --official: one of PokeDaisy's own kits (kits/official/), signed by scripts/sign_kit.py
  BOUNDLESS_CODE = "IMWE"
- BOUNDLESS_BASES = ("v1.0", "v1.0.8", "v1.0.9")   # BoundlessBlack2.BUILDS
+ BOUNDLESS_BASES = ("v1.0", "v1.0.8", "v1.0.9", "v1.0.10", "v1.1.0")   # BoundlessBlack2.BUILDS (v1.0.10 from 1.7.1-beta.4, v1.1.0 from 1.7.1-beta.5)
 diff --git a/shared-ui/src/commonMain/kotlin/com/pokedaisy/app/BattleInputController.kt b/shared-ui/src/commonMain/kotlin/com/pokedaisy/app/BattleInputController.kt
 index 92a8dc6..9f0cfaf 100644
 --- a/shared-ui/src/commonMain/kotlin/com/pokedaisy/app/BattleInputController.kt
@@ -430,7 +430,7 @@ index a4279c6..94b9c13 100644
          val closeRect = chromeRect(panelLeft - close.width, h - gap - close.height, close.width, close.height)
          val openRect = chromeRect(w - open.width, if (state.tabRaised) gap else h - gap - open.height, open.width, open.height)
 diff --git a/shared/src/commonMain/cpp/pk_api.h b/shared/src/commonMain/cpp/pk_api.h
-index 57b519d..820fc67 100644
+index 5fd712f..dc7686a 100644
 --- a/shared/src/commonMain/cpp/pk_api.h
 +++ b/shared/src/commonMain/cpp/pk_api.h
 @@ -34,6 +34,12 @@ enum {
@@ -447,7 +447,7 @@ index 57b519d..820fc67 100644
  void pk_api_deinit(void);
  /** PK_API_PLATFORM_GBA / _GB / _NDS, or _NONE with no game up. */
 diff --git a/shared/src/commonMain/cpp/pk_session.c b/shared/src/commonMain/cpp/pk_session.c
-index 5846bef..80822af 100644
+index 2cd8672..9f85652 100644
 --- a/shared/src/commonMain/cpp/pk_session.c
 +++ b/shared/src/commonMain/cpp/pk_session.c
 @@ -262,6 +262,38 @@ struct mCore* pkMainCore(void) {

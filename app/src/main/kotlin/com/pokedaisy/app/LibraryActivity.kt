@@ -175,6 +175,8 @@ class LibraryActivity : ComponentActivity() {
             if (change == com.pokedaisy.app.companion.LibraryCoordinator.Change.VIEW ||
                 change == com.pokedaisy.app.companion.LibraryCoordinator.Change.SORT ||
                 change == com.pokedaisy.app.companion.LibraryCoordinator.Change.QUERY && launcherOn) refreshLauncherGames()
+            // A new order: the D-pad is on its first game. A new view goes to the games by itself (GamesFocus).
+            if (change == com.pokedaisy.app.companion.LibraryCoordinator.Change.SORT) libraryFocus.toGames(top = true)
         })
 
     private val importRom = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -205,7 +207,27 @@ class LibraryActivity : ComponentActivity() {
     private val settingsTab = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
         when (r.data?.getStringExtra(SettingsActivity.EXTRA_SECTION)) {
             com.pokedaisy.app.companion.ui.LibrarySection.TOOLS.name -> { toolsOpen = true; launcher.toolCursor = 0 }
-            com.pokedaisy.app.companion.ui.LibrarySection.GAMES.name -> toolsOpen = false
+            com.pokedaisy.app.companion.ui.LibrarySection.GAMES.name -> { toolsOpen = false; libraryFocus.toGames() }
+        }
+    }
+
+    /** The library's window first has the focus: the D-pad starts on the games, not on the header (the user's call, 2026-12-17). */
+    private var opened = false
+    /** [dispatchKeyEvent] is at work: it places the focus itself as it leaves touch mode. */
+    private var inKeyDispatch = false
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus && !opened) {
+            opened = true
+            // With buttons there, out of touch mode at once: the game's focus ring shows, and the first press moves on
+            // from it. Android keeps the press that leaves touch mode to itself, focusing whatever comes first (the rail).
+            if (Controllers.anyConnected()) leaveTouchMode(this)
+            libraryFocus.toGames()
+            // Left by such a press later on (the app came back untouched): onto the games, after Android's pick.
+            onTouchModeLeft(this, wanted = { !inKeyDispatch && !libraryFocus.inside }) {
+                if (setup == null && !libraryDialogOpen && !launcherOn) libraryFocus.land()
+            }
         }
     }
 
@@ -616,6 +638,8 @@ class LibraryActivity : ComponentActivity() {
                 // The library's windows (INFO, RENAME, the pick-lists...) register their BACK here, as on the companion.
                 androidx.compose.runtime.CompositionLocalProvider(com.pokedaisy.app.companion.ui.LocalCompanionBack provides libraryBack) {
                     val s = setup
+                    val place = if (s != null) "first-time setup" else if (toolsOpen) "TOOLS" else "GAMES"
+                    androidx.compose.runtime.LaunchedEffect(place) { com.pokedaisy.app.diag.Trail.note { "library: $place" } }
                     when {
                         s != null -> SetupHost(s)
                         launcherOn -> LauncherMainWindow()
@@ -881,7 +905,10 @@ class LibraryActivity : ComponentActivity() {
     @Composable
     private fun GameLoadingCover(m: GbaTextMetrics) {
         val rom = preparing ?: return
-        com.pokedaisy.app.companion.ui.GameLoadingCover(romLabel(rom), m)
+        val art by produceKeyedState(LoadingArt.kept(rom)?.asImageBitmap(), rom) {
+            if (value == null) value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { LoadingArt.read(this@LibraryActivity, rom)?.asImageBitmap() }
+        }
+        com.pokedaisy.app.companion.ui.GameLoadingCover(romLabel(rom), m, art = art)
     }
 
     /** The header's +: one ROM file, a ROMs folder (several can be linked), or the folders linked so far. */
@@ -1423,6 +1450,12 @@ class LibraryActivity : ComponentActivity() {
         cover = { rom -> rememberCover(rom) },
         backdrop = { rom -> rememberMedia(rom, GameMedia.Kind.FANART, GameMedia.Kind.SCREENSHOT) },
         logo = { rom -> rememberMedia(rom, GameMedia.Kind.WHEEL) },
+        // A hack's is often its base game's on ScreenScraper: our drawing with the hack's own cover there.
+        cart = { rom ->
+            if (GameTitles.category(this, rom) == com.pokedaisy.app.companion.data.RomCategory.HACK || GameTitles.isRandomized(this, rom))
+                com.pokedaisy.app.companion.ui.ShowcaseArt.NONE
+            else rememberMedia(rom, GameMedia.Kind.CART, maxSide = 640)
+        },
         facts = { rom ->
             val f = launcherFacts(rom)
             listOfNotNull(
@@ -1466,26 +1499,27 @@ class LibraryActivity : ComponentActivity() {
         return bitmap
     }
 
-    /** The first of [kinds] ScreenScraper fetched for [rom] (GameMedia), at most 1280 px a side; null while there's none. */
+    /** The showcase's pictures ([rememberMedia]), apart from the covers so three games' art doesn't push those out. */
+    private val mediaBitmaps = object : android.util.LruCache<String, androidx.compose.ui.graphics.ImageBitmap>(COVER_CACHE_BYTES) {
+        override fun sizeOf(key: String, value: androidx.compose.ui.graphics.ImageBitmap) = value.width * value.height * 4
+    }
+
+    /** The first of [kinds] ScreenScraper fetched for [rom] (GameMedia), about [maxSide] px a side at most. */
     @Composable
-    private fun rememberMedia(rom: File, vararg kinds: GameMedia.Kind): androidx.compose.ui.graphics.ImageBitmap? {
+    private fun rememberMedia(rom: File, vararg kinds: GameMedia.Kind, maxSide: Int = 1280): com.pokedaisy.app.companion.ui.ShowcaseArt {
         val root = remember { GameMedia.root(this) }
         val file = remember(rom, revision) { kinds.firstNotNullOfOrNull { GameMedia.existing(root, rom, it) } }
         val key = file?.let { "${it.absolutePath}#${it.lastModified()}" }
-        val bitmap by produceKeyedState(key?.let { coverBitmaps.get(it) }, key) {
-            if (value == null && file != null && key != null) {
-                value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                    runCatching {
-                        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                        BitmapFactory.decodeFile(file.absolutePath, bounds)
-                        var sample = 1
-                        while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= 1280) sample *= 2
-                        BitmapFactory.decodeFile(file.absolutePath, BitmapFactory.Options().apply { inSampleSize = sample })?.asImageBitmap()
-                    }.getOrNull()
-                }?.also { coverBitmaps.put(key, it) }
+        val art by produceKeyedState(com.pokedaisy.app.companion.ui.ShowcaseArt(key?.let { mediaBitmaps.get(it) }, loading = true).let {
+            if (it.image != null || key == null) com.pokedaisy.app.companion.ui.ShowcaseArt(it.image, loading = false) else it
+        }, key) {
+            if (value.loading && file != null && key != null) {
+                val read = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { decodeMedia(file, maxSide)?.asImageBitmap() }
+                read?.let { mediaBitmaps.put(key, it) }
+                value = com.pokedaisy.app.companion.ui.ShowcaseArt(read, loading = false)
             }
         }
-        return if (file == null) null else bitmap
+        return art
     }
 
     /** The library's margin to the screen's edges (half on a short screen: [com.pokedaisy.app.companion.ui.libraryMargin]). */
@@ -1874,6 +1908,8 @@ class LibraryActivity : ComponentActivity() {
     }
 
     private fun launch(rom: File) {
+        // Its art, ready for the game's own loading screen.
+        kotlin.concurrent.thread(name = "pokedaisy-loading-art", isDaemon = true) { LoadingArt.read(this, rom) }
         // The game puts its own window on the second screen.
         secondScreen.dismiss()
         launcher.menu = null
@@ -2355,6 +2391,11 @@ class LibraryActivity : ComponentActivity() {
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        inKeyDispatch = true
+        try { return takeKey(event) } finally { inKeyDispatch = false }
+    }
+
+    private fun takeKey(event: KeyEvent): Boolean {
         // A game being got ready ([GameLoadingCover]): no key acts until it starts.
         if (preparing != null) return true
         // Setup's GAME BUTTONS row waiting for a button: every key is its, before the launcher, the windows or the focus.
@@ -2392,6 +2433,13 @@ class LibraryActivity : ComponentActivity() {
             com.pokedaisy.app.companion.ui.FocusJump.takeFrom()?.let { tapped ->
                 leaveTouchMode(this)
                 runCatching { tapped.requestFocus() }
+            } ?: run {
+                // Nothing has the focus (the screen was touched): onto the games. An immersive view's one in front is
+                // plain to see, so there this press moves on from it.
+                if (!libraryDialogOpen && !launcherOn && !libraryFocus.inside && libraryFocus.gamesAttached) {
+                    leaveTouchMode(this)
+                    if (libraryFocus.land() && !library.layout.immersive) return true
+                }
             }
         }
         return try {
@@ -3157,6 +3205,7 @@ class LibraryActivity : ComponentActivity() {
      * the library has. */
     private fun refreshLibrary() {
         bump()
+        libraryFocus.toGames()
         backfillCovers()
         if (prefs.romsFolders.isEmpty()) {
             showRefreshToast(tr("Library refreshed: {0}", gamesLabel(listRoms().size)))

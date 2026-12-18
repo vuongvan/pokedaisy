@@ -29,6 +29,8 @@ void pager_thread_init(void);
 
 // The window backed by sdmc:path, read on demand (size: the file's). False: the file didn't open.
 bool pager_open(const char* path, uint32_t size);
+// Why the last pager_open didn't: the system's result code (0xFFFFFFFF = a name it couldn't be given).
+uint32_t pager_open_error(void);
 // The window's first size bytes as real memory now, for a core that reads the whole game in itself (size <= the budget).
 uint8_t* pager_commit(uint32_t size);
 // Everything given back, the file closed.
@@ -42,8 +44,9 @@ void pager_touch(const void* at, size_t len, int write);
 void pager_core_page(uint32_t idx, int on);
 uint32_t pager_core_pages(void);
 
-// Reads the file straight into buf (the startup scans': one pass, no pieces kept). False past the file's end.
-bool pager_read_file(uint32_t offset, void* buf, uint32_t len);
+// A pass over the game (a first start's, host/pd_rom_scan.c) about to read [len] bytes at [at] next: a thread brings them in
+// while the pass goes on. Called as it moves; no length = the pass is over. Nothing when the game isn't read on demand.
+void pager_ahead(const void* at, size_t len);
 
 #define PAGER_FAULTS_KEPT 12
 struct pager_fault {

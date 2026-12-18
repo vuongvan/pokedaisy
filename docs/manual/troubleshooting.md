@@ -186,9 +186,17 @@ PokeDaisy keeps a log of what it does while you play: which game started, the se
 - **`SEND`** uploads it and shows its code, copied for you to paste. With no connection it waits and goes out the next time the app starts; its code shows on the same page then. The codes you've sent are listed under `YOUR REPORTS`; tap one to copy it again.
 - **`SHARE FILE`** (top screen) makes the same report as a `.zip` and opens the system's share menu, to attach it yourself anywhere.
 
-A report holds the device's model, its Android or iOS version, screens and controllers, the app's version and settings, the game that's open (its name, file name and fingerprint), the log of your last few sessions and, if PokeDaisy crashed or stopped answering, where in the app it was. Folder names on your device are hidden, and so are anything that looks like an email address, a password or a key. It never holds your saves, your sign-ins or the games themselves. Reports are kept 90 days, then deleted, and only the developer can read them.
+A report holds the device's model, its Android or iOS version, screens and controllers, the app's version and settings, the game that's open (its name, file name and fingerprint), the log of your last few sessions (with the cheat codes that were on, not their names) and, if PokeDaisy crashed or stopped answering, where in the app it was. Folder names on your device are hidden, and so are anything that looks like an email address, a password or a key. It never holds your saves, your sign-ins or the games themselves. Reports are kept 90 days, then deleted, and only the developer can read them.
 
 If the picture stops following the game (the game keeps running behind a frozen or one-color screen), PokeDaisy notices, notes everything about it in the log and says so on screen. Sending a report right then is the most useful thing you can do.
+
+### The detailed log
+
+`DETAILED LOG`, right under `SEND A BUG REPORT`, makes the log say more about what led up to a bug: the tabs, pages and menus you opened, the shortcuts and quick menu actions you used, the messages the app showed, the app going to the background and coming back, what the companion could read from the game, and errors the app got over without telling you.
+
+It's on by itself in a [beta](install.md#beta-versions) and off in a full version, until you pick. If we ask for it, turn it on, make the bug happen again, then send a report.
+
+It follows the same rules as the rest of the log: it stays on your device until you send a report, and it never holds your saves, your sign-ins or the games themselves. It can name a game file the app had trouble with.
 
 ### On Steam Deck, Linux and Windows
 

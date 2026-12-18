@@ -40,7 +40,7 @@ private fun rawAreas(guide: GuideId): List<String> = when (guide) {
     // Keyed by landmark (the map section the companion names: gen2Landmark); trades' flags are wTradeFlags bits.
     GuideId.POLISHED_CRYSTAL -> GUIDE_AREAS_POLISHED_CRYSTAL_RAW
     // Ruby and Sapphire share their maps (pokeruby builds both from one tree).
-    GuideId.RUBY, GuideId.SAPPHIRE -> GUIDE_AREAS_RUBY_SAPPHIRE_RAW
+    GuideId.RUBY, GuideId.SAPPHIRE, GuideId.ROYAL_SAPPHIRE -> GUIDE_AREAS_RUBY_SAPPHIRE_RAW
     GuideId.HEART_AND_SOUL -> GUIDE_AREAS_HEART_AND_SOUL_RAW
     GuideId.UNBOUND -> GUIDE_AREAS_UNBOUND_RAW
     GuideId.RADICAL_RED -> GUIDE_AREAS_RADICAL_RED_RAW
@@ -67,11 +67,12 @@ private fun rawAreas(guide: GuideId): List<String> = when (guide) {
     GuideId.GLAZED, GuideId.IMPERIUM, GuideId.QUETZAL, GuideId.QUETZAL_V084, GuideId.LAZARUS, GuideId.SEAGLASS, GuideId.TMT2, GuideId.SOULGOLD,
     GuideId.MARIOMON, GuideId.RECHARGED_EMERALD, GuideId.ELITE_REDUX, GuideId.TEAM_ROCKET,
     GuideId.WISHES -> emptyList()
-    GuideId.LIGHT_PLATINUM -> emptyList()
+    GuideId.LIGHT_PLATINUM, GuideId.LIGHT_PLATINUM_B -> emptyList()
     GuideId.CLOVER -> emptyList()
     GuideId.FRLG_PLUS -> emptyList()
     GuideId.ELYSIUM -> emptyList()
     GuideId.DREAMSTONE -> emptyList()
+    GuideId.EMERALD_EX -> emptyList()
     // Monomyth v1.2's from its ROM (scripts/gen_guide_areas_monomyth.py). v1.0 and v1.1: none (only v1.2's ROM was read).
     GuideId.MONOMYTH -> emptyList()
     GuideId.MONOMYTH_V1_2 -> GUIDE_AREAS_MONOMYTH_V1_2_RAW

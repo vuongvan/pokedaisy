@@ -3,7 +3,7 @@ title: Linux, Steam Deck and handhelds (beta)
 summary: Download, install and play the PokeDaisy Linux beta on a Steam Deck, a Linux desktop, TrimUI and PortMaster handhelds, or as libretro cores in your own frontend.
 section: start
 order: 90
-keywords: [linux, steam deck, steamos, game mode, desktop mode, desktop, handheld, trimui, brick, smart pro, crossmix, nextui, nxredux, portmaster, rocknix, knulli, muos, gkd, retroarch, libretro, core, cores, aarch64, arm, x86_64, beta, install, download, zip, hotkeys, host menu, sdl, fullscreen, f11, window, folder window, interface size, text size, too big, too small, screenscraper, box art, crash reports]
+keywords: [linux, steam deck, steamos, game mode, desktop mode, desktop, handheld, trimui, brick, smart pro, crossmix, nextui, nxredux, portmaster, rocknix, knulli, muos, gkd, retroarch, libretro, core, cores, aarch64, arm, x86_64, beta, install, download, zip, hotkeys, host menu, sdl, fullscreen, f11, dual screen, two screens, second screen, second monitor, rg ds, rg ds plus, bananaos, armada, armadaos, thor, window, folder window, interface size, text size, too big, too small, screenscraper, box art, crash reports]
 ---
 
 PokeDaisy for Linux plays your Game Boy, Game Boy Color and Game Boy Advance games with the same companion, HUD,
@@ -119,6 +119,45 @@ move, and B goes back from the move list. The move cards show the game's current
 open in the game's own floating panels. Doubles use the native battle controls. Both DS cores have it, DSperate and
 melonDS, with `ONE SCREEN` as the DS layout (or `SINGLE SCREEN` on), in a game the strip has a look for.
 
+## Two screens
+
+On a handheld with two screens, like the Anbernic RG DS and RG DS Plus or an AYN Thor running Linux, the game is on the
+upper screen and the companion on the lower one, and the lower screen takes your taps. PokeDaisy does this by itself
+when it finds two screens built into the device, so there's nothing to set up.
+
+- **Game Boy and Game Boy Advance games:** the companion stays open on the lower screen. In a battle its `FIGHT`, `BAG`
+  and `RUN` buttons are down there too. Press X to hand your buttons to the companion, and X again to give them back to
+  the game. A `COMPANION CONTROLS` strip along the bottom of the game shows while the companion has them.
+- **DS games:** the lower screen is the DS's touch screen. Tap `COMPANION` in the bar under it, or press L2, for the
+  companion, and `GAME SCREEN` to go back.
+- **The game list:** the list is on the upper screen, and the lower one shows the game you're on.
+
+On a computer with a second monitor, PokeDaisy stays on one screen until you ask. Turn `SINGLE SCREEN` off, in the
+menu or in the game list's `SETTINGS`, and the companion gets a window of its own on the other monitor. Closing that
+window turns `SINGLE SCREEN` back on.
+
+Two rows in the menu and in the game list's `SETTINGS` change how the screens are used. They only show when there is a second screen:
+
+| Row | What it does |
+| --- | --- |
+| `SINGLE SCREEN` | `ON`: everything on one screen, with the companion opening over the game. |
+| `SWAP SCREENS` | `ON`: the game and the companion trade screens, and so do a DS game's two screens. |
+
+What to know for each firmware:
+
+- **RG DS and RG DS Plus:** use the PortMaster build on a firmware that has PortMaster. BananaOS, which starts
+  PokeDaisy from its own menu, works too.
+- **ROCKNIX:** the companion's window goes to the lower screen and turns it on.
+- **ArmadaOS:** both Game Mode and Desktop Mode work. In Game Mode PokeDaisy borrows the lower screen from the system
+  while it runs, and whatever was there comes back when you turn on `SINGLE SCREEN` or close PokeDaisy. If the system
+  can't give it up right away, the companion opens over the game and PokeDaisy asks a few more times. Steam's Night Mode
+  doesn't reach the lower screen while PokeDaisy has it.
+
+> [!NOTE]
+> This hasn't been played on the handhelds themselves yet. If a screen stays dark, the two are the wrong way round or
+> taps land on the wrong one, [tell us](https://pokedaisy.com/feedback/#bug) which device and firmware you have. The
+> settings under [For advanced users](#for-advanced-users) may put it right in the meantime.
+
 ## Cores for your own frontend
 
 `pokedaisy-libretro-x86_64.zip` and `pokedaisy-libretro-aarch64.zip` hold the three cores, their licenses and
@@ -172,7 +211,7 @@ cap in force on its row (`LV 42`) and works in the original games and the hacks 
 a `HEAL` tile to the quick menu, after `PC`: your whole party back to full health, PP and status included, with the
 nurse's jingle, wherever the quick menu's `PC` works. In a wild battle the `BATTLE` page has
 [`LAST BALL`](battle.md#last-ball)'s button too, as in the app: the ball you threw last, thrown in one tap without the bag.
-[`SHINY ODDS`](controls.md#shiny-odds) works there as in the app, in the same games and hacks, with the same list from
+[`SHINY ODDS`](controls.md#shiny-odds) works there as in the app, in the same games and hacks, with a shorter list, from
 `NORMAL` to `1 IN 128`: for the wild Pokémon you meet, and in the original games for your starter, gifts and Day Care eggs.
 [`ALWAYS CATCH`](controls.md#always-catch) and [`EASY FISHING`](controls.md#easy-fishing) are there too, in the same Game Boy
 Advance games as in the app, and `ALWAYS CATCH` is left out during a Nuzlocke run there as well.
@@ -322,6 +361,13 @@ companion's `SIDE BARS` row picks what's beside it, as in the app (see [Side bar
 
 In another frontend, `MY PICTURES` fills only the room inside the core's own picture, such as around a Game Boy game or
 between a DS game's screens; what's past the core's picture is the frontend's.
+
+### STATUS BAR
+
+The strip along the top of the game with its name, where you are, your money, the time and the battery is on to start
+with. The game fits in the room under it, so nothing of it is cut off. With `EXPAND` on it can be drawn a step smaller to
+fit, with more of the map round it. `STATUS BAR` in the `SCREEN` group of the companion's `SETTINGS` turns it off and
+gives the game the whole screen.
 
 ### LOOK and FONT TYPE
 
@@ -695,6 +741,7 @@ the menu's pages too.
 | `GAME VOLUME` | 20% to 100%, in steps of 20. |
 | `MUTE GAME` | `ON` or `OFF`. |
 | `FULLSCREEN` | `ON` or `OFF`. `F11` does the same at any time, in a game or in the game list; press it again to go back to the window. |
+| `SINGLE SCREEN`, `SWAP SCREENS` | With a second screen only: see [Two screens](#two-screens). |
 | `A/B BUTTONS` | `NORMAL` or `SWAPPED`, for devices whose A and B are the other way round. |
 | `DOLPHIN CORE` | GameCube games only: the picture's aspect and its internal resolution. |
 | `WEB COMPANION` | `ON` or `OFF`: the companion in a browser on your network ([below](#use-the-companion-in-a-browser)). |
@@ -750,6 +797,13 @@ The program reads a few settings from the environment:
 
 - `POCKET_FULLSCREEN=1` fills the screen, as `F11` and the `FULLSCREEN` row do.
 - `POCKET_WINDOW=1280x800` opens a window of that size, to try a handheld's screen on a PC.
+- `POCKET_DUAL_SCREEN=1` uses a second screen even where PokeDaisy wouldn't by itself, and `0` never does.
+- `POCKET_SECOND_DISPLAY=0` or `1` picks the display the companion goes on, when it lands on the wrong one.
+- `POCKET_SECOND_SCREEN=below` or `right` is for a firmware that joins both screens into one tall or wide picture: the
+  game takes the first half and the companion the other.
+- `POCKET_SECOND_TOUCH` is part of the path of the lower screen's touch device in `/sys`, when taps go to the wrong screen.
+- `POCKET_SECOND_TURN=0`, `90`, `180` or `270` turns the lower screen's picture in ArmadaOS's Game Mode, when it's on its
+  side or upside down.
 - `POCKET_ROM_DIRS` adds folders to the game list, separated by colons.
 - `POCKET_SAVE_DIRS` gives each of those folders a save folder for `SHARED SAVES`, in the same order, instead of looking
   in RetroArch's settings. Leave one empty to keep its saves in PokeDaisy.
@@ -763,4 +817,5 @@ To build it yourself, follow `linux/README.md` in the source repository.
 - More devices
 - PortMaster firmwares other than ROCKNIX
 - DS games in the program on a TrimUI handheld
+- Two screens on a handheld
 - GameCube games on Linux

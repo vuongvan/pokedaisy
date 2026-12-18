@@ -1,5 +1,6 @@
 package com.pokedaisy.app
 
+import com.pokedaisy.app.diag.Trail
 import com.pokedaisy.app.companion.DsCore
 import com.pokedaisy.app.companion.data.AutoRunPolicy
 import com.pokedaisy.app.companion.data.CoreKey
@@ -191,7 +192,7 @@ class EmulatorEngine(
     /** Desired option state for the loaded game. */
     val gameOptions get() = playback.options
     @Volatile var onShinyChanged: () -> Unit = {}
-    val shiny by lazy { playback.bindShiny(gameCalls, BuildConfig.DEBUG) { onShinyChanged() } }
+    val shiny by lazy { playback.bindShiny(gameCalls) { onShinyChanged() } }
 
     private val playerLook = com.pokedaisy.app.companion.GamePlayerLook(
         object : com.pokedaisy.app.game.PlayerLookCore {
@@ -225,15 +226,15 @@ class EmulatorEngine(
         gameOptions.setWildPin(gb?.rom)
         gbPinRunner.select(gb)
         gbPin = pin.takeIf { gb != null }
-        // A Gen 5 DS game's ([dsPin]): the zone's slots in RAM, through the core's field read.
-        dsPin = pin.takeIf { it?.ds != null }
-        playerLook.selectPin(pin.takeIf { gb == null && it?.ds == null })
+        // A DS game's ([dsPin]): Gen 5's zone slots, Gen 4's table writes, in RAM through the core's field read.
+        dsPin = pin.takeIf { it?.ds != null || it?.dsWrites != null }
+        playerLook.selectPin(pin.takeIf { gb == null && it?.ds == null && it?.dsWrites == null })
         syncWildPinAchievements()
     }
     /** The Game Boy pin that's in ([setWildPin]), and its frames (emu thread). */
     @Volatile private var gbPin: com.pokedaisy.app.companion.data.WildPin.Pin? = null
     private val gbPinRunner = com.pokedaisy.app.companion.data.GbWildPin.Runner()
-    /** A Gen 5 DS game's pin ([com.pokedaisy.app.companion.data.WildPin.dsPin]): handed to the core's field read on the emu
+    /** A DS game's pin ([com.pokedaisy.app.companion.data.WildPin.dsPin], Gen 4's [com.pokedaisy.app.companion.data.WildPin.gen4Pin]): handed to the core's field read on the emu
      * thread ([MgbaCore.pkNdsWildPin]), which writes it over the zone's slots in RAM and ends it at its wild battle. */
     @Volatile private var dsPin: com.pokedaisy.app.companion.data.WildPin.Pin? = null
     /** The DS pin the core has now (emu thread). */
@@ -710,7 +711,7 @@ class EmulatorEngine(
     @Volatile var coopBattles: CoopFrameHook? = null
 
     private fun logField(speed: Float) {
-        if (!BuildConfig.DEBUG) return
+        if (!BuildConfig.DEBUG && !Trail.on) return
         if (scene != loggedScene || speed != loggedSpeed) {
             loggedScene = scene
             loggedSpeed = speed
@@ -802,7 +803,7 @@ class EmulatorEngine(
         NdsBottomFrame.held = held
         ndsTaps.setHeld(held)
         if (held) MgbaCore.pkNdsTouch(false, 0, 0)
-        if (BuildConfig.DEBUG) Log.i("pokedaisy", if (held) "DS hold: on" else "DS hold: off after ${dsHold.frames} frames")
+        if (BuildConfig.DEBUG || Trail.on) Log.i("pokedaisy", if (held) "DS hold: on" else "DS hold: off after ${dsHold.frames} frames")
     }
 
     private fun speedTag(s: Float): String = if (s.isInfinite()) "ff" else "${s}x"
@@ -1391,6 +1392,7 @@ class EmulatorEngine(
         var dsAlwaysCatchSent: Boolean? = null
         var dsLowHpQuietSent: Boolean? = null
         var dsEasyFishingSent: Boolean? = null
+        var dsFieldPoisonQuietSent: Boolean? = null
         var dsHmFreeSent: Boolean? = null
         var next = System.nanoTime()
         var fpsFrames = 0
@@ -1836,6 +1838,7 @@ class EmulatorEngine(
                     dsAlwaysCatchSent = null
                     dsLowHpQuietSent = null
                     dsEasyFishingSent = null
+                    dsFieldPoisonQuietSent = null
                     dsHmFreeSent = null
                     // The field read's pin outlives a core (its statics): taken out, then the current one sent again below.
                     MgbaCore.pkNdsWildPin(IntArray(0))
@@ -1876,25 +1879,31 @@ class EmulatorEngine(
                     MgbaCore.pkNdsLevelCap(cap)
                     dsLevelCapSent = cap
                 }
-                // ALWAYS CATCH (Gen 5): the battle's catch routine, patched natively while its code is loaded.
+                // ALWAYS CATCH (Gen 4 and 5): the battle's catch routine, patched natively while its code is loaded.
                 val catchAll = gameOptions.dsAlwaysCatch
                 if (catchAll != dsAlwaysCatchSent) {
                     MgbaCore.pkNdsAlwaysCatch(catchAll)
                     dsAlwaysCatchSent = catchAll
                 }
-                // LOW HP BEEP OFF (Gen 5): the battle's red-gauge check, patched natively while its code is loaded.
+                // LOW HP BEEP OFF (Gen 4 / 5): the battle's red-gauge check, patched natively while its code is loaded.
                 val quiet = gameOptions.dsLowHpQuiet
                 if (quiet != dsLowHpQuietSent) {
                     MgbaCore.pkNdsLowHpQuiet(quiet)
                     dsLowHpQuietSent = quiet
                 }
-                // EASY FISHING (Gen 5): the field's bite roll, patched natively while its code is loaded.
+                // EASY FISHING (Gen 4 / 5): the field's bite roll, patched natively while its code is loaded.
                 val fish = gameOptions.dsEasyFishing
                 if (fish != dsEasyFishingSent) {
                     MgbaCore.pkNdsEasyFishing(fish)
                     dsEasyFishingSent = fish
                 }
-                // WILD PIN (Gen 5): the zone's slots in RAM, held by the field read every DS core runs (pk_nds_field_set_wild_pin).
+                // FIELD POISON OFF (Gen 4): the field's poison step, patched natively while its code is loaded.
+                val noPoison = gameOptions.dsFieldPoisonQuiet
+                if (noPoison != dsFieldPoisonQuietSent) {
+                    MgbaCore.pkNdsFieldPoisonQuiet(noPoison)
+                    dsFieldPoisonQuietSent = noPoison
+                }
+                // WILD PIN (Gen 4 / 5): the map's slots in RAM, held by the field read every DS core runs (pk_nds_field_set_wild_pin*).
                 val pinNow = dsPin
                 if (pinNow !== dsPinSent) {
                     MgbaCore.pkNdsWildPin(pinNow?.toNative() ?: IntArray(0))
@@ -2509,7 +2518,12 @@ class EmulatorEngine(
             MgbaCore.pkNdsCheats(w.words, w.lengths)
         } else MgbaCore.pkCheatsApply(text)
         if (n < 0) Log.w("pokedaisy", "cheats didn't load")
-        else if (text.isNotEmpty()) Log.i("pokedaisy", "cheats loaded: $n")
+        else if (text.isNotEmpty()) {
+            Log.i("pokedaisy", "cheats loaded: $n")
+            // Which codes, for a bug report: one made for another version of the game can hang it (never their names: the player's words).
+            val codes = text.lineSequence().map { it.trim() }.filter { CHEAT_LINE.matches(it) }.toList()
+            Log.i("pokedaisy", "cheat codes: ${codes.take(24).joinToString(", ")}${if (codes.size > 24) " ... (${codes.size})" else ""}")
+        }
         runCatching { RetroAchievements.setCheatsActive(n > 0 || builtInCheats.isNotEmpty()) }
     }
 
@@ -2573,13 +2587,18 @@ class EmulatorEngine(
         backupWhilePlaying()
         autoState()
         // CHEATS > BUILT IN: between frames, a GBA game the companion maps (its battle by gMain.inBattle, FfMenuWatch), or a
-        // Gen 5 DS game (its battle read from the running proc, BuiltInCheats.stepGen5).
+        // Gen 5 / Gen 4 DS game (its battle read from the running proc / the field's child app, BuiltInCheats.stepGen5 / stepGen4).
         val builtIn = builtInCheats
         if (gba && builtIn.isNotEmpty()) com.pokedaisy.app.companion.data.activeNativeConfig?.let { cfg ->
             builtInSession.step(cfg, builtIn, com.pokedaisy.app.companion.data.FfMenuWatch.battling,
                 { a, n -> MgbaCore.pkReadBytes(a, n) }, { a, b -> MgbaCore.pkWriteBytes(a, b) })
-        } else if (nds && builtIn.isNotEmpty()) com.pokedaisy.app.companion.data.gen5ConfigFor(com.pokedaisy.app.companion.data.activeGame)?.let { cfg ->
-            builtInSession.stepGen5(cfg, builtIn, { a, n -> MgbaCore.pkReadBytes(a, n) }, { a, b -> MgbaCore.pkWriteBytes(a, b) })
+        } else if (nds && builtIn.isNotEmpty()) {
+            val game = com.pokedaisy.app.companion.data.activeGame
+            val gen5 = com.pokedaisy.app.companion.data.gen5ConfigFor(game)
+            val read = { a: Long, n: Int -> MgbaCore.pkReadBytes(a, n) }
+            val write = { a: Long, b: ByteArray -> MgbaCore.pkWriteBytes(a, b) }
+            if (gen5 != null) builtInSession.stepGen5(gen5, builtIn, read, write)
+            else com.pokedaisy.app.companion.data.gen4ConfigFor(game)?.let { builtInSession.stepGen4(it, builtIn, read, write) }
         }
         pendingSuspend?.let { target ->
             pendingSuspend = null
@@ -2749,6 +2768,8 @@ class EmulatorEngine(
     }
 
     internal companion object {
+        /** A line of a cheat that's a code (GameShark / Action Replay / CodeBreaker), not its name or a setting. */
+        private val CHEAT_LINE = Regex("[0-9A-Fa-f]{8}[ :+-]?[0-9A-Fa-f]{4}(?:[0-9A-Fa-f]{4})?")
         /** DAY AND NIGHT's ease: per frame, of 256 (a full night's dimming in about half a second). */
 
         /** The last loop started on the native core, by any engine (there's one core, `g` in pokedaisy_jni.c). */

@@ -405,6 +405,8 @@
   "The app (IPA)": "La app (IPA)",
   "A Nintendo Switch that already runs homebrew, opened from the Homebrew Menu. An early preview.": "Una Nintendo Switch que ya ejecuta homebrew, abierta desde el Homebrew Menu. Una primera vista previa.",
   "The app (.nro)": "La app (.nro)",
+  "A PS Vita that already runs homebrew. An early preview.": "Una PS Vita que ya ejecuta homebrew. Una primera vista previa.",
+  "The app (.vpk)": "La app (.vpk)",
   "PRE-RELEASE": "PRELANZAMIENTO",
   "ADD TO ALTSTORE": "AÑADIR A ALTSTORE",
   "Installs PokeDaisy through AltStore Classic, which keeps it up to date.": "Instala PokeDaisy con AltStore Classic, que lo mantiene al día.",
@@ -524,5 +526,9 @@
   "You already voted for this game from this address.": "Ya votaste por este juego desde esta dirección.",
   "Your vote didn't go through. Try again in a moment.": "Tu voto no llegó. Vuelve a probar en un momento.",
   "Your vote was taken back.": "Tu voto se ha quitado.",
-  "{n} requests": "{n} peticiones"
+  "{n} requests": "{n} peticiones",
+  "A wild 404 appeared!": "¡Un 404 salvaje apareció!",
+  "There's no page at this address. It may have moved, or the link has a typo.": "No hay ninguna página en esta dirección. Puede que haya cambiado de sitio o que el enlace tenga una errata.",
+  "Page not found": "Página no encontrada",
+  "HOME": "INICIO"
 }

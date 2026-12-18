@@ -27,6 +27,7 @@
 #include "pk_nds_call.h"
 #include "pk_nds_call_abi.h"
 #include "pk_nds_call_memory.h"
+#include "pk_nds_itcm_image.h"
 #include "pk_nds_cores.h"
 #include "battle_strip.h"
 #include "battle_moves.h"
@@ -1451,6 +1452,7 @@ void draw_hud(std::vector<uint32_t>& frame, int w, int h)
     hudCanvasH = window.h;
     state.mini = !window.px && shell.settings.hudSize != PD_HUD_LARGE;
     state.compact = window.compact;
+    state.noCompanion = shell.second.on;
     hudPixels.assign((size_t) hudCanvasW * hudCanvasH, QUICK_CLEAR);
     pd_canvas c;
     pd_canvas_init(&c, hudCanvasW, hudCanvasH, hudPixels.data());
@@ -1595,8 +1597,8 @@ void strip_clear()
 
 bool strip_wanted(bool peek)
 {
-    const int layout = shell.settings.singleScreen ? DS_ONE : shell.layout;
-    return fieldGame && battleStyle && shell.battleStrip && layout == DS_ONE && !peek && !companionShown && !quickShown;
+    const int layout = shell.one_screen() ? DS_ONE : shell.layout;
+    return !shell.second.on && fieldGame && battleStyle && shell.battleStrip && layout == DS_ONE && !peek && !companionShown && !quickShown;
 }
 
 } // namespace
@@ -1681,8 +1683,8 @@ bool overlay_shader_message(struct pd_shaders* msg)
     return true;
 }
 int overlay_ds_layout() { return std::clamp(shell.layout, 0, DS_LAYOUTS - 1); }
-bool overlay_single_screen() { return shell.settings.singleScreen; }
-bool overlay_swap_screens() { return shell.settings.swapScreens; }
+bool overlay_single_screen() { return shell.one_screen(); }
+bool overlay_swap_screens() { return shell.swap_screens(); }
 bool overlay_touch_stretch() { return shell.settings.touchStretch; }
 int overlay_style() { return std::clamp(shell.settings.overlay, 0, 2); }
 int overlay_side_bars() { return std::clamp(shell.settings.sideBars, 0, 2); }
@@ -1705,6 +1707,7 @@ void overlay_load(const char* romPath, const char* saveDir)
     ramSize = pk_ndsm_main_ram_size();
     shell.gameId.clear();
 
+    std::vector<uint8_t> itcmKept; // a hack's own ITCM code, none for every other cart
     std::vector<uint8_t> rom;
     if (FILE* f = romPath ? fopen(romPath, "rb") : nullptr) {
         fseek(f, 0, SEEK_END);
@@ -1733,6 +1736,12 @@ void overlay_load(const char* romPath, const char* saveDir)
         soulSilver = std::strcmp(id, pd_ds_data::soulSilverSha1) == 0;
         companionGame = ds_companion_game(id);
         fieldGame = pk_nds_field_game_rom(rom.data(), (uint32_t) rom.size());
+        // Boundless Black 2's own code sits where our PC / FLY jobs go: the core puts the cart's bytes back after each one
+        // and over a loaded state's (the app's DsWildRates.itcmKeep). A cart that doesn't give them up gets no jobs.
+        if (pk_nds_boundless_black2(rom.data(), (uint32_t) rom.size())) {
+            itcmKept = pk_nds_itcm_image(rom.data(), rom.size(), PK_NDS_ITCM_KEEP_ADDR, PK_NDS_ITCM_KEEP_LEN);
+            if (itcmKept.empty()) fieldGame = nullptr;
+        }
         // BATTLE BUTTONS: the strip in the game's own look, where there is one (as the DSperate core picks it).
         battleStyle = fieldGame ? ds_battle_style(hex) : nullptr;
         // PD_DS_OVERLAY: which ROM the companion took, and the digest it read (a dump it doesn't know gets no tabs).
@@ -1751,6 +1760,7 @@ void overlay_load(const char* romPath, const char* saveDir)
             ds_use_moves(companionGame, ds_move_records(rom, companionGame), ds_ability_names(rom, companionGame));
         }
     }
+    pk_nds_keep_itcm(PK_NDS_ITCM_KEEP_ADDR, itcmKept.empty() ? nullptr : itcmKept.data(), (uint32_t) itcmKept.size());
     // The desktop's picture can EXPAND and ZOOM (the wide renderer): the companion's SETTINGS gain the app's ASPECT,
     // ZOOM and AUTO ZOOM IN rows (the Linux DS core doesn't set this and keeps its own list). The melonDS core also has
     // DS CPU BOOST and the app's native EXP SHARE / AUTO REFILL. BATTLE BUTTONS is the strip where the game has a look for
@@ -1904,6 +1914,29 @@ bool overlay_open() { return companionShown; }
 bool overlay_menu_open() { return companionShown || quickShown; }
 
 void overlay_web(bool on) { webOn = on; }
+
+void overlay_second_ask(int& single, int& swap)
+{
+    single = shell.second.wantSingle;
+    swap = shell.second.wantSwap;
+}
+
+void overlay_second(bool has, bool on, bool single, bool swap)
+{
+    shell.second = {has, on, single, swap, -1, -1};
+}
+
+bool overlay_dual_panel(std::vector<uint32_t>& pixels, int w, int h)
+{
+    if (w <= 0 || h <= 0) return false;
+    pixels.assign((size_t) w * h, 0xFF000000u);
+    pd_canvas c;
+    pd_canvas_init(&c, w, h, pixels.data());
+    shell.draw(&c, snapshot, companionGame != DsGame::Unsupported, map, icons);
+    return true;
+}
+
+void overlay_close_companion() { companionShown = false; }
 
 bool overlay_web_panel(std::vector<uint32_t>& pixels, int& w, int& h)
 {
@@ -2186,8 +2219,8 @@ void overlay_tick(int fieldBits)
 bool overlay_compose(std::vector<uint32_t>& frame, int& w, int& h)
 {
     if (shell.settings.showPerf) perf_tick();
-    if (!companionShown && !quickShown) {
-        // No overlay: the HUD alone goes over the field, on the top screen's own pixels.
+    if ((!companionShown || shell.second.on) && !quickShown) {
+        // No overlay on the game screen: the HUD alone goes over the field, on the top screen's own pixels.
         draw_hud(frame, w, h);
         if (shell.settings.showPerf) draw_perf(frame, w, h);
         // SAVE STATE / LOAD STATE close the ring: their answer still goes over the game for a moment.

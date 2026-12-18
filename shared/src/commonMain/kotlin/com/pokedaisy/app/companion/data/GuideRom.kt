@@ -214,6 +214,10 @@ data class SaveBank(val firstId: Int, val sb1Off: Long, val count: Int)
 
 const val TRAINER_TABLE_SHIFT = 16
 
+/** Trainers a hack swapped round, by the names the guide means: Royal Sapphire's first two of the Elite Four. Whether it
+ * moved their records or their scripts, the one named so is the one fought ([GuideRomSource.party]). */
+private val TRAINERS_BY_NAME = mapOf(GuideId.ROYAL_SAPPHIRE to mapOf(261 to "SIDNEY", 262 to "PHOEBE"))
+
 /** pokeemerald-expansion's struct TrainerMon: moves (u16 x4), species, held item, level. */
 data class TrainerMonLayout(val stride: Int, val movesOff: Int, val speciesOff: Int, val itemOff: Int, val levelOff: Int)
 
@@ -273,7 +277,7 @@ val GUIDE_TABLES_SAPPHIRE = GUIDE_TABLES_RUBY.copy(
 // keeps retail's 20-byte header shape with 109 entries to retail's 97 (the towns and a few indoor maps
 // gained grass). Checked against the game's own encounter tables: map group 0 num 0 reads Petalburg City's
 // Lv5 grass and 0/1 Slateport City's Lv14, and 40 of its 61 grass maps match species for species.
-val GUIDE_TABLES_ROYAL_SAPPHIRE = GUIDE_TABLES_SAPPHIRE.copy(wildHeaders = 0x0859E840L)
+val GUIDE_TABLES_ROYAL_SAPPHIRE = GUIDE_TABLES_SAPPHIRE.copy(wildHeaders = 0x0859E840L, guide = GuideId.ROYAL_SAPPHIRE)
 
 // Pokémon Light Platinum+: retail Ruby rev 0 edited in place, so its trainers, learnsets and map groups are rev 0's tables
 // at rev 0's addresses with their contents rewritten (port_axve0's). Only gWildMonHeaders moved, to 0x08ACED20: all twelve
@@ -289,6 +293,10 @@ val GUIDE_TABLES_LIGHT_PLATINUM = GUIDE_TABLES_RUBY.copy(
     probeName = "Diamond",
     guide = GuideId.LIGHT_PLATINUM,
 )
+
+// Its second build: the same tables at the same addresses (the same literal-pool sites load them), its own guide id for
+// NEXT BOSS (GuideLightPlatinumB.kt).
+val GUIDE_TABLES_LIGHT_PLATINUM_B = GUIDE_TABLES_LIGHT_PLATINUM.copy(guide = GuideId.LIGHT_PLATINUM_B)
 
 private const val TRAINER_PARTY_CUSTOM_MOVESET = 1
 private const val TRAINER_PARTY_HELD_ITEM = 2
@@ -547,12 +555,20 @@ object GuideRomSource {
         }
     }
 
+    /** [id], or for a hack that swapped trainers round ([TRAINERS_BY_NAME]) the one of them whose record has [id]'s name. */
+    private fun named(t: GuideTables, id: Int): Int {
+        val names = TRAINERS_BY_NAME[t.guide] ?: return id
+        val want = names[id] ?: return id
+        fun nameOf(i: Int) = Gen3Text.decode(rd(t.trainers + i.toLong() * t.trainerStride + t.trainerNameOff, t.trainerNameLen))
+        return (listOf(id) + names.keys).firstOrNull { nameOf(it) == want } ?: id
+    }
+
     /** Trainer [id]'s party as the game builds it (CreateNPCTrainerParty). */
     fun party(t: GuideTables, id: Int): List<TrainerMon>? {
         sync(t)
         parties[id]?.let { return it }
         return runCatching {
-            val local = (id and 0xFFFF).toLong()
+            val local = named(t, id and 0xFFFF).toLong()
             val alt = t.altTrainers.getOrNull((id shr TRAINER_TABLE_SHIFT) - 1)
             val rec = alt?.let { rd(it + local * t.trainerStride, t.trainerStride) }
                 ?.takeIf { it[0].toInt() != 0 || u32le(it, t.trainerPartyOff) != 0L }
@@ -1354,6 +1370,33 @@ val GUIDE_TABLES_WISHES = GuideTables(
     wildSet = 0,
     mapGroups = 0x08F90738L,
     trainerIdVar = true,
+)
+
+/**
+ * Pokémon Emerald Ex v1.0.5 (expansion 1.8.2), from the ROM: gTrainers 0x084FC088 (one table, 0x24-byte records: party +4,
+ * name +0x13, size +0x20; 265 = ROXANNE), 0x20-byte TrainerMons, gWildMonHeaders 0x08C7FE0C (vanilla's 20-byte headers),
+ * level-up moves from gSpeciesInfo (+0x8C, {move, level} pairs), gMapGroups 0x08DC71E4. Flags at SaveBlock1 +0x1270, vars
+ * +0x139C.
+ */
+val GUIDE_TABLES_EMERALD_EX = GuideTables(
+    trainers = 0x084FC088L,
+    learnsets = 0x08B2A514L, // gSpeciesInfo[0].levelUpLearnset
+    learnsetStride = 0xA0,
+    learnsetPairs = true,
+    wildHeaders = 0x08C7FE0CL,
+    sb1FlagsOff = 0x1270,
+    sb1VarsOff = 0x139C,
+    flagBytes = 0x12C,
+    probeTrainer = 265,
+    probeName = "ROXANNE",
+    guide = GuideId.EMERALD_EX,
+    trainerStride = 0x24,
+    trainerNameOff = 0x13,
+    trainerNameLen = 11,
+    trainerSizeOff = 0x20,
+    trainerPartyOff = 4,
+    trainerMon = TrainerMonLayout(stride = 0x20, movesOff = 0x0C, speciesOff = 0x14, itemOff = 0x16, levelOff = 0x1A),
+    mapGroups = 0x08DC71E4L,
 )
 
 /**

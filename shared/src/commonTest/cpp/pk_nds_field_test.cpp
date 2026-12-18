@@ -7,6 +7,7 @@
 
 #include "pk_nds_call_abi.h"
 #include "pk_nds_call_memory.h"
+#include "pk_nds_code_settle.h"
 #include "pk_nds_field.h"
 #include "pk_nds_ports_gen.h"
 
@@ -116,6 +117,11 @@ void testGen4FullExpRestoredOnFreshCoreWhenOffOrSplit() {
 
     // FULL EXP (mode = 2) patches original bytes and returns true; turning OFF restores them.
     write16Count = 0;
+    CHECK(!pk_nds_exp_share_tick(plat, 2, 0x1Fu, /*patched=*/false, read32, write32, write16), "code seen for the first time");
+    CHECK(read16(s0) == 0x9901u, "patched before the code had settled");
+    write16(s0 - 0x800, 0x1234u);   // the game still unpacking below it: the wait starts over
+    for (int i = 0; i < 2; i++)
+        CHECK(!pk_nds_exp_share_tick(plat, 2, 0x1Fu, /*patched=*/false, read32, write32, write16), "mode=2 patched too early");
     CHECK(pk_nds_exp_share_tick(plat, 2, 0x1Fu, /*patched=*/false, read32, write32, write16), "mode=2 should patch");
     CHECK(read16(s0) == 0x2101u && read16(s1) == 0x1C00u && read16(s2) == 0x2101u, "Gen 4 FULL EXP bytes mismatch");
     CHECK(!pk_nds_exp_share_tick(plat, 0, 0, /*patched=*/true, read32, write32, write16), "mode=0 should unpatch");
@@ -187,6 +193,92 @@ void testGen4WildRatesRestoredAfterStateLoadResetOnSameMap() {
     CHECK((bits & PK_NDS_FIELD_WILD_HELD) == 0, "expected WILD_HELD clear after state load");
     CHECK(read32(mapData + plat->offGrassRate) == 30u, "Gen 4 grass rate not restored: %u", read32(mapData + plat->offGrassRate));
     CHECK(read32(mapData + plat->offSurfRate) == 15u, "Gen 4 surf rate not restored: %u", read32(mapData + plat->offSurfRate));
+}
+
+void testGen4WildPinHealedAfterStateLoadWithNoPin() {
+    const PkNdsFieldGame* plat = pk_nds_field_game("CPUE", 1);
+    CHECK(plat != nullptr, "expected Platinum field game");
+    if (!plat) return;
+    clearMem();
+
+    const uint32_t fs = 0x02100000u, pm = 0x02101000u, parent = 0x02102000u, mapData = 0x02103000u, loc = 0x02104000u;
+    const uint32_t mapId = 42u;
+    write32(plat->fieldSystemPtr, fs);
+    write32(fs + plat->offProcessManager, pm);
+    write32(pm, parent);
+    write32(fs + plat->offRunningFieldMap, 1);
+    write32(fs + plat->offMapHeaderData, mapData);
+    write32(fs + plat->offLocation, loc);
+    write32(loc, mapId);
+    const uint32_t table = mapData + plat->offGrassRate;
+    write32(table, 30u);
+    write16(table + 8, 41u);    // a checked slot: the cart's species
+    write16(table + 0x40, 7u);  // a stand-in word: taken whatever it holds
+    pk_nds_field_reset_wild();
+
+    // The pin goes in on a field frame.
+    const uint32_t triples[6] = { 8u | 2u << 16 | 1u << 24, 41u, 63u, 0x40u | 2u << 16, 7u, 63u };
+    pk_nds_field_set_wild_pin_writes((int) mapId, triples, 2);
+    pk_nds_field_state(plat, read32, write32, 0);
+    CHECK(read16(table + 8) == 63u && read16(table + 0x40) == 63u, "Gen 4 pin didn't go in");
+
+    // Take it out: the game's own values come back.
+    pk_nds_field_set_wild_pin_writes(-1, nullptr, 0);
+    pk_nds_field_state(plat, read32, write32, 0);
+    CHECK(read16(table + 8) == 41u && read16(table + 0x40) == 7u, "Gen 4 pin didn't come out");
+
+    // A state made while it was in, loaded with no pin on: the pin's values are in RAM again, and go.
+    write16(table + 8, 63u);
+    write16(table + 0x40, 63u);
+    pk_nds_field_reset_wild();
+    pk_nds_field_state(plat, read32, write32, 0);
+    CHECK(read16(table + 8) == 41u, "Gen 4 checked slot not healed: %u", read16(table + 8));
+    CHECK(read16(table + 0x40) == 7u, "Gen 4 stand-in word not healed: %u", read16(table + 0x40));
+
+    // The same state loaded with another pin asked for on the map: healed first, then the new one goes in.
+    write16(table + 8, 63u);
+    write16(table + 0x40, 63u);
+    pk_nds_field_reset_wild();
+    const uint32_t other[3] = { 8u | 2u << 16 | 1u << 24, 41u, 74u };
+    pk_nds_field_set_wild_pin_writes((int) mapId, other, 1);
+    pk_nds_field_state(plat, read32, write32, 0);
+    CHECK(pk_nds_field_wild_pin_state() == 2 && read16(table + 8) == 74u, "new Gen 4 pin refused after a stale one: %u", read16(table + 8));
+    CHECK(read16(table + 0x40) == 7u, "Gen 4 stand-in word not healed under a new pin: %u", read16(table + 0x40));
+    pk_nds_field_set_wild_pin_writes(-1, nullptr, 0);
+    pk_nds_field_state(plat, read32, write32, 0);
+    CHECK(read16(table + 8) == 41u, "second Gen 4 pin didn't come out");
+}
+
+void testWildPinOverOtherVersionsSpecies() {
+    const PkNdsFieldGame* hg = pk_nds_field_game("IPKE", 0);
+    CHECK(hg != nullptr && hg->rateBytes, "expected HeartGold field game");
+    if (!hg) return;
+    clearMem();
+
+    const uint32_t fs = 0x02100000u, pm = 0x02101000u, parent = 0x02102000u, mapData = 0x02103000u, loc = 0x02104000u;
+    const uint32_t mapId = 42u;
+    write32(hg->fieldSystemPtr, fs);
+    write32(fs + hg->offProcessManager, pm);
+    write32(pm, parent);
+    write32(fs + hg->offRunningFieldMap, 1);
+    write32(fs + hg->offMapHeaderData, mapData);
+    write32(fs + hg->offLocation, loc);
+    write32(loc, mapId);
+    const uint32_t table = mapData + hg->offGrassRate;
+    pk_nds_field_reset_wild();
+    const int32_t quads[4] = { (int32_t) mapId, 20, 41, 165 };
+    pk_nds_field_set_other_version(quads, 1);
+
+    // The other version's species sits in the slot the pin checks: the pin still goes in, and the cart's own comes back.
+    write16(table + 20, 165u);
+    const uint32_t triples[3] = { 20u | 2u << 16 | 1u << 24, 41u, 63u };
+    pk_nds_field_set_wild_pin_writes((int) mapId, triples, 1);
+    pk_nds_field_state(hg, read32, write32, 0);
+    CHECK(pk_nds_field_wild_pin_state() == 2 && read16(table + 20) == 63u, "pin refused over the other version's species: %u", read16(table + 20));
+    pk_nds_field_set_other_version(nullptr, 0);
+    pk_nds_field_set_wild_pin_writes(-1, nullptr, 0);
+    pk_nds_field_state(hg, read32, write32, 0);
+    CHECK(read16(table + 20) == 41u, "the cart's species not back after the pin: %u", read16(table + 20));
 }
 
 void testGen5WildRatesRestoredAfterStateLoadResetOnSameZone() {
@@ -595,13 +687,29 @@ void testBoundlessKitBuildsArm9Size() {
     CHECK(!pk_nds_boundless_black2(head, sizeof head), "cleared, it's gone");
 }
 
+// The places of the games played before fill the wait's list; the game on now still gets every one of its own settled,
+// also two whose addresses are 32 bytes apart.
+void testPlacesSettleAfterOtherGamesFilledTheList() {
+    clearMem();
+    for (uint32_t i = 0; i < 40; i++) pk_nds_settle::settled(0x02010000u + i * 0x40u, 2, read32);
+    bool all = false;
+    for (int frame = 0; frame < 8; frame++) {
+        all = true;
+        for (uint32_t i = 0; i < 10; i++) all &= pk_nds_settle::settled(0x02100000u + i * 0x20u, 2, read32);
+    }
+    CHECK(all, "a place never settled with the list full of other games'");
+}
+
 int main() {
+    testPlacesSettleAfterOtherGamesFilledTheList();
     testKitPortIsItsBasesPort();
     testBoundlessKitBuildsArm9Size();
     testBoundlessBuildsByArm9Size();
     testGen4FullExpRestoredOnFreshCoreWhenOffOrSplit();
     testGen5FullExpRestoredOnFreshCoreWhenOff();
     testGen4WildRatesRestoredAfterStateLoadResetOnSameMap();
+    testGen4WildPinHealedAfterStateLoadWithNoPin();
+    testWildPinOverOtherVersionsSpecies();
     testGen5WildRatesRestoredAfterStateLoadResetOnSameZone();
     testGen4ActionCancelUnhooksArmedJobBeforeStateCapture();
     testDisarmLoadedRestoresArmedHookFromSavestateOnFreshCore();

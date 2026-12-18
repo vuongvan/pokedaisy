@@ -405,6 +405,8 @@
   "The app (IPA)": "앱 (IPA)",
   "A Nintendo Switch that already runs homebrew, opened from the Homebrew Menu. An early preview.": "홈브루를 실행할 수 있는 Nintendo Switch. Homebrew Menu에서 열어요. 아직 초기 미리보기예요.",
   "The app (.nro)": "앱 (.nro)",
+  "A PS Vita that already runs homebrew. An early preview.": "홈브루를 실행할 수 있는 PS Vita. 아직 초기 미리보기예요.",
+  "The app (.vpk)": "앱 (.vpk)",
   "PRE-RELEASE": "사전 출시",
   "ADD TO ALTSTORE": "ALTSTORE에 추가",
   "Installs PokeDaisy through AltStore Classic, which keeps it up to date.": "AltStore Classic으로 PokeDaisy를 설치하고 최신 상태로 유지해요.",
@@ -524,5 +526,9 @@
   "You already voted for this game from this address.": "이 주소에서 이미 이 게임에 투표했어요.",
   "Your vote didn't go through. Try again in a moment.": "투표가 되지 않았어요. 잠시 뒤에 다시 해 보세요.",
   "Your vote was taken back.": "투표를 취소했어요.",
-  "{n} requests": "요청 {n}건"
+  "{n} requests": "요청 {n}건",
+  "A wild 404 appeared!": "야생의 404가 나타났다!",
+  "There's no page at this address. It may have moved, or the link has a typo.": "이 주소에는 페이지가 없어요. 주소가 바뀐 페이지이거나 링크에 오타가 있을 수 있어요.",
+  "Page not found": "페이지를 찾을 수 없어요",
+  "HOME": "홈"
 }

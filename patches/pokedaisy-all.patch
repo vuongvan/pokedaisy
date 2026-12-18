@@ -1,5 +1,5 @@
 diff --git a/app/build.gradle.kts b/app/build.gradle.kts
-index d0d1be9..6908c71 100644
+index a0a009e..eafc303 100644
 --- a/app/build.gradle.kts
 +++ b/app/build.gradle.kts
 @@ -76,7 +76,7 @@ android {
@@ -12,7 +12,7 @@ index d0d1be9..6908c71 100644
          targetSdk = 34
          // Bump both for every GitHub release: the updater compares versionName
 diff --git a/app/src/main/cpp/pokedaisy_jni.c b/app/src/main/cpp/pokedaisy_jni.c
-index 4961b94..fc261d1 100644
+index 70992d3..cb3d9af 100644
 --- a/app/src/main/cpp/pokedaisy_jni.c
 +++ b/app/src/main/cpp/pokedaisy_jni.c
 @@ -81,6 +81,23 @@ Java_com_pokedaisy_app_MgbaCore_pkInit(JNIEnv* env, jobject thiz,
@@ -39,19 +39,6 @@ index 4961b94..fc261d1 100644
  JNIEXPORT void JNICALL
  Java_com_pokedaisy_app_MgbaCore_pkDeinit(JNIEnv* env, jobject thiz) {
      pkTeardown();
-diff --git a/app/src/main/kotlin/com/pokedaisy/app/EmulatorEngine.kt b/app/src/main/kotlin/com/pokedaisy/app/EmulatorEngine.kt
-index 3ffe9ca..d51cdf5 100644
---- a/app/src/main/kotlin/com/pokedaisy/app/EmulatorEngine.kt
-+++ b/app/src/main/kotlin/com/pokedaisy/app/EmulatorEngine.kt
-@@ -191,7 +191,7 @@ class EmulatorEngine(
-     /** Desired option state for the loaded game. */
-     val gameOptions get() = playback.options
-     @Volatile var onShinyChanged: () -> Unit = {}
--    val shiny by lazy { playback.bindShiny(gameCalls, BuildConfig.DEBUG) { onShinyChanged() } }
-+    val shiny by lazy { playback.bindShiny(gameCalls, true) { onShinyChanged() } }
- 
-     private val playerLook = com.pokedaisy.app.companion.GamePlayerLook(
-         object : com.pokedaisy.app.game.PlayerLookCore {
 diff --git a/app/src/main/kotlin/com/pokedaisy/app/GameScreenView.kt b/app/src/main/kotlin/com/pokedaisy/app/GameScreenView.kt
 index 5c549fa..4ee57e5 100644
 --- a/app/src/main/kotlin/com/pokedaisy/app/GameScreenView.kt
@@ -116,10 +103,10 @@ index 0000000..4a1e461
 +    }
 +}
 diff --git a/app/src/main/kotlin/com/pokedaisy/app/LibraryActivity.kt b/app/src/main/kotlin/com/pokedaisy/app/LibraryActivity.kt
-index 79d384b..d946625 100644
+index b2cba75..2ad1fe8 100644
 --- a/app/src/main/kotlin/com/pokedaisy/app/LibraryActivity.kt
 +++ b/app/src/main/kotlin/com/pokedaisy/app/LibraryActivity.kt
-@@ -181,6 +181,30 @@ class LibraryActivity : ComponentActivity() {
+@@ -183,6 +183,30 @@ class LibraryActivity : ComponentActivity() {
          uri?.let { startImport(it, play = false) }
      }
  
@@ -150,7 +137,7 @@ index 79d384b..d946625 100644
      /** PATCH A ROM: a .bps / .xdelta applied to a ROM the library has (internal for ui-preview). */
      private val patcherDelegate = lazy {
          AndroidRomPatches(this) { out ->
-@@ -887,6 +911,7 @@ class LibraryActivity : ComponentActivity() {
+@@ -914,6 +938,7 @@ class LibraryActivity : ComponentActivity() {
      /** The header's +: one ROM file, a ROMs folder (several can be linked), or the folders linked so far. */
      private enum class AddChoice(val label: String) {
          FILE(tk("ADD A ROM FILE")), FOLDER(tk("ADD A ROMS FOLDER")), MANAGE(tk("MANAGE ROMS FOLDERS")), PATCH(tk("PATCH A ROM")),
@@ -158,7 +145,7 @@ index 79d384b..d946625 100644
          /** Game kits (FeatureFlags.gameKits): GAME KITS' page, adding one. */
          KIT(tk("ADD A GAME KIT")),
      }
-@@ -903,6 +928,12 @@ class LibraryActivity : ComponentActivity() {
+@@ -930,6 +955,12 @@ class LibraryActivity : ComponentActivity() {
                  Intent(this, SettingsActivity::class.java).putExtra(SettingsActivity.EXTRA_SCREEN, SettingsActivity.SCREEN_ROMS_FOLDERS),
              )
              AddChoice.PATCH -> pickPatch.launch(arrayOf("*/*"))
@@ -171,7 +158,7 @@ index 79d384b..d946625 100644
              AddChoice.KIT -> startActivity(
                  Intent(this, SettingsActivity::class.java).putExtra(SettingsActivity.EXTRA_SCREEN, SettingsActivity.SCREEN_GAME_KITS),
              )
-@@ -1002,7 +1033,12 @@ class LibraryActivity : ComponentActivity() {
+@@ -1029,7 +1060,12 @@ class LibraryActivity : ComponentActivity() {
              if (addMenu) {
                  OptionSelector(
                      tr("ADD GAMES"), AddChoice.entries.filter { it != AddChoice.KIT || FeatureFlags.gameKits(this@LibraryActivity) },
@@ -185,7 +172,7 @@ index 79d384b..d946625 100644
                      onPick = ::pickAdd,
                      onDismiss = { addMenu = false },
                      badge = {
-@@ -2246,10 +2282,7 @@ class LibraryActivity : ComponentActivity() {
+@@ -2282,10 +2318,7 @@ class LibraryActivity : ComponentActivity() {
              } catch (t: Throwable) {
                  null
              } ?: return@Thread
@@ -198,7 +185,7 @@ index 79d384b..d946625 100644
      }
  
 diff --git a/app/src/main/kotlin/com/pokedaisy/app/MgbaCore.kt b/app/src/main/kotlin/com/pokedaisy/app/MgbaCore.kt
-index df5a5f2..3b3fec8 100644
+index c8488e7..56d6953 100644
 --- a/app/src/main/kotlin/com/pokedaisy/app/MgbaCore.kt
 +++ b/app/src/main/kotlin/com/pokedaisy/app/MgbaCore.kt
 @@ -19,6 +19,12 @@ object MgbaCore {
@@ -215,19 +202,10 @@ index df5a5f2..3b3fec8 100644
      external fun pkVideoBuffer(): ByteBuffer?
      external fun pkVideoWidth(): Int
 diff --git a/app/src/main/kotlin/com/pokedaisy/app/PokeDaisyActivity.kt b/app/src/main/kotlin/com/pokedaisy/app/PokeDaisyActivity.kt
-index 2c05d09..5d55b82 100644
+index 34981f4..eff4684 100644
 --- a/app/src/main/kotlin/com/pokedaisy/app/PokeDaisyActivity.kt
 +++ b/app/src/main/kotlin/com/pokedaisy/app/PokeDaisyActivity.kt
-@@ -2359,7 +2359,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
-         override fun setShinyOdds(odds: Int) {
-             if (::engine.isInitialized) engine.shiny.setOdds(odds)
-         }
--        override val shinyOddsChoices get() = com.pokedaisy.app.companion.data.ShinyOdds.choices(BuildConfig.DEBUG)
-+        override val shinyOddsChoices get() = com.pokedaisy.app.companion.data.ShinyOdds.DEBUG_CHOICES
-         override val shinyOddsSupported get() = ::engine.isInitialized && engine.shiny.supported
-         override val playerLookSupported get() = lookSession.supported
-         override val playerLooks get() = lookSession.choices
-@@ -3239,6 +3239,9 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
+@@ -3287,6 +3287,9 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
              input = input, writer = { a, b -> MgbaCore.pkWriteBytes(a, b) },
              caller = { fn, a0, a1, a2, a3 -> if (MgbaCore.pkCallSafe()) MgbaCore.pkCall(fn, a0, a1, a2, a3) else BattleInputController.CALL_NOT_NOW },
              retryUnshownBattle = true)
@@ -238,7 +216,7 @@ index 2c05d09..5d55b82 100644
              appContext = applicationContext
              onShinyChanged = ::syncShinyAchievements
 diff --git a/app/src/main/kotlin/com/pokedaisy/app/RomFolder.kt b/app/src/main/kotlin/com/pokedaisy/app/RomFolder.kt
-index 3a4ff7a..1bee3e3 100644
+index ce840d2..ca5758f 100644
 --- a/app/src/main/kotlin/com/pokedaisy/app/RomFolder.kt
 +++ b/app/src/main/kotlin/com/pokedaisy/app/RomFolder.kt
 @@ -55,14 +55,16 @@ object RomFolder {
@@ -314,14 +292,14 @@ index 3a4ff7a..1bee3e3 100644
      fun blocked(context: Context): Set<String> =
 @@ -374,7 +368,7 @@ object RomFolder {
       * linked before Black was supported stayed out of the library). */
-     private val SUPPORTED = "#supported\t" + Integer.toHexString(
+     internal val SUPPORTED_GAMES: List<String> =
          // "pokemon": the cache from before unsupported Pokémon games were listed ([Entry.pokemon]) read again once.
--        (listOf("pokemon") + TelemetrySampler.SUPPORTED_HACK_SHA1S.sorted() + TelemetrySampler.SUPPORTED_GB_SHA1S.sorted() +
-+        (listOf("pokemon", "plain") + TelemetrySampler.SUPPORTED_HACK_SHA1S.sorted() + TelemetrySampler.SUPPORTED_GB_SHA1S.sorted() +
+-        listOf("pokemon") + TelemetrySampler.SUPPORTED_HACK_SHA1S.sorted() + TelemetrySampler.SUPPORTED_GB_SHA1S.sorted() +
++        listOf("pokemon", "plain") + TelemetrySampler.SUPPORTED_HACK_SHA1S.sorted() + TelemetrySampler.SUPPORTED_GB_SHA1S.sorted() +
              com.pokedaisy.app.companion.data.RETAIL_DUMPS.map { it.sha1 } +
              TelemetrySampler.NDS_GAMES.map { (code, rev) -> "$code:$rev" }.sorted() +
              com.pokedaisy.app.companion.data.OriginHeartGold.V4_0_3_EN_RC8_SHA1 +
-@@ -443,7 +437,7 @@ object RomFolder {
+@@ -448,7 +442,7 @@ object RomFolder {
              p[0] to Entry(
                  size, modified, code == "1" || code == "M" || code == "B" || code == "K" || code == "O", partial = code == "P", matched = code == "M",
                  tryable = code == "T", pokemon = code == "N" || code == "Z", legacy = again || code == "0" || oldArchive || unlisted3ds,
@@ -330,7 +308,7 @@ index 3a4ff7a..1bee3e3 100644
              )
          }.toMap()
      }
-@@ -458,6 +452,7 @@ object RomFolder {
+@@ -463,6 +457,7 @@ object RomFolder {
              e.supported -> "1"
              e.partial -> "P"
              e.tryable -> "T"
@@ -352,13 +330,13 @@ index 25dbc21..22410dc 100644
  BOUNDLESS_CODE = "IMWE"
  BOUNDLESS_BASES = ("v1.0", "v1.0.8", "v1.0.9", "v1.0.10", "v1.1.0")   # BoundlessBlack2.BUILDS (v1.0.10 from 1.7.1-beta.4, v1.1.0 from 1.7.1-beta.5)
 diff --git a/shared-ui/src/commonMain/kotlin/com/pokedaisy/app/BattleInputController.kt b/shared-ui/src/commonMain/kotlin/com/pokedaisy/app/BattleInputController.kt
-index 0e1ce29..6e3444d 100644
+index 392e3be..acff5ae 100644
 --- a/shared-ui/src/commonMain/kotlin/com/pokedaisy/app/BattleInputController.kt
 +++ b/shared-ui/src/commonMain/kotlin/com/pokedaisy/app/BattleInputController.kt
-@@ -1316,8 +1316,11 @@ private fun builtInSwitchAddrs(
-     // (DOWN walks 0 -> 2 -> 4 -> 5 -> CANCEL, headless).
-     // Pokemon Platinum Emerald: Emerald's list at its own gPartyMenu (NATIVE_PLATINUM_EMERALD). Headless: a written POKéMON
-     // cell + A opened it, DOWN walked slotId 0 -> 1 -> 2, A, SHIFT sent slot 1 in.
+@@ -1320,8 +1320,11 @@ private fun builtInSwitchAddrs(
+     // opened it, DOWN walked slotId 0 -> 1.
+     game == com.pokedaisy.app.companion.data.GameKind.EMERALD_EX ->
+         BattleInputController.SwitchAddrs(partyMenu = 0x0201A060L, party = 0x0201A0F4L)
 +    // The config's own gPartyMenu and gPlayerParty first (a game kit's build moves them: 0.54.5's are 0x0203592C / 0x020395C4);
 +    // v0.52.1's (NATIVE_PLATINUM_EMERALD has the same two) when the config has none.
      game == com.pokedaisy.app.companion.data.GameKind.PLATINUM_EMERALD ->
@@ -368,7 +346,7 @@ index 0e1ce29..6e3444d 100644
      // Pokemon Pisces: Emerald's list at its own gPartyMenu (NATIVE_PISCES). Headless: a written POKéMON cell + A opened it,
      // DOWN walked slotId 0 -> 1, A, SHIFT sent slot 1 in (gBattlerPartyIndexes[0] = 1).
      game == com.pokedaisy.app.companion.data.GameKind.PISCES ->
-@@ -1357,6 +1360,9 @@ private fun builtInSwitchAddrs(
+@@ -1363,6 +1366,9 @@ private fun builtInSwitchAddrs(
      game == com.pokedaisy.app.companion.data.GameKind.FIRERED &&
          com.pokedaisy.app.companion.data.RETAIL_PORTS.containsKey("$romCode$romRev") ->
          telemetry.knownPartyMenu()?.let { (menu, party) -> BattleInputController.SwitchAddrs(partyMenu = menu, party = party) }
@@ -412,10 +390,10 @@ index 3d2e61e..53847a8 100644
          contentAlignment = Alignment.Center,
          modifier = Modifier
 diff --git a/shared-ui/src/commonMain/kotlin/com/pokedaisy/app/companion/ui/SharedGameScreen.kt b/shared-ui/src/commonMain/kotlin/com/pokedaisy/app/companion/ui/SharedGameScreen.kt
-index a940229..200a580 100644
+index a3e4da3..7cdc781 100644
 --- a/shared-ui/src/commonMain/kotlin/com/pokedaisy/app/companion/ui/SharedGameScreen.kt
 +++ b/shared-ui/src/commonMain/kotlin/com/pokedaisy/app/companion/ui/SharedGameScreen.kt
-@@ -109,8 +109,9 @@ fun GameScreen(
+@@ -111,8 +111,9 @@ fun GameScreen(
          val gh = gameHeight(if (portrait.enabled) w else (w - side.arrange(w).gameRightMargin).coerceAtLeast(0))
          // Upright, everything starts under the camera cutout and the screen's rounded top corners ([GameScreenState.topSafe]).
          val top = if (portrait.enabled && portrait.hinge == null) state.topSafe.coerceIn(0, h / 4) else 0
@@ -427,7 +405,7 @@ index a940229..200a580 100644
          state.gripPlacement = frames.portrait?.grip ?: PortraitLayout.Grip.ABOVE
          val full = Rect(0f, 0f, w.toFloat(), h.toFloat())
          fun measured(index: Int, rect: Rect) = items[index].measure(Constraints.fixed(
-@@ -133,7 +134,8 @@ fun GameScreen(
+@@ -135,7 +136,8 @@ fun GameScreen(
          val slide = if (!portrait.enabled && !side.isWindow) ((frames.companion.width + handle.width) * (1f - reveal)).roundToInt() else 0
          val panelLeft = frames.companion.left.roundToInt() + slide
          fun chromeRect(x: Int, y: Int, width: Int, height: Int) = Rect(x.toFloat(), y.toFloat(), (x + width).toFloat(), (y + height).toFloat())
@@ -735,10 +713,10 @@ index 646edc6..be05874 100644
      private fun scan(rom: LittleEndianReader, s: IntArray): List<Int> {
          val out = ArrayList<Int>()
 diff --git a/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/Poller.kt b/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/Poller.kt
-index 11d859e..ea0ac24 100644
+index ac26042..1030718 100644
 --- a/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/Poller.kt
 +++ b/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/Poller.kt
-@@ -322,7 +322,9 @@ class TelemetrySampler {
+@@ -324,7 +324,9 @@ class TelemetrySampler {
          fireRedEngine = kit.game.engine == com.pokedaisy.app.companion.kits.KitEngine.FIRERED
          nativeCfg = kit.config!!
          baseCfg = kit.baseKey?.let(::kitBaseConfig)
@@ -749,7 +727,7 @@ index 11d859e..ea0ac24 100644
          retailRom = false
          retailEngine = null
          // A game the app supports by itself had its own text picked as it was detected: the kit's names replace it.
-@@ -657,7 +659,7 @@ class TelemetrySampler {
+@@ -662,7 +664,7 @@ class TelemetrySampler {
                  moveSplitChosen = true
                  val cfg = nativeCfg
                  val split = cfg?.let { MoveSplit.read(reader, it.movesInfoBase, it.movesInfoStride, activeMoveData) }

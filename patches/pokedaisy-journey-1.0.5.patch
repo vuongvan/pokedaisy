@@ -1,0 +1,45 @@
+diff --git a/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/Gen3Mon.kt b/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/Gen3Mon.kt
+index d32d0c3..20a6b2d 100644
+--- a/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/Gen3Mon.kt
++++ b/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/Gen3Mon.kt
+@@ -551,6 +554,31 @@ private class Gen3Substructs(
+     val sheen: Int = 0,
+ )
+ 
++/**
++ * Pokémon Journey 1.0.5's box: still encrypted with personality xor OT id, but the three substructs Growth, Attacks and
++ * EVs sit in a fixed order (no shuffle by personality), the fourth block is empty, the IV word is the EV block's last
++ * word, the moves 3 and 4 and all four PP are packed (11 and 7 bits), and the checksum covers just those 18 words. A mon of 1.0.4 and older fails this (its checksum is vanilla's), a
++ * mon of 1.0.5 fails vanilla's, so the checksum alone tells them apart. Checked on the six party mons of a 1.0.5 save.
++ */
++private fun decryptJourneyCompact(raw: ByteArray, off: Int, key: Int, storedChecksum: Int): Gen3Substructs? {
++    val w = IntArray(9) { s32le(raw, off + 0x20 + it * 4) xor key }
++    var sum = 0
++    for (x in w) sum += (x and 0xFFFF) + (x ushr 16)
++    if ((sum and 0xFFFF) != storedChecksum) return null
++    val g0 = w[0]; val g1 = w[1]; val g2 = w[2]
++    val a0 = w[3]; val a1 = w[4]; val a2 = w[5]
++    val e0 = w[6]; val e1 = w[7]; val e2 = w[8]
++    val nicknameTail = ((g1 ushr 21) and 0xFF) or (((g2 ushr 22) and 0xFF) shl 8)
++    return Gen3Substructs(
++        species = g0 and 0xFFFF, exp = g1.toLong() and 0xFFFFFFFFL,
++        // Attacks: moves 1 and 2 are u16s (a0); moves 3 and 4 are 11-bit fields of a1 (bits 0 and 11); the four PP are 7-bit fields of a2.
++        moves = intArrayOf(a0 and 0xFFFF, a0 ushr 16, a1 and 0x7FF, (a1 ushr 11) and 0x7FF),
++        pp = intArrayOf(a2 and 0x7F, (a2 ushr 7) and 0x7F, (a2 ushr 14) and 0x7F, (a2 ushr 21) and 0x7F),
++        evs = listOf(e0 and 0xFF, (e0 ushr 8) and 0xFF, (e0 ushr 16) and 0xFF, e0 ushr 24, e1 and 0xFF, (e1 ushr 8) and 0xFF),
++        ivWord = e2.toLong() and 0xFFFFFFFFL, heldItem = g0 ushr 16, nicknameTail = nicknameTail,
++    )
++}
++
+ private fun decryptGen3Substructs(raw: ByteArray, off: Int, monomyth: Boolean = false): Gen3Substructs? {
+     val storedChecksum = u16(raw, off + 28)
+     if (storedChecksum == 0) return null
+@@ -579,7 +607,7 @@ private fun decryptGen3Substructs(raw: ByteArray, off: Int, monomyth: Boolean =
+             3 -> { m0 = w0; m1 = w1 }
+         }
+     }
+-    if (sum != storedChecksum) return null
++    if (sum != storedChecksum) return decryptJourneyCompact(raw, off, key, storedChecksum)
+ 
+     // Growth: species u16, held item u16, experience u32.
+     val species = g0 and 0xFFFF

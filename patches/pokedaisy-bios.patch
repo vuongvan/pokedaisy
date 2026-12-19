@@ -1,0 +1,273 @@
+diff --git a/app/src/main/cpp/pokedaisy_jni.c b/app/src/main/cpp/pokedaisy_jni.c
+index 70992d3..cb3d9af 100644
+--- a/app/src/main/cpp/pokedaisy_jni.c
++++ b/app/src/main/cpp/pokedaisy_jni.c
+@@ -81,6 +81,23 @@ Java_com_pokedaisy_app_MgbaCore_pkInit(JNIEnv* env, jobject thiz,
+     return ok ? JNI_TRUE : JNI_FALSE;
+ }
+ 
++// GBA BIOS: the player's own gba_bios.bin for the next GBA game pkInit starts (null = the built-in BIOS). Emu thread.
++JNIEXPORT void JNICALL
++Java_com_pokedaisy_app_MgbaCore_pkSetBiosPath(JNIEnv* env, jobject thiz, jstring jPath) {
++    if (!jPath) {
++        pk_api_set_bios(NULL);
++        return;
++    }
++    const char* path = (*env)->GetStringUTFChars(env, jPath, NULL);
++    pk_api_set_bios(path);
++    (*env)->ReleaseStringUTFChars(env, jPath, path);
++}
++
++JNIEXPORT void JNICALL
++Java_com_pokedaisy_app_MgbaCore_pkSetBiosSkipBoot(JNIEnv* env, jobject thiz, jboolean always) {
++    pk_api_set_bios_skip_boot(always == JNI_TRUE);
++}
++
+ JNIEXPORT void JNICALL
+ Java_com_pokedaisy_app_MgbaCore_pkDeinit(JNIEnv* env, jobject thiz) {
+     pkTeardown();
+diff --git a/app/src/main/kotlin/com/pokedaisy/app/GbaBios.kt b/app/src/main/kotlin/com/pokedaisy/app/GbaBios.kt
+new file mode 100644
+index 0000000..4a1e461
+--- /dev/null
++++ b/app/src/main/kotlin/com/pokedaisy/app/GbaBios.kt
+@@ -0,0 +1,43 @@
++package com.pokedaisy.app
++
++import android.content.Context
++import android.util.Log
++import java.io.File
++import java.security.MessageDigest
++
++/**
++ * The player's own GBA BIOS. None is bundled: copy a dump of your own console's BIOS (16 KB) into the app's folder,
++ * `<external files>/bios/gba_bios.bin`, and the next GBA game starts with it (its boot logo and SWI code) instead of
++ * mGBA's built-in BIOS. Without the file nothing changes. Game Boy and DS games never use it.
++ */
++object GbaBios {
++    /** Names looked for in `<root>/bios/`, in this order. */
++    val NAMES = listOf("gba_bios.bin", "GBA_BIOS.BIN", "gba_bios.gba", "bios.gba", "bios.bin")
++
++    /** A GBA BIOS is exactly 16 KB. */
++    const val SIZE = 0x4000L
++
++    /** SHA-1 of the retail GBA BIOS (the one mGBA recognises); other sizes-right files still load, with a log line. */
++    const val OFFICIAL_SHA1 = "300c20df6731a33952ded8c436f7f186d25d3492"
++
++    private const val PREFS = "gba_bios"
++    private const val KEY_SKIP_BOOT = "skip_boot"
++
++    /** Whether the BIOS's boot animation is skipped for every game (off: it plays, except for carts that fail the BIOS's logo check). */
++    fun skipBoot(context: Context): Boolean = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_SKIP_BOOT, false)
++
++    fun setSkipBoot(context: Context, skip: Boolean) {
++        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_SKIP_BOOT, skip).apply()
++    }
++
++    /** The BIOS file under [root] (the app's folder: [AppStorage.root]), or null when there is none of the right size. */
++    fun find(root: File): File? {
++        val dir = File(root, "bios")
++        val file = NAMES.map { File(dir, it) }.firstOrNull { it.isFile && it.length() == SIZE } ?: return null
++        runCatching {
++            val sha1 = MessageDigest.getInstance("SHA-1").digest(file.readBytes()).joinToString("") { "%02x".format(it) }
++            if (sha1 != OFFICIAL_SHA1) Log.w("pokedaisy/bios", "${file.name}: not the retail GBA BIOS (sha1 $sha1); loading it anyway")
++        }
++        return file
++    }
++}
+diff --git a/app/src/main/kotlin/com/pokedaisy/app/LibraryActivity.kt b/app/src/main/kotlin/com/pokedaisy/app/LibraryActivity.kt
+index b2cba75..2ad1fe8 100644
+--- a/app/src/main/kotlin/com/pokedaisy/app/LibraryActivity.kt
++++ b/app/src/main/kotlin/com/pokedaisy/app/LibraryActivity.kt
+@@ -183,6 +183,30 @@ class LibraryActivity : ComponentActivity() {
+         uri?.let { startImport(it, play = false) }
+     }
+ 
++    private val pickBios = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
++        uri?.let(::importBios)
++    }
++
++    private fun importBios(uri: Uri) {
++        if (RomIntake.isOwn(this, uri)) return
++        Thread({
++            val dir = File(AppStorage.root(this), "bios").apply { mkdirs() }
++            val tmp = File(dir, "gba_bios.tmp")
++            val copied = runCatching {
++                contentResolver.openInputStream(uri)!!.use { input ->
++                    tmp.outputStream().use { RomIntake.copyCapped(input, it, GbaBios.SIZE) }
++                }
++                tmp.length() == GbaBios.SIZE
++            }.getOrDefault(false)
++            val out = File(dir, "gba_bios.bin")
++            val done = copied && (tmp.renameTo(out) || runCatching { tmp.copyTo(out, overwrite = true); true }.getOrDefault(false))
++            tmp.delete()
++            runOnUiThread {
++                Toast.makeText(this, if (done) tr("GBA BIOS set") else tr("Not a GBA BIOS (it must be 16 KB)"), Toast.LENGTH_LONG).show()
++            }
++        }, "pokedaisy-bios").apply { isDaemon = true; start() }
++    }
++
+     /** PATCH A ROM: a .bps / .xdelta applied to a ROM the library has (internal for ui-preview). */
+     private val patcherDelegate = lazy {
+         AndroidRomPatches(this) { out ->
+@@ -914,6 +938,7 @@ class LibraryActivity : ComponentActivity() {
+     /** The header's +: one ROM file, a ROMs folder (several can be linked), or the folders linked so far. */
+     private enum class AddChoice(val label: String) {
+         FILE(tk("ADD A ROM FILE")), FOLDER(tk("ADD A ROMS FOLDER")), MANAGE(tk("MANAGE ROMS FOLDERS")), PATCH(tk("PATCH A ROM")),
++        BIOS(tk("SET GBA BIOS")), BIOS_BOOT(tk("GBA BIOS INTRO")),
+         /** Game kits (FeatureFlags.gameKits): GAME KITS' page, adding one. */
+         KIT(tk("ADD A GAME KIT")),
+     }
+@@ -930,6 +955,12 @@ class LibraryActivity : ComponentActivity() {
+                 Intent(this, SettingsActivity::class.java).putExtra(SettingsActivity.EXTRA_SCREEN, SettingsActivity.SCREEN_ROMS_FOLDERS),
+             )
+             AddChoice.PATCH -> pickPatch.launch(arrayOf("*/*"))
++            AddChoice.BIOS -> pickBios.launch(arrayOf("*/*"))
++            AddChoice.BIOS_BOOT -> {
++                val skip = !GbaBios.skipBoot(this)
++                GbaBios.setSkipBoot(this, skip)
++                Toast.makeText(this, tr(if (skip) "GBA BIOS intro: skipped" else "GBA BIOS intro: shown"), Toast.LENGTH_SHORT).show()
++            }
+             AddChoice.KIT -> startActivity(
+                 Intent(this, SettingsActivity::class.java).putExtra(SettingsActivity.EXTRA_SCREEN, SettingsActivity.SCREEN_GAME_KITS),
+             )
+@@ -1029,7 +1060,12 @@ class LibraryActivity : ComponentActivity() {
+             if (addMenu) {
+                 OptionSelector(
+                     tr("ADD GAMES"), AddChoice.entries.filter { it != AddChoice.KIT || FeatureFlags.gameKits(this@LibraryActivity) },
+-                    AddChoice.FILE, { tr(it.label) }, m,
++                    AddChoice.FILE,
++                    {
++                        if (it == AddChoice.BIOS_BOOT) tr(if (GbaBios.skipBoot(this@LibraryActivity)) "GBA BIOS INTRO: SKIP" else "GBA BIOS INTRO: SHOW")
++                        else tr(it.label)
++                    },
++                    m,
+                     onPick = ::pickAdd,
+                     onDismiss = { addMenu = false },
+                     badge = {
+diff --git a/app/src/main/kotlin/com/pokedaisy/app/MgbaCore.kt b/app/src/main/kotlin/com/pokedaisy/app/MgbaCore.kt
+index c8488e7..56d6953 100644
+--- a/app/src/main/kotlin/com/pokedaisy/app/MgbaCore.kt
++++ b/app/src/main/kotlin/com/pokedaisy/app/MgbaCore.kt
+@@ -19,6 +19,12 @@ object MgbaCore {
+     external fun pkInit(romPath: String, savePath: String?): Boolean
+     external fun pkDeinit()
+ 
++    /** The player's own GBA BIOS file for the next GBA game [pkInit] starts; null = the built-in BIOS (see [GbaBios]). */
++    external fun pkSetBiosPath(path: String?)
++
++    /** true: the GBA BIOS's boot animation is skipped for every game; false: shown, except for carts the BIOS wouldn't boot (see [GbaBios]). */
++    external fun pkSetBiosSkipBoot(always: Boolean)
++
+     /** Direct buffer over the native RGBA8888 framebuffer, [pkVideoWidth] x [pkVideoHeight]. */
+     external fun pkVideoBuffer(): ByteBuffer?
+     external fun pkVideoWidth(): Int
+diff --git a/app/src/main/kotlin/com/pokedaisy/app/PokeDaisyActivity.kt b/app/src/main/kotlin/com/pokedaisy/app/PokeDaisyActivity.kt
+index 917411e..5b80362 100644
+--- a/app/src/main/kotlin/com/pokedaisy/app/PokeDaisyActivity.kt
++++ b/app/src/main/kotlin/com/pokedaisy/app/PokeDaisyActivity.kt
+@@ -3287,6 +3287,9 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
+             input = input, writer = { a, b -> MgbaCore.pkWriteBytes(a, b) },
+             caller = { fn, a0, a1, a2, a3 -> if (MgbaCore.pkCallSafe()) MgbaCore.pkCall(fn, a0, a1, a2, a3) else BattleInputController.CALL_NOT_NOW },
+             retryUnshownBattle = true)
++        // GBA BIOS: bios/gba_bios.bin in the app's folder, when the player put one there (GbaBios).
++        MgbaCore.pkSetBiosPath(GbaBios.find(AppStorage.root(this))?.absolutePath)
++        MgbaCore.pkSetBiosSkipBoot(GbaBios.skipBoot(this))
+         engine = EmulatorEngine(input, states!!, ffMusicCache, battleSession, Prefs(this), telemetry, musicSource).apply {
+             appContext = applicationContext
+             onShinyChanged = ::syncShinyAchievements
+diff --git a/shared/src/commonMain/cpp/pk_api.h b/shared/src/commonMain/cpp/pk_api.h
+index 5d811d2..2f6cd7c 100644
+--- a/shared/src/commonMain/cpp/pk_api.h
++++ b/shared/src/commonMain/cpp/pk_api.h
+@@ -34,6 +34,12 @@ enum {
+ /** Starts the game at [romPath] (a .gba, .gb, .gbc or .nds), any game before it closed first. [savePath] (may be NULL) is
+  * its battery save, created if missing and written as the game saves; a file it can't write still loads. */
+ bool pk_api_init(const char* romPath, const char* savePath);
++/** The player's own GBA BIOS (gba_bios.bin, 16 KB) for the next GBA game pk_api_init starts; NULL or "" = mGBA's built-in
++ * (HLE) BIOS, as before. A file that isn't 16384 bytes is ignored. Not for Game Boy / DS games. */
++void pk_api_set_bios(const char* path);
++/** With a BIOS from pk_api_set_bios: true skips the BIOS's boot animation for every GBA game; false (the default) runs it for carts with the
++ * standard Nintendo logo and skips it only for carts that fail the BIOS's logo check. */
++void pk_api_set_bios_skip_boot(bool always);
+ /** Closes the game: its save written and closed, everything it held freed. Nothing up = nothing to do. */
+ void pk_api_deinit(void);
+ /** PK_API_PLATFORM_GBA / _GB / _NDS, or _NONE with no game up. */
+diff --git a/shared/src/commonMain/cpp/pk_session.c b/shared/src/commonMain/cpp/pk_session.c
+index 94dd438..63a0289 100644
+--- a/shared/src/commonMain/cpp/pk_session.c
++++ b/shared/src/commonMain/cpp/pk_session.c
+@@ -267,6 +267,38 @@ struct mCore* pkMainCore(void) {
+     return g.core;
+ }
+ 
++// The player's GBA BIOS file for the next pk_api_init (pk_api_set_bios); empty = mGBA's built-in one.
++static char pkBiosPath[1024];
++
++// Whether the cart's header carries the standard Nintendo logo (bytes 0x04..0x9F): the real BIOS checks it at boot and stops at its
++// logo screen on a cart that fails (a ROM that bypasses the BIOS, like Pokemon Epsilon Emerald, whose logo has one byte changed).
++// Only its CRC32 is kept here, not the logo.
++static bool pk_cart_logo_ok(struct mCore* core) {
++    struct GBA* gba = (struct GBA*) core->board;
++    if (!gba->memory.rom || gba->memory.romSize < 0xA0) return false;
++    const uint8_t* p = (const uint8_t*) gba->memory.rom + 4;
++    uint32_t c = 0xFFFFFFFFu;
++    for (int i = 0; i < 156; i++) {
++        c ^= p[i];
++        for (int k = 0; k < 8; k++) c = (c >> 1) ^ (0xEDB88320u & (0u - (c & 1u)));
++    }
++    return ~c == 0xD0BEB55Eu;
++}
++
++void pk_api_set_bios(const char* path) {
++    if (path && *path && strlen(path) < sizeof pkBiosPath) {
++        strcpy(pkBiosPath, path);
++    } else {
++        pkBiosPath[0] = '\0';
++    }
++}
++
++static bool pkBiosSkipBoot;
++
++void pk_api_set_bios_skip_boot(bool always) {
++    pkBiosSkipBoot = always;
++}
++
+ bool pk_api_init(const char* romPath, const char* savePath) {
+     if (g.core
+ #ifdef PK_NDS_ENABLED
+@@ -342,6 +374,21 @@ bool pk_api_init(const char* romPath, const char* savePath) {
+         return false;
+     }
+ 
++    // The player's own GBA BIOS, when they gave one (gba_bios.bin, exactly 16 KB): mGBA then runs it - its boot logo and
++    // its SWI code - instead of the built-in HLE one. mGBA owns the file from here on (it closes it with the core).
++    bool biosLoaded = false;
++    if (pkBiosPath[0] && pk_is_gba(core)) {
++        struct VFile* bios = VFileOpen(pkBiosPath, O_RDONLY);
++        if (bios && bios->size(bios) == 0x4000) {
++            core->loadBIOS(core, bios, 0);
++            biosLoaded = true;
++            LOGI("GBA BIOS loaded: %s", pkBiosPath);
++        } else {
++            LOGE("GBA BIOS ignored (not a 16 KB file): %s", pkBiosPath);
++            if (bios) bios->close(bios);
++        }
++    }
++
+     struct VFile* saveVf = NULL;
+     g.saveReadOnly = false;
+     if (savePath) {
+@@ -367,6 +414,12 @@ bool pk_api_init(const char* romPath, const char* savePath) {
+     }
+ 
+     core->reset(core);
++    // The BIOS's boot animation is skipped when the player's setting says so, and for a game whose cart fails the BIOS's logo check (it starts
++    // at its entry, as with the built-in BIOS); the others go through the real BIOS's logo first.
++    if (biosLoaded && (pkBiosSkipBoot || !pk_cart_logo_ok(core))) {
++        GBASkipBIOS(core->board);
++        LOGI("GBA BIOS: boot skipped");
++    }
+     bool perf = pkPerfOn();
+     pk_idle_detect(core, perf);   // the game's wait for VBlank skipped, not run (pk_perf.h)
+     pk_heal_rtc(core);

@@ -1,0 +1,415 @@
+diff --git a/app/build.gradle.kts b/app/build.gradle.kts
+index b9e4488..9ebdd16 100644
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -76,7 +76,7 @@ android {
+     ndkVersion = "28.2.13676358"
+ 
+     defaultConfig {
+-        applicationId = "com.pokedaisy.app"
++        applicationId = "com.pokedaisy.emu"
+         minSdk = 26
+         targetSdk = 34
+         // Bump both for every GitHub release: the updater compares versionName
+diff --git a/app/src/main/kotlin/com/pokedaisy/app/LibraryActivity.kt b/app/src/main/kotlin/com/pokedaisy/app/LibraryActivity.kt
+index b2cba75..2ad1fe8 100644
+--- a/app/src/main/kotlin/com/pokedaisy/app/LibraryActivity.kt
++++ b/app/src/main/kotlin/com/pokedaisy/app/LibraryActivity.kt
+@@ -2282,10 +2318,7 @@ class LibraryActivity : ComponentActivity() {
+             } catch (t: Throwable) {
+                 null
+             } ?: return@Thread
+-            // Supported, or an expansion hack the app reads by itself: no "add anyway?" for a game the companion will read.
+-            val supported = CompanionSupport.isSupported(pending.tmp) ||
+-                runCatching { CompanionSupport.verdict(pending.tmp) }.getOrNull() == CompanionSupport.Verdict.PARTIAL
+-            runOnUiThread { if (supported) finishImport(pending) else pendingImport = pending }
++            runOnUiThread { finishImport(pending) }
+         }, "pokedaisy-import").apply { isDaemon = true; start() }
+     }
+ 
+diff --git a/app/src/main/kotlin/com/pokedaisy/app/RomFolder.kt b/app/src/main/kotlin/com/pokedaisy/app/RomFolder.kt
+index ce840d2..ca5758f 100644
+--- a/app/src/main/kotlin/com/pokedaisy/app/RomFolder.kt
++++ b/app/src/main/kotlin/com/pokedaisy/app/RomFolder.kt
+@@ -55,14 +55,16 @@ object RomFolder {
+         /** Read through a game kit ([CompanionSupport.Verdict.KIT]): supported, its KIT tag ("K"; an official one's "O"). */
+         val kit: Boolean = false,
+         val officialKit: Boolean = false,
++        /** A playable cart (header read only, never hashed): listed with no tag ("G"). */
++        val plain: Boolean = false,
+     ) {
+         // A blocked game is listed too, BLOCKED over its name: it still plays as a plain game, and its saves and
+         // backups stay in reach. Left out ("X"), it vanished from a linked folder (Discord / Reddit, 2026-12-03: a
+         // Recharged Yellow player couldn't find the game or its save and lost the run in another emulator).
+-        val listed get() = supported || partial || tryable || pokemon || blocked
++        val listed get() = supported || partial || tryable || pokemon || blocked || plain
+ 
+         /** This answer, to be read again by the next scan. */
+-        fun again() = Entry(size, modified, supported, partial, matched, tryable, pokemon, legacy = true, blocked = blocked, kit = kit, officialKit = officialKit)
++        fun again() = Entry(size, modified, supported, partial, matched, tryable, pokemon, legacy = true, blocked = blocked, kit = kit, officialKit = officialKit, plain = plain)
+     }
+ 
+     /**
+@@ -89,24 +91,16 @@ object RomFolder {
+ 
+     private fun canRead(f: File): Boolean = runCatching { f.inputStream().use { it.read() >= 0 } }.getOrDefault(false)
+ 
+-    private fun entryOf(size: Long, modified: Long, f: File): Entry {
+-        val e = verdictEntry(size, modified, f)
+-        if (e.kit) return e
+-        val blocked = runCatching { CompanionSupport.listed(f) }.getOrNull() != null
+-        return if (blocked) Entry(size, modified, e.supported, blocked = true) else e
+-    }
++    private fun entryOf(size: Long, modified: Long, f: File): Entry =
++        Entry(size, modified, false, plain = runCatching { playable(f) }.getOrDefault(false))
+ 
+-    private fun verdictEntry(size: Long, modified: Long, f: File): Entry =
+-        when (runCatching { CompanionSupport.verdict(f) }.getOrDefault(CompanionSupport.Verdict.UNSUPPORTED)) {
+-            CompanionSupport.Verdict.SUPPORTED -> Entry(size, modified, true)
+-            CompanionSupport.Verdict.MATCHED -> Entry(size, modified, true, matched = true)
+-            CompanionSupport.Verdict.KIT -> Entry(size, modified, true, kit = true)
+-            CompanionSupport.Verdict.OFFICIAL_KIT -> Entry(size, modified, true, kit = true, officialKit = true)
+-            CompanionSupport.Verdict.PARTIAL -> Entry(size, modified, false, partial = true)
+-            CompanionSupport.Verdict.TRYABLE -> Entry(size, modified, false, tryable = true)
+-            CompanionSupport.Verdict.UNSUPPORTED ->
+-                Entry(size, modified, false, pokemon = runCatching { CompanionSupport.looksPokemon(f) }.getOrDefault(false))
+-        }
++    /** Whether [f] is a game the app can start, by its header only (no hashing): a cart image, or an archive holding one. */
++    private fun playable(f: File): Boolean {
++        val ext = f.extension.lowercase()
++        if (ext in com.pokedaisy.app.n3ds.N3dsCart.EXTENSIONS || ext in com.pokedaisy.app.wii.WiiDisc.EXTENSIONS) return true
++        if (RomArchive.isArchive(f)) return RomArchive.romEntry(f) != null
++        return RomIdentity.looksLikeRom(f)
++    }
+ 
+     /** The library: imported ROMs (`files/roms/`), then the linked folders' supported
+      * ones from the last scan - minus hidden ones ([Prefs.hiddenRoms]) and any whose
+@@ -266,7 +260,7 @@ object RomFolder {
+         return ScanResult(
+             added = fresh.filter { (path, e) -> e.listed && old[path]?.listed != true }.map { File(it.key) },
+             files = fresh.size,
+-            supported = fresh.values.count { it.supported },
++            supported = fresh.values.count { it.supported || it.plain },
+             unreadable = unread,
+         )
+     }
+@@ -303,7 +297,7 @@ object RomFolder {
+ 
+     /** Paths the cache knows the second screen can't read - cheap, never reads a ROM. */
+     fun unsupported(context: Context): Set<String> =
+-        load(context).filterValues { !it.supported && !it.partial }.keys
++        load(context).filterValues { !it.supported && !it.partial && !it.plain }.keys
+ 
+     /** Paths of games on [com.pokedaisy.app.companion.data.BlockedGames]' list - the BLOCKED tag (over NOT SUPPORTED). */
+     fun blocked(context: Context): Set<String> =
+@@ -374,7 +368,7 @@ object RomFolder {
+      * linked before Black was supported stayed out of the library). */
+     internal val SUPPORTED_GAMES: List<String> =
+         // "pokemon": the cache from before unsupported Pokémon games were listed ([Entry.pokemon]) read again once.
+-        listOf("pokemon") + TelemetrySampler.SUPPORTED_HACK_SHA1S.sorted() + TelemetrySampler.SUPPORTED_GB_SHA1S.sorted() +
++        listOf("pokemon", "plain") + TelemetrySampler.SUPPORTED_HACK_SHA1S.sorted() + TelemetrySampler.SUPPORTED_GB_SHA1S.sorted() +
+             com.pokedaisy.app.companion.data.RETAIL_DUMPS.map { it.sha1 } +
+             TelemetrySampler.NDS_GAMES.map { (code, rev) -> "$code:$rev" }.sorted() +
+             com.pokedaisy.app.companion.data.OriginHeartGold.V4_0_3_EN_RC8_SHA1 +
+@@ -448,7 +442,7 @@ object RomFolder {
+             p[0] to Entry(
+                 size, modified, code == "1" || code == "M" || code == "B" || code == "K" || code == "O", partial = code == "P", matched = code == "M",
+                 tryable = code == "T", pokemon = code == "N" || code == "Z", legacy = again || code == "0" || oldArchive || unlisted3ds,
+-                blocked = code == "B" || code == "X", kit = code == "K" || code == "O", officialKit = code == "O",
++                blocked = code == "B" || code == "X", kit = code == "K" || code == "O", officialKit = code == "O", plain = code == "G",
+             )
+         }.toMap()
+     }
+@@ -463,6 +457,7 @@ object RomFolder {
+             e.supported -> "1"
+             e.partial -> "P"
+             e.tryable -> "T"
++            e.plain -> "G"
+             e.pokemon -> if (RomArchive.isArchive(File(path))) "Z" else "N"
+             else -> "U"
+         }
+diff --git a/shared-ui/src/commonMain/kotlin/com/pokedaisy/app/companion/ui/PortraitPanel.kt b/shared-ui/src/commonMain/kotlin/com/pokedaisy/app/companion/ui/PortraitPanel.kt
+index 3d2e61e..53847a8 100644
+--- a/shared-ui/src/commonMain/kotlin/com/pokedaisy/app/companion/ui/PortraitPanel.kt
++++ b/shared-ui/src/commonMain/kotlin/com/pokedaisy/app/companion/ui/PortraitPanel.kt
+@@ -175,6 +175,12 @@ fun portraitPlaceLabel(underGame: Boolean) = if (underGame) tk("UNDER GAME") els
+  */
+ val LocalCompanionTopInset = compositionLocalOf { 0 }
+ 
++/**
++ * The portrait grip is invisible and takes no room of its own: the game and the companion get the strip it used to
++ * hold, and dragging or tapping where it was (the companion's top edge) still resizes the companion.
++ */
++const val PORTRAIT_GRIP_HIDDEN = true
++
+ /**
+  * The grip on the portrait companion: a white title-window tab with arrows up and
+  * down, running into the companion from above ([PortraitLayout.Grip.ABOVE]) or
+@@ -187,6 +193,15 @@ fun PortraitGrip(grip: PortraitLayout.Grip = PortraitLayout.Grip.ABOVE, onClick:
+     val m = rememberGbaTextMetrics()
+     val u = m.u
+     val noRipple = remember { MutableInteractionSource() }
++    if (PORTRAIT_GRIP_HIDDEN) {
++        Box(
++            modifier = Modifier
++                .size(u * 48, u * 16)
++                .semantics { contentDescription = tr("Resize the companion") }
++                .soundClickable(interactionSource = noRipple, indication = null, onClick = onClick),
++        )
++        return
++    }
+     Box(
+         contentAlignment = Alignment.Center,
+         modifier = Modifier
+diff --git a/shared-ui/src/commonMain/kotlin/com/pokedaisy/app/companion/ui/SharedGameScreen.kt b/shared-ui/src/commonMain/kotlin/com/pokedaisy/app/companion/ui/SharedGameScreen.kt
+index a3e4da3..7cdc781 100644
+--- a/shared-ui/src/commonMain/kotlin/com/pokedaisy/app/companion/ui/SharedGameScreen.kt
++++ b/shared-ui/src/commonMain/kotlin/com/pokedaisy/app/companion/ui/SharedGameScreen.kt
+@@ -111,8 +111,9 @@ fun GameScreen(
+         val gh = gameHeight(if (portrait.enabled) w else (w - side.arrange(w).gameRightMargin).coerceAtLeast(0))
+         // Upright, everything starts under the camera cutout and the screen's rounded top corners ([GameScreenState.topSafe]).
+         val top = if (portrait.enabled && portrait.hinge == null) state.topSafe.coerceIn(0, h / 4) else 0
+-        state.width = w; state.height = h - top; state.gameHeight = gh; state.gripHeight = grip.height
+-        val frames = gameScreenFrames(w, h - top, gh, grip.height, side, portrait).shiftedDown(top)
++        val gripH = if (PORTRAIT_GRIP_HIDDEN) 0 else grip.height
++        state.width = w; state.height = h - top; state.gameHeight = gh; state.gripHeight = gripH
++        val frames = gameScreenFrames(w, h - top, gh, gripH, side, portrait).shiftedDown(top)
+         state.gripPlacement = frames.portrait?.grip ?: PortraitLayout.Grip.ABOVE
+         val full = Rect(0f, 0f, w.toFloat(), h.toFloat())
+         fun measured(index: Int, rect: Rect) = items[index].measure(Constraints.fixed(
+@@ -135,7 +136,8 @@ fun GameScreen(
+         val slide = if (!portrait.enabled && !side.isWindow) ((frames.companion.width + handle.width) * (1f - reveal)).roundToInt() else 0
+         val panelLeft = frames.companion.left.roundToInt() + slide
+         fun chromeRect(x: Int, y: Int, width: Int, height: Int) = Rect(x.toFloat(), y.toFloat(), (x + width).toFloat(), (y + height).toFloat())
+-        val gripRect = chromeRect((w - grip.width) / 2, frames.portrait?.gripTop ?: 0, grip.width, grip.height)
++        val gripY = (frames.portrait?.gripTop ?: 0) - if (PORTRAIT_GRIP_HIDDEN) grip.height / 2 else 0
++        val gripRect = chromeRect((w - grip.width) / 2, gripY.coerceAtLeast(0), grip.width, grip.height)
+         val handleRect = chromeRect(panelLeft - handle.width, gap, handle.width, handle.height)
+         val closeRect = chromeRect(panelLeft - close.width, h - gap - close.height, close.width, close.height)
+         val openRect = chromeRect(w - open.width, if (state.tabRaised) gap else h - gap - open.height, open.width, open.height)
+diff --git a/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/ExpansionMoveEffects.kt b/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/ExpansionMoveEffects.kt
+index 39a9e39..63dc8a6 100644
+--- a/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/ExpansionMoveEffects.kt
++++ b/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/ExpansionMoveEffects.kt
+@@ -147,7 +147,7 @@ object ExpansionMoveEffects {
+      * effects' lists; null when the table doesn't read or the plain hit's number can't be told.
+      */
+     fun read(reader: MemoryReader, base: Long, stride: Int, count: Int): Array<MoveEffect?>? {
+-        if (base <= 0L || stride < 0x10 || count <= 0) return null
++        if (base <= 0L || stride < 0x10 || stride == MoveSplit.PLAIN_STRIDE || count <= 0) return null
+         val n = count.coerceAtMost(MAX_MOVES)
+         val rom = { addr: Long, len: Int -> runCatching { reader.readCoreMemory(addr, len) }.getOrNull() }
+         val records = rom(base, n * stride) ?: return null
+diff --git a/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/Gen3Mon.kt b/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/Gen3Mon.kt
+index d32d0c3..20a6b2d 100644
+--- a/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/Gen3Mon.kt
++++ b/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/Gen3Mon.kt
+@@ -98,6 +98,9 @@ data class PartyMonLayout(
+     /** A plaintext box's attacks are bit fields ([plainAttacks]): SoulGold v1.2.1's four 11-bit moves at bits 0, 16, 32
+      * and 43 (move 4 across the third and fourth u16), and the PP four 7-bit fields of the u32 after them. */
+     val packedAttacks: Boolean = false,
++    /** Where a plaintext box's IV word is, from [plainBox] (vanilla's Misc +4 is 0x28; SoulGold v1.2.1's is 0x20: on a Lv 60 party
++     * Pokémon read headless the EVs at +0x18 sum to 510 and the word at +0x20 holds 31 / 31 / 31 / 31 / 31 / 20). */
++    val plainIvWord: Int = 0x28,
+ )
+ 
+ val VANILLA_PARTY_MON = PartyMonLayout()
+@@ -259,7 +262,7 @@ val SOULGOLD_PARTY_MON = PartyMonLayout(
+ /** SoulGold v1.2.1: v1.2's struct but its attacks bit-packed ([PartyMonLayout.packedAttacks]). The game's own SetMonData
+  * headless (moves 242 / 423 / 349 / 701, PP 15 / 15 / 20 / 10) wrote `f2 00 a7 01 5d e9 15 00 8f 07 45 31`; read as
+  * v1.2's, move 4 came out 701 >> 5 = 21 and the PP 143 / 7 / 69 / 49 (a player's FISHIOUS REND read as SLAM). */
+-val SOULGOLD_V1_2_1_PARTY_MON = SOULGOLD_PARTY_MON.copy(packedAttacks = true)
++val SOULGOLD_V1_2_1_PARTY_MON = SOULGOLD_PARTY_MON.copy(packedAttacks = true, plainIvWord = 0x20, hasStats = true)
+ 
+ /** A plaintext box's moves and PP from its attacks substruct at [a]: four u16 moves and four PP bytes, or bit-packed
+  * ([PartyMonLayout.packedAttacks]). The configs' moveMask / ppMask still apply after this. */
+@@ -314,7 +317,7 @@ fun decodePartyMon(raw: ByteArray, off: Int, layout: PartyMonLayout = VANILLA_PA
+         pp = p
+         // Plaintext boxes keep the substructs in G-A-E-M order: EVs at +0x18, IVs at Misc +4.
+         evs = List(6) { raw[box + 0x18 + it].toInt() and 0xFF }
+-        ivWord = u32(raw, box + 0x28)
++        ivWord = u32(raw, box + layout.plainIvWord)
+         sheen = raw[box + 0x18 + SHEEN_BYTE].toInt() and 0xFF
+         if (layout.plainExp) exp = u32(raw, box + 4)
+     }
+diff --git a/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/KitFeatureFinds.kt b/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/KitFeatureFinds.kt
+index fdda90e..1752224 100644
+--- a/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/KitFeatureFinds.kt
++++ b/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/KitFeatureFinds.kt
+@@ -41,7 +41,7 @@ class KitFeatureFinds(private val rom: Path, private val kit: KitFeatures?) {
+     fun cap(): LevelCap.Found? = if (kit?.offers(KitFeature.LEVEL_CAP) == false) null
+         else pick(getexpFeature(), { LevelCap.find(rom) }) { r, p -> LevelCap.find(r, p[0]) }
+ 
+-    fun center(): PokemonCenter.Found? = pick(KitFeature.POKEMON_CENTER, { PokemonCenter.find(rom) }) { r, p -> PokemonCenter.findAt(r, p[0]) }
++    fun center(): PokemonCenter.Found? = pick(KitFeature.POKEMON_CENTER, { PokemonCenter.find(rom) ?: PokemonCenter.findHealOnly(rom, PokemonCenter.HEAL_ONLY_CANDIDATES) }) { r, p -> PokemonCenter.findAt(r, p[0]) }
+ 
+     /** ALWAYS CATCH: no game kit names its place yet, so always searched. */
+     fun catchAll(): InstantText.Patch? = runCatching { AlwaysCatch.find(rom) }.getOrNull()
+diff --git a/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/MoveSplit.kt b/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/MoveSplit.kt
+index e614e9d..de8de4d 100644
+--- a/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/MoveSplit.kt
++++ b/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/MoveSplit.kt
+@@ -18,13 +18,18 @@ object MoveSplit {
+     var categories: ByteArray? = null
+         private set
+ 
+-    /** The running game's (from the Poller, once per game); null for a game without an expansion move table. */
+-    fun use(c: ByteArray?) {
++    /** True when [categories] came from a [PLAIN_STRIDE] table (Epsilon Emerald's own move data), not an expansion game's. */
++    @Volatile
++    private var plain = false
++
++    /** The running game's (from the Poller, once per game); null for a game without a move table of categories. */
++    fun use(c: ByteArray?, plain: Boolean = false) {
+         categories = c
++        this.plain = plain
+     }
+ 
+-    /** How damage is worked out in the running game ([damageRange]). */
+-    val formula: DamageFormula get() = if (categories != null) DamageFormula.EXPANSION else DamageFormula.GEN3
++    /** How damage is worked out in the running game ([damageRange]): the later games' way only for an expansion game. */
++    val formula: DamageFormula get() = if (categories != null && !plain) DamageFormula.EXPANSION else DamageFormula.GEN3
+ 
+     /** Move [id]'s kind from the table, or null when there's no table or the id is past it. */
+     fun kind(id: Int): MoveKind? = when (categories?.getOrNull(id)?.toInt()) {
+@@ -40,26 +45,49 @@ object MoveSplit {
+      * them (too few to check: under [MIN_CHECKED]). An entry that disagrees is left unknown ([kind] null).
+      */
+     fun read(reader: MemoryReader, base: Long, stride: Int, moves: Map<Int, MoveInfo>): ByteArray? {
+-        if (base <= 0L || stride < BITS_OFF + 2 || moves.isEmpty()) return null
++        if (base <= 0L || stride < (if (stride == PLAIN_STRIDE) PLAIN_CATEGORY_OFF + 1 else BITS_OFF + 2) || moves.isEmpty()) return null
+         val count = (moves.keys.max() + 1).coerceAtMost(MAX_MOVES)
+         val records = runCatching { reader.readCoreMemory(base, count * stride) }.getOrNull() ?: return null
+         val out = ByteArray(count) { UNKNOWN }
++        val raw = IntArray(count) { -1 }
+         var checked = 0
+         var agree = 0
+         for ((id, info) in moves) {
+             if (id !in 1 until count) continue
+-            val at = id * stride + BITS_OFF
+-            val bits = (records[at].toInt() and 0xFF) or ((records[at + 1].toInt() and 0xFF) shl 8)
+-            checked++
+-            // An entry whose type or power disagrees with the move table is left unknown: its category is no surer.
+-            if ((bits and 0x1F) != info.type || (bits ushr 7) != info.power) continue
+-            out[id] = ((bits ushr 5) and 3).toByte()
++            val at = id * stride
++            if (stride == PLAIN_STRIDE) {
++                // Epsilon Emerald's gBattleMoves: effect u16, power u16 at +2, type at +4, the category (0 physical, 1 special, 2 status) at +0x10.
++                // Only the Gen 3 ids (up to [PLAIN_CHECKED_MAX]) have a type in the app's table to check against; the later moves of a
++                // game kit are named from the ROM and carry none, so they take their category on its word. The type only: the game
++                // updated many powers (82% of Gen 3's agree), but its types agree for 98% (Fairy and the like are the rest).
++                val cat = records[at + PLAIN_CATEGORY_OFF].toInt() and 0xFF
++                if (cat > 2) continue
++                if (id > PLAIN_CHECKED_MAX) { out[id] = cat.toByte(); continue }
++                checked++
++                if ((records[at + 4].toInt() and 0xFF) != info.type) continue
++                out[id] = cat.toByte()
++            } else {
++                checked++
++                val bits = (records[at + BITS_OFF].toInt() and 0xFF) or ((records[at + BITS_OFF + 1].toInt() and 0xFF) shl 8)
++                // An entry whose type or power disagrees with the move table is left unknown: its category is no surer.
++                if ((bits and 0x1F) != info.type || (bits ushr 7) != info.power) continue
++                raw[id] = (bits ushr 5) and 3
++            }
+             agree++
+         }
++        // A game whose category enum has a leading "none" (Platinum Emerald 0.54: physical 1, special 2, status 3, no entry 0)
++        // reads one too high; a normal table has physical moves at 0 in plenty, so none at 0 and some at 3 is the shift.
++        val shift = if (raw.none { it == 0 } && raw.any { it == 3 }) 1 else 0
++        for (i in raw.indices) if (raw[i] >= shift) out[i] = (raw[i] - shift).toByte()
+         return out.takeIf { checked >= MIN_CHECKED && agree * 10 >= checked * 9 }
+     }
+ 
+     private const val BITS_OFF = 0x0A
++
++    /** Epsilon Emerald's 24-byte gBattleMoves records (no expansion game's gMovesInfo is this size). */
++    const val PLAIN_STRIDE = 24
++    private const val PLAIN_CATEGORY_OFF = 0x10
++    private const val PLAIN_CHECKED_MAX = 354
+     private const val MAX_MOVES = 4096
+     private const val MIN_CHECKED = 50
+     private const val UNKNOWN: Byte = 3
+diff --git a/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/PokemonCenter.kt b/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/PokemonCenter.kt
+index 646edc6..be05874 100644
+--- a/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/PokemonCenter.kt
++++ b/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/PokemonCenter.kt
+@@ -480,6 +480,55 @@ object PokemonCenter {
+         return hasVar8004 && has64 && hasThumbCb && hasNamingArg && blCount >= 4
+     }
+ 
++    /**
++     * HEAL alone, for a build whose code the signatures above don't know (SoulGold: pokeemerald-expansion, built by a newer gcc,
++     * no source). gSpecials' first entry is HealPlayerParty in every build, and [fns]' own addresses name what it must do: call
++     * GetMonData and SetMonData ([PartyItemFns]) and hold gPlayerPartyCount in its literals. A build that matches all three
++     * gets the nurse's special at index 0 and Emerald's jingle (a wrong song id only silences it); one that doesn't gets null.
++     * The Name Rater, the Move Deleter and the Move Tutor are left out (nothing here knows their specials). Played headless on
++     * SoulGold v1.2.1: the script ran ScriptContext_SetupScript on the field, both damaged party Pokémon came back to full HP.
++     */
++    fun healOnly(rom: LittleEndianReader, fns: FieldItemFns): Found? {
++        val pc = fns.pc ?: return null
++        val party = fns.party ?: return null
++        val table = (pc.specials - 0x08000000L).toInt()
++        if (table < 0 || table + 4 > rom.limit()) return null
++        val entry = word(rom, table)
++        if (!isThumbRom(entry)) return null
++        val f = fn(entry)
++        if (f + 0x240 > rom.limit()) return null
++        var getMon = false
++        var setMon = false
++        var countLiteral = false
++        var o = 0
++        while (o < 0x200) {
++            val h1 = rom.getShort(f + o).toInt() and 0xFFFF
++            val h2 = rom.getShort(f + o + 2).toInt() and 0xFFFF
++            if (h1 and 0xF800 == 0xF000 && h2 and 0xF800 == 0xF800) {
++                var off = ((h1 and 0x7FF) shl 12) or ((h2 and 0x7FF) shl 1)
++                if (off and (1 shl 22) != 0) off -= 1 shl 23
++                val target = 0x08000000L + f + o + 4 + off
++                if (target == party.getMonData) getMon = true
++                if (target == party.setMonData) setMon = true
++            }
++            if (o and 3 == 0 && word(rom, f + o) == party.partyCount) countLiteral = true
++            o += 2
++        }
++        if (!getMon || !setMon || !countLiteral) return null
++        return Found(pc.specials, 0, null, null, null, null, null, 0L, 0L, 368, 378)
++    }
++
++    /** [healOnly] for the first of [candidates] that matches the ROM at [rom]; null if none. Off the UI thread. */
++    fun findHealOnly(rom: Path, candidates: List<FieldItemFns>): Found? = runCatching {
++        withRomFile(rom) { f -> val r = FileLittleEndian(f); candidates.firstNotNullOfOrNull { healOnly(r, it) } }
++    }.getOrNull()
++
++    /** The builds [findHealOnly] tries: SoulGold's field-function sets. */
++    val HEAL_ONLY_CANDIDATES: List<FieldItemFns> by lazy {
++        listOf(FIELD_ITEMS_SOULGOLD, FIELD_ITEMS_SOULGOLD_V1_2, FIELD_ITEMS_SOULGOLD_V1_2B,
++            FIELD_ITEMS_SOULGOLD_V1_2C, FIELD_ITEMS_SOULGOLD_V1_2_1)
++    }
++
+     /** Every ROM offset (2-byte steps) [s] matches at. */
+     private fun scan(rom: LittleEndianReader, s: IntArray): List<Int> {
+         val out = ArrayList<Int>()
+diff --git a/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/Poller.kt b/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/Poller.kt
+index 09c8914..b9ad2ef 100644
+--- a/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/Poller.kt
++++ b/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/Poller.kt
+@@ -324,7 +324,9 @@ class TelemetrySampler {
+         fireRedEngine = kit.game.engine == com.pokedaisy.app.companion.kits.KitEngine.FIRERED
+         nativeCfg = kit.config!!
+         baseCfg = kit.baseKey?.let(::kitBaseConfig)
+-        ramVerified = false
++        // A kit that names the battle menus' cursors and their controller (the player checked a battle, as the kit docs say)
++        // vouches for that RAM: the one-press picks write its cursor cells. A kit without them stays unverified.
++        ramVerified = kit.config!!.let { it.actionCursor != 0L && it.moveCursor != 0L && it.battlerControllerFuncs != 0L }
+         retailRom = false
+         retailEngine = null
+         // A game the app supports by itself had its own text picked as it was detected: the kit's names replace it.
+@@ -666,7 +668,7 @@ class TelemetrySampler {
+                 moveSplitChosen = true
+                 val cfg = nativeCfg
+                 val split = cfg?.let { MoveSplit.read(reader, it.movesInfoBase, it.movesInfoStride, activeMoveData) }
+-                MoveSplit.use(split)
++                MoveSplit.use(split, plain = cfg?.movesInfoStride == MoveSplit.PLAIN_STRIDE)
+                 // ... and each move's effect, learned from the same table (only where its categories checked out).
+                 ExpansionMoveEffects.use(
+                     if (cfg != null && split != null) ExpansionMoveEffects.read(reader, cfg.movesInfoBase, cfg.movesInfoStride, split.size) else null

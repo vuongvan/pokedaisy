@@ -316,45 +316,7 @@ index ce840d2..ca5758f 100644
              e.pokemon -> if (RomArchive.isArchive(File(path))) "Z" else "N"
              else -> "U"
          }
-diff --git a/scripts/kit_check.py b/scripts/kit_check.py
-index 25dbc21..22410dc 100644
---- a/scripts/kit_check.py
-+++ b/scripts/kit_check.py
-@@ -41,7 +41,7 @@ KINDS = {"FIRERED", "EMERALD", "UNBOUND", "GAIA", "RADICAL_RED", "ODYSSEY", "HEA
-          "EMERALD_ROGUE", "AMETHYST", "EMERALD_SEAGLASS", "CELIA", "TMT2", "SOULGOLD", "GLAZED", "IMPERIUM", "QUETZAL",
-          "ORANGE_ISLANDS", "RECHARGED_YELLOW", "MARIOMON", "SWORD_SHIELD", "GS_CHRONICLES", "ELITE_REDUX", "TEAM_ROCKET",
-          "WISHES", "DREAMSTONE", "MONOMYTH", "RHYTHM", "OOPS_ALL_EEVEES", "CERULEUM", "RECORDKEEPERS", "GEN3_EVOLVED",
--         "HNS_LEGENDS"}
-+         "HNS_LEGENDS", "PISCES", "AZOTH", "SUPER_DARK_WORSHIP", "PLATINUM_EMERALD"}
- OFFICIAL = [False]   # --official: one of PokeDaisy's own kits (kits/official/), signed by scripts/sign_kit.py
- BOUNDLESS_CODE = "IMWE"
- BOUNDLESS_BASES = ("v1.0", "v1.0.8", "v1.0.9", "v1.0.10", "v1.1.0")   # BoundlessBlack2.BUILDS (v1.0.10 from 1.7.1-beta.4, v1.1.0 from 1.7.1-beta.5)
-diff --git a/shared-ui/src/commonMain/kotlin/com/pokedaisy/app/BattleInputController.kt b/shared-ui/src/commonMain/kotlin/com/pokedaisy/app/BattleInputController.kt
-index 392e3be..acff5ae 100644
---- a/shared-ui/src/commonMain/kotlin/com/pokedaisy/app/BattleInputController.kt
-+++ b/shared-ui/src/commonMain/kotlin/com/pokedaisy/app/BattleInputController.kt
-@@ -1320,8 +1320,11 @@ private fun builtInSwitchAddrs(
-     // opened it, DOWN walked slotId 0 -> 1.
-     game == com.pokedaisy.app.companion.data.GameKind.EMERALD_EX ->
-         BattleInputController.SwitchAddrs(partyMenu = 0x0201A060L, party = 0x0201A0F4L)
-+    // The config's own gPartyMenu and gPlayerParty first (a game kit's build moves them: 0.54.5's are 0x0203592C / 0x020395C4);
-+    // v0.52.1's (NATIVE_PLATINUM_EMERALD has the same two) when the config has none.
-     game == com.pokedaisy.app.companion.data.GameKind.PLATINUM_EMERALD ->
--        BattleInputController.SwitchAddrs(partyMenu = 0x02035998L, party = 0x02039418L)
-+        telemetry.knownPartyMenu()?.let { (menu, party) -> BattleInputController.SwitchAddrs(partyMenu = menu, party = party) }
-+            ?: BattleInputController.SwitchAddrs(partyMenu = 0x02035998L, party = 0x02039418L)
-     // Pokemon Pisces: Emerald's list at its own gPartyMenu (NATIVE_PISCES). Headless: a written POKéMON cell + A opened it,
-     // DOWN walked slotId 0 -> 1, A, SHIFT sent slot 1 in (gBattlerPartyIndexes[0] = 1).
-     game == com.pokedaisy.app.companion.data.GameKind.PISCES ->
-@@ -1363,6 +1366,9 @@ private fun builtInSwitchAddrs(
-     game == com.pokedaisy.app.companion.data.GameKind.FIRERED &&
-         com.pokedaisy.app.companion.data.RETAIL_PORTS.containsKey("$romCode$romRev") ->
-         telemetry.knownPartyMenu()?.let { (menu, party) -> BattleInputController.SwitchAddrs(partyMenu = menu, party = party) }
-+    // A game kit that names its gPartyMenu: the config's list (one column, slotId at +9), as for a hash-matched hack.
-+    com.pokedaisy.app.companion.kits.GameKitRegistry.active?.config?.partyMenu?.let { it != 0L } == true ->
-+        telemetry.knownPartyMenu()?.let { (menu, party) -> BattleInputController.SwitchAddrs(partyMenu = menu, party = party) }
-     else -> null
- }
+
  
 diff --git a/shared-ui/src/commonMain/kotlin/com/pokedaisy/app/companion/ui/PortraitPanel.kt b/shared-ui/src/commonMain/kotlin/com/pokedaisy/app/companion/ui/PortraitPanel.kt
 index 3d2e61e..53847a8 100644

@@ -316,6 +316,45 @@ index ce840d2..ca5758f 100644
              e.pokemon -> if (RomArchive.isArchive(File(path))) "Z" else "N"
              else -> "U"
          }
+diff --git a/scripts/kit_check.py b/scripts/kit_check.py
+index 25dbc21..22410dc 100644
+--- a/scripts/kit_check.py
++++ b/scripts/kit_check.py
+@@ -41,7 +41,7 @@ KINDS = {"FIRERED", "EMERALD", "UNBOUND", "GAIA", "RADICAL_RED", "ODYSSEY", "HEA
+          "EMERALD_ROGUE", "AMETHYST", "EMERALD_SEAGLASS", "CELIA", "TMT2", "SOULGOLD", "GLAZED", "IMPERIUM", "QUETZAL",
+          "ORANGE_ISLANDS", "RECHARGED_YELLOW", "MARIOMON", "SWORD_SHIELD", "GS_CHRONICLES", "ELITE_REDUX", "TEAM_ROCKET",
+          "WISHES", "DREAMSTONE", "MONOMYTH", "RHYTHM", "OOPS_ALL_EEVEES", "CERULEUM", "RECORDKEEPERS", "GEN3_EVOLVED",
+-         "HNS_LEGENDS"}
++         "HNS_LEGENDS", "PISCES", "AZOTH", "SUPER_DARK_WORSHIP", "PLATINUM_EMERALD"}
+ OFFICIAL = [False]   # --official: one of PokeDaisy's own kits (kits/official/), signed by scripts/sign_kit.py
+ BOUNDLESS_CODE = "IMWE"
+ BOUNDLESS_BASES = ("v1.0", "v1.0.8", "v1.0.9", "v1.0.10", "v1.1.0")   # BoundlessBlack2.BUILDS (v1.0.10 from 1.7.1-beta.4, v1.1.0 from 1.7.1-beta.5)
+diff --git a/shared-ui/src/commonMain/kotlin/com/pokedaisy/app/BattleInputController.kt b/shared-ui/src/commonMain/kotlin/com/pokedaisy/app/BattleInputController.kt
+index 392e3be..acff5ae 100644
+--- a/shared-ui/src/commonMain/kotlin/com/pokedaisy/app/BattleInputController.kt
++++ b/shared-ui/src/commonMain/kotlin/com/pokedaisy/app/BattleInputController.kt
+@@ -1320,8 +1320,11 @@ private fun builtInSwitchAddrs(
+     // opened it, DOWN walked slotId 0 -> 1.
+     game == com.pokedaisy.app.companion.data.GameKind.EMERALD_EX ->
+         BattleInputController.SwitchAddrs(partyMenu = 0x0201A060L, party = 0x0201A0F4L)
++    // The config's own gPartyMenu and gPlayerParty first (a game kit's build moves them: 0.54.5's are 0x0203592C / 0x020395C4);
++    // v0.52.1's (NATIVE_PLATINUM_EMERALD has the same two) when the config has none.
+     game == com.pokedaisy.app.companion.data.GameKind.PLATINUM_EMERALD ->
+-        BattleInputController.SwitchAddrs(partyMenu = 0x02035998L, party = 0x02039418L)
++        telemetry.knownPartyMenu()?.let { (menu, party) -> BattleInputController.SwitchAddrs(partyMenu = menu, party = party) }
++            ?: BattleInputController.SwitchAddrs(partyMenu = 0x02035998L, party = 0x02039418L)
+     // Pokemon Pisces: Emerald's list at its own gPartyMenu (NATIVE_PISCES). Headless: a written POKéMON cell + A opened it,
+     // DOWN walked slotId 0 -> 1, A, SHIFT sent slot 1 in (gBattlerPartyIndexes[0] = 1).
+     game == com.pokedaisy.app.companion.data.GameKind.PISCES ->
+@@ -1363,6 +1366,9 @@ private fun builtInSwitchAddrs(
+     game == com.pokedaisy.app.companion.data.GameKind.FIRERED &&
+         com.pokedaisy.app.companion.data.RETAIL_PORTS.containsKey("$romCode$romRev") ->
+         telemetry.knownPartyMenu()?.let { (menu, party) -> BattleInputController.SwitchAddrs(partyMenu = menu, party = party) }
++    // A game kit that names its gPartyMenu: the config's list (one column, slotId at +9), as for a hash-matched hack.
++    com.pokedaisy.app.companion.kits.GameKitRegistry.active?.config?.partyMenu?.let { it != 0L } == true ->
++        telemetry.knownPartyMenu()?.let { (menu, party) -> BattleInputController.SwitchAddrs(partyMenu = menu, party = party) }
+     else -> null
+ }
  
 diff --git a/shared-ui/src/commonMain/kotlin/com/pokedaisy/app/companion/ui/PortraitPanel.kt b/shared-ui/src/commonMain/kotlin/com/pokedaisy/app/companion/ui/PortraitPanel.kt
 index 3d2e61e..53847a8 100644
@@ -485,7 +524,7 @@ index 39a9e39..63dc8a6 100644
          val rom = { addr: Long, len: Int -> runCatching { reader.readCoreMemory(addr, len) }.getOrNull() }
          val records = rom(base, n * stride) ?: return null
 diff --git a/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/Gen3Mon.kt b/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/Gen3Mon.kt
-index d32d0c3..a2c6373 100644
+index d32d0c3..20a6b2d 100644
 --- a/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/Gen3Mon.kt
 +++ b/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/Gen3Mon.kt
 @@ -98,6 +98,9 @@ data class PartyMonLayout(
@@ -516,6 +555,47 @@ index d32d0c3..a2c6373 100644
          sheen = raw[box + 0x18 + SHEEN_BYTE].toInt() and 0xFF
          if (layout.plainExp) exp = u32(raw, box + 4)
      }
+@@ -551,6 +554,31 @@ private class Gen3Substructs(
+     val sheen: Int = 0,
+ )
+ 
++/**
++ * Pokémon Journey 1.0.5's box: still encrypted with personality xor OT id, but the three substructs Growth, Attacks and
++ * EVs sit in a fixed order (no shuffle by personality), the fourth block is empty, the IV word is the EV block's last
++ * word, the moves 3 and 4 and all four PP are packed (11 and 7 bits), and the checksum covers just those 18 words. A mon of 1.0.4 and older fails this (its checksum is vanilla's), a
++ * mon of 1.0.5 fails vanilla's, so the checksum alone tells them apart. Checked on the six party mons of a 1.0.5 save.
++ */
++private fun decryptJourneyCompact(raw: ByteArray, off: Int, key: Int, storedChecksum: Int): Gen3Substructs? {
++    val w = IntArray(9) { s32le(raw, off + 0x20 + it * 4) xor key }
++    var sum = 0
++    for (x in w) sum += (x and 0xFFFF) + (x ushr 16)
++    if ((sum and 0xFFFF) != storedChecksum) return null
++    val g0 = w[0]; val g1 = w[1]; val g2 = w[2]
++    val a0 = w[3]; val a1 = w[4]; val a2 = w[5]
++    val e0 = w[6]; val e1 = w[7]; val e2 = w[8]
++    val nicknameTail = ((g1 ushr 21) and 0xFF) or (((g2 ushr 22) and 0xFF) shl 8)
++    return Gen3Substructs(
++        species = g0 and 0xFFFF, exp = g1.toLong() and 0xFFFFFFFFL,
++        // Attacks: moves 1 and 2 are u16s (a0); moves 3 and 4 are 11-bit fields of a1 (bits 0 and 11); the four PP are 7-bit fields of a2.
++        moves = intArrayOf(a0 and 0xFFFF, a0 ushr 16, a1 and 0x7FF, (a1 ushr 11) and 0x7FF),
++        pp = intArrayOf(a2 and 0x7F, (a2 ushr 7) and 0x7F, (a2 ushr 14) and 0x7F, (a2 ushr 21) and 0x7F),
++        evs = listOf(e0 and 0xFF, (e0 ushr 8) and 0xFF, (e0 ushr 16) and 0xFF, e0 ushr 24, e1 and 0xFF, (e1 ushr 8) and 0xFF),
++        ivWord = e2.toLong() and 0xFFFFFFFFL, heldItem = g0 ushr 16, nicknameTail = nicknameTail,
++    )
++}
++
+ private fun decryptGen3Substructs(raw: ByteArray, off: Int, monomyth: Boolean = false): Gen3Substructs? {
+     val storedChecksum = u16(raw, off + 28)
+     if (storedChecksum == 0) return null
+@@ -579,7 +607,7 @@ private fun decryptGen3Substructs(raw: ByteArray, off: Int, monomyth: Boolean =
+             3 -> { m0 = w0; m1 = w1 }
+         }
+     }
+-    if (sum != storedChecksum) return null
++    if (sum != storedChecksum) return decryptJourneyCompact(raw, off, key, storedChecksum)
+ 
+     // Growth: species u16, held item u16, experience u32.
+     val species = g0 and 0xFFFF
 diff --git a/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/KitFeatureFinds.kt b/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/KitFeatureFinds.kt
 index fdda90e..1752224 100644
 --- a/shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/KitFeatureFinds.kt

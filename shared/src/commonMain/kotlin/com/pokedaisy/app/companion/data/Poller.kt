@@ -121,7 +121,7 @@ class TelemetrySampler {
     // Set instead of nativeCfg for a large BPRE ROM that isn't recognized as
     // Unbound (see detect()) - a different hack we have no addresses for.
     private var unsupportedHackLabel: String? = null
-    // A game its makers asked PokéDaisy not to read ([BlockedGames]): unsupported, with its notice, and nothing guessed.
+    // A game its makers asked PokeDaisy not to read ([BlockedGames]): unsupported, with its notice, and nothing guessed.
     private var blocked: BlockedGame? = null
     // The ROM hashed as retail FireRed / Emerald.
     private var retailHash = false
@@ -1441,6 +1441,24 @@ class TelemetrySampler {
     /** The open battle menu's cursor from the last fast sample, for a Gen 1 game ([readGen1BattleInput]); -1 otherwise. */
     @Volatile var battleMenuCursor = -1
         private set
+
+    /** A DS double battle's target screen while it's up ([TargetScreen]): HeartGold / SoulSilver's, Platinum's, Origin
+     * HeartGold's, and Black / White's and their sequels'; null otherwise. */
+    fun sampleTargetScreen(reader: MemoryReader): TargetScreen? {
+        if (kind.isGen5) return gen5Cfg?.battle?.let { b ->
+            runCatching { readGen5TargetScreen(reader, b, NdsArt.names?.moveTargets ?: IntArray(0)) }.getOrNull()
+        }
+        if (kind != GameKind.HEARTGOLD && kind != GameKind.SOULSILVER && kind != GameKind.PLATINUM) return null
+        val cfg = gen4Cfg ?: return null
+        return runCatching {
+            if (originHeartGold && kind == GameKind.HEARTGOLD) cfg.managedBattle?.let { b ->
+                readManagedTargetScreen(reader, b, OriginHeartGold.data?.moveTargets.orEmpty())
+            }
+            else cfg.battle?.takeIf { it.offBattleInput != 0 }?.let { b ->
+                readGen4TargetScreen(reader, b, NdsArt.names?.moveRanges ?: IntArray(0))
+            }
+        }.getOrNull()
+    }
 
     fun sampleBattleInputFast(reader: MemoryReader): Pair<Int, Int>? {
         // A DS game: HeartGold / SoulSilver's and Platinum's battle panels, Black / White's and their sequels' (their

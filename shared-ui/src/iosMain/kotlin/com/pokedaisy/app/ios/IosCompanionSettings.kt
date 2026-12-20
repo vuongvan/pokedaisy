@@ -128,6 +128,8 @@ internal class IosCompanionSettings(
         com.pokedaisy.app.companion.PrefsCompanionSettings(prefs,
             languageRomCode = { romCode }, allowDisableResume = onDisableResume),
 ) : CompanionSettings, com.pokedaisy.app.companion.StoredCompanionSettings by stored {
+    override val supportDevice get() = com.pokedaisy.app.companion.data.SupportDevice.IOS
+
     init {
         if (romPath != null) IosDiagnostics.gameStarted(romPath, romCode, nds)
     }
@@ -631,7 +633,12 @@ internal class IosCompanionSettings(
         if (action == com.pokedaisy.app.companion.QuickAction.SOFT_RESET)
             com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.IOS_QUICK_SOFT_RESET) else null
     override fun rowBadge(setting: com.pokedaisy.app.companion.SharedSetting): String? =
-        if (setting in IOS_SHOWN_ROWS) com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.IOS_SHOWN_SETTINGS) else null
+        when (setting) {
+            in IOS_SHOWN_ROWS -> com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.IOS_SHOWN_SETTINGS)
+            com.pokedaisy.app.companion.SharedSetting.SIDE_BARS ->
+                com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.IOS_SIDE_BARS)
+            else -> null
+        }
     override val quickMenuBadge get() = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.IOS_QUICK_SOFT_RESET)
         ?: com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.REGISTERED_ITEMS)
         ?: com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.IOS_GB_FIELD_ACTIONS)

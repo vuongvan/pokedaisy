@@ -1,0 +1,28 @@
+diff --git a/app/src/main/kotlin/com/pokedaisy/app/GameScreenView.kt b/app/src/main/kotlin/com/pokedaisy/app/GameScreenView.kt
+index 5c549fa..3913120 100644
+--- a/app/src/main/kotlin/com/pokedaisy/app/GameScreenView.kt
++++ b/app/src/main/kotlin/com/pokedaisy/app/GameScreenView.kt
+@@ -63,7 +63,8 @@ class GameScreenView(
+             val corner = if (android.os.Build.VERSION.SDK_INT >= 31) maxOf(
+                 insets.getRoundedCorner(android.view.RoundedCorner.POSITION_TOP_LEFT)?.radius ?: 0,
+                 insets.getRoundedCorner(android.view.RoundedCorner.POSITION_TOP_RIGHT)?.radius ?: 0) else 0
+-            panels.topSafe = maxOf(cutout, corner)
++            // CAMERA NOTCH IGNORE: the game draws under the cutout and the rounded corners (no strip kept clear above it).
++            panels.topSafe = if (Prefs(context).avoidNotch) maxOf(cutout, corner) else 0
+             insets
+         }
+     }
+diff --git a/app/src/main/kotlin/com/pokedaisy/app/PokeDaisyActivity.kt b/app/src/main/kotlin/com/pokedaisy/app/PokeDaisyActivity.kt
+index 917411e..1013964 100644
+--- a/app/src/main/kotlin/com/pokedaisy/app/PokeDaisyActivity.kt
++++ b/app/src/main/kotlin/com/pokedaisy/app/PokeDaisyActivity.kt
+@@ -2150,7 +2150,8 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
+         override val hasNotch get() = notchInsets(ignorePref = true) != null
+         override fun setAvoidNotch(on: Boolean) {
+             stored.setAvoidNotch(on)
+-            runOnUiThread { syncNotch() }
++            // The upright layout's top strip reads the option when the window insets are applied: apply them again.
++            runOnUiThread { syncNotch(); window?.decorView?.requestApplyInsets() }
+         }
+         override fun setFfMaxSpeed(v: Float) {
+             if (coopTakesSpeed(com.pokedaisy.app.companion.coop.speed.SpeedControl.SETTINGS_FF_SPEED, true)) return

@@ -27,6 +27,7 @@
 #include "../pd_version.h"
 #include "battle_strip.h"
 #include "battle_moves.h"
+#include "boundless.h"
 #include "layout.h"
 #include "party_view.h"
 #include "bag_view.h"
@@ -169,6 +170,7 @@ int repelFull=0;
 hud_hits hudHits{};
 int hudCursor=-1;
 unsigned hudConsumed=0;
+DsMenuKeys menuKeys; // the buttons a menu took, until they're let go
 // The field HUD's own 256x192 picture, kept between frames: what it shows comes from the snapshot (read every 12th
 // frame), the settings and the cursor, so it is drawn again only when one of those changes and blended over the game
 // each frame. hud.c's hud_key does the same for the GB / GBA cores.
@@ -830,7 +832,7 @@ void choose_layout() {
         const auto mon=view.gen5?
           (view.partySlot>=0 && size_t(view.partySlot)<party.size()?party.begin()+view.partySlot:party.end()):
           std::find_if(party.begin(),party.end(),[&](const DsMon& candidate){return candidate.personality==view.personality;});
-        if(mon!=party.end() && mon->species==view.species && !mon->nickname.empty())battleName=mon->nickname;
+        if(mon!=party.end() && ds_base_species(mon->species,companionGame)==view.species && !mon->nickname.empty())battleName=mon->nickname;
       }
     }
     drawnBattle=view;
@@ -1162,8 +1164,10 @@ PkNdsCallMemory field_call_memory(){
       for(uint32_t i=0;i<len;++i)bus.dma_write8(cpu,addr+i,bytes[i]);
     }};
 }
+// PC and FLY run in the ITCM. Boundless Black 2's own code fills it, and only the melonDS core puts that back after a job.
+bool calls_supported(){return companionGame!=DsGame::Boundless && pk_nds_call_supported(game);}
 void open_pc(){
-  if(!field_free() || !pk_nds_call_supported(game) || nds->cpu(ds::Cpu::ARM9).itcm_size<0x02000000){
+  if(!field_free() || !calls_supported() || nds->cpu(ds::Cpu::ARM9).itcm_size<0x02000000){
     quick_notice("PC is unavailable here.");
     return;
   }
@@ -1186,7 +1190,7 @@ void update_pc(){
 // Verified native overlays for Black 2 USA/Europe revision 0. Use input so the
 // game checks field eligibility and owns confirmation, animation and travel.
 constexpr int BLACK2_PARTY_OVERLAY=165,BLACK2_FLY_OVERLAY=144;
-bool fly_supported(){return companionGame==DsGame::Black2 || (pk_nds_call_supported(game)&&!ds_fly_spots(companionGame).empty());}
+bool fly_supported(){return companionGame==DsGame::Black2 || (calls_supported()&&!ds_fly_spots(companionGame).empty());}
 int field_overlay(){
   const uint32_t system=read32(game->fieldSystemPtr);
   const uint32_t procs=read32(system+game->offProcSys);
@@ -1392,7 +1396,7 @@ int ds_shortcuts(quick_item (&items)[shortcutCapacity]){
   const bool hasFlyer=std::any_of(snapshot.party.begin(),snapshot.party.end(),[](const DsMon& mon){
     return !mon.egg && std::find(mon.moves.begin(),mon.moves.end(),19)!=mon.moves.end();
   });
-  if(pk_nds_call_supported(game))
+  if(calls_supported())
     items[count++]={QUICK_PC,false,false,fieldWhy?fieldWhy:!canCall?"PC unavailable":nullptr};
   if(fly_supported())
     items[count++]={QUICK_FLY,false,false,fieldWhy?fieldWhy:!hasFlyer?"No party member knows Fly":
@@ -1608,7 +1612,7 @@ void present_frame(const void* data) {
      top.w>0 && top.h>0 && !arrangement.floating && !arrangement.modal) {
     if(tick%12==0 || !snapshot.valid)refresh();
     stageMarked=true;
-    const bool pc=pk_nds_call_supported(game)&&nds->cpu(ds::Cpu::ARM9).itcm_size>=0x02000000;
+    const bool pc=calls_supported()&&nds->cpu(ds::Cpu::ARM9).itcm_size>=0x02000000;
     const bool pip=arrangement.touch.w>0 && arrangement.touch.x>top.x && arrangement.touch.x<top.x+top.w;
     // The window's own pixels, where the host draws it.
     const int topRight=pip?arrangement.touch.x-top.x:top.w;
@@ -1761,7 +1765,7 @@ int16_t filtered_input(unsigned p,unsigned d,unsigned i,unsigned id) {
   }
   if(swallowMenuInput)return 0;
   if(d==RETRO_DEVICE_JOYPAD) {
-    if(id<16 && (hudConsumed&(1u<<id)))return 0;
+    if(id<16 && ((hudConsumed|menuKeys.taken)&(1u<<id)))return 0;
     if(id==RETRO_DEVICE_ID_JOYPAD_A&&heldQuickConfirm)return 0;
     if(id==RETRO_DEVICE_ID_JOYPAD_SELECT && select_pulse)return 1;
     if(companion || quickOpen || (buttons&(1u<<RETRO_DEVICE_ID_JOYPAD_SELECT)))return 0;
@@ -2120,13 +2124,15 @@ RETRO_API bool retro_load_game(const retro_game_info* info){
     const char* hex=ds_open_cart(dump);
     pd_ds::shell.gameId=dump; // SETTINGS FOR: this cart's own settings file, by the file's SHA-1
     pd_ds::supported=!std::strcmp(hex,pd_ds_data::sha1);
-    pd_ds::companionGame=ds_companion_game(hex);
+    pd_ds::companionGame=ds_companion_cart(hex,rom);
     pd_ds::soulSilver=!std::strcmp(hex,pd_ds_data::soulSilverSha1);
     pd_ds::battleStyle=ds_battle_style(hex);
     ds_battle_set_base_pp({});
     ds_use_moves(DsGame::Unsupported,{},{});
     if(pd_ds::battleStyle)
       pd_ds::game=pk_nds_field_game(reinterpret_cast<const char*>(rom.data()+12),rom[30]);
+    else if(pd_ds::companionGame==DsGame::Boundless) // Black 2's code under a header of its own
+      pd_ds::game=pk_nds_field_game_rom(rom.data(),uint32_t(rom.size()));
     pd_ds::sceneGame=pd_ds::game?pd_ds::game:pk_nds_field_game_rom(rom.data(),uint32_t(rom.size()));
     if(!pd_ds::battleStyle)
       pd_ds::battleStyle=ds_battle_use_cart(rom,pd_ds::sceneGame,reinterpret_cast<const char*>(rom.data()+12));
@@ -2138,7 +2144,7 @@ RETRO_API bool retro_load_game(const retro_game_info* info){
       pd_ds::hudItemIcons=ds_hud_item_icons(rom,pd_ds::companionGame);
       ds_item_icon_hook(&pd_ds::hudItemIcons);
       ds_battle_set_base_pp(ds_move_base_pp(rom,pd_ds::companionGame));
-      ds_use_moves(pd_ds::companionGame,ds_move_records(rom,pd_ds::companionGame),ds_ability_names(rom,pd_ds::companionGame));
+      ds_use_moves(pd_ds::companionGame,ds_companion_moves(rom,pd_ds::companionGame),ds_companion_abilities(rom,pd_ds::companionGame));
     }
   }
   // Only a host that says it draws it (PD_ENV_PROBE): a frontend answering every private command true showed nothing.
@@ -2256,6 +2262,7 @@ RETRO_API void retro_run(){
   const unsigned previous=pd_ds::old_buttons;
   const bool menuWasOpen=(pd_ds::companion && !pd_ds::dualOn) || pd_ds::quickOpen || pd_ds::hudCursor>=0;
   pd_ds::controls();
+  pd_ds::menuKeys.frame(pd_ds::buttons&~previous,pd_ds::buttons,menuWasOpen?~0u:0u);
   pd_ds::companion_pointer();
   pd_ds::dual_touch_companion();
   const int field=pk_nds_field_state(pd_ds::sceneGame,pd_ds::read32,nullptr,0);

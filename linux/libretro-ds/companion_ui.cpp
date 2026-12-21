@@ -25,6 +25,7 @@ extern "C" {
 #include "pd_style.h"
 #include "pd_tables.h"
 #include "pd_icon.h"
+#include "pd_shiny_odds.h"
 #include "pd_tr.h"
 #include "pd_ui_internal.h" // the shared hit ids (HIT_OPTION)
 }
@@ -34,6 +35,10 @@ static_assert(HIT_OPTION>HIT_ACH_FILTER && HIT_OPTION+DsCompanionUi::Rows+DsComp
 namespace {
 constexpr int dsTabs=(1<<PD_TAB_PARTY)|(1<<PD_TAB_BAG)|(1<<PD_TAB_MAP)|(1<<PD_TAB_GUIDE)|(1<<PD_TAB_DEX)|
                       (1<<PD_TAB_BOXES)|(1<<PD_TAB_NUZLOCKE)|(1<<PD_TAB_ACHIEVEMENTS)|(1<<PD_TAB_HUNT);
+// Boundless Black 2 has a dex and a map of its own that nothing here reads yet, no GUIDE anywhere, and its boxes aren't read.
+int tabs_of(DsGame game){
+  return game==DsGame::Boundless?dsTabs&~((1<<PD_TAB_MAP)|(1<<PD_TAB_GUIDE)|(1<<PD_TAB_DEX)|(1<<PD_TAB_BOXES)):dsTabs;
+}
 using Companion=DsCompanionUi;
 // The app's nine SETTINGS groups, in its order. The first two rows hide the list's descriptions and group tabs on Android;
 // the desktop draws its group tabs down the side of the whole page, so those two stay out here.
@@ -160,8 +165,9 @@ const char* const hudSizeNames[]={ "SMALL", "NORMAL", "LARGE" };
 const char* const resetNames[]={"CANCEL","RESET"};
 const char* const flightAreaNames[]={"VISITED","ANYWHERE"};
 const char* const expShareNames[]={"OFF","SPLIT","FULL EXP"};
-// SHINY ODDS (ShinyOdds.CHOICES in the app): 1 in 8192 (the game's own), 4096, 1024, 512, 128.
-const char* const shinyOddsNames[]={"NORMAL","1 IN 4096","1 IN 1024","1 IN 512","1 IN 128"};
+// SHINY ODDS (ShinyOdds.CHOICES in the app): 1 in 8192 (the game's own), then pd_shiny_odds[]'s.
+const char* const shinyOddsNames[]={"NORMAL","1 IN 4096","1 IN 1024","1 IN 512","1 IN 128","1 IN 64","1 IN 32","1 IN 16","1 IN 8","1 IN 4","1 IN 1"};
+static_assert(std::size(shinyOddsNames)==PD_SHINY_ODDS_CHOICES);
 const char* const clockNames[]={"REAL","MORNING","DAY","NIGHT"};
 const char* const seasonNames[]={"REAL","SPRING","SUMMER","AUTUMN","WINTER"};
 const char* const battleViewNames[]={"BUTTONS","INFO"};
@@ -271,7 +277,7 @@ int count(int row){return row==DsCompanionUi::FfSpeed?7:row==DsCompanionUi::Volu
  row==DsCompanionUi::Overlay||row==DsCompanionUi::BattleZoom?3:row==DsCompanionUi::FontType?2:
  row==DsCompanionUi::Shaders?5:row==DsCompanionUi::ShaderGrid?3:row==DsCompanionUi::DsResolution?8:row==DsCompanionUi::CompanionView?2:
  row==DsCompanionUi::FfAudio?3:
- row==DsCompanionUi::ExpShare?3:row==DsCompanionUi::ShinyOdds?5:row==DsCompanionUi::GameClock?4:row==DsCompanionUi::Season?5:row==DsCompanionUi::Zoom?(for3ds?3:4):row==DsCompanionUi::HudSize?PD_HUD_SIZES:row==DsCompanionUi::Layout?DS_LAYOUTS:row==DsCompanionUi::CompanionButton?4:row==DsCompanionUi::Language?1+PD_LANGS:
+ row==DsCompanionUi::ExpShare?3:row==DsCompanionUi::ShinyOdds?PD_SHINY_ODDS_CHOICES:row==DsCompanionUi::GameClock?4:row==DsCompanionUi::Season?5:row==DsCompanionUi::Zoom?(for3ds?3:4):row==DsCompanionUi::HudSize?PD_HUD_SIZES:row==DsCompanionUi::Layout?DS_LAYOUTS:row==DsCompanionUi::CompanionButton?4:row==DsCompanionUi::Language?1+PD_LANGS:
  row==DsCompanionUi::ScreenButton||row==DsCompanionUi::HudButton?5:row==DsCompanionUi::PenSpeed?3:2;}
 }
 // The rows of the DS engine, its picture and the games' code patches: left out for a 3DS game, as in the app
@@ -449,7 +455,7 @@ bool DsCompanionUi::load_settings(bool& sawZoom){
       if(key=="ds_autorun" && v<2)autoRun=v;
       if(key=="ds_penspeed" && v<3)penSpeed=v;
       if(key=="ds_expshare" && v<3)expShare=v;
-      if(key=="ds_shinyodds" && v<5)shinyOdds=v;
+      if(key=="ds_shinyodds" && v<PD_SHINY_ODDS_CHOICES)shinyOdds=v;
       if(key=="ds_cpuboost" && v<2)cpuBoost=v;
       if(key=="ds_smooth" && v<2)dsSmooth=v;
       if(key=="ds_battlezoom" && v<3)battleZoom=v;
@@ -464,8 +470,8 @@ bool DsCompanionUi::load_settings(bool& sawZoom){
       if(key=="ds_flightanywhere" && v<2)flightAnywhere=v;
       if(key=="ds_shinycount" && v>=0)shinyCount=v;
       if(key=="ds_shinygame" && v>=0)shinyGame=v;
-      if(key.size()==10 && key.compare(0,9,"ds_clock_")==0 && key[9]>='0' && key[9]<'8' && v<4)clockFor[key[9]-'0']=v;
-      if(key.size()==11 && key.compare(0,10,"ds_season_")==0 && key[10]>='0' && key[10]<'8' && v<5)seasonFor[key[10]-'0']=v;
+      if(key.size()==10 && key.compare(0,9,"ds_clock_")==0 && key[9]>='0' && key[9]<='8' && v<4)clockFor[key[9]-'0']=v;
+      if(key.size()==11 && key.compare(0,10,"ds_season_")==0 && key[10]>='0' && key[10]<='8' && v<5)seasonFor[key[10]-'0']=v;
       if(key=="zoom")sawZoom=true;
     }
     if(!merged.empty())std::remove(merged.c_str());
@@ -479,7 +485,7 @@ void DsCompanionUi::finish_init(){
   if (!settings.tabBar) settings.tabBar=dsTabs;
   build_order();
   pd_ui_init(&frame,&settings);pd_ui_init(&options,&settings);
-  frame.availableTabs=dsTabs;
+  frame.availableTabs=tabs_of(game);
   options.keepBackdrop=true;
   frame.shoulderTabs=true;
   frame.hudLayoutFixed=true; // hud_ds_draw has one layout
@@ -497,8 +503,8 @@ bool DsCompanionUi::save(){
       layout,autoBattles,companionButton,screenButton,penSpeed,battleStrip,hudMinimal,darkMode,autoRun,expShare,cpuBoost?1:0,
       shaderFilter,shaderGrid,gbaColors?1:0,unlitScreen?1:0,companionShaders?1:0,lookAround?1:0,companionView,dsResolution,
       flightAnywhere?1:0,shinyCount,shinyGame,shinyOdds,dsSmooth?1:0,battleZoom)>0;
-    for(int g=0;g<8 && ok;g++)
-      if(clockFor[g] || seasonFor[g])ok=std::fprintf(f,"ds_clock_%d=%d\nds_season_%d=%d\n",g,clockFor[g],g,seasonFor[g])>0;
+    for(size_t g=0;g<std::size(clockFor) && ok;g++)
+      if(clockFor[g] || seasonFor[g])ok=std::fprintf(f,"ds_clock_%d=%d\nds_season_%d=%d\n",int(g),clockFor[g],int(g),seasonFor[g])>0;
     if(std::fflush(f) || fsync(fileno(f)))ok=false;
     if(std::fclose(f))ok=false;
   }
@@ -539,6 +545,7 @@ static const char* nuz_game_key(DsGame game){
     case DsGame::White:return "white";
     case DsGame::Black2:return "black2";
     case DsGame::White2:return "white2";
+    case DsGame::Boundless:return "boundless-black2";
     case DsGame::N3ds:return ds_external?ds_external->key():nullptr;
     default:return "ds";
   }
@@ -591,6 +598,9 @@ pd_hunt_found DsCompanionUi::hunt_tick(const DsCompanion& s,const pd_snapshot& b
       p.species=m.species;p.personality=m.personality;p.egg=m.egg;p.shiny=m.shiny;p.level=m.level;
     }
   }
+  // A hunt is for a species, in any of its forms.
+  for(auto& m:sample.battlers)m.species=ds_base_species(m.species,game);
+  for(auto& m:sample.party)if(!m.egg)m.species=ds_base_species(m.species,game);
   const pd_hunt_found found=pd_hunt_sample(&presentation,&sample,true,nowMs);
   hunt_save();
   return found;
@@ -651,8 +661,8 @@ void ds_hunt_hooks(DsGame game,const std::vector<std::vector<uint32_t>>* icons){
 }
 static int nuz_caught(void* ctx,int dex){
   const auto* s=static_cast<const DsCompanion*>(ctx);
-  if(!s || !s->dexValid || dex<=0 || size_t(dex)>s->dexCaught.size())return -1;
-  return s->dexCaught[size_t(dex)-1]?1:0;
+  if(!s || !s->dexValid || dex<=0 || size_t(dex)>=s->dexCaught.size())return -1;
+  return s->dexCaught[size_t(dex)]?1:0; // by number: 0 is no species
 }
 void DsCompanionUi::nuz_load(){
   nuzLoaded=true;nuzOn=false;
@@ -700,7 +710,7 @@ void DsCompanionUi::nuz_tick(const DsCompanion& s,const pd_snapshot& b){
   const auto& foe=b.battlers[PD_POS_OPPONENT_LEFT];
   if(foe.species>0){
     sample.foeSpecies=foe.species;
-    sample.foeDex=foe.species;
+    sample.foeDex=ds_base_species(foe.species,game);
     snprintf(sample.foeName,sizeof sample.foeName,"%s",ds_species(foe.species,game));
   }
   sample.menuUp=sample.inBattle;
@@ -770,10 +780,11 @@ void DsCompanionUi::set_game(DsGame value,bool soulSilverVersion){
     case DsGame::White:presentation.title="Pokémon White";break;
     case DsGame::Black2:presentation.title="Pokémon Black 2";break;
     case DsGame::White2:presentation.title="Pokémon White 2";break;
+    case DsGame::Boundless:presentation.title="Pokémon Boundless Black 2";break;
     case DsGame::N3ds:presentation.title=ds_external?ds_external->title():nullptr;break;
     default:presentation.title=nullptr;break;
   }
-  frame.availableTabs=dsTabs;
+  frame.availableTabs=tabs_of(game);
   if(game==DsGame::Unsupported){
     frame.availableTabs=1<<PD_TAB_PARTY;
     frame.tab=PD_TAB_SETTINGS;
@@ -837,7 +848,7 @@ int DsCompanionUi::value(int row)const{
   if(row==Wild)return settings.wildOff?0:1;
   if(row==AutoRefill)return settings.autoRefill?1:0;
   if(row==ExpShare)return std::clamp(expShare,0,2);
-  if(row==ShinyOdds)return std::clamp(shinyOdds,0,4);
+  if(row==ShinyOdds)return std::clamp(shinyOdds,0,PD_SHINY_ODDS_CHOICES-1);
   if(row==GameClock)return std::clamp(game_clock(),0,3);
   if(row==Season)return std::clamp(game_season(),0,4);
   if(row==CpuBoost)return cpuBoost?1:0;
@@ -913,7 +924,7 @@ std::string DsCompanionUi::value_text(int row)const{
     case NoHms:return hasHmFree?(settings.noHms?"ON":"OFF"):"N/A";
     case TradeEvos:return hasTradeEvo?(settings.tradeEvos?"ON":"OFF"):"N/A";
     case Cheats:return hasCheats?(settings.cheats?"ON":"OFF"):"N/A";
-    case ShinyOdds:return hasShinyOdds?shinyOddsNames[std::clamp(shinyOdds,0,4)]:"N/A";
+    case ShinyOdds:return hasShinyOdds?shinyOddsNames[std::clamp(shinyOdds,0,PD_SHINY_ODDS_CHOICES-1)]:"N/A";
     case GameClock:return hasGameClock?clockNames[std::clamp(game_clock(),0,3)]:"N/A";
     case Season:return hasGameClock?seasonNames[std::clamp(game_season(),0,4)]:"N/A";
     case LevelCap:
@@ -1048,9 +1059,9 @@ void DsCompanionUi::apply(int row,int v){
   else if(row==Wild)settings.wildOff=v==0;
   else if(row==AutoRefill)settings.autoRefill=v!=0;
   else if(row==ExpShare)expShare=std::clamp(v,0,2);
-  else if(row==ShinyOdds){if(!hasShinyOdds)return;shinyOdds=std::clamp(v,0,4);}
-  else if(row==GameClock){if(!hasGameClock)return;clockFor[int(game)&7]=std::clamp(v,0,3);}
-  else if(row==Season){if(!hasGameClock || !ds_unova(game))return;seasonFor[int(game)&7]=std::clamp(v,0,4);}
+  else if(row==ShinyOdds){if(!hasShinyOdds)return;shinyOdds=std::clamp(v,0,PD_SHINY_ODDS_CHOICES-1);}
+  else if(row==GameClock){if(!hasGameClock)return;clockFor[int(game)]=std::clamp(v,0,3);}
+  else if(row==Season){if(!hasGameClock || !ds_unova(game))return;seasonFor[int(game)]=std::clamp(v,0,4);}
   else if(row==CpuBoost)cpuBoost=v!=0;
   else if(row==DsSmooth){if(!hasSmooth)return;dsSmooth=v!=0;}
   else if(row==BattleZoom){if(!battle_zoom_works())return;battleZoom=std::clamp(v,0,2);}
@@ -1340,11 +1351,13 @@ void DsCompanionUi::draw_home(pd_ui* u,pd_canvas* c){
     const int mx=rightX+HF,my=roomY+HF,mw=rightW-2*HF,mh=mapH-2*HF-11;
     if(mh>8){
       pd_fill(c,mx,my,mw,mh,PD_LIST_FILL);
-      if(art)ds_draw_minimap(c,s,*art,mx,my,mw,mh);
+      if(art && frame.availableTabs>>PD_TAB_MAP&1)ds_draw_minimap(c,s,*art,mx,my,mw,mh);
     }
     const char* place=ds_place(s.map,game);
     int pw=pd_text_width(place?place:"");if(pw>mw)pw=mw;
-    pd_text_fit(c,mx+(mw-pw)/2,roomY+mapH-HF-14,pw,place?place:"",PD_LABEL,PD_LABEL_SHADOW);
+    // Under the map; in the middle of the card for a game with no map to draw.
+    const bool mapped=frame.availableTabs>>PD_TAB_MAP&1;
+    pd_text_fit(c,mx+(mw-pw)/2,mapped?roomY+mapH-HF-14:pd_text_y(roomY,mapH),pw,place?place:"",PD_LABEL,PD_LABEL_SHADOW);
     ds_touch_add(&hits,rightX,roomY,rightW,mapH,DS_HIT_HOME_MAP);
     const int clockY=roomY+mapH+HG;
     window(rightX,clockY,rightW,18);
@@ -1580,8 +1593,9 @@ void DsCompanionUi::draw(pd_canvas* c,const DsCompanion& s,bool match,const DsMa
   frame.keyFocus=frame.tab==PD_TAB_BATTLE;
   // The shared frame's tabs, never the ones this backend doesn't draw: MORE used to offer STATES / BOXES / NUZLOCKE on a
   // DS game because ui->content made every tab look available. ACHIEVEMENTS is the shared page (pd_ui.c), the rest here.
-  frame.availableTabs=dsTabs;
+  frame.availableTabs=tabs_of(game);
   if(!achievements||!achievements->available)frame.availableTabs&=~(1<<PD_TAB_ACHIEVEMENTS);
+  if((dsTabs&~tabs_of(game))>>frame.tab&1)frame.tab=PD_TAB_HOME; // a page the last game had
   if(game==DsGame::Unsupported)frame.availableTabs&=~(1<<PD_TAB_NUZLOCKE);
   if(!hunt_available())frame.availableTabs&=~(1<<PD_TAB_HUNT);
   else if(!huntLoaded || huntGame!=int(game)+(soulSilver?8:0))hunt_load();
@@ -1997,6 +2011,7 @@ void DsCompanionUi::tap_act(int id){
       if(frame.tab==PD_TAB_HOME){frame.tab=PD_TAB_PARTY;frame.homeReturn=true;}
     }
   }else if(id==DS_HIT_HOME_MAP){
+    if(!(frame.availableTabs>>PD_TAB_MAP&1))return;
     if(snapshot){mapX=snapshot->mapX;mapY=snapshot->mapY;}mapAction=-1;
     frame.tab=PD_TAB_MAP;frame.homeReturn=true;
   }else if(id>=DS_HIT_BAG_TAB && id<DS_HIT_BAG_TAB+16){

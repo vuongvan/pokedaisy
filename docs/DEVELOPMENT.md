@@ -3427,7 +3427,9 @@ Gen II Graphics patches on Red's / Yellow's.
   narrow device in a box. Told by the picture alone (Gen 2, off the field, no battle): both of the frame's outer columns
   one saturated colour on 130 of 144 rows. Per side a cut column (2..20 in, the one where most rows hold 10 px of one
   colour or repeat every 8 / 16 px: past the case's edge, a panel's border, the list's scroll bar and the cursor's
-  bracket end, the card's patterned border and its corners) moves out to a dialogue box's distance from the view's side
+  bracket end, the card's patterned border and its corners; never more than 4 px past a Pokédex panel's own border, or it
+  ran through names, footprints and pictures: 1.7.2-beta.5's reports; a row with text in the border's colour moves the
+  border alone, and a picture's 56-row box is moved whole) moves out to a dialogue box's distance from the view's side
   (11/128 of it), the case's colour beyond; the room between is each row's background at the cut, a patterned row's
   pattern carried on (`gbDevPeriod`), or where a glyph or a picture stands there, the nearest plain row's above or
   below (the one the row holds more of): never a stretched glyph. A narrow panel with a side of its own (16+ rows, its
@@ -3435,7 +3437,8 @@ Gen II Graphics patches on Red's / Yellow's.
   SEEN / OWN, the entry's white card; not the card's trainer picture) has its content moved to the middle of the widened
   panel. Rows above and below the frame take the case's colour.
 - **The PACK** (`gbPackColumn` / `gbPackLayout`, 2026-12-13): its pocket column (24+ rows that are a 2 px dither from the
-  frame's left edge to one column, paper after it) moves out to a dialogue box's distance from the view's side, drawn
+  frame's left edge to one column; the paper is the frame's right side's, as a TM's number stands right beside the column)
+  moves out to a dialogue box's distance from the view's side, drawn
   over the bars, and the header band above it goes on to both sides. A frame with that column is never the field: the
   Balls pocket leaves the START menu's cursor byte at OPTION's value, so OPTION's rule (the field's strips stay) took it
   and its bars showed the field, dimmed. The trainer card's rules (same day): a row's own edge is everything up to its
@@ -5249,6 +5252,18 @@ nobody tried): SOFT RESET and the game's own buttons never reach the game there,
 The add-on has had 21 builds, each with its CRC32 on its page: 7374B69C, the one here, is v1.1.0.5; CA26CE43 v1.1.0.4, E068889C
 v1.1.0.3, 84807D08 v1.1.0.2, 4C233CCD v1.1.0.1. Its own notes fix battle crashes and freezes up to v1.1.0.5, so ask which
 build a report is on (the report's crc32) before looking for a bug here.
+**Boundless Black 2's forms** (2026-12-21, for a player's Alolan Pokémon shown as the regular one; all eight builds alike): the
+form number is where retail Black 2 keeps it, the top five bits of block B + 0x18, and in a battle the current form is a byte of its own at
+BTL_POKEPARAM + 0x141 (the types at + 0xF8 were always the form's). A form's data is a **personal record** of a/0/1/6: a species'
+record has its first form's at + 0x1C, the first form's sprite at + 0x1E and the number of forms at + 0x20, so form f's is `first + f - 1`.
+Retail's own are 685 .. 708 (some species moved off theirs: 493's, 550's and 555's are among the added), the hack's 1222 .. 1546, and the same
+number finds its learnset (a/0/1/8) and its machine bits ("TML1"). The companion shows a form under that record's number
+(`BoundlessBlack2.Form`, `formSpecies`; `baseSpecies` is the way back), the ids 650 .. 709 and 1086 on that no species uses. Pictures: the
+added forms' are in a table of the added code, 307 rows of 14 bytes 0x148A before the species numbers (species, form, front picture in
+a/0/0/4, icon in a/0/0/7, icon palette, two more words); retail's by the game's own rule (icon number = 684 + the sprite at + 0x1E + form, the front picture under that number too).
+Forms with no record of their own (letters, cloaks) show as their species. Found headless by writing form 1 into a party record of the
+Definitive Edition: the party icon, the summary's types and the battle's sprite and struct all turned.
+
 **Boundless Black 2, a build the app doesn't know** (`BoundlessFinder`, 2026-12-15, for 1.7.2): `BoundlessBlack2.buildOf` asks
 the kit's builds, then `BUILDS`, then looks the tables up in the cart itself, since every build so far moved them and nothing
 else. All of it or nothing: the chart by its hash, the species words (the one place whose 376 words are the numbers 650 ..

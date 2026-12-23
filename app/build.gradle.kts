@@ -81,8 +81,8 @@ android {
         targetSdk = 34
         // Bump both for every GitHub release: the updater compares versionName
         // against the release tag (v<versionName>), Android needs versionCode to grow.
-        versionCode = 43
-        versionName = "1.7.2-beta.6"
+        versionCode = 45
+        versionName = "1.7.2"
         // Whether this build can send crash reports at all (CrashReports.available).
         buildConfigField("boolean", "CRASHLYTICS", crashlytics.toString())
         buildConfigField("String", "SCREENSCRAPER_DEV_ID", "\"${buildSecret("screenscraper.devId", "SCREENSCRAPER_DEV_ID")}\"")
@@ -224,7 +224,12 @@ android {
     sourceSets["main"].java.srcDirs("src/main/kotlin")
     sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("generated/licenses"))
     sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("generated/pcPreloads"))
-    sourceSets["test"].java.srcDirs("src/test/kotlin", "../server/coop-relay/src/main/kotlin", "../test-fixtures/kotlin")
+    sourceSets["test"].java.srcDirs("src/test/kotlin", "../test-fixtures/kotlin")
+    // The co-op relay is a private repo: src/relayTest runs the app's link through the real one where a checkout is found
+    // (POKEDAISY_RELAY_DIR, or a pokedaisy-relay folder beside this checkout or one above it), and is left out elsewhere.
+    val relay = System.getenv("POKEDAISY_RELAY_DIR")?.let(::File)
+        ?: generateSequence(rootDir.parentFile) { it.parentFile }.map { File(it, "pokedaisy-relay") }.firstOrNull { it.isDirectory }
+    relay?.resolve("src/main/kotlin")?.takeIf { it.isDirectory }?.let { sourceSets["test"].java.srcDirs("src/relayTest/kotlin", it) }
     sourceSets["test"].resources.srcDir("../test-fixtures/resources")
 
     testOptions {
@@ -497,7 +502,7 @@ dependencies {
     testImplementation("com.google.zxing:core:3.5.3")
     // The real org.json (android.jar's is a stub in unit tests): ScreenScraperTest and DocsSearchTest parse JSON.
     testImplementation("org.json:json:20260814")
-    // The co-op relay server (its sources are on the test path) for CoopRelayIntegrationTest.
+    // For src/relayTest's co-op relay.
     testImplementation("org.java-websocket:Java-WebSocket:1.6.0")
     testImplementation("org.slf4j:slf4j-nop:2.0.20")
     // The relay uses the JDK's HttpServer, which android.jar hides at compile time (the JDK has it at run time).

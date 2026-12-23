@@ -65,7 +65,7 @@ The user's limit goes mostly on context re-read with every request, and time goe
 - **Commits carry no Claude / Anthropic attribution** (no `Co-Authored-By`, no "Generated with", never authored as Claude): the
   user's firm rule. A `commit-msg` hook rejects them, never bypass it.
 - New bundled code, fonts or data go into NOTICE and the LICENSES page.
-- Never push `refs/backup/pre-clean-tags/*` (old tags with RAM dumps). The cloud's server, rules and web pages are a private repo:
+- Never push `refs/backup/pre-clean-tags/*` (old tags with RAM dumps). The co-op relay, and the cloud's server, rules and web pages, are private repos:
   never add them here, never deploy Firestore's rules or `functions:cloud` from here.
 - Exported activities and the updater are an attack surface: read `project-rules` before touching them.
 

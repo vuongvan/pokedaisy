@@ -6161,8 +6161,8 @@ Its manual page is a draft, `docs/manual-drafts/coop.md` (its top note says what
 - **Transport**: pure Kotlin, no native code (`companion/coop/`). `RelayCoopTransport` (a `CoopTransport`, polled by
   `CoopSession` on its own thread) joins rooms on our relay over a WebSocket (`OkHttpRelayConnector`, OkHttp) and listens on a TCP port
   for direct and same-Wi-Fi peers; the LAN is found with Android NSD (`NsdCoopLan`, service type `_pdcoop._tcp`, the TXT record
-  carries the peer id and the HELLO user data). The relay server is `server/coop-relay/` (a separate Kotlin / JVM program on Java-WebSocket, never in the APK);
-  its README covers deploying it (by hand, or to Google Cloud by `.github/workflows/coop-relay.yml` over `deploy/gcp/`) and its limits table.
+  carries the peer id and the HELLO user data). The relay server is a separate program, never in the APK,
+  in a private repo since 2026-12-22 (as the cloud's server is).
 - **Channel** (`CoopChannel`, one per connection, whatever the pipe is): a Noise IK handshake, `Noise_IK_25519_AESGCM_SHA256`
   (`CoopNoise`, X25519 from Bouncy Castle - its own code copied into `companion/coop/x25519/`, the whole library only a test dependency that `X25519Test` checks it against - the rest java.security). The static key is the device's `filesDir/coop/secret.key`
   (32 bytes; the peer id is its public key, 64 hex characters). The prologue is ASCII `PokeDaisy co-op 1`, one path byte (0 invite room,
@@ -6178,14 +6178,13 @@ Its manual page is a draft, `docs/manual-drafts/coop.md` (its top note says what
   `pokedaisy://coop/<ticket>` goes to the exported `CoopLinkActivity`, which only passes a parsed ticket on.
 - **Relay protocol**: `GET /v1/rooms/<room id>` upgraded to a binary-only WebSocket. Client to server `0x01` + bytes (DATA); server to
   client `0x01` + bytes (forwarded), `0x10` PEER_JOINED, `0x11` PEER_LEFT. Close codes: 4400 bad request, 4408 expired / idle, 4409 room
-  full, 4413 too large, 4429 rate / limit (a bad path, 4400, and a per-IP limit, 4429, are refused in the HTTP handshake: the client sees a failed connect, 1006, not a close code). `GET /healthz` on the health port answers `200 ok`. The limits (`MAX_ROOMS`,
-  `MAX_SOCKETS_PER_IP`, rates, timeouts, `TRUST_PROXY`) and how to deploy are in `server/coop-relay/README.md`. The relay logs counts and
+  full, 4413 too large, 4429 rate / limit (a bad path, 4400, and a per-IP limit, 4429, are refused in the HTTP handshake: the client sees a failed connect, 1006, not a close code). `GET /healthz` on the health port answers `200 ok`. The relay logs counts and
   close codes only.
 - **ROOMS (the lobby)**: `GET /v1/lobby` on the same relay, binary like the rooms: HOST `0x20` (flags, bit 0 listed; invite,
   game, name), UNHOST `0x21`, FIND `0x22` (code), LIST `0x23` (game); answers HOSTED `0x30` (code), FOUND `0x31` (invite), ROOMS
   `0x32` (count, then code / name / u16 minutes waiting), ERROR `0x3F` (request kind, reason: 1 not found, 2 bad request, 3 limit,
-  4 full). A string is a u8 length and UTF-8 bytes. The server is `RelayLobby` + `LobbyWire`; the app's copy is `CoopLobbyWire`
-  (change them together). A room belongs to its lobby socket and goes with it; a code is 6 of `23456789ABCDEFGHJKMNPQRSTVWXYZ`
+  4 full). A string is a u8 length and UTF-8 bytes. The app's side is `CoopLobbyWire` (the server's
+  changes with it, and first). A room belongs to its lobby socket and goes with it; a code is 6 of `23456789ABCDEFGHJKMNPQRSTVWXYZ`
   (no 0 / O, 1 / I / L, U), shown `K7Q-4MX`. The invite is opaque to the relay: the app sends its ticket minus the LAN addresses
   (`CoopLobbyWire.lobbyInvite`: they'd reach strangers), so a FIND gives exactly what a link gives, and `CoopPairing.join` dials it.
   The game key is the ROM's SHA-1, first 16 hex digits: LIST only shows the same ROM. Listed names are checked on both ends
@@ -6194,7 +6193,7 @@ Its manual page is a draft, `docs/manual-drafts/coop.md` (its top note says what
   with a relay, ticked from its poll loop, and hosts while the pairing step is Inviting with a ticket (`syncLobby`); LIST MY ROOM
   is `CoopSession.roomListed`, off on every new invite page; OPEN ROOMS refreshes every 20 s while the page waits (`ROOMS_REFRESH_MS`).
   Pairing refuses a HELLO naming this device's own save (`CoopPairFail.SAME_SAVE`: a copied save): the host lets that joiner in
-  long enough to send its own HELLO, so both sides stop with it instead of the joiner timing out. Tests: `RelayLobbyTest`, `LobbyServerTest` (server), `CoopLobbyTest`,
+  long enough to send its own HELLO, so both sides stop with it instead of the joiner timing out. Tests: `CoopLobbyTest`,
   `CoopRelayIntegrationTest.joinsThroughARoomCode` (the app's lobby and transport through the real relay). ui-preview:
   `coop-invite-rooms*`.
 - **The PAIR page** (top-screen Settings > CO-OP): `CoopSettingsPages` holds its state and actions (PAIR, PARTNERS, RELAY;
@@ -6219,7 +6218,8 @@ Its manual page is a draft, `docs/manual-drafts/coop.md` (its top note says what
   Wi-Fi and BY IP only (the RELAY row reads NONE). The transport speaks `wss://`. The release workflow reads the `COOP_RELAY_URL` secret.
 - **Threading**: start / close / poll never run on the UI thread (the session owns a worker); the channels' timers run on `tick()`.
 - **Tests**: `RelayCoopTransportTest` over a fake connector, the channel / noise / ticket / frames tests with their vectors, and
-  `CoopRelayIntegrationTest` (the real transport against a real `RelayServer` on loopback).
+  `CoopRelayIntegrationTest` (`app/src/relayTest`: the real transport against the real relay on loopback; built only where the relay's
+  checkout is found, `POKEDAISY_RELAY_DIR` or a `pokedaisy-relay` folder beside this one).
 - **Licenses**: Bouncy Castle (MIT, `third_party/licenses/BouncyCastle-MIT.txt`), OkHttp and Okio (Apache 2.0) are in NOTICE and the
   `licensesAsset` list in `app/build.gradle.kts`.
 - **Message types** (`CoopWire`): 0x0001-0x00FF the link's own (HELLO, PAIR_ACCEPT, PAIR_DENY, BYE); 0x0100-0x01FF plan 3,

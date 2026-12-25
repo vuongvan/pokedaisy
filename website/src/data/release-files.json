@@ -1581,6 +1581,18 @@
         "size": 1703,
         "sha256": "e19d3c065d7c31593b01f3bbe91ac1ecd7acd81a6126734531e96ce472974f50"
       }
+    ],
+    "v1.7.2.4": [
+      {
+        "name": "PokeDaisy-1.7.2.4-windows-x86_64.zip",
+        "size": 34013956,
+        "sha256": "f60a2f9dade19e83dc0ba0ad141fbcc42600bdfb96bdfa1af3cf61fb3038c4ae"
+      },
+      {
+        "name": "pokedaisy-1.7.2.4-source.tar.gz",
+        "size": 67695574,
+        "sha256": "74e33740aa812476aba4dc65070058ff7d234f1910bd3a3332377468b6c5dd47"
+      }
     ]
   }
 }

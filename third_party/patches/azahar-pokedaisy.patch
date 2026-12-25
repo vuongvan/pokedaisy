@@ -149,6 +149,54 @@ index 087f5deea..b129af09c 100644
  		RESULT_VARIABLE
  		res
  		OUTPUT_VARIABLE
+diff --git a/src/citra_libretro/libretro_vk.cpp b/src/citra_libretro/libretro_vk.cpp
+index 8a1ac0a83..7d2ee771a 100644
+--- a/src/citra_libretro/libretro_vk.cpp
++++ b/src/citra_libretro/libretro_vk.cpp
+@@ -180,6 +180,43 @@ bool CreateVulkanDevice(struct retro_vulkan_context* context, VkInstance instanc
+         enabled_features.pNext = &custom_border_color_features;
+     }
+ 
++    // PokeDaisy: Instance::CreateDevice takes these from what the GPU supports and then uses them, but a libretro device
++    // never had them on: a pipeline flag or an index type the device wasn't made with, which a driver may crash on.
++    VkPhysicalDevicePipelineCreationCacheControlFeaturesEXT cache_control_features{
++        VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PIPELINE_CREATION_CACHE_CONTROL_FEATURES_EXT};
++    VkPhysicalDeviceIndexTypeUint8FeaturesEXT index_uint8_features{
++        VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_INDEX_TYPE_UINT8_FEATURES_EXT};
++    VkPhysicalDeviceFragmentShaderInterlockFeaturesEXT interlock_features{
++        VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FRAGMENT_SHADER_INTERLOCK_FEATURES_EXT};
++    VkPhysicalDeviceFragmentShaderBarycentricFeaturesKHR barycentric_features{
++        VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FRAGMENT_SHADER_BARYCENTRIC_FEATURES_KHR};
++    const auto vkGetPhysicalDeviceFeatures2 =
++        (PFN_vkGetPhysicalDeviceFeatures2)get_instance_proc_addr(instance,
++                                                                 "vkGetPhysicalDeviceFeatures2");
++    const auto enable_supported = [&](auto& wanted, VkBool32& feature, const char* extension) {
++        if (!vkGetPhysicalDeviceFeatures2) {
++            return;
++        }
++        VkPhysicalDeviceFeatures2 query{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, &wanted, {}};
++        vkGetPhysicalDeviceFeatures2(gpu, &query);
++        const VkBool32 supported = feature;
++        const VkStructureType type = wanted.sType;
++        wanted = {type}; // only the one feature that's used
++        if (supported && AddExtensionIfAvailable(enabled_exts, available_exts, extension)) {
++            feature = VK_TRUE;
++            wanted.pNext = enabled_features.pNext;
++            enabled_features.pNext = &wanted;
++        }
++    };
++    enable_supported(cache_control_features, cache_control_features.pipelineCreationCacheControl,
++                     VK_EXT_PIPELINE_CREATION_CACHE_CONTROL_EXTENSION_NAME);
++    enable_supported(index_uint8_features, index_uint8_features.indexTypeUint8,
++                     VK_EXT_INDEX_TYPE_UINT8_EXTENSION_NAME);
++    enable_supported(interlock_features, interlock_features.fragmentShaderPixelInterlock,
++                     VK_EXT_FRAGMENT_SHADER_INTERLOCK_EXTENSION_NAME);
++    enable_supported(barycentric_features, barycentric_features.fragmentShaderBarycentric,
++                     VK_KHR_FRAGMENT_SHADER_BARYCENTRIC_EXTENSION_NAME);
++
+     VkDeviceCreateInfo device_info{VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO};
+     device_info.queueCreateInfoCount = 1;
+     device_info.pQueueCreateInfos = &queue_info;
 diff --git a/src/common/CMakeLists.txt b/src/common/CMakeLists.txt
 index b8659892d..76f3a894d 100644
 --- a/src/common/CMakeLists.txt

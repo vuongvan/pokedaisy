@@ -38,6 +38,7 @@ object WhatsNew {
     /** Newest first. */
     val RELEASES: List<Notes> by lazy {
         listOf(
+            hotfix("1.7.2.4", NOTES_1_7_2, "1.7.2.4 HOTFIX: 3DS games on Windows are drawn by your graphics card and no longer close as they start, and a second DS game no longer closes the app."),
             NOTES_1_7_2,
             NOTES_1_7_1,
             NOTES_1_7_0,

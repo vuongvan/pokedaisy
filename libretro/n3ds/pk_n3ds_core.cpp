@@ -88,7 +88,17 @@ bool environment(unsigned cmd, void* data)
     return env_cb(cmd, data);
 }
 
-void video(const void* data, unsigned w, unsigned h, size_t pitch) { frame = {data, w, h, pitch, true}; }
+void video(const void* data, unsigned w, unsigned h, size_t pitch)
+{
+    // Without Vulkan the picture is Azahar's own memory, freed as soon as this returns: a copy is kept to pass on.
+    static std::vector<uint8_t> kept;
+    if (data && data != RETRO_HW_FRAME_BUFFER_VALID) {
+        const auto* from = static_cast<const uint8_t*>(data);
+        kept.assign(from, from + pitch * h);
+        data = kept.data();
+    }
+    frame = {data, w, h, pitch, true};
+}
 
 size_t audio(const int16_t* data, size_t frames)
 {

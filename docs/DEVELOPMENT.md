@@ -4634,6 +4634,8 @@ the base or base+mmap patches upgrade cleanly):
   The block ends there now, so the app stays open and says the game itself has crashed (`pk_ndsm_game_crashed`).
   BananaDS's melonDS has the same change at the end of `melonds-expand.patch`. Tried with `nds_dump --jit`: `poke32` an ARM
   branch to 0x04000000 into free main RAM and `call` it.
+  It also has the fault handler leave a fault alone while no DS is running (`NDS::Current` null, cleared as a DS goes): the
+  handler read it anyway, faulted inside itself until the stack ran out, and the Windows crash note named only the handler.
 
 Keep the four patches separate — do not fold mmap/bounds or Metal hunks into `melonds-pokedaisy.patch`. To regenerate
 any patch without touching a dirty `third_party/melonds` working tree, use a disposable detached worktree at the pinned

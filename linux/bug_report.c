@@ -565,6 +565,25 @@ static LONG WINAPI crash_filter(EXCEPTION_POINTERS *ep) {
              ep && ep->ExceptionRecord ? (unsigned long)ep->ExceptionRecord->ExceptionCode : 0ul);
     WriteFile(f, text, (DWORD)strlen(text), &wrote, NULL);
     w_module(f, ep && ep->ExceptionRecord ? ep->ExceptionRecord->ExceptionAddress : NULL);
+    // What it couldn't reach (0 read, 1 write, 8 run), and the registers: enough to see a null or a bad argument.
+    if (ep && ep->ExceptionRecord && ep->ExceptionRecord->NumberParameters >= 2) {
+      snprintf(text, sizeof text, "access: %llu at %016llx\n", (unsigned long long)ep->ExceptionRecord->ExceptionInformation[0],
+               (unsigned long long)ep->ExceptionRecord->ExceptionInformation[1]);
+      WriteFile(f, text, (DWORD)strlen(text), &wrote, NULL);
+    }
+#if defined(__x86_64__) || defined(_M_X64)
+    if (ep && ep->ContextRecord) {
+      const CONTEXT *c = ep->ContextRecord;
+      const struct { const char *name; DWORD64 v; } regs[] = {
+          {"rax", c->Rax}, {"rbx", c->Rbx}, {"rcx", c->Rcx}, {"rdx", c->Rdx}, {"rsi", c->Rsi}, {"rdi", c->Rdi},
+          {"rbp", c->Rbp}, {"rsp", c->Rsp}, {"r8", c->R8},   {"r9", c->R9},   {"r10", c->R10}, {"r11", c->R11},
+          {"r12", c->R12}, {"r13", c->R13}, {"r14", c->R14}, {"r15", c->R15}};
+      for (size_t i = 0; i < sizeof regs / sizeof *regs; i++) {
+        snprintf(text, sizeof text, "%s=%016llx%s", regs[i].name, (unsigned long long)regs[i].v, i % 4 == 3 ? "\n" : " ");
+        WriteFile(f, text, (DWORD)strlen(text), &wrote, NULL);
+      }
+    }
+#endif
     const char *head = "\n== stack (module+offset [address])\n";
     WriteFile(f, head, (DWORD)strlen(head), &wrote, NULL);
     void *frames[64];

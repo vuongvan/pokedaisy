@@ -250,8 +250,6 @@ HDC beforeDc = nullptr;
 HGLRC before = nullptr;
 bool ours = false;
 
-LRESULT CALLBACK wnd_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) { return DefWindowProcA(hwnd, msg, wp, lp); }
-
 bool is_open() { return rc != nullptr; }
 
 void remember()
@@ -306,7 +304,10 @@ bool open()
     static bool classReady = false;
     if (!classReady) {
         WNDCLASSA wc {};
-        wc.lpfnWndProc = wnd_proc;
+        // Windows' own function, never one of ours: the class outlives this core, which the host unloads after each game.
+        // The next game's core may load at another address, and the window then called into the one that was gone
+        // (PD-UFYZFN, PD-8HWAXU: the second DS game closed the app).
+        wc.lpfnWndProc = DefWindowProcA;
         wc.hInstance = inst;
         wc.lpszClassName = "PokeDaisyDSCoreGL";
         if (!RegisterClassA(&wc) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS) {

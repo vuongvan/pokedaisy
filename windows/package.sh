@@ -37,6 +37,10 @@ if [ -f "$build/n3ds/pokedaisy_3ds_libretro.dll" ]; then
   cp "$build/n3ds/pokedaisy_3ds_libretro.dll" "$dest/"
   x86_64-w64-mingw32-strip "$dest/pokedaisy_3ds_libretro.dll" # its symbol table: 89 MB to 35
   n3ds=1
+  # The host draws its games with Vulkan: one built without it (no headers at configure time) still starts them, but on
+  # the processor, too slow to play. 1.7.2 went out like that.
+  grep -qaF vkGetInstanceProcAddr "$dest/PokeDaisy.exe" ||
+    { echo "PokeDaisy.exe has no Vulkan: its CMake didn't find Vulkan's headers" >&2; exit 1; }
 fi
 
 # The MinGW runtime: whatever the exe and the cores import from it (libgcc's unwinder, winpthreads, zlib so far).

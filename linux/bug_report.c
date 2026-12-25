@@ -100,6 +100,37 @@ char *pd_bug_redact(const char *text, size_t len, const char *home, const char *
   return out;
 }
 
+void pd_bug_clean_note(const char *note, char *out, size_t cap) {
+  if (!cap)
+    return;
+  size_t o = 0;
+  const unsigned char *p = (const unsigned char *)(note ? note : "");
+  for (; *p && o + 1 < cap; p++) {
+    unsigned char ch = *p;
+    if (ch == '\n' || ch == '\r' || ch == '\t')
+      ch = ' ';
+    else if (ch < 0x20 || ch == 0x7F)
+      continue;
+    if (ch == ' ' && (o == 0 || out[o - 1] == ' '))
+      continue; // no spaces at the start, none doubled
+    out[o++] = (char)ch;
+  }
+  if (*p) { // cut short: never half a letter
+    size_t lead = o;
+    while (lead && ((unsigned char)out[lead - 1] & 0xC0) == 0x80)
+      lead--;
+    if (lead) {
+      const unsigned char b = (unsigned char)out[lead - 1];
+      const size_t need = b >= 0xF0 ? 4 : b >= 0xE0 ? 3 : b >= 0xC0 ? 2 : 1;
+      if (o - (lead - 1) < need)
+        o = lead - 1;
+    }
+  }
+  while (o && out[o - 1] == ' ')
+    o--;
+  out[o] = 0;
+}
+
 void pd_bug_json_escape(const char *s, char *out, size_t cap) {
   size_t o = 0;
   for (; s && *s && o + 7 < cap; s++) {
@@ -114,6 +145,33 @@ void pd_bug_json_escape(const char *s, char *out, size_t cap) {
   }
   if (cap)
     out[o < cap ? o : cap - 1] = 0;
+}
+
+bool pd_bug_game_from_log(const char *log, char *file, size_t fileCap, char *core, size_t coreCap) {
+  static const char TAG[] = "[bug] game: ";
+  const char *line = NULL;
+  for (const char *p = log; p && (p = strstr(p, TAG)); p += sizeof TAG - 1)
+    if (p == log || p[-1] == '\n')
+      line = p + sizeof TAG - 1;
+  if (!line)
+    return false;
+  const char *end = strchr(line, '\n');
+  size_t n = end ? (size_t)(end - line) : strlen(line);
+  if (n && line[n - 1] == '\r')
+    n--;
+  // The file name can hold ", core " itself: the core is after the last one.
+  const char *sep = NULL;
+  for (const char *q = line; (q = strstr(q, ", core ")) && q < line + n; q++)
+    sep = q;
+  size_t fn = sep ? (size_t)(sep - line) : n;
+  if (!fn || !fileCap)
+    return false;
+  snprintf(file, fileCap, "%.*s", (int)fn, line);
+  if (coreCap) {
+    const char *c = sep ? sep + strlen(", core ") : line + n;
+    snprintf(core, coreCap, "%.*s", (int)(line + n - c), c);
+  }
+  return true;
 }
 
 uint32_t pd_bug_crc32(const void *data, size_t n) {
@@ -823,18 +881,40 @@ static const char *user_name(void) {
 #endif
 }
 
+/* The player's words for the report being sent (pd_bug_send_note): set before its thread starts, read by it alone. */
+static char sendNote[PD_BUG_NOTE_MAX];
+
 /* The report's zip, DATA/logs/report.zip; the meta header's fields into meta. */
 static bool make_report(bool crash, const char *zipPath, char *meta, size_t mcap) {
   struct text t = {0};
   char device[300] = "", os[160] = "", made[32];
   time_t now = time(NULL);
   strftime(made, sizeof made, "%Y-%m-%d %H:%M:%S", localtime(&now));
-  add(&t, "PokeDaisy bug report\napp: %s (build %d, %s)\nmade: %s\nwhat: %s\n\n== Device\n", appVersion, appBuild,
-      PD_PLATFORM, made, crash ? "crash" : "other");
+  add(&t, "PokeDaisy bug report\napp: %s (build %d, %s)\nmade: %s\nwhat: %s\n", appVersion, appBuild, PD_PLATFORM, made,
+      crash ? "crash" : "other");
+  if (sendNote[0]) // what the player typed, under the same title as the app's (BugReport.text)
+    add(&t, "\n== The player's words\n%s\n", sendNote);
+  add(&t, "\n== Device\n");
   device_os(device, sizeof device, os, sizeof os, &t);
   add(&t, "%s", sdlInfo);
-  add(&t, "\n== Game\nlast          %s\ncore          %s\n", lastFile[0] ? lastFile : "(none this session)",
-      lastCore[0] ? lastCore : "");
+  // A crash report goes out from the session after the crash: the game is the crashed session's, from its own log.
+  char crashFile[256] = "", crashCore[96] = "";
+  if (crash && prevSession[0]) {
+    char p[PATH_MAX * 2];
+    size_t n;
+    snprintf(p, sizeof p, "%s/app.log", prevSession);
+    // Its end (the last game it started), else its start (a log longer than that, full of a core's messages).
+    for (int tail = 1; tail >= 0 && !crashFile[0]; tail--) {
+      char *s = read_file(p, LOG_TAIL, tail, &n);
+      if (s)
+        pd_bug_game_from_log(s, crashFile, sizeof crashFile, crashCore, sizeof crashCore);
+      free(s);
+    }
+  }
+  add(&t, "\n== Game\n");
+  if (crashFile[0])
+    add(&t, "crashed in    %s\ncore          %s\n", crashFile, crashCore);
+  add(&t, "last          %s\ncore          %s\n", lastFile[0] ? lastFile : "(none this session)", lastCore[0] ? lastCore : "");
   add(&t, "\n== Settings\n");
   char p[PATH_MAX * 2];
   snprintf(p, sizeof p, "%s/host.ini", dataDir);
@@ -884,8 +964,8 @@ static bool make_report(bool crash, const char *zipPath, char *meta, size_t mcap
   pd_bug_json_escape(device, dev, sizeof dev);
   pd_bug_json_escape(os, osj, sizeof osj);
   pd_bug_json_escape(appVersion, app, sizeof app);
-  pd_bug_json_escape(lastFile, game, sizeof game);
-  pd_bug_json_escape(lastCore, core, sizeof core);
+  pd_bug_json_escape(crashFile[0] ? crashFile : lastFile, game, sizeof game);
+  pd_bug_json_escape(crashFile[0] ? crashCore : lastCore, core, sizeof core);
   snprintf(json, sizeof json,
            "{\"v\":1,\"platform\":\"%s\",\"kind\":\"%s\",\"build\":%d,\"app\":\"%s\",\"device\":\"%s\",\"os\":\"%s\","
            "\"game\":\"%s\",\"core\":\"%s\"}",
@@ -1046,9 +1126,12 @@ static void sdl_info(void) {
   free(t.s);
 }
 
-void pd_bug_send(bool crash) {
+void pd_bug_send(bool crash) { pd_bug_send_note(crash, NULL); }
+
+void pd_bug_send_note(bool crash, const char *note) {
   if (!started || SDL_AtomicGet(&state) == PD_BUG_SENDING)
     return;
+  pd_bug_clean_note(note, sendNote, sizeof sendNote);
   sdl_info();
   fprintf(stderr, "[bug] sending a report (%s)\n", crash ? "crash" : "other");
   SDL_AtomicSet(&taken, PD_BUG_IDLE);

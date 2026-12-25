@@ -410,7 +410,7 @@ switch:
   timeout: 30m
   script:
     - git config --global --add safe.directory '*'
-    - scripts/ci/submodules.sh --depth 1 third_party/mgba third_party/zlib third_party/melonds third_party/armgba third_party/dsperate-lr
+    - scripts/ci/submodules.sh --depth 1 third_party/mgba third_party/zlib third_party/melonds third_party/armgba --recursive third_party/dsperate-lr
     - JOBS=4 scripts/ci/switch.sh
   artifacts:
     expire_in: 14 days
@@ -444,10 +444,14 @@ linux-static-core:
   script:
     - *apt_base
     - apt-get install -y -qq --no-install-recommends libsdl2-dev zlib1g-dev >/dev/null
-    - scripts/ci/submodules.sh --depth 1 third_party/mgba third_party/zlib third_party/melonds third_party/armgba third_party/dsperate-lr third_party/rcheevos
-    - cmake -S linux -B build/linux-static -DCMAKE_BUILD_TYPE=Release -DPOCKET_STATIC_CORES=ON -DPOCKET_STATIC_DS=ON -DPOCKET_STATIC_DS_FALLBACK=ON
+    - scripts/ci/submodules.sh --depth 1 third_party/mgba third_party/zlib third_party/melonds third_party/armgba third_party/rcheevos --recursive third_party/dsperate-lr
+    - cmake -S linux -B build/linux-static -DCMAKE_BUILD_TYPE=Release -DPOCKET_STATIC_CORES=ON -DPOCKET_STATIC_DS=ON -DPOCKET_STATIC_DS_FALLBACK=ON -DPOCKET_STATIC_DS_DSPERATE=ON
     - cmake --build build/linux-static -j4
     - ctest --test-dir build/linux-static -R "diagnostic|static-host" --output-on-failure
+    # The Switch's DSperate recompiler: the ARM64 code it makes, run and compared with the interpreter.
+    - cmake -S switch/dsperate/test -B build/dsperate-switch-test -DCMAKE_BUILD_TYPE=Release
+    - cmake --build build/dsperate-switch-test -j4
+    - ctest --test-dir build/dsperate-switch-test --output-on-failure
 
 # ---------------------------------------------------------------------------------------------------------------------
 # Release (release.yml): a v<versionName> tag on main. Everything is built and kept as the pipeline's artifacts (the

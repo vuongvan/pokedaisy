@@ -255,6 +255,7 @@ RETRO_API void retro_run(void)
     }
     window_size();
     poll_cb();
+    n3ds_overlay_dual();
     N3dsInput in;
     in.keys = uint16_t(input_cb(0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_MASK));
     in.leftX = input_cb(0, RETRO_DEVICE_ANALOG, RETRO_DEVICE_INDEX_ANALOG_LEFT, RETRO_DEVICE_ID_ANALOG_X);

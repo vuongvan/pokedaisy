@@ -51,6 +51,7 @@ for dll in libgcc_s_seh-1.dll libwinpthread-1.dll zlib1.dll libstdc++-6.dll; do
 done
 
 cp "$root/LICENSE" "$root/NOTICE" "$dest/"
+cp "$root/linux/icon.png" "$dest/" # ADD TO STEAM's picture for PokeDaisy itself
 l="$dest/licenses"
 cp "$root/third_party/mgba/LICENSE" "$l/mGBA-MPL-2.0.txt"
 cp "$root/third_party/mgba/src/third-party/blip_buf/license.txt" "$l/blip_buf-LGPL-2.1.txt"

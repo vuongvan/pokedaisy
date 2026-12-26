@@ -12,7 +12,7 @@ on:
         options: [release, debug, benchmark]
         default: release
   push:
-    branches: [master, main]
+    branches: [mycis]
     paths-ignore: ["**.md"]
 
 jobs:

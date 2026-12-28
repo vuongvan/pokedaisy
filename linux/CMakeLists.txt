@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.18)
-project(pokedaisy_linux C)
+project(pokedaisy_linux C CXX)
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 # Build only the pinned emulator library, never another platform frontend.
@@ -77,7 +77,7 @@ string(REGEX MATCH "\"[^\"]+\"" POCKET_VERSION "${POCKET_VERSION_LINE}")
 # Bug reports' build number: the app's versionCode.
 file(STRINGS ${CMAKE_CURRENT_SOURCE_DIR}/../app/build.gradle.kts POCKET_BUILD_LINE REGEX "versionCode = [0-9]+")
 string(REGEX MATCH "[0-9]+" POCKET_BUILD "${POCKET_BUILD_LINE}")
-add_executable(pokedaisy-linux main.c battery.c library.c system_theme.c licenses.c test_runs.c bug_report.c cover_png.c steam.c side_bars.c save_writer.c save_journal.c vault_files.c rom_zip.c texture_pack.c shared_save.c status_bar.c web.c ra.c settings_file.c
+add_executable(pokedaisy-linux main.c battery.c library.c system_theme.c support_ask.c update.c update_files.c licenses.c test_runs.c bug_report.c cover_png.c steam.c side_bars.c save_writer.c save_journal.c vault_files.c rom_zip.c texture_pack.c shared_save.c status_bar.c names_font_gen.c web.c ra.c settings_file.c
   discord.c pick.c osk.c browse.c kit_files.c screenscraper.c second_panel.c)
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
   include(CheckIncludeFile)
@@ -89,6 +89,14 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
 endif()
 include(screenscraper.cmake)
 pd_screenscraper(pokedaisy-linux)
+# The save tools on the 3DS games' saves: what they need from a cart is read in C++ (n3ds/cart.cpp, the 3DS companion's too),
+# its library linked in, so the program asks for nothing it didn't before.
+target_sources(pokedaisy-linux PRIVATE n3ds/cart.cpp n3ds/save_cart.cpp)
+target_compile_definitions(pokedaisy-linux PRIVATE PD_N3DS_SAVES)
+set_target_properties(pokedaisy-linux PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)
+if(NOT APPLE)
+  target_link_options(pokedaisy-linux PRIVATE -static-libstdc++ -static-libgcc)
+endif()
 # DISCORD STATUS (discord.h): another application id than discord.h's own, for a fork's build.
 set(POCKET_DISCORD_APP_ID "" CACHE STRING "PokeDaisy's Discord application id (discord.h's default when empty)")
 target_compile_definitions(pokedaisy-linux PRIVATE POCKET_DISCORD)
@@ -255,12 +263,27 @@ if(BUILD_TESTING)
   target_compile_definitions(linux-settings-file-test PRIVATE _GNU_SOURCE)
   file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/settings-file-test)
   add_test(NAME settings-file COMMAND linux-settings-file-test ${CMAKE_CURRENT_BINARY_DIR}/settings-file-test)
+  # A 3DS game's backups (n3ds_backups.h): short enough for Windows, and the ones made before moved in, in a folder of the build's.
+  add_executable(linux-n3ds-backups-test test_n3ds_backups.c)
+  target_compile_options(linux-n3ds-backups-test PRIVATE -UNDEBUG -Wall -Wextra -Werror)
+  target_compile_definitions(linux-n3ds-backups-test PRIVATE _GNU_SOURCE)
+  add_test(NAME n3ds-backups COMMAND linux-n3ds-backups-test ${CMAKE_CURRENT_BINARY_DIR}/n3ds-backups-test)
   # ADD TO STEAM (steam.c): Steam's shortcuts file, its backup and the artwork, in a made-up Steam folder of the build's.
   add_executable(linux-steam-test test_steam.c steam.c cover_png.c ../3ds/desktop/pd_png.c)
   target_compile_options(linux-steam-test PRIVATE -UNDEBUG -Wall -Wextra -Werror)
   target_compile_definitions(linux-steam-test PRIVATE _GNU_SOURCE)
   target_link_libraries(linux-steam-test PRIVATE pd_puff m)
   add_test(NAME steam COMMAND linux-steam-test ${CMAKE_CURRENT_BINARY_DIR}/steam-test)
+  find_package(Python3 COMPONENTS Interpreter REQUIRED) # before the first test that names it
+  # An update's zip unpacked and its files swapped in, the power going at every step (update_files.h).
+  if(NOT WIN32)
+    add_executable(linux-update-files-test test_update_files.c rom_zip.c shared_save.c)
+    target_compile_options(linux-update-files-test PRIVATE -UNDEBUG -Wall -Wextra -Werror)
+    target_compile_definitions(linux-update-files-test PRIVATE _GNU_SOURCE)
+    target_link_libraries(linux-update-files-test PRIVATE pd_inflate)
+    add_test(NAME update-files COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test_update_files.py $<TARGET_FILE:linux-update-files-test>
+      ${CMAKE_CROSSCOMPILING_EMULATOR})
+  endif()
   # CHEATS' IMPORT FILE (usrcheat.h, header only): a database made by hand, read for one game, and cut off anywhere.
   add_executable(linux-usrcheat-test test_usrcheat.c)
   target_compile_options(linux-usrcheat-test PRIVATE -UNDEBUG -Wall -Wextra -Werror)
@@ -303,7 +326,6 @@ if(BUILD_TESTING)
   target_compile_options(linux-bug-report-test PRIVATE -UNDEBUG -Wall -Wextra -Werror)
   target_compile_definitions(linux-bug-report-test PRIVATE PD_BUG_PURE)
   add_test(NAME bug-report COMMAND linux-bug-report-test ${CMAKE_CURRENT_BINARY_DIR}/bug-report-test.zip)
-  find_package(Python3 COMPONENTS Interpreter REQUIRED)
   if(NOT CMAKE_CROSSCOMPILING)
     # The host itself: a crash's note, then a report sent to a stand-in for the endpoint (skipped without curl).
     add_test(NAME bug-report-host COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test_bug_report.py $<TARGET_FILE:pokedaisy-linux>)

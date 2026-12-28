@@ -27,7 +27,7 @@ Each group holds the settings you're most likely to change. The rest of a group 
 | --- | --- | --- | --- |
 | `FF SPEED` | `INFINITE`, 1.5x, **2x**, 3x, 4x, 5x, 6x, 8x, 10x | How fast fast-forward runs. `INFINITE` means as fast as the device can go. | [Fast-forward](fast-forward.md) |
 | `REWIND` | `ON`, **`OFF`** | Keeps the last 20 seconds or so, so the `REWIND HOLD` hotkey can play them backwards. Never touches your save file. | [Fast-forward](fast-forward.md) |
-| `SPEED OPTIONS` | a page | `FF MODE` and `FF MUSIC`; see the next table. | [Fast-forward](fast-forward.md) |
+| `SPEED OPTIONS` | a page | `FF MODE`, `FF MUSIC` and `FF SOUNDS`; see the next table. | [Fast-forward](fast-forward.md) |
 
 The `SPEED OPTIONS` page:
 
@@ -35,6 +35,7 @@ The `SPEED OPTIONS` page:
 | --- | --- | --- | --- |
 | `FF MODE` | **`SMART`**, `NORMAL` | `SMART` drops to normal speed in menus, on the region map and while a battle waits for your command, and keeps the rest of a battle fast. `NORMAL` is fast everywhere. | [Fast-forward](fast-forward.md) |
 | `FF MUSIC` | **`STEADY`**, `SPED-UP`, `OFF` | What you hear while fast-forwarding: the song at its normal tempo, the game's audio sped up, or silence. On iPhone and iPad, `SPED-UP` is the default; the 3DS and the Switch have `SPED-UP` and `OFF` only. | [Fast-forward](fast-forward.md) |
+| `FF SOUNDS` | `ON`, **`OFF`** | With `FF MUSIC` on `STEADY`, plays a Game Boy game's own sounds (attacks, cries, jingles) over the music. Android only. | [Fast-forward](fast-forward.md#music-while-fast-forwarding-ff-music) |
 
 ### Sound
 
@@ -272,7 +273,7 @@ At the top of SETTINGS, in a blue frame, in the games where any of it works.
 | `FF SPEED` | as on the top screen | How fast fast-forward runs. | [Fast-forward](fast-forward.md) |
 | `GAME SPEED` | 0.25x, 0.5x, **1x**, 1.5x, 2x, 3x, 4x | A pace that stays, saved for each game. Below 1x the sound is muted. Fast-forward, when on, wins. | [Fast-forward](fast-forward.md) |
 | `REWIND` | as on the top screen | Keep the last seconds to rewind. | [Fast-forward](fast-forward.md) |
-| `SPEED OPTIONS` | a page | `SCENE SPEEDS`, then `FF MODE` and `FF MUSIC`; see the next table. | [Fast-forward](fast-forward.md) |
+| `SPEED OPTIONS` | a page | `SCENE SPEEDS`, then `FF MODE`, `FF MUSIC` and `FF SOUNDS`; see the next table. | [Fast-forward](fast-forward.md) |
 
 The `SPEED OPTIONS` page:
 
@@ -281,6 +282,7 @@ The `SPEED OPTIONS` page:
 | `SCENE SPEEDS` | each **`SAME`** | `BATTLE SPEED`, `TEXT SPEED`, `MENU SPEED`, `BIKE SPEED` and `SURF SPEED`: a speed of their own while fast-forward is off. | [Fast-forward](fast-forward.md) |
 | `FF MODE` | as on the top screen | Where fast-forward slows down. | [Fast-forward](fast-forward.md) |
 | `FF MUSIC` | as on the top screen | What fast-forward sounds like. | [Fast-forward](fast-forward.md) |
+| `FF SOUNDS` | as on the top screen | A Game Boy game's own sounds over `STEADY`'s music. Shown in Game Boy games only. | [Fast-forward](fast-forward.md#music-while-fast-forwarding-ff-music) |
 
 ### Sound
 
@@ -289,6 +291,7 @@ The `SPEED OPTIONS` page:
 | `GAME VOLUME` | as on the top screen | How loud the game is, from your device's volume (`100%`) down. You hear it change right away. | [Fast-forward](fast-forward.md#game-volume-and-mute-sound) |
 | `MUTE GAME` | as on the top screen | The game's sound off, or back on. | [Fast-forward](fast-forward.md#game-volume-and-mute-sound) |
 | `CLICK SOUND` | **`ON`**, `OFF` | The game's own menu click on every companion button. | [The companion](companion.md) |
+| `TEXT CLICK` | **`ON`**, `OFF` | `OFF` stops the click when you go on to the next page of a dialogue. Game Boy and GBA games; `N/A` where it can't work. | [Fast-forward](fast-forward.md#game-volume-and-mute-sound) |
 | `AUDIO EFFECTS` | as on the top screen | Equalizer apps on the game's sound, from the next game start. | [Fast-forward](fast-forward.md#game-volume-and-mute-sound) |
 
 ### Gameplay
@@ -315,7 +318,7 @@ The `SPEED OPTIONS` page:
 | `AUTO REFILL` | `ON`, **`OFF`** | Another item that keeps wild Pokémon away goes on from your bag before the one working runs out. `N/A` where it can't work. | [Bag](bag.md#auto-refill) |
 | `REUSABLE TMS` | `ON`, **`OFF`** | A TM stays in your bag after it teaches a move, like an HM. `ON` and greyed out where the game already keeps its TMs, `N/A` where it can't work. | [Bag](bag.md) |
 | `NO HMS NEEDED` | `ON`, **`OFF`** | The moves you use on the field work with the badge alone: the first Pokémon that isn't an egg does them when nobody in your party knows the move. The companion's `FLY`, `TAKE OFF` and `FLASH` too. `N/A` where it can't work. | [Controls](controls.md#no-hms-needed) |
-| `EXP SHARE` | **`OFF`**, `SPLIT`, `FULL EXP`, `MODERN` | The whole party gains EXP from a win: `SPLIT` shares it out, `FULL EXP` gives each Pokémon what one alone would have, `MODERN` (Red, Blue, Yellow, Gold, Silver and Crystal) gives the ones that fought all of it and the rest half, in one message. Achievements pause while it's on. `N/A` where it can't work. | [Controls](controls.md#exp-share) |
+| `EXP SHARE` | **`OFF`**, `SPLIT`, `FULL EXP`, `MODERN` | The whole party gains EXP from a win: `SPLIT` shares it out, `FULL EXP` gives each Pokémon what one alone would have, `MODERN` (most Game Boy, GBA and DS games up to HeartGold and SoulSilver) gives the ones that fought all of it and the rest half. Achievements pause while it's on. `N/A` where it can't work. | [Controls](controls.md#exp-share) |
 | `LEVEL CAP` | `ON`, **`OFF`** | No Pokémon goes past the highest level on the next boss's team; the row shows the cap now. `N/A` where it can't work. | [Controls](controls.md#level-cap) |
 | `LEVEL UP ALL` | **`PARTY AND PC`**, `PARTY ONLY`, `PC ONLY`, then **`HIGHEST`**, `NEXT BOSS`, `PICK A LEVEL`, then **`SKIP THEM ALL`**, `ASK FOR EACH` | Brings your party and PC up to one level, in the games it works in. Achievements pause for the rest of the game once you use it. | [Controls](controls.md#level-up-all) |
 | `TRADE EVOS` | `ON`, **`OFF`** | A Pokémon that evolves by trading can evolve from its summary's `EVOLVE` button, through the game's own evolution. `N/A` where it can't work. | [Party](party.md#trade-evolutions) |
@@ -331,6 +334,7 @@ The `SPEED OPTIONS` page:
 | `LOW HP BEEP` | **`ON`**, `OFF` | `OFF` stops the beeping while your Pokémon's health is in the red. `N/A` where it can't work. | [Controls](controls.md#low-hp-beep-and-field-poison) |
 | `FIELD POISON` | **`ON`**, `OFF` | `OFF` stops poison hurting your Pokémon while you walk. `N/A` where it can't work. | [Controls](controls.md#low-hp-beep-and-field-poison) |
 | `GAME CLOCK` | **`REAL`**, `MORNING`, `DAY`, `NIGHT` | The time of day this game starts at, its clock running on from there. Kept per game. | [Controls](controls.md#game-clock) |
+| `SET CLOCK` | | Gold, Silver and Crystal: sets the game's weekday and time to your device's, after backing up your save. | [Controls](controls.md#set-clock) |
 | `SEASON` | **`REAL`**, `SPRING`, `SUMMER`, `AUTUMN`, `WINTER` | Black, White, Black 2 and White 2: the season this game is in. Kept per game. | [Controls](controls.md#game-clock) |
 | `EASY FISHING` | `ON`, **`OFF`** | `ON` makes a rod always bite, reeled in with one press. `N/A` where it can't work. | [Controls](controls.md#easy-fishing) |
 | `MIRAGE ISLAND` | `ON`, **`OFF`** | Ruby, Sapphire and Emerald: the island off Route 130 is there every day. Pauses achievements while on. `N/A` where it can't work. | [Controls](controls.md#mirage-island) |

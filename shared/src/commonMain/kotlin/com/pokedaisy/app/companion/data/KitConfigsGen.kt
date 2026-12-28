@@ -105,7 +105,7 @@ internal fun kitBuildTrainerCardSave(t: KitNode, base: TrainerCardSave?): Traine
         drawnStarFlags = t.ref("drawnStarFlags", b.drawnStarFlags, true, ::kitRefTrainerCardSaveDrawnStarFlags),
         flagBytes = t.int("flagBytes", b.flagBytes, null),
         allRegionalSkip = t.ref("allRegionalSkip", b.allRegionalSkip, false, null),
-        frontierRecordOffs = t.ref("frontierRecordOffs", b.frontierRecordOffs, false, null),
+        frontierRecordOffs = t.ref("frontierRecordOffs", b.frontierRecordOffs, false, ::kitRefTrainerCardSaveFrontierRecordOffs),
         achievementBitsOff = t.long("achievementBitsOff", b.achievementBitsOff, null),
         achievementMagicOff = t.long("achievementMagicOff", b.achievementMagicOff, null),
         achievementIds = t.ref("achievementIds", b.achievementIds, false, null),
@@ -177,6 +177,8 @@ internal fun kitBuildNativeConfig(t: KitNode, base: NativeConfig?): NativeConfig
         gMain = t.long("gMain", b.gMain, null),
         saveBlock1Ptr = t.long("saveBlock1Ptr", b.saveBlock1Ptr, null),
         saveBlock2Ptr = t.long("saveBlock2Ptr", b.saveBlock2Ptr, null),
+        saveCounter = t.long("saveCounter", b.saveCounter, null),
+        loadedSave = t.long("loadedSave", b.loadedSave, null),
         objectEvents = t.long("objectEvents", b.objectEvents, null),
         mapHeader = t.long("mapHeader", b.mapHeader, null),
         bagPockets = t.long("bagPockets", b.bagPockets, null),
@@ -305,6 +307,7 @@ internal fun kitBuildDexFlags(t: KitNode, base: DexFlags?): DexFlags {
 
 /** What a spelled-out [DexFlags]'s `base` may name. */
 internal fun kitBaseDexFlags(name: String): DexFlags = when (name) {
+    "AZUL_AGUA_DEX_FLAGS" -> AZUL_AGUA_DEX_FLAGS
     "EMERALD_DEX_FLAGS" -> EMERALD_DEX_FLAGS
     "FIRERED_DEX_FLAGS" -> FIRERED_DEX_FLAGS
     "FIRERED_REIGNITED_DEX_FLAGS" -> FIRERED_REIGNITED_DEX_FLAGS
@@ -1066,6 +1069,7 @@ internal fun kitBuildPartyMonLayout(t: KitNode, base: PartyMonLayout?): PartyMon
         shinyBitsMask = t.int("shinyBitsMask", b.shinyBitsMask, null),
         monomythKey = t.bool("monomythKey", b.monomythKey, null),
         packedAttacks = t.bool("packedAttacks", b.packedAttacks, null),
+        pokerusByte = t.bool("pokerusByte", b.pokerusByte, null),
     )
 }
 
@@ -1081,6 +1085,7 @@ internal fun kitBasePartyMonLayout(name: String): PartyMonLayout = when (name) {
     "SOULGOLD_PARTY_MON" -> SOULGOLD_PARTY_MON
     "SOULGOLD_V1_2_1_PARTY_MON" -> SOULGOLD_V1_2_1_PARTY_MON
     "TEAM_ROCKET_PARTY_MON" -> TEAM_ROCKET_PARTY_MON
+    "TEAM_ROCKET_V3_PARTY_MON" -> TEAM_ROCKET_V3_PARTY_MON
     "VANILLA_PARTY_MON" -> VANILLA_PARTY_MON
     else -> kitUnknown("base", name)
 }
@@ -1244,6 +1249,7 @@ internal fun kitBuildPokedexTables(t: KitNode, base: PokedexTables?): PokedexTab
         sb2DexOff = t.long("sb2DexOff", b.sb2DexOff, null),
         nationalMagicOff = t.int("nationalMagicOff", b.nationalMagicOff, null),
         nationalMagic = t.int("nationalMagic", b.nationalMagic, null),
+        machineItems = t.long("machineItems", b.machineItems, null),
         evolutions = t.long("evolutions", b.evolutions, null),
         probeCategory = t.string("probeCategory", b.probeCategory, null),
         probeHeight = t.int("probeHeight", b.probeHeight, null),
@@ -1251,6 +1257,7 @@ internal fun kitBuildPokedexTables(t: KitNode, base: PokedexTables?): PokedexTab
         probeSpecies = t.int("probeSpecies", b.probeSpecies, null),
         entryCategoryLen = t.int("entryCategoryLen", b.entryCategoryLen, null),
         entryCategoryPtr = t.bool("entryCategoryPtr", b.entryCategoryPtr, null),
+        entryCategoryNames = t.long("entryCategoryNames", b.entryCategoryNames, null),
         baseStats = t.ref("baseStats", b.baseStats, false, null),
         entryHeightOff = t.int("entryHeightOff", b.entryHeightOff, null),
         entryDescOff = t.int("entryDescOff", b.entryDescOff, null),
@@ -1263,6 +1270,7 @@ internal fun kitBuildPokedexTables(t: KitNode, base: PokedexTables?): PokedexTab
         tmhmLearnsets = t.long("tmhmLearnsets", b.tmhmLearnsets, null),
         tmhmMoves = t.long("tmhmMoves", b.tmhmMoves, null),
         tmCount = t.int("tmCount", b.tmCount, null),
+        eggMovesAt = t.long("eggMovesAt", b.eggMovesAt, null),
     )
 }
 
@@ -1271,6 +1279,7 @@ internal fun kitBasePokedexTables(name: String): PokedexTables = when (name) {
     "POKEDEX_AMETHYST" -> POKEDEX_AMETHYST
     "POKEDEX_AMETHYST_V1_4_1" -> POKEDEX_AMETHYST_V1_4_1
     "POKEDEX_AMETHYST_V1_4_3" -> POKEDEX_AMETHYST_V1_4_3
+    "POKEDEX_AZUL_AGUA" -> POKEDEX_AZUL_AGUA
     "POKEDEX_CELIA" -> POKEDEX_CELIA
     "POKEDEX_CLOVER" -> POKEDEX_CLOVER
     "POKEDEX_DREAMSTONE" -> POKEDEX_DREAMSTONE
@@ -1470,6 +1479,7 @@ internal fun kitBuildTradeEvoFns(t: KitNode, base: TradeEvoFns?): TradeEvoFns {
 internal fun kitBaseTradeEvoFns(name: String): TradeEvoFns = when (name) {
     "TRADE_EVO_EMERALD" -> TRADE_EVO_EMERALD
     "TRADE_EVO_FIRERED_REIGNITED" -> TRADE_EVO_FIRERED_REIGNITED
+    "TRADE_EVO_FIRERED_REV0" -> TRADE_EVO_FIRERED_REV0
     "TRADE_EVO_FIRERED_REV1" -> TRADE_EVO_FIRERED_REV1
     "TRADE_EVO_LEAFGREEN_REV0" -> TRADE_EVO_LEAFGREEN_REV0
     "TRADE_EVO_LEAFGREEN_REV1" -> TRADE_EVO_LEAFGREEN_REV1
@@ -1560,6 +1570,7 @@ private fun kitRefTrainerCardSaveStyle(name: String): CardStyle = when (name) {
 }
 
 private fun kitRefTrainerCardSaveDexFlags(name: String): DexFlags = when (name) {
+    "AZUL_AGUA_DEX_FLAGS" -> AZUL_AGUA_DEX_FLAGS
     "EMERALD_DEX_FLAGS" -> EMERALD_DEX_FLAGS
     "FIRERED_DEX_FLAGS" -> FIRERED_DEX_FLAGS
     "FIRERED_REIGNITED_DEX_FLAGS" -> FIRERED_REIGNITED_DEX_FLAGS
@@ -1581,6 +1592,13 @@ private fun kitRefTrainerCardSaveDrawnStarFlags(name: String): List<Int>? = when
     "FIRERED_BAG_POCKET_ORDER" -> FIRERED_BAG_POCKET_ORDER
     "FIRERED_REIGNITED_BAG_POCKET_ORDER" -> FIRERED_REIGNITED_BAG_POCKET_ORDER
     else -> kitUnknown("drawnStarFlags", name)
+}
+
+private fun kitRefTrainerCardSaveFrontierRecordOffs(name: String): List<Long> = when (name) {
+    "EGG_MOVE_POINTERS" -> EGG_MOVE_POINTERS
+    "TUTOR_POINTERS_EMERALD" -> TUTOR_POINTERS_EMERALD
+    "TUTOR_POINTERS_FIRERED" -> TUTOR_POINTERS_FIRERED
+    else -> kitUnknown("frontierRecordOffs", name)
 }
 
 private fun kitRefNativeConfigBagPocketOrder(name: String): List<Int> = when (name) {
@@ -1643,6 +1661,7 @@ private fun kitRefNativeConfigPartyMonLayout(name: String): PartyMonLayout = whe
     "SOULGOLD_PARTY_MON" -> SOULGOLD_PARTY_MON
     "SOULGOLD_V1_2_1_PARTY_MON" -> SOULGOLD_V1_2_1_PARTY_MON
     "TEAM_ROCKET_PARTY_MON" -> TEAM_ROCKET_PARTY_MON
+    "TEAM_ROCKET_V3_PARTY_MON" -> TEAM_ROCKET_V3_PARTY_MON
     "VANILLA_PARTY_MON" -> VANILLA_PARTY_MON
     "VANILLA_PARTY_MON.copy(plainExp = true)" -> VANILLA_PARTY_MON.copy(plainExp = true)
     else -> kitUnknown("partyMonLayout", name)
@@ -1652,6 +1671,7 @@ private fun kitRefNativeConfigPokedex(name: String): PokedexTables? = when (name
     "POKEDEX_AMETHYST" -> POKEDEX_AMETHYST
     "POKEDEX_AMETHYST_V1_4_1" -> POKEDEX_AMETHYST_V1_4_1
     "POKEDEX_AMETHYST_V1_4_3" -> POKEDEX_AMETHYST_V1_4_3
+    "POKEDEX_AZUL_AGUA" -> POKEDEX_AZUL_AGUA
     "POKEDEX_CELIA" -> POKEDEX_CELIA
     "POKEDEX_CLOVER" -> POKEDEX_CLOVER
     "POKEDEX_DREAMSTONE" -> POKEDEX_DREAMSTONE
@@ -2113,6 +2133,7 @@ private fun kitRefFieldItemFnsFlash(name: String): FlashFns? = when (name) {
 private fun kitRefFieldItemFnsTradeEvo(name: String): TradeEvoFns? = when (name) {
     "TRADE_EVO_EMERALD" -> TRADE_EVO_EMERALD
     "TRADE_EVO_FIRERED_REIGNITED" -> TRADE_EVO_FIRERED_REIGNITED
+    "TRADE_EVO_FIRERED_REV0" -> TRADE_EVO_FIRERED_REV0
     "TRADE_EVO_FIRERED_REV1" -> TRADE_EVO_FIRERED_REV1
     "TRADE_EVO_LEAFGREEN_REV0" -> TRADE_EVO_LEAFGREEN_REV0
     "TRADE_EVO_LEAFGREEN_REV1" -> TRADE_EVO_LEAFGREEN_REV1
@@ -2175,6 +2196,7 @@ private fun kitRefPcStorageLayoutFormat(name: String): BoxRecordFormat = when (n
 }
 
 private fun kitRefPokedexTablesFlags(name: String): DexFlags = when (name) {
+    "AZUL_AGUA_DEX_FLAGS" -> AZUL_AGUA_DEX_FLAGS
     "EMERALD_DEX_FLAGS" -> EMERALD_DEX_FLAGS
     "FIRERED_DEX_FLAGS" -> FIRERED_DEX_FLAGS
     "FIRERED_REIGNITED_DEX_FLAGS" -> FIRERED_REIGNITED_DEX_FLAGS
@@ -2208,6 +2230,8 @@ internal fun kitConfigField(c: NativeConfig, name: String): Any? = when (name) {
     "gMain" -> c.gMain
     "saveBlock1Ptr" -> c.saveBlock1Ptr
     "saveBlock2Ptr" -> c.saveBlock2Ptr
+    "saveCounter" -> c.saveCounter
+    "loadedSave" -> c.loadedSave
     "objectEvents" -> c.objectEvents
     "mapHeader" -> c.mapHeader
     "bagPockets" -> c.bagPockets

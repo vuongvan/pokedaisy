@@ -372,7 +372,7 @@ class Gen4BoxMon private constructor(
     val nicknamed: Boolean get() = (ivWord shr 31) and 1L == 1L
     private val bFlags: Int get() = data[b + 0x18].toInt() and 0xFF
     /** Block B's form (bits 3-7 of +0x18): Unown's letter, Burmy's cloak, Spiky-eared Pichu ... */
-    val form: Int get() = bFlags shr 3
+    override val form: Int get() = bFlags shr 3
     override val gender: Gen3Gender get() = when ((bFlags shr 1) and 3) { 0 -> Gen3Gender.MALE; 1 -> Gen3Gender.FEMALE; else -> Gen3Gender.GENDERLESS }
     val originGame: Int get() = data[c + 0x17].toInt() and 0xFF
     override val pokerus: Int get() = data[d + 0x1A].toInt() and 0xFF
@@ -593,6 +593,8 @@ class Gen4GameData(
     private val formPersonal: ((id: Int) -> ByteArray?)? = null,
     /** GAME_VERSION: 7 HeartGold, 8 SoulSilver, 10 Diamond, 11 Pearl, 12 Platinum (0: not told). The Wonder Cards go by it. */
     val cartVersion: Int = 0,
+    /** What it hatches with and what the tutors teach, from the cart ([com.pokedaisy.app.companion.data.DsMoves]); null = not read. */
+    private val others: com.pokedaisy.app.companion.data.DsMoves? = null,
 ) : SaveGameData {
     /** The species ids the Pokédex lists, in National Dex order (its bits go by species id). */
     val dexIds: List<Int> = nationalNumbers?.let { n -> (1..lastSpecies).filter { n.getOrElse(it) { 0 } > 0 }.sortedBy { n[it] } }
@@ -674,7 +676,7 @@ class Gen4GameData(
     override val wurmpleLine: IntRange get() = 265..269
     override val shedinja: Int get() = 292
 
-    /** What [species] (or what it evolved from) could know at [level]: level-up moves to then, and its TMs / HMs. */
+    /** What [species] (or what it evolved from) could know at [level]: level-up moves to then, its TMs / HMs and the tutors' moves. */
     fun learnable(species: Int, level: Int): Set<Int> {
         if (species == SMEARGLE) return (1 until movePp.size).filter { it != STRUGGLE && movePp[it] > 0 }.toSet()
         val out = HashSet<Int>()
@@ -685,10 +687,14 @@ class Gen4GameData(
             machineMoveLists?.getOrNull(s)?.let { out += it.toList() }
             val bits = if (machineMoveLists != null) null else if (machineBits != null) machineBits.getOrNull(s)?.let { it to 0 } else p(s)?.let { it to 0x1C }
             bits?.let { (r, at) -> for (bit in tmMoves.indices) if (at + bit / 8 < r.size && (r[at + bit / 8].toInt() shr (bit % 8)) and 1 == 1) out += tmMoves[bit] }
+            others?.tutors(s)?.let { out += it }
             s = preEvolution.getOrElse(s) { 0 }
         }
         return out
     }
+
+    /** What [species] can have hatched with; null = this cart's aren't read. */
+    fun eggMoves(species: Int): Set<Int>? = others?.takeIf { it.eggs(species) != null }?.let { o -> familyEggMoves(species, preEvolution) { o.eggs(it).orEmpty() } }
 
     companion object {
         const val LAST_SPECIES = 493
@@ -1389,6 +1395,7 @@ class Gen4SaveEditor(val file: Gen4SaveFile, val game: Gen4GameData) : MonSaveEd
     }
 
     override fun learnable(at: MonRef): Set<Int> = data.mon(at)?.let { (mon, level) -> game.learnable(mon.species, level) } ?: emptySet()
+    override fun eggMoves(at: MonRef): Set<Int>? = data.mon(at)?.let { (mon, _) -> game.eggMoves(mon.species) }
 
     override fun setMoves(at: MonRef, moves: List<Int>) {
         val (mon, level) = editable(at)
@@ -1433,9 +1440,9 @@ class Gen4SaveEditor(val file: Gen4SaveFile, val game: Gen4GameData) : MonSaveEd
         private const val FIELD_TMHMS = 3
         private const val FIELD_BERRIES = 4
         private const val FIELD_MAIL = 5
-        private const val FIELD_KEY_ITEMS = 7
+        internal const val FIELD_KEY_ITEMS = 7
         /** HM01 .. HM08: never held. */
-        private val HMS = 420..427
+        internal val HMS = 420..427
         /** PartyPokemon's Mail (0x9C - 0x88) and its size. */
         private const val MAIL = 0x14
         private const val MAIL_SIZE = 0x38

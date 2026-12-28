@@ -28,6 +28,33 @@ state and before `pkDeinit`): frames run unheard while mGBA's savedata `dirty` f
 then swiping the app from recents used to leave the newer slot half written ("The save file is corrupted"; checked
 headless on Emerald: 276 frames to finish).
 
+**The armGBA core's states hold every console's save** (`unserialize_keeping_saves` in `libretro/pd_libretro.c`): its unserialize
+puts them back, so each console's own `savedata.storage` is copied out before and back in after, for any load (a slot, rewind, UNDO
+TURN, BOSS RETRY). Not through `RETRO_MEMORY_SAVE_RAM`: with LINK PLAY's pair file armGBA writes the players' saves itself and gives
+no SAVE_RAM, and until 2026-12-27 a state load there wrote every linked player's old save over the newer file. Anything new that
+loads a state goes through `retro_unserialize`, never `mgba_retro_unserialize`. `libretro/test/state_save_test.c` (its own made-up
+game, one to four players, run by `scripts/ci/libretro.sh`). A linked netplay rollback is left to armGBA.
+
+**SoulGold checks the chip for the save it loaded before it saves** (2026-12-28, a Steam Deck report: "Please exchange the backup
+memory"). With the newer save kept, a state from two or more in-game saves back names one that is gone, and the game then refuses every
+save, in each later session too, as RESUME carries that RAM on. `pd_save_note_refresh` (`3ds/core/pd_save_note.c`, called by
+`unserialize_keeping_saves` and `pd_armgba_load_state`) writes the chip's newest save into the game's own record after a load: the
+configs' `saveCounter`, and 1.2.1's `loadedSave` too. It leaves a state made mid-save alone (the game goes on writing by that counter),
+told from the save memory the state itself holds, so it runs before the kept save goes back. A new SoulGold version needs both addresses.
+Not covered: 1.1.4 / 1.2 with no save on the chip, LINK PLAY, a core whose states hold no save. Android's manual loads bring the
+state's own save back, so the two agree there. `make -C 3ds test-save-note`.
+**GBA SLOT** (library menu of Diamond to SoulSilver, `Prefs.romGbaSlot`, NEW tag): the DS game writes the GBA game's save itself when it
+migrates, but never the file. The core gets the 128 KB chip at the start and hands it back once (`pk_nds_slot2_save`) when nothing wrote
+it for 60 frames **and** the DS save is on the disk: a stop in between leaves the six in both games, never in neither. `GbaSlotSave`
+parses it (checksums, party) before `SaveFileEdits.commit` / `commitIosSaveEdit` puts it over the file it read, on the emu thread. A file
+that isn't a sound save of that game is never shown to the DS game (it gets an erased chip, never written back). Loading a DS state keeps the slot's save as it is now
+(`slot2Restore`; DSperate's cart is moved over): a state must not bring the six back, so one from before a migration has them in neither game
+(the manual sends the player to RESTORE BACKUP).
+On the computers `3ds/core/pd_gba_slot.c` is `GbaSlot.kt` / `GbaSlotSave` in C (**change both**; `make -C 3ds test-gba-slot`) and the pick is a line in
+`<saves>/pokedaisy/gba-slot.txt`. The host writes the DS save on its own thread, so `gba_slot_store` (`linux/main.c`) writes it itself and checks it before
+the GBA game's file. Closing the program mid-save: `slotClosing` runs the core once more, and it finishes both saves with **several** `finish_save` calls,
+since one stops after 2 s of real time (a phone's limit) and on a busy computer that left the six in both games.
+
 **The SDL host writes the battery save on a thread of its own** (`linux/save_writer.c`, from `sram_write` in `linux/main.c`,
 every 120 frames when it changed): on a Switch the main thread's write, flush and rename held the picture for 80 to 265 ms at
 each save. One write at a time, from a copy; only a finished write moves the comparison on, so a failed one is written
@@ -57,7 +84,7 @@ and only after `SaveFileEdits` has a backup, a still-unchanged file and a read-b
 (`Gen3SaveFormat`, `Gen3SaveData.mismatch()` refuses other layouts). PC records move byte for byte; TRADE (`Gen3Trade`) keeps the
 games' own rules and after-effects (pret's `trade.c` / `link.c`: Sevii link flag, National Dex / regional dex, eggs, Mew / Deoxys'
 fateful bit, the Pokédex's three seen copies, trade evolutions + EvolutionRenameMon, R/S's National Dex) and writes both saves or
-neither (`SaveFileEdits.writeBoth`). Icons come from the ROM file: GBA by `RomMonIcons.forRom` (the game's config by hash, else the tables its Game Freak ROM header names at 0x08000138 - a rebuild that moved them still says where - else its base game's; each checked against the file), DS by `NdsArt.monIcons` (the cart's icon archive, decoded one at a time: no play needed); an egg goes to `MonIconLoader.load(species, egg = true)`, since Gen 3's egg id 412 is BURMY on the DS. Values
+neither (`SaveFileEdits.writeBoth`). Icons come from the ROM file: GBA by `RomMonIcons.forRom` (the game's config by hash, else the tables its Game Freak ROM header names at 0x08000138 - a rebuild that moved them still says where - else its base game's; each checked against the file), DS by `NdsArt.monIcons` (the cart's icon archive, decoded one at a time: no play needed); an egg goes to `MonIconLoader.load(species, egg = true)`, since Gen 3's egg id 412 is BURMY on the DS. A Pokémon in a list is drawn by `load(mon)`: DS and 3DS carts go by its form too (`FormIconLoader`, `SaveMon.form`), but the Vault's icons and the hacks that number forms among their species (Boundless Black 2, Heartfelt Gold, Origin HeartGold) still show the first form. Values
 (money, coins, the bag, a Pokémon's held item and moves) take only what `Gen3Legal` allows (`SaveTablesGen.kt` from
 `scripts/gen_save_tables.py`: each game's pocket items, learnsets, TM / tutor sets, pre-evolutions); the editor throws before a
 byte changes otherwise, and key items / HMs are never taken away. Round two (2026-11-15, NEW tag `SAVE_EDITOR_PLUS`; the user's call:
@@ -142,6 +169,12 @@ boots formatted away. So does an edited copy that couldn't be brought in: played
 over the edit at the close, with no backup of it. And the game thread checks `retired` after it and after the bind: `stop` gives up waiting after 5 s and
 would leave a core booting with nobody in charge.
 
+**A 3DS game's resume state is asked for with the game already paused** (`pauseGame`: `setPaused`, then `saveResume`; `endN3ds` after it).
+Azahar can't take a state while the game's own file or network work runs, and that work only ends as the run loop runs. Until 1.7.3 beta 4 a
+paused game skipped the state at once, and the one before it stayed: its save digest still matched, so the game opened far back without a
+word. Now a paused game runs on for that work, up to `ASYNC_WAITS` passes (`settlePaused` in `pk_n3ds_jni.cpp`), with stand-in surfaces for
+any that went away, since a frame that meets a dead surface never ends. A state still not written says so in the log ("resume state not written").
+
 **A DS form's stats in the editor** (`Gen4GameData.stats` / `Gen5GameData.stats`, 2026-12-22): a party Pokemon's stats are worked out
 from its form's own base stats (`formSpecies` + `formPersonal`, the game's GetMonBaseStat_HandleAlternateForm), falling back to the
 species' where the cart has no record for the form. Before, a Rotom or Deoxys form put in the party got plain Rotom's / Deoxys's stats
@@ -150,9 +183,21 @@ The desktop hosts' editor does the same (`pd_ds_cart_base_form`, `form_record`):
 pret's fixed numbers only on a cart with retail's 508 / 501 records (hg-engine hacks have 1,300+ numbered their own way and keep the
 species' stats). `make -C 3ds test-ds-art` with `PD_DS_ROM` / `PD_DS_GAME` checks it per cart.
 
+## Moving a Pokémon in a running DS game (computers and Linux handhelds)
+
+`ds_box_move` / `ds_box_move_to` (`linux/dsperate/companion.cpp`) write the live save image. Two things lost Pokémon until 2026-12-27:
+- **Gen 4 saves its boxes only when told they changed.** HG / SS by a bit a box (`mark_box`); Platinum, Diamond and Pearl by word 3 of
+  SaveData (+ 0x0C, pokediamond's `largeSectorChanged`), before the block our layouts start at, so the layout's `modifiedFlags` is -1
+  and `boxes_changed` sets it. Without it the next save in the game wrote the party and not the boxes: a deposited Pokémon gone, a
+  withdrawn one twice. Platinum had this from 1.7.1 on. Check a new move in the saved file, not in RAM.
+- **On the field every second frame ends with party records decrypted** (`ds_party_settled`; never two such frames in a row in Diamond,
+  Pearl and HeartGold). A move then shifts records under the game's hands: a deposit in Platinum on such a frame left the rest of the
+  party marked Bad Eggs (flags 4) in the save. The hosts run to a settled frame first (`settle_party`), and the move refuses otherwise.
+  The HeartGold fixture is such a frame.
+
 ## Wonder Cards in DS saves
 
-SAVE EDITOR > TRAINER > WONDER CARDS (`save/GiftCards.kt`, `ui/SaveGiftCards.kt`, NEW tag `GIFT_CARDS`, 1.7.3; Android and iOS): a card file the
+SAVE EDITOR > TRAINER > WONDER CARDS (`save/GiftCards.kt`, `ui/SaveGiftCards.kt`, NEW tag `GIFT_CARDS`, 1.7.3; every host that opens DS saves): a card file the
 player picks goes into the save as the game would have received it. **No card is ever bundled, linked or named**; the tests make up their own.
 - A save shows the window only when its block proves itself (`GiftCardEditor.gifts` is null otherwise): HG / SS and Platinum by the block's own
   CRC, Diamond / Pearl by the marker words, Gen 5 by its CRC. A hack that moved the block has no window.
@@ -160,26 +205,40 @@ player picks goes into the save as the game would have received it. **No card is
 - A gift's link to its card counts from 0 in Platinum / HG / SS (3: none) and from 1 in Diamond / Pearl (0: none).
 - Card numbers index the received flags. The last one (0x7FF) is the menu's own switch, so a card can't have it.
 - It needs the Pokédex (`pokedexObtained`, the byte before the National one). Platinum's National byte is at 0x31B of its Pokédex, not 0x319:
-  `recordedLanguages` is 496 long. `Gen4Layout.PLATINUM` had it wrong until this; the C save tools (`pd_ds_save.c`, `pd_save_ds.c`) still do.
+  `recordedLanguages` is 496 long. Both `Gen4Layout.PLATINUM` and the C save tools (`pd_ds_save.c`, `pd_save_ds.c`) had it wrong once.
 - Gen 5's block is encrypted with a seed the save keeps; a card copied out of a save says "picked up", which ADD A CARD clears.
 - Refused: kinds that aren't a gift to pick up (battle rules, photos, Pass Powers), another game's card, one already had, a full album.
   Nothing is thrown away to make room: that's the game's menu.
+- **The computers and the Switch have a C copy**, `3ds/core/pd_gifts.c` (names from the cart in `pd_library_saves_ds.c`, its rows in TRAINER in
+  `pd_library_saves.c` and the Vita's copy, the file from the host's `pick_card`). A change to what's read or written goes in both, then compare them:
+  `GiftCardsRealTest` with `GIFT_DUMP=<folder>` writes what the app answers for thousands of made-up cards on every retail cart here and the saves it
+  makes, `make -C 3ds test-gifts GIFTS=<folder>` does the same and compares byte for byte. The folder holds saves: never in the repo.
 
 ## JOURNEY in the save editor
 
 `SaveJourney` reads it all from `MonSaveEditor.snapshot()` and writes its one edit back with `restore()`, so the editors know nothing of it.
 
-- **View only but for BRING BACK**, which clears exactly the flag the game's own Hall of Fame script clears (`OneTime`: pokeemerald, pokefirered,
-  HeartGold's scr_seq_T10R0701), only after a win at the League and only for one never caught. No free flag editing, no adding to the Day Care,
-  no new roamer: none of those is something the game does on its own.
+- **BRING BACK** clears exactly the flag the game's own Hall of Fame script clears (`OneTime`: pokeemerald, pokefirered, HeartGold's
+  scr_seq_T10R0701), only after a win at the League and only for one never caught. No adding to the Day Care, no new roamer.
+- **A short safe list goes past "what the game does itself"** (the user's pick, 2026-12-26, over free flag editing and over nothing): one-time
+  Pokémon the game never brings back (`Flags.again`: only where the map's script shows it whenever that one flag is clear, and only while the
+  Pokédex hasn't it caught), and items lying around (`pickups`, PUT BACK). Never a list of every flag: most run the story.
+- An item is in the list only if no script reads its flag: checked against each game's decomp for Emerald, Ruby / Sapphire, FireRed / LeafGreen,
+  HeartGold / SoulSilver and Platinum. Key items and HMs are out by pocket, two more by `ASKED_ABOUT`. A new game needs the same check first
+  (Game Boy, Diamond / Pearl and Gen 5 aren't checked, so they have no list).
 - Emerald and FireRed have a flag for "it got away". **HeartGold hides them with the same flag before the story gets there**, so GONE needs
-  the League won and, for three of them, more (`needs`). Kyogre and Groudon are left out: both versions' script tests Kyogre's flag. Platinum brings none back.
+  the League won and, for three of them, more (`needs`). Kyogre and Groudon are left out (of the fought ones too: weather and story): both versions' script tests Kyogre's flag. Platinum brings none back.
 - The Hall of Fame is outside the slots in Gen 3 to 5 and has its own checksum: checked before it's read, since some hacks keep other
   data in Gen 3's two sectors.
 - A Day Care's level now = the record's experience + its steps. In Gen 1 and 2 the experience is added to the record itself, and the level byte stays the old one.
 - Places found on real saves here, not in any source: Gen 5's Day Care and Hall of Fame, Gen 6's. **Gen 2's come from the carts' code only**
   (no save here has any of them filled). Not read: Gen 5's and 6's eggs waiting and roaming, Diamond / Pearl's bosses and roaming, all of Gen 7.
 - Only retail layouts in Gen 3 (`format.retail`); a cart with other rules keeps the Day Care and Hall of Fame but no bosses or MET ONCE.
+- **The computers and consoles have a C copy**, `3ds/core/pd_journey.c` (its glue `pd_library_saves_journey.c`, its tab in `pd_library_saves.c` and the
+  Vita's copy). Its lists, `pd_journey_gen.c`, are written from `SaveJourney`'s by shared's `JourneyTablesTest` (`UPDATE_JOURNEY=1`), which fails when
+  they're stale: change a list in Kotlin only. A change to how something is read goes in both, then compare them: `SaveJourneyRealTest` with
+  `JOURNEY_DUMP=<folder>` writes what the app reads in the saves here and in copies with everything planted, `make -C 3ds test-journey JOURNEYS=<folder>`
+  reads the same files. The folder holds saves: never in the repo. Place names stay English there, as in the C GUIDE. `test-journey-page` drives the tab.
 
 ## Memory Link in the save editor
 
@@ -192,10 +251,17 @@ player picks goes into the save as the game would have received it. **No card is
 - The rules in `plan` are the game's: flags only ever added, props only before the Prop Case and after a musical, the team only with the ending.
 - A damaged block is refused, not replaced: the game shuts its Key System then too.
 - The memories' titles and hints come from the cart (a/0/0/2 file 67). No titles (Boundless Black 2, or a hack without the list) = no MEMORY LINK.
+- **The computers and the Switch have a C copy**, `3ds/core/pd_memory_link.c` (the block is `struct pd_ds_save`'s `link`; the other game's save is read
+  through the editor's second side in `pd_library_saves_ds.c`; its rows on JOURNEY in `pd_library_saves.c` and the Vita's copy). A change to the rules goes in
+  both, then compare them: `SaveMemoryLinkRealTest` with `MEMORY_LINK_DUMP=<folder>`, then `make -C 3ds test-memory-link LINKS=<folder>`. The folder holds
+  saves: never in the repo.
+- A link alone writes only the block, on both: neither copy of the save proper is refreshed from the other.
 
 ## LOOK AT A SAVE (Brilliant Diamond / Shining Pearl)
 
 `Gen8Save` / `Gen8Names` (shared), `SaveViewActivity` (Android), `IosSaveView`; the pages are the SAVE EDITOR's own with `MonSaveEditor.readOnly`.
+The computers and the Switch have a C copy: `3ds/core/pd_gen8_save.c` (the reader; names from `gen_gen8_names.py`) and `pd_library_view.c`, a page
+of its own beside the Vault's rather than a mode of `pd_library_saves.c`, so nothing it reaches can write a save.
 
 - **Read only on purpose.** There's no writer and no path for one. A new control on the editor's pages has to hide itself when `readOnly`.
 - **Never tried on a real save** (none here, 2026-12-24): the layout comes from its public description and the tests from made-up saves
@@ -205,10 +271,20 @@ player picks goes into the save as the game would have received it. **No card is
 - The app has no cart to read here, so the names are ours (English) and there are no base stats or full PP: 0 there means "not known", shown as "-".
 - Its item numbers aren't the DS or 3DS games': never pass one to another editor. Species are National numbers, so a DS cart's icons fit.
 - The manual says where the feature is, never how to get a save off a console.
+- **A field read differently changes in both copies**, then compare them: `GEN8_DUMP=<folder>` on `Gen8SaveDumpTest` writes made-up saves and all
+  the app reads out of each, `make -C 3ds test-gen8-save GEN8=<folder>` reads them again. `test-view-page` drives the C page (`VIEW_PAGES`).
+- The host gives the C page its files (`pick_save`, `find_saves`, `found_save`): a host without them has no such page. The library lists every DS game
+  for it, saves or not (`tools_list`), since it only wants one for the sprites, and takes the first cart that has icons to give.
 
 ## Sets as text and CHECK
 
 MORE on a Pokemon's page (`SaveMonMore`): COPY AS TEXT / COPY THE PARTY (`SetText.write`), PASTE A SET (`SetPaste`) and CHECK (`MonCheck`).
+
+**The computers and consoles have a C copy**, `3ds/core/pd_set_text.c` (its glue `pd_library_saves_text.c`, its rows in `pd_library_saves.c`, English
+names from `gen_set_names.py`). A rule or a sentence changed in one is changed in the other: the C uses the app's English sentences as its
+translation keys. `SET_TEXT_OUT=<dir>` on `SetTextRealTest`, then `make -C 3ds test-set-text SET_TEXTS=<dir>` compares the two on every Pokemon of
+the saves here. Copying and pasting need the host's `copy_text` / `paste_text`: a host without a clipboard (Switch, 3DS, Vita) shows CHECK alone, and
+Xbox can't paste (its clipboard answers later). The names shown differ in letter case: the C shows a GBA cart's own capitals.
 
 - **A set changes a Pokemon the save has, of the same species.** It never makes one: cloning and making Pokemon are left out on the user's
   decision. Everything goes through `MonSaveEditor`'s own setters, so a new rule there holds for a paste too. `plan` runs it all on the working copy and
@@ -216,14 +292,16 @@ MORE on a Pokemon's page (`SaveMonMore`): COPY AS TEXT / COPY THE PARTY (`SetTex
 - **What the text leaves out stays**, unlike the battle sites, where no level is 100 and no IVs are 31. So the copy writes every line, zeros
   included, and pasting it back changes nothing (`SetTextRealTest` does it for every Pokemon in the saves here).
 - **English names go by number only in the retail games** (`SetNames.retail`). A hack's numbers may be other moves, so its own names are used.
+- **Gen 5's hidden ability mark is block B + 0x1A bit 0**; + 0x18 bit 0 is the fateful encounter's (the C editor read that one until 2026-12-26).
+  A new personality keeps the ability in the record, which one brought from an older game can have against its number.
 - Game Boy: DVs are written twice their size, stat experience as the EVs that raise a stat as much.
-- **CHECK says `?` for whatever an honest Pokemon can have** (egg moves, events, moves from older games) and `!` only for what the game
+- **CHECK says `?` for whatever an honest Pokemon can have** (events, moves from older games, and egg moves where the game's aren't read: the 3DS games) and `!` only for what the game
   never makes. The nature / IV roll (Gen 3, and Gen 4 up to SoulSilver) is a `?`: eggs and every change made in our own editor break it. Where it was met
   isn't checked, and the page must go on saying so.
 
 ## 3DS games' saves in the save tools
 
-`Gen6Save` / `Gen6Editor` / `Gen6Trade` (shared), `N3dsSaveTables` (the cart's side, Android only: the 3DS cart readers are in `app/`).
+`Gen6Save` / `Gen6Editor` / `Gen6Trade` (shared), `N3dsSaveTables` (Android's cart side: the 3DS cart readers are in `app/`).
 `N3dsSaveEditorTest` runs them on real saves of every game but X / Y Legacy, which is why those two aren't in `N3dsSaveTables.layoutFor`.
 
 - **One copy, no fallback.** A `main` has a single block table at its end ("FEEB", each block's CRC); there's no older save for the game to
@@ -248,6 +326,23 @@ MORE on a Pokemon's page (`SaveMonMore`): COPY AS TEXT / COPY THE PARTY (`SetTex
   `SavesLocation.saveFor`.
 - **Staging files land in the save archive's folder**, where every file is the game's: `N3dsSaves.prepare` deletes a crash's leftovers.
 - The states key is the title id, never the cart's CRC (a 3 GB read).
+
+**On the computers** it's a C twin: `3ds/core/pd_ctr_save.c` (the save), `pd_library_saves_ctr.c` (its side of the pages' `lib_dsed_*` calls),
+`linux/n3ds/save_cart.cpp` (the names, stats and moves out of the cart), all behind `PD_N3DS_SAVES`, which Linux, Windows and the Mac set and
+the Switch doesn't. A change to one side goes in the other.
+The game menu's IMPORT SAVE takes only a save that reads as that 3DS game's (every one is called `main`), and RESTORE BACKUP looks in the 3DS
+folders under `pokedaisy-backups/3DS` (`backups_of` in `linux/library.c`, the save tools' backups too). The console's two all-zero ids are "0" there (`linux/n3ds_backups.h`):
+spelled out, a backup's path passed Windows' 260 characters in a Downloads folder and no 3DS game that had saved opened again (1.7.2.4). A backup's
+path must stay shorter than its save's own; `pd_n3ds_backups_tidy` moves the older ones in. `pd_win_compat.h` is forced on Windows' C files
+alone, it isn't C++; and a cart is up to 4 GB, so a place in it is never a `long` (32 bits on Windows).
+
+- **Compare the two after any change**: `N3DS_SAVE_DUMP=<folder>` on `N3dsSaveDumpTest` writes what Android reads and what a long run of
+  edits and trades leaves, `linux/n3ds/test_saves.cpp` does it over. `<folder>/sets` is the same for sets as text and CHECK
+  (`3ds/test/set_text_test.c`, built with `PD_N3DS_SAVES` and the two cart files). The folder holds copies of real saves: never in the repo.
+- **The save** is `<saves>/Azahar/sdmc/.../<title>/data/00000001/main` (`n3ds_save_main`), its backups where main.c's boot backup puts them.
+- **RESUME would undo an edit**: its state holds the old save and the core writes it back. The stamp beside the state covers the game's own
+  `main` (`stampTitle` in main.c), so a changed one starts from the save. A stamp from before that counts only if `main` isn't newer.
+- The names are read in the language the save plays in, so a list of names can't be compared across two saves.
 
 ## The Vault
 

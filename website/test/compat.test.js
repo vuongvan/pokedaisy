@@ -235,9 +235,9 @@ test('Game Boy Color: Gold and Silver', () => {
   assert.equal(verdict(data, { platform: 'gb', sha1: '49b163f7e57702bc939d642a18f591de55d92dae' }).title, 'Pokémon Silver');
 });
 
-test('Game Boy Color: Polished Crystal, every 3.2.x release build', () => {
+test('Game Boy Color: Polished Crystal, every 3.2.x and 3.3.0 release build', () => {
   // 3.2.3, faithful 3.2.3, 3.2.0's debug build
-  for (const sha1 of ['6930b48af5844d373e3c9130f26d6dd1084cf4ed', '3ff091a8e94a0c031372b6f0275e12620fe3d766', '11d461629363402fc15b5005ef51b8f44e726140']) {
+  for (const sha1 of ['fd653cd1cef00c167c58b61b90bf8944ce02dfa1', '0c79305c4c9f2ac7c1f7cd7ecdeaad0c58402d15', '6930b48af5844d373e3c9130f26d6dd1084cf4ed', '3ff091a8e94a0c031372b6f0275e12620fe3d766', '11d461629363402fc15b5005ef51b8f44e726140']) {
     assert.equal(verdict(data, { platform: 'gb', sha1 }).title, 'Pokémon Polished Crystal');
   }
 });
@@ -362,6 +362,19 @@ test('DS: the language ports, each at its own revision', () => {
   // USA Platinum rev 0 and Europe's rev 10 share the US rev 1 cart's code.
   assert.deepEqual(ds('CPUE', 0), { status: 'supported', title: 'Pokémon Platinum', family: 'Nintendo DS' });
   assert.deepEqual(ds('CPUE', 10), { status: 'supported', title: 'Pokémon Platinum', family: 'Nintendo DS' });
+  // Europe's Diamond / Pearl: the US carts' codes at the header's revision 13.
+  assert.deepEqual(ds('ADAE', 13), { status: 'supported', title: 'Pokémon Diamond', family: 'Nintendo DS' });
+  assert.deepEqual(ds('APAE', 13), { status: 'supported', title: 'Pokémon Pearl', family: 'Nintendo DS' });
+  assert.equal(ds('ADAE', 0).reason, 'revision');
+  assert.deepEqual(ds('ADAF', 5), { status: 'supported', title: 'Pokémon Version Diamant', family: 'Nintendo DS' });
+  assert.deepEqual(ds('APAS', 5), { status: 'supported', title: 'Pokémon Edición Perla', family: 'Nintendo DS' });
+  assert.deepEqual(ds('ADAK', 0), { status: 'supported', title: '포켓몬스터DP 디아루가', family: 'Nintendo DS' });
+  assert.equal(ds('ADAK', 5).reason, 'revision');
+  // Japanese: every revision there is a ROM of here; Diamond's rev 1 and 6 aren't mapped.
+  for (const rev of [0, 5]) assert.deepEqual(ds('ADAJ', rev), { status: 'supported', title: 'ポケットモンスター ダイヤモンド', family: 'Nintendo DS' });
+  for (const rev of [0, 1, 5, 6]) assert.equal(ds('APAJ', rev).status, 'supported');
+  assert.equal(ds('ADAJ', 6).reason, 'revision');
+  assert.deepEqual(ds('ADAD', 5), { status: 'supported', title: 'Pokémon Diamant-Edition', family: 'Nintendo DS' });
   assert.deepEqual(ds('IRBI', 0), { status: 'supported', title: 'Pokémon Versione Nera', family: 'Nintendo DS' });
   assert.deepEqual(ds('IRDD', 0), { status: 'supported', title: 'Pokémon Weiße Edition 2', family: 'Nintendo DS' });
   assert.deepEqual(ds('IREF', 1), { status: 'unsupported', reason: 'revision', base: 'Pokémon Version Noire 2' });

@@ -237,9 +237,11 @@ data class Gen4Battle(
  * its battle copy: the party record it came from, HP, item, level, stats, types, stages, moves with PP, ability) in two
  * groups - the player's six from [offPlayerObjs], the foe's from [offFoeObjs] ([offFoeCount] of them) - each in battle
  * order: the Pokémon out first (a switch reorders them: headless, SHIFT to SYLVEON put its object first), in a double the
- * two out on each side as the first two. Only the battle type says it's a double: the pointer at +0x58 is the weather
+ * two out on each side as the first two, unless a trainer of its own brings the second: a computer partner's Pokémon are
+ * a third group ([offPartnerObjs]) and a second foe trainer's a fourth ([offFoe2Objs]), each empty without one, and the
+ * first of that group is out. Only the battle type says it's a double: the pointer at +0x58 is the weather
  * ({ id or 0xFF, turns, ... }), which looks like a pair of slots. The BattleSetup it got ([offSetup]) starts
- * with the battle type; the parties ([offParties]: the player's, the foe's) are the save's Party struct. Found headless on
+ * with the battle type; the parties ([offParties], in the groups' order) are the save's Party struct. Found headless on
  * Origin HeartGold (wild battles against PIDGEY and AZUMARILL, a trainer's BIDOOF): Leer took the foe's Defense stage
  * 6 -> 5, Agility the user's Speed 6 -> 8, a Tackle its HP and PP.
  */
@@ -251,6 +253,10 @@ data class Gen4ManagedBattle(
     val offPlayerObjs: Int = 0x60,
     val offFoeObjs: Int = 0x7C,
     val offFoeCount: Int = 0x94,
+    val offPartnerObjs: Int = 0x98,
+    val offPartnerCount: Int = 0xB0,
+    val offFoe2Objs: Int = 0xB4,
+    val offFoe2Count: Int = 0xCC,
     val offParties: Int = 0xD0,
     /** A battle object: species, the party record, max HP, HP, item (u16), level (u8). */
     val objSpecies: Int = 0x00,
@@ -280,6 +286,11 @@ data class Gen4ManagedBattle(
     val offPanelMon: Int = 0x584,
     /** The panel's entry a Pokémon (12 bytes, the left one's first): the move it picked from bit 8 ([readManagedTargetScreen]). */
     val offPanelMoves: Int = 0x534,
+    /** The static pointer to its touch menu's work, 0 = not mapped: the running panel's wait function (0 while it slides in or
+     * after a tap) and the byte that function sets once the panel is in place ([managedPanelTakesTaps]). */
+    val touchMenuPtr: Long = 0,
+    val offTouchWait: Int = 0x1A4,
+    val offTouchReady: Int = 0x1B1,
     /** Whose ball throw this battle runs ([OriginCatchRules]); null = no CATCH line. */
     val catchFamily: CatchFamily? = null,
     /** The turns gone by in the battle (a u32: the Timer and Quick Balls read it through the routine at 0x02230A18). */
@@ -419,11 +430,13 @@ val GEN4_PLATINUM_FR = GEN4_PLATINUM_US.copy(
  * save file's general block, in a dump of the headless save on the field), and the save file's own offsets for the rest
  * ([com.pokedaisy.app.companion.data.save.Gen4Layout.DP]: trainer 0x64, party 0x90, bag 0x624); its Location at 0x1238
  * (the player's room, map 415, moved x / y as the player walked). Its 559 map headers are its own ([mapPlaceIdsDiamond],
- * from pokediamond's map_header.c); species, moves and items are Platinum's first ids. No DEX, GUIDE or Town Map
- * yet. Its battle is Platinum's engine (headless wild battles in Diamond and Pearl): sFieldSystem 0x021C5A08, the battle's
+ * from pokediamond's map_header.c); species, moves and items are Platinum's first ids. Its Pokédex is at the save file's
+ * place, its vars and flags at 0xD9C (every flag the new game's script sets is on there in the headless save), the Town
+ * Map's reads Platinum's with the player's avatar a word earlier (FieldSystem 0x38, its map object at 0x2C). Its battle is Platinum's engine (headless wild battles in Diamond and Pearl): sFieldSystem 0x021C5A08, the battle's
  * template UNK_020F2D94, BattleSystem / BattleContext / BattleMon at Platinum's offsets (the battlers at context +0x2D40,
  * 0xC0 each, read field by field), the touch panels at +0x19C with the panel's first text pointer at +0x4CC (Platinum's
- * +0x4D0) and battler 0's steps 1 / 4 / 7 / 9 at the commands, moves, bag and party. Its ball throw isn't checked.
+ * +0x4D0) and battler 0's steps 1 / 4 / 7 / 9 at the commands, moves, bag and party. Its ball throw is Platinum's routine compiled again (scripts/gen_ds_catch_code.py),
+ * BattleSystem's terrain, time and Safari Balls 4 bytes earlier.
  */
 val GEN4_DIAMOND_US = Gen4Config(
     formSpecies = DsForms::formSpecies,
@@ -434,16 +447,35 @@ val GEN4_DIAMOND_US = Gen4Config(
     bagOff = 0x624,
     locationOff = 0x1238,
     repelStepsOff = null,
+    pokedexOff = 0x12DC,
+    nationalDexOff = 0x139,
+    pokedexTables = POKEDEX_DIAMOND,
+    varsFlagsOff = 0xD9C,
+    numVars = 288,
     mapPlaces = mapPlacesDiamond,
     mapPlaceIds = mapPlaceIdsDiamond,
     itemPockets = itemPocketsPlatinum,
-    battle = Gen4Battle(fieldSystemPtr = 0x021C5A08, battleTemplate = 0x020F2D94, offBattleInput = 0x19C, offPanelShown = 0x4CC),
+    battle = Gen4Battle(
+        fieldSystemPtr = 0x021C5A08, battleTemplate = 0x020F2D94, offBattleInput = 0x19C, offPanelShown = 0x4CC,
+        catchFamily = CatchFamily.PLATINUM, offTerrain = 0x23FC, offTimeOfDay = 0x240C, offSafariBalls = 0x2410,
+        // Read back after a throw in OREBURGH GATE (headless, 2026-12-24); the pocket opens on its page, as Platinum's.
+        offBagCursor = 0x94, bagPageKnown = true,
+    ),
+    townMap = Gen4TownMap(
+        fieldSystemPtr = 0x021C5A08,
+        offPlayerAvatar = 0x38,
+        offAvatarMapObject = 0x2C,
+        varsOff = 0xD9C,
+        mainMatrixHeaders = mainMatrixHeadersDiamond,
+        headerPlaces = mapPlaceIdsDiamond,
+        grid = hexBytes(TOWN_MAP_GRID_DIAMOND),
+    ),
     // FLY: the game's own check and fly flags answer per spot, as Platinum's (pk_nds_call.cpp's DIAMOND_PEARL)
     flySpots = flySpotsDiamond,
 )
 
 /** Pokémon Pearl (USA, rev 5): Diamond's code at the same addresses (the headless Diamond save reads the same there). */
-val GEN4_PEARL_US = GEN4_DIAMOND_US
+val GEN4_PEARL_US = GEN4_DIAMOND_US.copy(pokedexTables = POKEDEX_PEARL)
 
 /**
  * Renegade Platinum ([RenegadePlatinum]): retail Platinum edited in place, its RAM and save unchanged (party, bag, money,
@@ -548,7 +580,7 @@ val GEN4_ORIGIN_HEARTGOLD = gen4HeartGoldFamily(saveDataPtr = 0x021D11B4, fieldS
     battle = null,
     managedBattle = Gen4ManagedBattle(
         fieldSystemPtr = 0x021D31F4, battleTemplate = 0x020F70B8, managerPtr = 0x02255BAC,
-        catchFamily = CatchFamily.ORIGIN, turnCounter = 0x02255F40,
+        catchFamily = CatchFamily.ORIGIN, turnCounter = 0x02255F40, touchMenuPtr = 0x02255B94,
     ),
     maxSpecies = OriginHeartGold.LAST_SPECIES,
     formSpecies = { species, form -> OriginHeartGold.data?.formSpecies(species, form) ?: species },
@@ -681,9 +713,10 @@ internal fun gen4Crypt(raw: ByteArray, off: Int, len: Int, seed: Long): ByteArra
 /** A party Pokémon's 236 bytes (encrypted, as in RAM and the save), or null for an empty / unreadable slot. The game
  * decrypts a Pokémon in place while it reads or changes it (Pokemon_EnterDecryptionContext), saying so in the flags
  * after the personality - bit 0 the party fields, bit 1 the four blocks - so those are taken as they are. (Reading them
- * as encrypted dropped the lead every few seconds: the game looks at it that often on the field.) HeartGold / SoulSilver
- * also hold one party Pokémon's blocks in plaintext between frames with the flags clear (slot 1 on both players' saves,
- * on the field), so whichever way the checksum adds up is taken, and likewise the party fields that make sense.
+ * as encrypted dropped the lead every few seconds: the game looks at it that often on the field.) A plain read decrypts
+ * it too, with the flags clear, and on HeartGold / SoulSilver's field a third of the frames end in the middle of one, so
+ * whichever way the checksum adds up is taken, and likewise the party fields that make sense. Reading only: a record is
+ * never written then ([DsCenter]).
  * Gen 5 keeps the same struct with shorter party fields (Black: [maxSpecies] 649, [size] 220: read as 236, a full
  * party's sixth slot ran past the read and threw, and the companion showed nothing). */
 /**
@@ -765,8 +798,8 @@ fun decodeGen4PartyMon(
         exp = u32(blocks, a + 8),
         personality = personality,
         isEgg = (ivWord ushr 30) and 1L != 0L,
-        // Shiny: the trainer ID and secret ID (block A +0x0C) XORed with the personality's halves under 8 (Gen 4 and 5).
-        shiny = (ivWord ushr 30) and 1L == 0L && gen45Shiny(personality, u32(blocks, a + 0x0C)),
+        // Shiny: the trainer ID and secret ID (block A +4: the record's +0x0C) XORed with the personality's halves under 8 (Gen 4 and 5).
+        shiny = (ivWord ushr 30) and 1L == 0L && gen45Shiny(personality, u32(blocks, a + 4)),
         heldItem = u16(blocks, a + 2),
         nickname = nicknameTransform(nickname).takeIf { it.isNotBlank() },
         stats = MonStats(
@@ -1000,6 +1033,19 @@ fun readManagedBattleInput(r: MemoryReader, b: Gen4ManagedBattle): Int {
     }
 }
 
+/**
+ * Whether the battle panel [readManagedBattleInput] reports takes a tap yet. Its handler runs from the first frame of its
+ * slide, and the game drops a tap until the slide ends: 1 to 6 frames on the moves, 15 to 18 on the commands after a turn, up
+ * to 39 in a double (headless: a tap on the first frame this is true was always taken, one a frame earlier almost never).
+ */
+fun managedPanelTakesTaps(r: MemoryReader, b: Gen4ManagedBattle): Boolean {
+    if (b.touchMenuPtr == 0L) return true
+    val menu = u32(r.readCoreMemory(b.touchMenuPtr, 4), 0)
+    if (!inMain(menu)) return false
+    val head = r.readCoreMemory(menu + b.offTouchWait, b.offTouchReady - b.offTouchWait + 1)
+    return u32(head, 0) != 0L && u8(head, b.offTouchReady - b.offTouchWait) == 1
+}
+
 /** Origin HeartGold v4.0.3's panel handlers ([readManagedBattleInput]); pk_nds_field.cpp's ORIGIN_HEARTGOLD config has
  * the first two. */
 const val ORIGIN_COMMANDS_FN = 0x02202445L
@@ -1211,7 +1257,7 @@ internal fun readManagedBattle(r: MemoryReader, b: Gen4ManagedBattle, cfg: Gen4C
     if (gen4BattleEvolving(r, child)) return null
     val mgr = u32(r.readCoreMemory(b.managerPtr, 4), 0)
     if (!inMain(mgr)) return null
-    val head = r.readCoreMemory(mgr, b.offParties + 8)
+    val head = r.readCoreMemory(mgr, b.offParties + 16)
     val setup = u32(head, b.offSetup)
     val type = if (inMain(setup)) u32(r.readCoreMemory(setup, 4), 0) else 0L
     fun obj(base: Int, slot: Int): Pair<BattleMon, Long>? {
@@ -1240,15 +1286,19 @@ internal fun readManagedBattle(r: MemoryReader, b: Gen4ManagedBattle, cfg: Gen4C
             item = u16(o, b.objItem),
             stats = intArrayOf(st[0], st[1], st[4], st[2], st[3]),
             statStages = intArrayOf(sg[0], sg[1], sg[4], sg[2], sg[3], sg[5], sg[6]),
+            // A partner's Pokémon is in neither party the telemetry matches shinies against.
+            shiny = mon?.shiny == true,
         ) to (mon?.personality ?: 0L)
     }
     val doubles = type and GEN4_BATTLE_DOUBLES != 0L
     val foes = u8(head, b.offFoeCount).coerceIn(0, PARTY_SIZE)
+    val partner = doubles && u8(head, b.offPartnerCount) > 0
+    val foe2 = doubles && u8(head, b.offFoe2Count) > 0
     val battlers = listOf(
         obj(b.offPlayerObjs, 0),
         obj(b.offFoeObjs, 0),
-        if (doubles) obj(b.offPlayerObjs, 1) else null,
-        if (doubles && foes > 1) obj(b.offFoeObjs, 1) else null,
+        if (partner) obj(b.offPartnerObjs, 0) else if (doubles) obj(b.offPlayerObjs, 1) else null,
+        if (foe2) obj(b.offFoe2Objs, 0) else if (doubles && foes > 1) obj(b.offFoeObjs, 1) else null,
     )
     // Both sides' party records (the save's order) keep their pre-battle HP; every member's battle object has the live
     // numbers, in the battle's order.
@@ -1278,13 +1328,15 @@ internal fun readManagedBattle(r: MemoryReader, b: Gen4ManagedBattle, cfg: Gen4C
         }
         return out.toList()
     }
-    val foeParty = u32(head, b.offParties + 4)
-    val foeMons = if (inMain(foeParty)) {
-        val count = u32(r.readCoreMemory(foeParty + 4, 4), 0).toInt().coerceIn(0, PARTY_SIZE)
-        val raw = r.readCoreMemory(foeParty + 8, PARTY_SIZE * GEN4_MON_SIZE)
-        (0 until count).map { decodeGen4PartyMon(raw, it * GEN4_MON_SIZE, cfg.maxSpecies, formSpecies = cfg.formSpecies) }
-            .withManagedBattle(live(b.offFoeObjs, foeParty))
-    } else emptyList()
+    fun foeTeam(party: Long, objs: Int): List<Mon> {
+        if (!inMain(party)) return emptyList()
+        val count = u32(r.readCoreMemory(party + 4, 4), 0).toInt().coerceIn(0, PARTY_SIZE)
+        val raw = r.readCoreMemory(party + 8, PARTY_SIZE * GEN4_MON_SIZE)
+        return (0 until count).map { decodeGen4PartyMon(raw, it * GEN4_MON_SIZE, cfg.maxSpecies, formSpecies = cfg.formSpecies) }
+            .withManagedBattle(live(objs, party))
+    }
+    val foeMons = foeTeam(u32(head, b.offParties + 4), b.offFoeObjs) +
+        if (foe2) foeTeam(u32(head, b.offParties + 12), b.offFoe2Objs) else emptyList()
     // Whose command the panel is for: its Pokemon's battle object against the second's.
     val panels = u32(r.readCoreMemory(mgr + b.offPanels, 4), 0)
     val panelMon = if (doubles && inMain(panels)) u32(r.readCoreMemory(panels + b.offPanelMon, 4), 0) else 0L
@@ -1589,6 +1641,14 @@ fun gen4RegisterAddr(cfg: Gen4Config, read: (addr: Long, len: Int) -> ByteArray)
     if (ptr !in MAIN_RAM until MAIN_RAM_END - 0x20000) return null
     return ptr + cfg.bodyOff + cfg.bagOff + cfg.pocketSizes.sum() * 4L
 }
+
+/** A working Repel's steps alone ([Gen4Config.repelStepsOff]), as the sample reads them: for between samples. */
+fun readGen4RepelSteps(r: MemoryReader, cfg: Gen4Config): Int? = runCatching {
+    val off = cfg.repelStepsOff ?: return@runCatching null
+    val ptr = u32(r.readCoreMemory(cfg.saveDataPtr, 4), 0)
+    if (ptr !in MAIN_RAM until MAIN_RAM_END - 0x20000) return@runCatching null
+    u8(r.readCoreMemory(ptr + cfg.bodyOff + off, 1), 0)
+}.getOrNull()
 
 /** Gen 4's BICYCLE and SUPER / GOOD / OLD ROD (the best first). */
 val GEN4_BIKES = listOf(450)

@@ -1806,6 +1806,11 @@ GB_TEXTS = {
                              "moveDataPolishedCrystal + moveDataPolishedCrystalFaithfulChanges",
                              "typeNamesPolishedCrystal", "typeEffectivenessPolishedCrystal",
                              "speciesTypeDataPolishedCrystal + speciesTypeDataPolishedCrystalFaithfulChanges"),
+    **{f"gb_polished_v330{c}": ("speciesNamesPolishedCrystal", f"itemNamesPolishedCrystal + itemNamesPolishedCrystalV330{k}Changes",
+                                f"moveDataPolishedCrystal + moveDataPolishedCrystalV330{k}Changes", "typeNamesPolishedCrystal",
+                                "typeEffectivenessPolishedCrystal",
+                                f"speciesTypeDataPolishedCrystal + speciesTypeDataPolishedCrystalV330{k}Changes")
+       for c, k in (("", ""), ("_faithful", "Faithful"))},
 }
 # Their place names (ActiveTables' activeMapSecData): Gen 1 by wCurMap, Gen 2 by landmark.
 GB_MAPSECS = {"gb_yellow": "mapSecDataYellow", "gb_yellow_legacy": "mapSecDataYellow",
@@ -1816,7 +1821,8 @@ GB_MAPSECS = {"gb_yellow": "mapSecDataYellow", "gb_yellow_legacy": "mapSecDataYe
               "gb_crystal_de": "mapSecDataCrystal + landmarkNamesCrystalDe",
               "gb_gold_silver_de": "mapSecDataGoldSilver + landmarkNamesGoldSilverDe", "gb_crystal_clear": "mapSecDataCrystalClear", "gb_prism": "mapSecDataPrism",
               "gb_ambrosia": "mapSecDataAmbrosia",
-              "gb_polished": "mapSecDataPolishedCrystal", "gb_polished_faithful": "mapSecDataPolishedCrystal"}
+              "gb_polished": "mapSecDataPolishedCrystal", "gb_polished_faithful": "mapSecDataPolishedCrystal",
+              **{f"gb_polished_v330{c}": "mapSecDataPolishedCrystal + mapSecDataPolishedCrystalV330Changes" for c in ("", "_faithful")}}
 GB_INT_TABLES = {  # C name: (Kotlin intArrayOf val, C element type)
     "pd_gb_internal_to_dex_yellow": "gen1InternalToDexYellow",
     "pd_gb_internal_to_dex_pure_rgb": "gen1InternalToDexPureRgb",

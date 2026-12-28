@@ -130,6 +130,122 @@ void testGen4FullExpRestoredOnFreshCoreWhenOffOrSplit() {
     CHECK(read16(s0) == 0x9901u, "Gen 4 s0 not restored");
 }
 
+void testGen4FullExpOnTheOtherCarts() {
+    // Diamond / Pearl's own row, and German Platinum's worked-out one: the three sites in, and back.
+    struct { const char* code; int rev; uint32_t at; } carts[] = {
+        {"ADAE", 5, 0x022338FCu}, {"APAE", 5, 0x022338FCu}, {"CPUF", 0, 0x0224201Cu}, {"CPUD", 0, 0x02241FDCu},
+        {"CPUI", 0, 0x02241EB0u}, {"ADAI", 5, 0x02233A70u}, {"APAI", 5, 0x02233A70u},
+        {"ADAE", 13, 0x022338FCu}, {"APAE", 13, 0x022338FCu},
+    };
+    for (const auto& c : carts) {
+        const PkNdsFieldGame* g = pk_nds_field_game(c.code, c.rev);
+        CHECK(g != nullptr, "no field game for %s", c.code);
+        if (!g) continue;
+        clearMem();
+        const uint32_t s0 = c.at + 0x102u, s1 = c.at + 0x104u, s2 = c.at + 0x142u;
+        write16(s0, 0x9901u);
+        write16(s1, 0x1C20u);
+        write16(s2, 0x9901u);
+        bool in = false;
+        for (int i = 0; i < 8 && !in; i++) in = pk_nds_exp_share_tick(g, 2, 0x3u, false, read32, write32, write16);
+        CHECK(in && read16(s0) == 0x2101u && read16(s1) == 0x1C00u && read16(s2) == 0x2101u, "%s: FULL EXP not in", c.code);
+        CHECK(!pk_nds_exp_share_tick(g, 1, 0x3u, true, read32, write32, write16), "%s: SPLIT should take it out", c.code);
+        CHECK(read16(s0) == 0x9901u && read16(s1) == 0x1C20u && read16(s2) == 0x9901u, "%s: not put back", c.code);
+    }
+}
+
+// MODERN (mode 3) on the Gen 4 carts: FULL EXP's sites, plus GetExp's: which party slots it pays (all but eggs) and how much
+// (the ones that fought the whole, the rest half). It needs the game's own who-fought masks, so it never marks them.
+// [calc]: BtlCmd_CalcExpGain; [getExp]: from there to GetExp's first place; [dp]: Diamond / Pearl's stack slots and item effect.
+void checkGen4ModernExp(const char* code, int revision, uint32_t calc, uint32_t getExp, bool dp = false) {
+    const PkNdsFieldGame* g = pk_nds_field_game(code, revision);
+    CHECK(g != nullptr, "%s: expected a field game", code);
+    if (!g) return;
+    clearMem();
+    const uint32_t full[3] = {calc + 0x102, calc + 0x104, calc + 0x142};
+    const uint16_t fullOrig[3] = {0x9901, 0x1C20, 0x9901}, fullOurs[3] = {0x2101, 0x1C00, 0x2101};
+    const uint32_t first = calc + getExp;
+    const uint32_t select[4] = {first, first + 0xA, first + 0xC, first + 0xE};
+    const uint16_t selectOrig[4] = {0x2106, 0x0400, 0x0C00, 0x2101}, selectOurs[4] = {0x214C, 0x2800, 0xD017, 0xE00F};
+    const uint32_t pay = first + 0x16C;
+    const uint16_t payOrig4[16] = {0x4208, 0xD003, 0x9809, 0x309C, 0x6800, 0x900E, 0x9806, 0x2833,
+                                   0xD106, 0x9809, 0x30A0, 0x9009, 0x6801, 0x980E, 0x1840, 0x900E};
+    const uint16_t payOurs4[16] = {0x9A09, 0x329C, 0x6812, 0x4208, 0xD102, 0x0852, 0xD100, 0x2201,
+                                   0x9806, 0x2833, 0xD103, 0x9909, 0x31A0, 0x6809, 0x1852, 0x920E};
+    const uint16_t payOrigDp[16] = {0x4208, 0xD003, 0x9808, 0x309C, 0x6800, 0x900D, 0x9806, 0x2832,
+                                    0xD106, 0x9808, 0x30A0, 0x9008, 0x6801, 0x980D, 0x1840, 0x900D};
+    const uint16_t payOursDp[16] = {0x9A08, 0x329C, 0x6812, 0x4208, 0xD102, 0x0852, 0xD100, 0x2201,
+                                    0x9806, 0x2832, 0xD103, 0x9908, 0x31A0, 0x6809, 0x1852, 0x920D};
+    const uint16_t* payOrig = dp ? payOrigDp : payOrig4;
+    const uint16_t* payOurs = dp ? payOursDp : payOurs4;
+    auto plant = [&]() {
+        // BtlCmd_CalcExpGain's own start and the halving before its first division: what a cart without an address is found by.
+        const uint16_t start[4] = {0xB5F8, 0xB082, 0x1C0D, 0x1C07};
+        for (int i = 0; i < 4; i++) write16(calc + i * 2, start[i]);
+        write16(calc + 0x100, 0x0844);
+        for (int i = 0; i < 3; i++) write16(full[i], fullOrig[i]);
+        for (int i = 0; i < 4; i++) write16(select[i], selectOrig[i]);
+        for (int i = 0; i < 16; i++) write16(pay + i * 2, payOrig[i]);
+    };
+    auto has = [&](const uint16_t* f, const uint16_t* s, const uint16_t* p) {
+        for (int i = 0; i < 3; i++) if (read16(full[i]) != f[i]) return false;
+        for (int i = 0; i < 4; i++) if (read16(select[i]) != s[i]) return false;
+        for (int i = 0; i < 16; i++) if (read16(pay + i * 2) != p[i]) return false;
+        return true;
+    };
+    auto tick = [&](int mode, int frames) {
+        bool in = false;
+        for (int i = 0; i < frames; i++) in = pk_nds_exp_share_tick(g, mode, 0x1Fu, false, read32, write32, write16);
+        return in;
+    };
+    plant();
+    CHECK(!tick(3, 1) && has(fullOrig, selectOrig, payOrig), "%s: MODERN went in before the code had settled", code);
+    CHECK(tick(3, 5) && has(fullOurs, selectOurs, payOurs), "%s: MODERN not in", code);
+    CHECK(tick(2, 1) && has(fullOurs, selectOrig, payOrig), "%s: MODERN to FULL EXP: only GetExp's code goes back", code);
+    CHECK(tick(3, 5) && has(fullOurs, selectOurs, payOurs), "%s: FULL EXP to MODERN", code);
+    CHECK(!tick(1, 1) && has(fullOrig, selectOrig, payOrig), "%s: MODERN to SPLIT", code);
+    tick(3, 5);
+    CHECK(!tick(0, 1) && has(fullOrig, selectOrig, payOrig), "%s: MODERN to OFF (also after a state saved with it)", code);
+
+    // A GetExp that isn't the cart's: nothing of it is touched, FULL EXP's part runs.
+    plant();
+    write16(pay + 6, 0x1234);
+    CHECK(tick(3, 6), "%s: FULL EXP should stand in", code);
+    CHECK(read16(select[0]) == selectOrig[0] && read16(pay) == payOrig[0] && read16(full[0]) == fullOurs[0], "%s: an unknown GetExp was changed", code);
+    tick(0, 1);
+}
+
+void testGen4ModernExp() {
+    // Read on the carts (HeartGold) and in pret's disassemblies (Platinum rev 1, Diamond rev 5).
+    checkGen4ModernExp("IPKE", 0, 0x0223E6A0u, 0x723C);
+    checkGen4ModernExp("IPKE", 10, 0x0223E6A0u, 0x723C);
+    checkGen4ModernExp("IPKD", 0, 0x0223E680u, 0x723C);
+    checkGen4ModernExp("CPUE", 1, 0x02241D34u, 0x7184);
+    checkGen4ModernExp("ADAE", 5, 0x022338FCu, 0x6EE4, true);
+    checkGen4ModernExp("APAE", 5, 0x022338FCu, 0x6EE4, true);
+    // The same code at the other carts' own addresses.
+    checkGen4ModernExp("CPUE", 0, 0x02241D34u, 0x7184);
+    checkGen4ModernExp("CPUF", 0, 0x0224201Cu, 0x7184);
+    checkGen4ModernExp("CPUS", 0, 0x0224203Cu, 0x7184);
+    checkGen4ModernExp("IPKF", 0, 0x0223E6C0u, 0x723C);
+    checkGen4ModernExp("IPGS", 0, 0x0223E6E0u, 0x723C);
+    checkGen4ModernExp("IPKI", 0, 0x0223E640u, 0x723C);
+    checkGen4ModernExp("IPGK", 0, 0x0223F0A4u, 0x723C);
+    checkGen4ModernExp("IPKJ", 0, 0x0223DBE8u, 0x723C);
+    // GetExp a little off its usual distance (Platinum Kaizo's is 0x1C further).
+    checkGen4ModernExp("CPUE", 1, 0x02241D34u, 0x7184 + 0x1C);
+    checkGen4ModernExp("IPKJ", 0, 0x0223DBE8u, 0x723C - 0x40);
+    // German Platinum's worked-out address, and Diamond / Pearl's other languages.
+    checkGen4ModernExp("CPUD", 0, 0x02241FDCu, 0x7184);
+    checkGen4ModernExp("CPUI", 0, 0x02241EB0u, 0x7184);
+    checkGen4ModernExp("ADAE", 13, 0x022338FCu, 0x6EE4, true);
+    checkGen4ModernExp("ADAI", 5, 0x02233A70u, 0x6EE4, true);
+    checkGen4ModernExp("APAF", 5, 0x02233BFCu, 0x6EE4, true);
+    checkGen4ModernExp("ADAS", 5, 0x02233C1Cu, 0x6EE4, true);
+    checkGen4ModernExp("APAD", 5, 0x02233AD0u, 0x6EE4, true);
+    checkGen4ModernExp("ADAK", 0, 0x02233A70u, 0x6EE4, true);
+}
+
 void testGen5FullExpRestoredOnFreshCoreWhenOff() {
     const PkNdsFieldGame* black = pk_nds_field_game("IRBO", 0);
     CHECK(black != nullptr, "expected Black field game");
@@ -367,6 +483,40 @@ void testWildPinOverOtherVersionsSpecies() {
     pk_nds_field_state(hg, read32, write32, 0);
     CHECK(read16(table + 20) == 41u, "the cart's species not back after the pin: %u", read16(table + 20));
     pk_nds_field_set_other_version(nullptr, 0, 0);
+}
+
+// A door in Black / White and their sequels (White 2, headless): no process for a few frames, then the field's own with its map
+// still loading. Still the overworld, busy: as a menu screen, EXPAND fell back to the 4:3 and the touch screen floated in.
+void testGen5DoorStaysTheField() {
+    const int warp = PK_NDS_FIELD_SCREEN | PK_NDS_FIELD_LOCKED, menu = PK_NDS_FIELD_MENU | PK_NDS_FIELD_TOUCH;
+    for (const char* code : { "IRBO", "IRDO" }) {
+        const PkNdsFieldGame* g = pk_nds_field_game(code, 0);
+        CHECK(g != nullptr, "expected the field game of %s", code);
+        if (!g) continue;
+        clearMem();
+        const uint32_t gs = 0x02200000u, ps = 0x02201000u, proc = 0x02202000u, map = 0x02203000u;
+        write32(g->fieldSystemPtr, gs);
+        write32(gs + g->offProcSys, ps);
+        auto scene = [&](bool running, int overlay, bool mapUp) {
+            write32(ps + g->offCurrentProc, running ? proc : 0);
+            write32(proc + g->offProcOverlay, (uint32_t) overlay);
+            write32(gs + g->offFieldMap, mapUp ? map : 0);
+            return pk_nds_field_state(g, read32, write32, 0);
+        };
+        pk_nds_field_reset_wild();
+        CHECK(!(scene(true, g->fieldOverlay, false) & warp & PK_NDS_FIELD_SCREEN), "%s: a map loading from nothing isn't a door", code);
+        CHECK(scene(true, g->fieldOverlay, true) & PK_NDS_FIELD_SCREEN, "%s: the overworld", code);
+        for (int i = 0; i < 12; i++) CHECK((scene(false, 0, false) & (warp | menu)) == warp, "%s: a door, no process", code);
+        for (int i = 0; i < 95; i++) CHECK((scene(true, g->fieldOverlay, false) & (warp | menu)) == warp, "%s: a door, loading", code);
+        CHECK(!(scene(true, g->fieldOverlay, true) & PK_NDS_FIELD_LOCKED), "%s: the new map", code);
+        // A menu's own screen, and the map loading again after it: as before.
+        const int page = g->fieldOverlay + 1000;
+        CHECK((scene(true, page, false) & (PK_NDS_FIELD_SCREEN | menu)) == menu, "%s: a menu screen", code);
+        CHECK((scene(true, g->fieldOverlay, false) & (PK_NDS_FIELD_SCREEN | menu)) == menu, "%s: back from a menu", code);
+        scene(true, g->fieldOverlay, true);
+        CHECK(scene(true, g->battleOverlay, false) & PK_NDS_FIELD_BATTLE, "%s: a battle", code);
+        CHECK(!(scene(true, g->fieldOverlay, false) & (PK_NDS_FIELD_SCREEN | menu)), "%s: back from a battle", code);
+    }
 }
 
 void testGen5WildRatesRestoredAfterStateLoadResetOnSameZone() {
@@ -792,8 +942,27 @@ void testHgssFieldTouchScreens() {
     CHECK(touchUp(3, 1, 9), "a script menu's picked button should keep it up");
     CHECK(!touchUp(3, 1, 10), "a script menu's pick handed back shouldn't");
     CHECK(!touchUp(3, 1, 1), "a script's text box shouldn't");
+    auto held = [&]() { return (pk_nds_field_state(hg, read32, write32, 0) & PK_NDS_FIELD_OVERWORLD_TOUCH) != 0; };
+    touchUp(3, 1, 4);
+    CHECK(held(), "a script's YES / NO should put the companion aside");
+    touchUp(3, 1, 1);
+    CHECK(!held(), "a script's text box should leave the companion up");
     write32(fs + hg->offTask, 0);
     CHECK(!touchUp(2, 1, 0), "no script, no Mart: a mode left behind shouldn't");
+    CHECK(!held(), "a mode left behind shouldn't put the companion aside");
+    touchUp(0, 0, 0);
+
+    // The X menu, and a task it called (Task_StartMenu at 0x0203BEF1).
+    auto startMenu = [&]() { return (pk_nds_field_state(hg, read32, write32, 0) & PK_NDS_FIELD_OVERWORLD_TOUCH) != 0; };
+    write32(fs + hg->offTask, task);
+    CHECK(!startMenu(), "a script alone isn't the X menu");
+    write32(task + 4, 0x0203BEF1u);
+    CHECK(startMenu(), "expected the X menu");
+    const uint32_t called = 0x02108000u;
+    write32(called, task);
+    write32(called + 4, 0x02030001u);
+    write32(fs + hg->offTask, called);
+    CHECK(startMenu(), "expected a task the X menu called to count");
 }
 
 // Boundless Black 2's header: its builds' ARM9 sizes, and a game kit's build's (pk_nds_field_set_kit_arm9) while set.
@@ -840,6 +1009,103 @@ void testPlacesSettleAfterOtherGamesFilledTheList() {
         for (uint32_t i = 0; i < 10; i++) all &= pk_nds_settle::settled(0x02100000u + i * 0x20u, 2, read32);
     }
     CHECK(all, "a place never settled with the list full of other games'");
+}
+
+// Italian, French, Spanish and German Diamond / Pearl (gamedata/nds/ports.toml's base "diamond"): the US table's shape at their own globals, a call set
+// of their own, and the task queue's fix at their own address.
+void testEuropeanLanguagesDiamondPearl() {
+    const PkNdsFieldGame* us = pk_nds_field_game("ADAE", 5);
+    for (const char* code : {"ADAI", "APAI", "ADAF", "APAF", "ADAS", "APAS", "ADAD", "APAD"}) {
+        const PkNdsFieldGame* g = pk_nds_field_game(code, 5);
+        CHECK(g != nullptr, "%s rev 5 isn't mapped", code);
+        CHECK(pk_nds_field_game(code, 0) == nullptr, "%s rev 0 isn't mapped", code);
+        if (!g || !us) continue;
+        CHECK(g->callSet >= 400 && g->callSet < 500, "%s: callSet %d", code, g->callSet);
+        CHECK(g->gen == us->gen && g->offGrassRate == us->offGrassRate && g->offMapHeaderData == us->offMapHeaderData, "%s: not Diamond's shape", code);
+        CHECK(g->fieldSystemPtr != us->fieldSystemPtr, "%s: the US cart's globals", code);
+    }
+    const uint16_t insert[11] = {0xB538, 0x1C04, 0x2501, 0x62A5, 0xF000, 0xF804, 0x2100, 0x62A1, 0xBD38, 0x0000, 0xB5F8};
+    clearMem();
+    for (int i = 0; i < 11; i++) write16(0x0201B658u + i * 2, insert[i]);
+    write32(0x0200CAA8u, 0x021C4998u);
+    bool in = false;
+    for (int i = 0; i < 8 && !in; i++) in = pk_nds_task_queue_tick(read32, write16);
+    CHECK(in && read16(0x0201B658u) == 0xB510u, "the task queue's fix isn't in");
+}
+
+// Korean Diamond / Pearl (rev 0): the USA carts' functions at their own addresses, the task queue's fix too.
+void testKoreanDiamondPearl() {
+    const PkNdsFieldGame* us = pk_nds_field_game("ADAE", 5);
+    for (const char* code : {"ADAK", "APAK"}) {
+        const PkNdsFieldGame* g = pk_nds_field_game(code, 0);
+        CHECK(g != nullptr, "%s rev 0 isn't mapped", code);
+        CHECK(pk_nds_field_game(code, 5) == nullptr, "%s rev 5 isn't mapped", code);
+        if (!g || !us) continue;
+        CHECK(g->callSet >= 400 && g->callSet < 500, "%s: callSet %d", code, g->callSet);
+        CHECK(g->gen == us->gen && g->offMapHeaderData == us->offMapHeaderData, "%s: not Diamond's shape", code);
+        CHECK(g->fieldSystemPtr == 0x021C3008u, "%s: the globals", code);
+    }
+    const uint16_t insert[11] = {0xB538, 0x1C04, 0x2501, 0x62A5, 0xF000, 0xF804, 0x2100, 0x62A1, 0xBD38, 0x0000, 0xB5F8};
+    clearMem();
+    for (int i = 0; i < 11; i++) write16(0x0201B730u + i * 2, insert[i]);
+    write32(0x0200CB84u, 0x021C1EB8u);
+    bool in = false;
+    for (int i = 0; i < 8 && !in; i++) in = pk_nds_task_queue_tick(read32, write16);
+    CHECK(in && read16(0x0201B730u) == 0xB510u, "the task queue's fix isn't in");
+}
+
+// Japanese Diamond / Pearl: three builds, their own compiler's InsertTask and EXP routine.
+void testJapaneseDiamondPearl() {
+    struct { const char* code; int rev; uint32_t system; } carts[] = {
+        {"ADAJ", 0, 0x021C7270u}, {"ADAJ", 5, 0x021C7270u}, {"APAJ", 0, 0x021C7270u}, {"APAJ", 5, 0x021C7270u},
+        {"APAJ", 1, 0x021C73B0u}, {"APAJ", 6, 0x021C73B0u},
+    };
+    for (const auto& c : carts) {
+        const PkNdsFieldGame* g = pk_nds_field_game(c.code, c.rev);
+        CHECK(g != nullptr, "%s rev %d isn't mapped", c.code, c.rev);
+        if (!g) continue;
+        CHECK(g->fieldSystemPtr == c.system, "%s rev %d: the globals", c.code, c.rev);
+        // FULL EXP: the three places, in and out again.
+        const uint32_t exp = c.system == 0x021C73B0u ? 0x0223E660u : 0x0223E520u;
+        clearMem();
+        write16(exp + 0x10A, 0x1C20); write16(exp + 0x10C, 0x9901); write16(exp + 0x14A, 0x9901);
+        bool in = false;
+        for (int i = 0; i < 8; i++) in = pk_nds_exp_share_tick(g, 2, 1, in, read32, write32, write16);
+        CHECK(in && read16(exp + 0x10A) == 0x1C00 && read16(exp + 0x10C) == 0x2101 && read16(exp + 0x14A) == 0x2101, "%s rev %d: FULL EXP", c.code, c.rev);
+        in = pk_nds_exp_share_tick(g, 0, 0, in, read32, write32, write16);
+        CHECK(!in && read16(exp + 0x10A) == 0x1C20 && read16(exp + 0x10C) == 0x9901 && read16(exp + 0x14A) == 0x9901, "%s rev %d: FULL EXP out", c.code, c.rev);
+    }
+    CHECK(pk_nds_field_game("ADAJ", 1) == nullptr && pk_nds_field_game("ADAJ", 6) == nullptr, "Diamond rev 1 / 6 aren't mapped");
+    const uint16_t theirs[11] = {0xB530, 0xB081, 0x1C04, 0x2501, 0x62A5, 0xF7FF, 0xFFB5, 0x2100, 0x62A1, 0xB001, 0xBD30};
+    const uint16_t ours[11] = {0xB510, 0x4C03, 0x60A4, 0xF7FF, 0xFFB7, 0x2101, 0x60A1, 0xBD10, 0x0200, 0x0400, 0xBD30};
+    for (uint32_t insert : {0x0201C26Cu, 0x0201C290u}) {
+        clearMem();
+        for (int i = 0; i < 11; i++) write16(insert + i * 2, theirs[i]);
+        write32(0x0200D178u, 0x021C6118u);
+        bool in = false;
+        for (int i = 0; i < 8 && !in; i++) in = pk_nds_task_queue_tick(read32, write16);
+        CHECK(in, "the task queue's fix isn't in");
+        for (int i = 0; i < 11; i++) CHECK(read16(insert + i * 2) == ours[i], "the task queue's fix, halfword %d", i);
+        // Both calls reach the same place, 0x88 before the function.
+        auto target = [&](uint32_t at, uint16_t lo) { return at + 4 - 0x1000 + (uint32_t) ((lo & 0x7FF) << 1); };
+        CHECK(target(insert + 10, theirs[6]) == target(insert + 6, ours[4]), "the call's target moved");
+    }
+}
+
+// Europe's English Diamond / Pearl (rev 13): the US carts' code whole, so every global and offset of theirs.
+void testEuropeanDiamondPearl() {
+    for (const char* code : {"ADAE", "APAE"}) {
+        const PkNdsFieldGame* us = pk_nds_field_game(code, 5);
+        const PkNdsFieldGame* g = pk_nds_field_game(code, 13);
+        CHECK(g != nullptr, "%s rev 13 isn't mapped", code);
+        CHECK(pk_nds_field_game(code, 6) == nullptr, "%s rev 6 isn't mapped", code);
+        if (!g || !us) continue;
+        PkNdsFieldGame same = *g;
+        same.name = us->name;
+        same.callSet = us->callSet;
+        CHECK(memcmp(&same, us, sizeof same) == 0, "%s rev 13: not the US cart's table", code);
+        CHECK(g->callSet >= 400 && g->callSet < 500, "%s rev 13: callSet %d", code, g->callSet);
+    }
 }
 
 // Diamond / Pearl (USA rev 5): both codes find the one table, other revisions none; a battle's command panel up (step 1,
@@ -956,7 +1222,7 @@ static void testConquestPlaysTheLowerScreen() {
 }
 
 // Origin HeartGold's move-learning prompts run with the touch controller's input handler at 0: a YES / NO question
-// (panel object +0x508) and the forget-a-move list (manager +0x26C reading 9) are the touch screen's, and the plain turn
+// (the touch menu's panel 4) and the forget-a-move list (manager +0x26C reading 9) are the touch screen's, and the plain turn
 // is nothing.
 void testOriginLearnPrompts() {
     static uint8_t rom[0x4000 + 0x27740];
@@ -969,7 +1235,7 @@ void testOriginLearnPrompts() {
     if (!g || !g->battleManagerPtr) return;
     clearMem();
     const uint32_t fs = 0x02100000u, pm = 0x02101000u, child = 0x02102000u, mgr = 0x02103000u;
-    const uint32_t ctl = 0x02104000u, ui = 0x02105000u, battleInit = 0x0203DA51u;
+    const uint32_t ctl = 0x02104000u, ui = 0x02105000u, battleInit = 0x0203DA51u, menu = 0x02106000u;
     write32(g->fieldSystemPtr, fs);
     write32(fs + g->offProcessManager, pm);
     write32(pm, 0);
@@ -981,10 +1247,19 @@ void testOriginLearnPrompts() {
     write32(mgr + g->offBattlePanels, ui);
     int bits = pk_nds_field_state(g, read32, write32, 0);
     CHECK((bits & PK_NDS_FIELD_TOUCH) == 0, "the turn plays: no touch, got %x", bits);
-    write32(ui + g->offPanelPrompt, 0x62);
+    write32(g->touchMenuPtr, menu);
+    write32(menu + 0x3D0, 0x404);
+    write32(menu + 0x1B0, 0x10100);
     bits = pk_nds_field_state(g, read32, write32, 0);
     CHECK((bits & PK_NDS_FIELD_TOUCH) != 0 && (bits & PK_NDS_FIELD_BATTLE) != 0, "YES / NO: touch, got %x", bits);
-    write32(ui + g->offPanelPrompt, 0);
+    write32(menu + 0x1B0, 0x10000);
+    bits = pk_nds_field_state(g, read32, write32, 0);
+    CHECK((bits & PK_NDS_FIELD_TOUCH) == 0, "answered: no touch, got %x", bits);
+    // A battle fled: the commands' panel leaves its ready byte set.
+    write32(menu + 0x3D0, 0x401);
+    write32(menu + 0x1B0, 0x10100);
+    bits = pk_nds_field_state(g, read32, write32, 0);
+    CHECK((bits & PK_NDS_FIELD_TOUCH) == 0, "fled: no touch, got %x", bits);
     write32(mgr + g->offBattleStage, g->learnListStage);
     bits = pk_nds_field_state(g, read32, write32, 0);
     CHECK((bits & PK_NDS_FIELD_TOUCH) != 0 && (bits & PK_NDS_FIELD_TOUCH_FADES) != 0, "forget list: touch, got %x", bits);
@@ -992,6 +1267,24 @@ void testOriginLearnPrompts() {
     write32(ui + g->offPanelFn, g->commandsFn);
     bits = pk_nds_field_state(g, read32, write32, 0);
     CHECK((bits & PK_NDS_FIELD_TOUCH_BATTLE_MENU) != 0, "commands: battle buttons, got %x", bits);
+    write32(ctl + g->offUiHandler, g->panelInputFn);
+    // Every move ran these with the handler still set, and the touch screen took the companion's place for the turn.
+    for (uint32_t quiet : { 0x02202125u, 0x022021F1u, 0x022025CDu }) {
+        write32(ui + g->offPanelFn, quiet);
+        bits = pk_nds_field_state(g, read32, write32, 0);
+        CHECK((bits & PK_NDS_FIELD_BATTLE) != 0 && (bits & (PK_NDS_FIELD_TOUCH | PK_NDS_FIELD_TOUCH_BATTLE_MENU)) == 0,
+              "panel %x asks for nothing, got %x", quiet, bits);
+    }
+    write32(ui + g->offPanelFn, 0x022021F1u);
+    write32(ctl + g->offUiHandler, 0x02203B61u);
+    bits = pk_nds_field_state(g, read32, write32, 0);
+    CHECK((bits & PK_NDS_FIELD_TOUCH) != 0, "the party after a faint: touch, got %x", bits);
+    write32(ctl + g->offUiHandler, g->panelInputFn);
+    for (uint32_t screen : { 0x02202955u, 0x0220270Du }) {
+        write32(ui + g->offPanelFn, screen);
+        bits = pk_nds_field_state(g, read32, write32, 0);
+        CHECK((bits & PK_NDS_FIELD_TOUCH) != 0, "the bag / the party: touch, got %x", bits);
+    }
 }
 
 int main() {
@@ -1000,13 +1293,16 @@ int main() {
     testKitPortIsItsBasesPort();
     testBoundlessKitBuildsArm9Size();
     testBoundlessBuildsByArm9Size();
+    testGen4FullExpOnTheOtherCarts();
     testGen4FullExpRestoredOnFreshCoreWhenOffOrSplit();
+    testGen4ModernExp();
     testGen5FullExpRestoredOnFreshCoreWhenOff();
     testGen4WildRatesRestoredAfterStateLoadResetOnSameMap();
     testGen4WildPinHealedAfterStateLoadWithNoPin();
     testOtherVersionRollsBothSpecies();
     testWildPinOverOtherVersionsSpecies();
     testOtherVersionEndsWithItsGame();
+    testGen5DoorStaysTheField();
     testGen5WildRatesRestoredAfterStateLoadResetOnSameZone();
     testWildRatesLoadedDuringTheHoldGoBack();
     testGen4ActionCancelUnhooksArmedJobBeforeStateCapture();
@@ -1014,6 +1310,10 @@ int main() {
     testKeptItcmPutBackAfterAJob();
     testHgssFieldTouchScreens();
     testDiamondPearlFieldReads();
+    testEuropeanLanguagesDiamondPearl();
+    testKoreanDiamondPearl();
+    testJapaneseDiamondPearl();
+    testEuropeanDiamondPearl();
     testConquestPlaysTheLowerScreen();
     testOriginLearnPrompts();
     if (failures) {

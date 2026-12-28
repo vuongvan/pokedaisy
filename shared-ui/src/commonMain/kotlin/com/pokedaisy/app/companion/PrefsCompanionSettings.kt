@@ -137,6 +137,8 @@ class PrefsCompanionSettings(
     override fun setEasyFishing(on: Boolean) { prefs.easyFishing = on; changed(Change.FIELD_OPTIONS) }
     override val mirageIsland get() = prefs.mirageIsland
     override fun setMirageIsland(on: Boolean) { prefs.mirageIsland = on; changed(Change.FIELD_OPTIONS) }
+    override val textClick get() = prefs.textClick
+    override fun setTextClick(on: Boolean) { prefs.textClick = on; changed(Change.FIELD_OPTIONS) }
     override val skipNicknames get() = prefs.skipNicknames
     override fun setSkipNicknames(on: Boolean) { prefs.skipNicknames = on; changed(Change.FIELD_OPTIONS) }
     override val runningShoes get() = prefs.runningShoes
@@ -167,6 +169,8 @@ class PrefsCompanionSettings(
     override fun setFfMode(mode: FfMode) { prefs.ffMode = mode; changed(Change.PLAYBACK) }
     override val ffMusicMode get() = prefs.ffMusicMode
     override fun setFfMusicMode(mode: FfMusicMode) { prefs.ffMusicMode = mode; changed(Change.PLAYBACK) }
+    override val ffSounds get() = prefs.ffSounds
+    override fun setFfSounds(on: Boolean) { prefs.ffSounds = on; changed(Change.PLAYBACK) }
     override val gameVolume get() = prefs.gameVolume
     override fun setGameVolume(percent: Int) { prefs.gameVolume = percent; changed(Change.PLAYBACK) }
     override val gameMuted get() = prefs.gameMuted

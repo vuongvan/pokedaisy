@@ -3,6 +3,7 @@
 #include "data_gen.h"
 #include "companion.h"
 #include "battle_moves.h"
+#include "cart_names.h"
 #include "map_art.h"
 extern "C" {
 #include "pd_snapshot.h"
@@ -138,10 +139,12 @@ uint32_t ds_gen5_battle(const PkNdsFieldGame* game,uint32_t (*read32)(uint32_t))
 void ds_battle_set_base_pp(std::vector<uint8_t> table){basePp=std::move(table);}
 
 DsGame ds_battle_base(const PkNdsFieldGame* game,const char* code){
-  // Origin HeartGold's battle engine is its own (battleManagerPtr); Diamond / Pearl have no strip.
+  // Origin HeartGold's battle engine is its own (battleManagerPtr).
   if(!game || !code || game->battleManagerPtr)return DsGame::Unsupported;
   if(game->gen==5)return game->battleOverlay==167?DsGame::Black2:DsGame::Black;
   if(!std::strncmp(code,"CPU",3))return DsGame::Platinum;
+  if(!std::strncmp(code,"ADA",3))return DsGame::Diamond;
+  if(!std::strncmp(code,"APA",3))return DsGame::Pearl;
   return !std::strncmp(code,"IPK",3) || !std::strncmp(code,"IPG",3)?DsGame::Johto:DsGame::Unsupported;
 }
 void ds_battle_use_retail(){cart={};cartMoves.clear();}
@@ -159,13 +162,17 @@ const DsBattleStyle* ds_battle_use_cart(const std::vector<uint8_t>& rom,const Pk
   std::vector<uint8_t> pp(cartMoves.size());
   std::transform(cartMoves.begin(),cartMoves.end(),pp.begin(),[](const DsMoveRecord& r){return uint8_t(std::clamp(r.pp,0,64));});
   ds_battle_set_base_pp(std::move(pp));
-  return ds_battle_style(base==DsGame::Platinum?sha1:base==DsGame::Black2?black2Sha1:base==DsGame::Black?blackSha1:
+  return ds_battle_style(base==DsGame::Platinum?sha1:base==DsGame::Diamond?diamondSha1:base==DsGame::Pearl?pearlSha1:base==DsGame::Black2?black2Sha1:base==DsGame::Black?blackSha1:
                          std::strncmp(code,"IPG",3)?heartGoldSha1:soulSilverSha1);
+}
+// The game a battle's names are looked up in: the cart's own words where they were read (ds_use_names).
+static DsGame named(const DsBattleView& view){
+  return view.gen5?DsGame::Black:ds_names_game()!=DsGame::Unsupported?ds_names_game():DsGame::Platinum;
 }
 const char* ds_battle_move(const DsBattleView& view,int slot){
   const int id=view.moves[slot];
   if(!cart.moves.empty())return id>0 && size_t(id)<cart.moves.size()?cart.moves[id].c_str():"";
-  return ds_move(id,view.gen5?DsGame::Black:DsGame::Platinum);
+  return ds_move(id,named(view));
 }
 int ds_battle_move_type(const DsBattleView& view,int slot){
   const int id=view.moves[slot];
@@ -202,14 +209,21 @@ void ds_read_battle_companion(const PkNdsFieldGame* game,uint32_t (*read32)(uint
     const auto proc=gen5_battle_proc(game,read32);
     if(!proc)return;
     const auto setup=read32(proc+0x10),main=read32(proc+game->offProcWork);
-    if(!in_ram(setup,0x28) || !in_ram(main,0xe8))return;
+    if(!in_ram(setup,0x28) || !in_ram(main,0x138))return;
     const auto rule=read32(setup+4);
     // 1 a double, 2 a triple (its middle ones): a second Pokemon a side; 3 a rotation, one out at a time.
     out.isDouble=rule!=0;
     out.isTrainer=read32(setup)!=0;
     foeParty=read32(setup+0x28);
     const bool second=rule==1 || rule==2;
-    mons={read32(main+0xcc),read32(main+0xe8),second?read32(main+0xd0):0,second?read32(main+0xec):0};
+    // A tag battle's partner and second foe are clients 2 and 3, with parties of their own (0x1c each, the count last): the one
+    // out is their first, not the player's or the first foe's second (Gen5Reader's `beside`).
+    const auto beside=[&](unsigned client)->uint32_t{
+      if(!second)return 0;
+      const auto other=main+0xcc+(client+2)*0x1c;
+      return read32(other+0x18)?read32(other):read32(main+0xcc+client*0x1c+4);
+    };
+    mons={read32(main+0xcc),read32(main+0xe8),beside(0),beside(1)};
     const auto client=read32(main+game->offClient);
     out.asksRight=second && in_ram(client,0x54) && mons[2] && read32(client+0x08)==mons[2];
   }else{
@@ -436,7 +450,7 @@ void ds_read_battle_balls(const PkNdsFieldGame* game,uint32_t (*read32)(uint32_t
 
 const char* ds_battle_species(const DsBattleView& view){
   if(!cart.species.empty())return view.species>0 && size_t(view.species)<cart.species.size()?cart.species[view.species].c_str():"";
-  return view.gen5?unovaSpecies[view.species]:species[view.species];
+  return ds_species(view.species,named(view));
 }
 
 void DsBattleStrip::select(const DsBattleView& view,int dx,int dy,bool accept,bool back) {

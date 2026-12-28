@@ -701,6 +701,7 @@ val LEGACY_NATIVE_SOULGOLD = LEGACY_NATIVE_EMERALD.copy(
     gMain = 0x030055C0L,
     saveBlock1Ptr = 0x030040C4L,
     saveBlock2Ptr = 0x030040C0L,
+    saveCounter = 0x03005AF4L,
     pokemonStoragePtr = 0x030040C8L,
     pcStorage = SOULGOLD_PC_STORAGE,
     encryptionKeyOff = 0xB4L,

@@ -98,6 +98,8 @@ data class PartyMonLayout(
     /** A plaintext box's attacks are bit fields ([plainAttacks]): SoulGold v1.2.1's four 11-bit moves at bits 0, 16, 32
      * and 43 (move 4 across the third and fourth u16), and the PP four 7-bit fields of the u32 after them. */
     val packedAttacks: Boolean = false,
+    /** Misc's first byte is Pokérus'. False: the place it was met takes both bytes there, and Pokérus isn't read. */
+    val pokerusByte: Boolean = true,
 )
 
 val VANILLA_PARTY_MON = PartyMonLayout()
@@ -145,6 +147,9 @@ val ELITE_REDUX_PARTY_MON = PartyMonLayout(
  * (the save's Crobat is Adamant by its stats; the XOR would make it Lonely).
  */
 val TEAM_ROCKET_PARTY_MON = PartyMonLayout(flags = 0x12, eggMask = 0x20, natureModifier = false)
+/** v3's: the place a Pokémon was met is a u16 over the Pokérus byte (0x10A at the start: every one read as infected, a
+ * player's report on 1.7.2). */
+val TEAM_ROCKET_V3_PARTY_MON = VANILLA_PARTY_MON.copy(pokerusByte = false)
 
 /**
  * Pokémon Monomyth's struct Pokemon: vanilla's 100 bytes, substructs, order and checksum, but encrypted with a key of its
@@ -333,7 +338,7 @@ fun decodePartyMon(raw: ByteArray, off: Int, layout: PartyMonLayout = VANILLA_PA
         stats = if (layout.hasStats) monStats(raw, off, layout, evs, ivWord, sheen) else null,
         heldItem = heldItem,
         nickname = gen3Nickname(raw, off, layout, dec?.nicknameTail),
-        pokerus = dec?.pokerus ?: 0,
+        pokerus = if (layout.pokerusByte) dec?.pokerus ?: 0 else 0,
         shiny = layout.shinyBelow > 0 &&
             (shinyValue(u32(raw, off), u32(raw, off + 4)) < layout.shinyBelow) !=
             (layout.shinyModifier > 0 && raw[off + layout.shinyModifier].toInt() and 0x40 != 0),
@@ -697,9 +702,10 @@ val TEAM_ROCKET_V3_BATTLE_MON = EXPANSION_BATTLE_MON.copy(size = 0x68, otId = 0x
  * Pokémon Wishes of Tomorrow's (pokeemerald-expansion 1.15.3) 0x88-byte struct BattlePokemon: expansion's fields where
  * [EXPANSION_BATTLE_MON] has them (types +0x22 / +0x23 and a third at +0x24, PP +0x25, HP +0x2A, level +0x2C, max HP +0x2E,
  * item +0x30, status1 +0x50), its volatiles grown to 0x88 (the reference build's sizeof; its wild and trainer battles
- * read the foe at +0x88, Heart and Soul's size).
+ * read the foe at +0x88, Heart and Soul's size), the otId after them at +0x80 (1.3.2's wild battles: both battlers' party
+ * structs' there; +0x58 is among the volatiles).
  */
-val WISHES_BATTLE_MON = EXPANSION_BATTLE_MON.copy(size = 0x88)
+val WISHES_BATTLE_MON = EXPANSION_BATTLE_MON.copy(size = 0x88, otId = 0x80)
 
 /**
  * Pokémon Generation 3 Evolved's (pokeemerald-expansion 1.16.3, FireRed build) 0x8C-byte struct BattlePokemon: expansion's

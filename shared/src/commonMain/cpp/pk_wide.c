@@ -48,6 +48,7 @@
 #define MIX_STEP 16                // map strips <-> ambient edges crossfade over 16 frames
 #define POPUP_ROWS 5               // the map-name popup's corner of BG0 (FireRed: 12 x 3 tiles at the top-left)
 #define POPUP_COLS 14
+#define TOP_BANNER_ROWS 6          // Wishes of Tomorrow 1.3.2's own map-name and quest banner: a band across the top only
 #define BANNER_ROWS 4              // expansion's Black / White-style map-name sign: a band this deep at the top and bottom
 #define AMBIENT_BAND 12            // the game's edge columns the ambient glow is spread from
 
@@ -79,9 +80,9 @@ static const int32_t FAMILIES[][PK_WIDE_CONFIG_SIZE - PK_WIDE_ADDRS] = {
     // FireRed's map (its tilesets, attributes and sized border) with expansion's objects (Recharged Yellow).
     [PK_WIDE_FAMILY_FR_EX] = { 640, 0x14, 4, 29, 3, 1, 0, 0x439, 4, 0x23, 0, 0, 0, 7, 3, 0, 64 },
     // Monomyth: Emerald's map and objects; its struct Main keeps inBattle 0x17 bytes before callback1 (PK_WIDE_GMAIN is
-    // callback1 there), its sFieldCameraOffset is four s16, it has 80 sprites (its snow and rain sit past 64); its SaveBlock1
-    // is its own (PK_WIDE_SB1_OFFSETS / _FLAGS_AT).
-    [PK_WIDE_FAMILY_MM] = { 512, 0x10, 2, 12, 0xF, 0, 0, -0x17, 4, 4, 0, 0, 0, 6, 2, 1, 80 },
+    // callback1 there), its sFieldCameraOffset is four s16, it has 80 sprites (its snow and rain sit past 64) and 32 live
+    // objects; its SaveBlock1 is its own (PK_WIDE_SB1_OFFSETS / _FLAGS_AT), with the templates' count and the areas' slots.
+    [PK_WIDE_FAMILY_MM] = { 512, 0x10, 2, 12, 0xF, 0, 0, -0x17, 4, 4, 0, 0, 0, 6, 2, 1, 80, 32, 0x238, 0x292C },
     // Epsilon Emerald: EX (Emerald's map and tilesets, expansion's objects) whose tilesets keep FireRed's u32 attributes (the
     // layer type in bits 29-30), still at the Emerald tileset's +0x10: the u16 reading scored 830 of 1000 on its field, this 1000.
     // Its struct Subsprite is 6 bytes (s16 x, y; a tile offset byte; shape / size / priority in a byte: buildPieces).
@@ -241,6 +242,13 @@ struct Ghost {
 /** The most sprites a game has ([PK_WIDE_MAX_SPRITES]: 64, Monomyth 80). */
 #define SPRITES_CAP 128
 
+/** The most live objects a game has ([PK_WIDE_MAX_OBJECTS]: 16, Monomyth 32). */
+#define OBJECTS_CAP 32
+static int maxObjects(void) {
+    int n = C[PK_WIDE_MAX_OBJECTS];
+    return n <= 0 ? 16 : n < OBJECTS_CAP ? n : OBJECTS_CAP;
+}
+
 struct Snap {
     bool ok;
     int posX, posY, xTile, yTile;
@@ -257,7 +265,7 @@ struct Snap {
     uint16_t vmap[MAX_MAP_DATA];
     uint8_t sprites[SPRITES_CAP * 0x44];   // gSprites' first PK_WIDE_MAX_SPRITES entries
     uint8_t order[SPRITES_CAP];
-    uint8_t objects[16 * 0x24];
+    uint8_t objects[OBJECTS_CAP * 0x24];   // gObjectEvents' first maxObjects()
     int coordX, coordY;
     struct Ghost ghosts[MAX_GHOSTS];   // the map's objects the game hasn't spawned (far off), front first
     int nghosts;
@@ -347,7 +355,7 @@ static void rememberObjects(const struct Snap* s) {
         for (int c = 0; c < s->nconn && !near; c++) near = s->conn[c].group == e->group && s->conn[c].num == e->num;
         if (!near) e->used = false;
     }
-    for (int k = 0; k < 16; k++) {
+    for (int k = 0, live = maxObjects(); k < live; k++) {
         const uint8_t* oe = s->objects + 0x24 * k;
         int localId = oe[8], num = oe[9], group = oe[10];
         if (!(oe[0] & 1) || localId == 0xFF) continue;   // not active, or the player
@@ -378,23 +386,38 @@ static void rememberObjects(const struct Snap* s) {
 
 #include "pk_wide_packed.inc"
 
-/** One object template (at `t`, its x / y relative to a map whose (0, 0) is VMap cell (ox, oy)) as a ghost, unless
- * it's hidden by its flag: its sprite where SpawnObjectEvent would put it - the frame of the movement type's first
- * facing, the bottom of the box on the tile's bottom, centred on it. */
-static void addGhost(struct Snap* s, uint32_t sb1, uint32_t t, int ox, int oy, int mw, int mh, const struct Seen* seen) {
+/** Monomyth: whether a template is one its game wouldn't show. A map's random trainers and items are placeholders in the ROM
+ * (graphics 0x182, a hooded figure, and 0x183; their slot at +0x16); entering, the game puts the area's own in their place in
+ * SaveBlock1 (the kind at +0x0B: 2 a trainer, 3 an item) and leaves the rest as they are, never spawning those. An item's slot
+ * turns 0xFF once it's picked up. 0x180 and 0xBB, two characters, are in one area at a time (its number at +0x2928, bits 1-8). */
+static bool slotHidden(uint32_t sb1, uint32_t look, int gfx, uint32_t hdr) {
+    if (!C[PK_WIDE_SB1_AREA_SLOTS]) return false;
+    if (gfx == 0x182 || gfx == 0x183) return true;
+    uint32_t area = r8(hdr + 0x19), slot = r16(look + 0x16);
+    if (gfx == 0x180 || gfx == 0xBB) return area < 43 && area != (r16(sb1 + 0x2928) >> 1 & 0xFF);
+    return r8(look + 0xB) == 3 && area < 40 && slot - 1 < 16 &&
+           r8(sb1 + (uint32_t) C[PK_WIDE_SB1_AREA_SLOTS] + 40 * area + 0x14 + slot) == 0xFF;
+}
+
+/** One object template (at `t`, its x / y relative to a map whose (0, 0) is VMap cell (ox, oy); `hdr` its map's header) as a
+ * ghost, looking as the one at `look` has it (`t` itself, or the current map's clone of it), unless it's hidden by its flag:
+ * its sprite where SpawnObjectEvent would put it - the frame of the movement type's first facing, the bottom of the box on the
+ * tile's bottom, centred on it. */
+static void addGhost(struct Snap* s, uint32_t sb1, uint32_t t, uint32_t look, uint32_t hdr, int ox, int oy, int mw, int mh, const struct Seen* seen) {
     if (s->nghosts >= MAX_GHOSTS) return;
     int flag = (int) r16(t + 0x14);
     if (flag && flagSet(sb1, flag)) return;   // hidden (picked up, beaten, moved on)
     // graphicsId: a u8 at +1 (CFRU: its table at +3); a u16 at +1 with the kind at +3 (expansion), at +2 with the kind
     // at +1 (Rogue).
     int kind = C[PK_WIDE_TEMPLATE_KIND];
-    int gfx = kind == 1 ? (int) r16(t + 2) : (int) (r8(t + 1) | (kind == 3 ? r8(t + 2) << 8 : C[PK_WIDE_OBJ_GFX_TABLES] ? r8(t + 3) << 8 : 0));
+    int gfx = kind == 1 ? (int) r16(look + 2) : (int) (r8(look + 1) | (kind == 3 ? r8(look + 2) << 8 : C[PK_WIDE_OBJ_GFX_TABLES] ? r8(look + 3) << 8 : 0));
+    if (slotHidden(sb1, look, gfx, hdr)) return;
     uint32_t info = ghostInfo(sb1, gfx);
     int w = s16(info + 8), h = s16(info + 0xA);
     if (!info || w <= 0 || h <= 0 || w > 64 || h > 64 || (w & 7) || (h & 7)) return;
     bool inanimate = r8(info + 0xC) & 0x40;
     uint32_t images = r32(info + 0x1C);
-    int dir = seen ? seen->dir : C[PK_WIDE_OBJ_FACING] ? (int) r8((uint32_t) C[PK_WIDE_OBJ_FACING] + r8(t + 9)) : 1;   // 1 S 2 N 3 W 4 E
+    int dir = seen ? seen->dir : C[PK_WIDE_OBJ_FACING] ? (int) r8((uint32_t) C[PK_WIDE_OBJ_FACING] + r8(look + 9)) : 1;   // 1 S 2 N 3 W 4 E
     if (dir < 1 || dir > 4) dir = 1;
     int frame = inanimate ? 0 : dir == 2 ? 1 : dir == 3 || dir == 4 ? 2 : 0;   // the walking sheet's standing frames
     uint32_t bytes = (uint32_t) (w * h / 2);
@@ -439,6 +462,11 @@ static void takeGhosts(struct Snap* s, uint32_t sb1, uint32_t hdr) {
     uint32_t events = r32(hdr + 4);
     int count = events ? (int) r8(events) : 0;
     if (count > 64) count = 64;
+    bool merged = C[PK_WIDE_SB1_TEMPLATE_COUNT] != 0;   // Monomyth: the neighbours' clones follow the map's own, up to 80
+    if (merged) {
+        count = (int) r8(sb1 + (uint32_t) C[PK_WIDE_SB1_TEMPLATE_COUNT]);
+        if (count > 80) count = 80;
+    }
     int mapGroup = s->group, mapNum = s->num;
     uint32_t base = sb1 + (uint32_t) C[PK_WIDE_SB1_TEMPLATES];
     rememberObjects(s);
@@ -448,11 +476,11 @@ static void takeGhosts(struct Snap* s, uint32_t sb1, uint32_t hdr) {
         int localId = (int) r8(t);
         if (r8(t + (uint32_t) C[PK_WIDE_TEMPLATE_KIND]) != 0) continue;   // a clone of a connected map's object: spawned when near, else that map's own
         bool live = false;
-        for (int k = 0; k < 16 && !live; k++) {
+        for (int k = 0; k < maxObjects() && !live; k++) {
             const uint8_t* oe = s->objects + 0x24 * k;
             live = (oe[0] & 1) && oe[8] == localId && oe[9] == mapNum && oe[10] == mapGroup;
         }
-        if (!live) addGhost(s, sb1, t, MAP_OFFSET, MAP_OFFSET, s->width, s->height, seenFind(mapGroup, mapNum, localId));
+        if (!live) addGhost(s, sb1, t, t, hdr, MAP_OFFSET, MAP_OFFSET, s->width, s->height, seenFind(mapGroup, mapNum, localId));
     }
     for (int c = 0; c < s->nconn; c++) {
         const struct Conn* k = &s->conn[c];
@@ -464,16 +492,19 @@ static void takeGhosts(struct Snap* s, uint32_t sb1, uint32_t hdr) {
             if (r8(t + (uint32_t) C[PK_WIDE_TEMPLATE_KIND]) != 0) continue;
             int localId = (int) r8(t);
             bool cloned = false;   // the current map has a clone of it (shown, or a ghost of its own)
+            uint32_t look = t;
             for (int m = 0; m < count && !cloned; m++) {
                 uint32_t ct = base + 0x18 * (uint32_t) m;
                 cloned = r8(ct + (uint32_t) C[PK_WIDE_TEMPLATE_KIND]) == 1 && (int) r8(ct + 8) == localId && (int) r16(ct + 0xC) == k->num && (int) r16(ct + 0xE) == k->group;
+                if (cloned) look = ct;
             }
-            // Still live from when that map was the current one (you just crossed over): the game draws it.
-            for (int m = 0; m < 16 && !cloned; m++) {
+            if (merged) cloned = false;   // Monomyth's clones are spawned by distance too: a ghost until then, looking as they do
+            // Live as a clone, or still live from when that map was the current one (you just crossed over): the game draws it.
+            for (int m = 0; m < maxObjects() && !cloned; m++) {
                 const uint8_t* oe = s->objects + 0x24 * m;
                 cloned = (oe[0] & 1) && oe[8] == localId && oe[9] == k->num && oe[10] == k->group;
             }
-            if (!cloned) addGhost(s, sb1, t, k->ox, k->oy, k->w, k->h, seenFind(k->group, k->num, localId));
+            if (!cloned) addGhost(s, sb1, t, look, k->header, k->ox, k->oy, k->w, k->h, seenFind(k->group, k->num, localId));
         }
     }
     // Front first, as the sprites' order has it: the lower on the map, the nearer.
@@ -520,6 +551,9 @@ static void readConnections(struct Snap* s, uint32_t hdr, int w, int h, int mx, 
         if (dir < 1 || dir > 4) continue;       // DIVE / EMERGE aren't beside the map
         if (off < -MAX_MAP_DATA || off > MAX_MAP_DATA) continue;
         int group = (int) r8(c + 8), num = (int) r8(c + 9);
+        // Monomyth's map lookup: once the story has changed two maps (a bit of SaveBlock1), others stand in for them.
+        if (C[PK_WIDE_SB1_TEMPLATE_COUNT] && group == 0x1F && (num == 0x1D || num == 0x1E) && (r8(r32((uint32_t) C[PK_WIDE_SAVE_BLOCK1_PTR]) + 0x19DB) & 2))
+            num = num == 0x1D ? 0x2A : 0x29;
         if (degree > 1) {   // not the current map again, nor one already here
             bool known = group == s->group && num == s->num;
             for (int k = 0; k < s->nconn && !known; k++) known = s->conn[k].group == group && s->conn[k].num == num;
@@ -612,7 +646,7 @@ static void take(struct Snap* s) {
     memset(s->order, 0xFF, sizeof(s->order));
     if ((p = mem((uint32_t) C[PK_WIDE_SPRITES], nspr * 0x44))) memcpy(s->sprites, p, nspr * 0x44);
     if ((p = mem((uint32_t) C[PK_WIDE_SPRITE_ORDER], nspr))) memcpy(s->order, p, nspr);
-    for (int k = 0; k < 16; k++)
+    for (int k = 0; k < maxObjects(); k++)
         if ((p = objectMem((uint32_t) C[PK_WIDE_OBJECT_EVENTS], k, grownWide))) memcpy(s->objects + 0x24 * k, p, 0x24);
     s->coordX = s16((uint32_t) C[PK_WIDE_COORD_OFFSET]);
     s->coordY = s16((uint32_t) C[PK_WIDE_COORD_OFFSET_Y]);
@@ -738,7 +772,7 @@ struct Foreign {
     uint16_t pal[16 * 16];
     uint32_t used;                   // last frame used (the least recent is replaced)
 };
-#define FOREIGN_SLOTS 4
+#define FOREIGN_SLOTS 6   // Monomyth's wild area has six neighbouring tilesets around one map
 static struct Foreign foreign[FOREIGN_SLOTS];
 
 /** Draws with the snapshot's primary split from now on (the caches were filled for the other one: emptied). */
@@ -800,7 +834,9 @@ static void loadTiles(uint32_t ts, uint8_t* tiles, int first) {
 /** The connected map's tilesets: NULL when they're the current map's (VRAM has them), else a cached Foreign. */
 static struct Foreign* foreignFor(const struct Snap* s, const struct Conn* k) {
     if (k->secondary == s->secondary && k->primary == s->primary) return NULL;
-    if (C[PK_WIDE_PRIMARY_OVERRIDE] || C[PK_WIDE_METATILE_SIZE] != 16) return NULL;   // hacks' own layouts: as the game
+    if (C[PK_WIDE_PRIMARY_OVERRIDE]) return NULL;   // hacks' own layouts: as the game
+    // Three-layer metatiles: Monomyth's tilesets are proven (its CRCs' rows only), the other hacks' stay as the game has them.
+    if (C[PK_WIDE_METATILE_SIZE] != 16 && !C[PK_WIDE_SB1_TEMPLATE_COUNT]) return NULL;
     struct Foreign* f = NULL;
     for (int i = 0; i < FOREIGN_SLOTS; i++)
         if (foreign[i].t.primary == k->primary && foreign[i].t.secondary == k->secondary && foreign[i].ownPrimary == (k->primary != s->primary)) f = &foreign[i];
@@ -1651,7 +1687,7 @@ static void hardwareWrap(struct Piece* p) {
 static int buildPieces(const struct Snap* s, struct Piece* out) {
     int nspr = C[PK_WIDE_MAX_SPRITES];
     bool offscreen[SPRITES_CAP] = { false };   // sprites the game hid only for being off screen
-    for (int i = 0; i < 16; i++) {
+    for (int i = 0, live = maxObjects(); i < live; i++) {
         const uint8_t* oe = s->objects + 0x24 * i;
         uint32_t flags = (uint32_t) oe[0] | (uint32_t) oe[1] << 8;
         int id = C[PK_WIDE_SPRITE_ID_OFF] >= 0 && C[PK_WIDE_SPRITE_ID_OFF] < 0x24 ? oe[C[PK_WIDE_SPRITE_ID_OFF]] : 0xFF;
@@ -2938,6 +2974,7 @@ static struct {
     uint32_t saveBlock1, sb1Pos;   // co-op presence: the SaveBlock1 pointer (the block itself where saveStatic) and pos's offset
     uint32_t avatarAlt;   // a game's own gPlayerAvatar where playerAvatar's usual places don't hold it (Dreamstone Mysteries, Journey)
     bool bannerSign;      // the map-name sign is expansion's Black / White banner ([textUp]; Dreamstone Mysteries)
+    bool topBanner;       // the map-name sign and quest notices are a band across the top ([textUp]; Wishes of Tomorrow 1.3.2)
     bool oxygenGauge;     // a gauge of the game's own stays on BG0 while the player walks ([bg0Tiles]; Wild Indigo)
     bool saveStatic;
     int family;
@@ -2998,13 +3035,14 @@ int pk_field_configure(uint32_t crc) {
     if (crc == 0x10dc853au) F.avatarAlt = 0x02004928;
     if (crc == 0x989e7d4bu) F.avatarAlt = F.objects + 0x260;   // Fire of Sky (its build orders EWRAM its own way)
     F.bannerSign = crc == 0xdc343b57u;   // seen on a Thor; no other game is checked for it (textUp)
+    F.topBanner = crc == 0x0e1f6fbcu;    // Wishes of Tomorrow 1.3.2, played headless
     F.oxygenGauge = crc == WILD_INDIGO_CRC;
     return F.locked != 0;
 }
 
-/** The player's object event (localId 0xFF among the 16): its index, or -1. */
+/** The player's object event (localId 0xFF among the live ones: 16, Monomyth's 32): its index, or -1. */
 static int playerObject(void) {
-    for (int k = 0; F.objects && k < 16; k++) {
+    for (int k = 0, n = F.family == PK_WIDE_FAMILY_MM ? 32 : 16; F.objects && k < n; k++) {
         const uint8_t* oe = objectMem(F.objects, k, grownField);
         if (oe && (oe[0] & 1) && oe[8] == 0xFF) return k;
     }
@@ -4769,7 +4807,7 @@ static bool oxygenTile(const uint8_t* map, int tx, int ty, int entry) {
 }
 
 /** BG0's tiles outside the map-name popup's corner ([textUp]'s count), and [*middle] those between the top and bottom
- * [BANNER_ROWS]. Wild Indigo's gauge ([oxygenTile]) isn't counted: read as a window, it stopped AUTO-RUN and kept the
+ * [BANNER_ROWS] (all under the top [TOP_BANNER_ROWS] in a [F].topBanner game). Wild Indigo's gauge ([oxygenTile]) isn't counted: read as a window, it stopped AUTO-RUN and kept the
  * HUD off everywhere but on its ship (a player's report). */
 static int bg0Tiles(int* middle) {
     *middle = 0;
@@ -4777,6 +4815,7 @@ static int bg0Tiles(int* middle) {
     const uint8_t* vram = (const uint8_t*) G->video.vram;
     uint32_t scr = ((io(0x08) >> 8) & 31) * 0x800u;
     int hofs = io(0x10) & 0x1FF, vofs = io(0x12) & 0x1FF, n = 0;
+    int from = F.topBanner ? TOP_BANNER_ROWS : BANNER_ROWS, to = F.topBanner ? 20 : 20 - BANNER_ROWS;
     for (int ty = 0; ty < 20; ty++) {
         int row = 0;
         for (int tx = 0; tx < 30; tx++) {
@@ -4786,7 +4825,7 @@ static int bg0Tiles(int* middle) {
             if ((entry & 0x3FF) && !oxygenTile(vram + scr, rx, ry, entry)) row++;
         }
         n += row;
-        if (ty >= BANNER_ROWS && ty < 20 - BANNER_ROWS) *middle += row;
+        if (ty >= from && ty < to) *middle += row;
     }
     return n;
 }
@@ -4799,10 +4838,12 @@ static int bg0Tiles(int* middle) {
  * text boxes, signs and menus all reach the middle rows (the message box's frame from row 14, the START menu's window
  * from row 3). Read as a menu window, it stopped AUTO-RUN while it showed. Only by game: expansion's default is
  * Emerald's popup, and another hack may keep a window of its own in those bands. (Walking out of a door the camera still
- * pulls in and back out there: the sign's see-through bands also read as a screen effect, effectsUp, left as it is.) */
+ * pulls in and back out there: the sign's see-through bands also read as a screen effect, effectsUp, left as it is.)
+ * Wishes of Tomorrow 1.3.2 ([F].topBanner) draws its own: one dark band over the top 6 rows, for a map's name and a new or
+ * updated quest; its text boxes and START menu reach below it. */
 static bool textUp(void) {
     int middle, n = bg0Tiles(&middle);
-    return n >= 8 && !(F.bannerSign && middle == 0);
+    return n >= 8 && !((F.bannerSign || F.topBanner) && middle == 0);
 }
 
 /** BG0 is what the frame shows at screen pixel (x, y): it's opaque there and the frame has its colour (BG0 can sit

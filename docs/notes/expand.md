@@ -42,6 +42,9 @@ counted: `pk_wide_gb_last_torn`). Battles / menus get plain bars in the screen's
 in Yellow - the trainer card too - no glow; black beside the Pokégear's top part), SAVE's prompt and OPTION keep the map (OPTION in the field's last colours).
 docs/DEVELOPMENT.md's "WIDE on the Game Boy".
 
+**Gen 2's Hall of Fame and credits (2026-12-27)**: `gbEnding`, found by the BG map's shape (no addresses): docs/DEVELOPMENT.md's "WIDE on
+the Game Boy". A picture that starts or stops inside the strips fades in there and runs on until it's out of the view.
+
 **EXPAND on Crystal Clear (2026-11-05, GitHub #143)**: all four builds, one `GB_ROMS` row with `GB_CLEAR` set: Crystal's RAM, but a byte of
 attributes per tile id from the tileset's own bank, 256 blocks with no wrap, LZ-compressed blocks (a connected map goes through
 `gbLz`), 5-byte object sprites with no palette. `widecheck` proved it on a sweep of every map, warped to by poking the game's own

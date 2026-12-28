@@ -70,6 +70,7 @@ enum class SharedSetting {
     EASY_FISHING,
     MIRAGE_ISLAND,
     SKIP_NICKNAMES,
+    TEXT_CLICK,
     NUZLOCKE,
     FLY_STYLE,
     FLIGHT_AREA,
@@ -89,6 +90,7 @@ enum class SharedSetting {
     // Rows given an id for per-game settings (GameSettings.kt); the Android companion's alone so far ([ANDROID_ONLY]).
     FF_MODE,
     FF_MUSIC,
+    FF_SOUNDS,
     SCENE_SPEEDS,
     RUNNING_SHOES,
     DS_CORE,
@@ -117,13 +119,14 @@ enum class SharedSetting {
     ITEM_POPUPS,
     TWEAKS,
     SIDE_BARS,
+    CAMERA_NOTCH,
     DISCORD,
     BUG_REPORT,
     DETAILED_LOG;
 
     companion object {
         /** Rows only the Android companion draws: an iPad's SETTINGS (its shownRows) leaves them out as before. */
-        val ANDROID_ONLY = setOf(DS_CORE, N3DS_CORE, HIDE_BATTLE_MENU)
+        val ANDROID_ONLY = setOf(DS_CORE, N3DS_CORE, HIDE_BATTLE_MENU, FF_SOUNDS)
 
         /** Rows with nothing to act on in Pokemon Conquest: no field to walk, no party battle, no wild Pokemon, TMs or
          * EXP, and nothing the companion could spoil (it lists what the game's own lists show). */
@@ -134,7 +137,7 @@ enum class SharedSetting {
             UNCAUGHT_ALERT, LOW_HP_BEEP, FIELD_POISON, ALWAYS_CATCH, EASY_FISHING, NUZLOCKE, FLY_STYLE, FLIGHT_AREA, FLY_ON,
             FOLLOWER, PLAYER_LOOK, RIVAL_LOOK, TEXT_LOOK, RIDE_ON, AUTO_REFILL, SCENE_SPEEDS, RUNNING_SHOES, BATTLE_ZOOM,
             HIDE_BATTLE_MENU, QUICK_HATCH, UNDO_TURN, WILD_PIN, LEVEL_UP_ALL, ITEM_POPUPS,
-            MIRAGE_ISLAND, SKIP_NICKNAMES,
+            MIRAGE_ISLAND, SKIP_NICKNAMES, TEXT_CLICK,
         )
 
         fun available(running: Boolean, cheats: Boolean, gba: Boolean): Set<SharedSetting> =

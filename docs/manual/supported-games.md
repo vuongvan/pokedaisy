@@ -33,10 +33,10 @@ Any GBA, Game Boy or DS game plays in PokeDaisy. "Supported" is about the compan
 - Pokémon Gold and Silver: the USA / Europe releases and the German, French, Italian and Spanish ones (Goldene Edition and Silberne Edition, Version Or and Version Argent, Versione Oro and Versione Argento, Edición Oro and Edición Plata), drawn in the game's own look. A German, French, Italian or Spanish copy shows its own names and Pokédex text.
 - Pokémon Crystal: the USA release, the USA / Europe revision 1, the Australian one and the German, French, Italian and Spanish ones (Kristall, Version Cristal, Versione Cristallo, Edición Cristal), drawn in the game's own look. A German, French, Italian or Spanish copy shows its own names and Pokédex text.
 - Pokémon Crystal Legacy: version 1.3.1, drawn in the game's own look, with its own moves, items, trainers, wild Pokémon, coloured party icons and maps. Make it from your Crystal (the USA release or revision 1) with `PATCH A ROM` and the release's matching patch. A save from the original Crystal starts, but its bag comes out wrong, so start a new game.
-- Pokémon Ambrosia: versions 3.2.0, 3.2.1 and 3.2.2, built on Crystal with 253 Pokémon of its own choosing, drawn in the game's own look, with its own Pokédex, moves, items, types and maps, and its walking Pokémon as the party's icons. Its release is an IPS patch for your Crystal (the USA release or revision 1), which `PATCH A ROM` doesn't read: patch it with another tool first. Start a new game: a save from the original Crystal doesn't load correctly in it. A 3.2.0 save keeps working when you move to 3.2.1.
+- Pokémon Ambrosia: versions 3.2.0, 3.2.1 and 3.2.2 (both files released under that number), built on Crystal with 253 Pokémon of its own choosing, drawn in the game's own look, with its own Pokédex, moves, items, types and maps, and its walking Pokémon as the party's icons. Its release is an IPS patch for your Crystal (the USA release or revision 1), which `PATCH A ROM` doesn't read: patch it with another tool first. Start a new game: a save from the original Crystal doesn't load correctly in it. A 3.2.0 save keeps working when you move to 3.2.1.
 - Pokémon Crystal Clear, the open world hack of Crystal: versions 2.5.11 and 2.6.0, each in its Standard Colors and its Color Filter build, drawn in the game's own look.
 - Pokémon Prism, built on Crystal with regions of its own: version 0.95 build 254 (Hotfix 5), drawn in the game's own look, with its own Pokédex.
-- Polished Crystal: versions 3.2.0 to 3.2.3, each in its normal and its faithful build (and their debug builds), drawn in the game's own look, with its own Pokédex. The faithful builds keep the original types and moves, and the companion shows them that way.
+- Polished Crystal: versions 3.2.0 to 3.2.3 and 3.3.0, each in its normal and its faithful build (and their debug builds), drawn in the game's own look, with its own Pokédex. The faithful builds keep the original types and moves, and the companion shows them that way. Version 3.3.0 does not open a save from 3.2 as it is: update the save with the hack's own save patcher first.
 
 <!-- end of games gameboy -->
 
@@ -44,8 +44,8 @@ Any GBA, Game Boy or DS game plays in PokeDaisy. "Supported" is about the compan
 
 <!-- games ds: scripts/gen_support.py writes this from support/games/, don't edit -->
 
-- Pokémon Platinum: the USA releases (revisions 0 and 1), the European English one (revision 10), and the French, Spanish and German ones (revision 0).
-- Pokémon Diamond and Pearl: the USA releases (revision 5). The companion reads their party, bag, money, the place you're in and their battles, with icons from your cart. `EXPAND`, the battle buttons, `WILD ENCOUNTERS`, `PC`, `FLY`, `QUICK HATCH` and `DS LAYOUT`'s floating touch screen work in them; their Pokédex, guide and map picture come later.
+- Pokémon Platinum: the USA releases (revisions 0 and 1), the European English one (revision 10), and the French, Spanish, German and Italian ones (revision 0).
+- Pokémon Diamond and Pearl: the USA releases (revision 5), the English ones sold in Europe (revision 13), the French, Spanish, German and Italian ones (revision 5), the Korean ones, and the Japanese ones (Diamond's first release and revision 5, Pearl's first release and revisions 1, 5 and 6). The companion has their party, bag, Town Map, Pokédex, guide and battles, with the pictures and pages read from your cart, and each version with its own wild Pokémon. `EXPAND`, the battle buttons, `CATCH`, `WILD ENCOUNTERS`, `PC`, `FLY`, `QUICK HATCH`, `EXP SHARE` and `DS LAYOUT`'s floating touch screen work in them. The Japanese ones don't show the chance `CATCH` gives.
 - Pokémon HeartGold: the USA, German, French, Spanish, Italian, Japanese and Korean releases (revision 0), and the English one sold in Europe (revision 10).
 - Pokémon SoulSilver: the USA, German, French, Spanish, Italian, Japanese and Korean releases (revision 0), and the English one sold in Europe (revision 10).
 - Pokémon Black: the USA / Europe, French, German, Spanish, Italian, Japanese and Korean releases.
@@ -130,6 +130,7 @@ They play from a decrypted `.3ds`, `.cci` or `.cxi` dump of your own cart. The c
 | Pokémon Super Dark Worship | 2.0.3 (the English translation) |
 | Pokémon Azoth | Beta 32 and Beta 33 (English) |
 | Pokémon FireRed & LeafGreen+ | 1.5.1 |
+| Pokémon Azul Agua | Beta 1.4 (multilingual) |
 | Pokémon FireRed Reignited | 2.19.5 |
 | Pokémon Pisces | 1.5.4 |
 | Pokémon Platinum Emerald | 0.52.1 and 0.54.8 |
@@ -199,6 +200,8 @@ That's why the version matters:
 
 - If you patched a hack yourself, make sure you used the right patch on the right base ROM (most hacks want a clean, unmodified US FireRed or Emerald). [Patch a ROM hack](library.md#patch-a-rom-hack) finds the right base ROM by itself.
 - If the hack has a newer version than the one listed, it may not be recognised until it's added. [Best effort](#best-effort-for-games-pokedaisy-doesnt-know) may still read it.
+
+A DS game can be dumped from the same cartridge in more than one way, so two good files of one game can have different checksums. PokeDaisy knows those by the game inside them, and both get the companion.
 
 ## Check your ROM before you play
 

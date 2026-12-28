@@ -173,6 +173,11 @@ bool wideTwoSurfaces = false;      // this game's main surface shows the top scr
 std::condition_variable surfaceCv;         // a surface came (setSurface)
 ANativeWindow* surfaces[2] = {};           // [0] main, [1] second
 std::unique_ptr<PkWindow> windows[2];     // live while a game runs
+// The game's renderer is there to be told of a new surface: from the end of the boot to the start of the shutdown, both
+// under surfaceMutex. IsPoweredOn() alone isn't enough: the shutdown frees the renderer on the game's thread without that
+// lock, so a stop() that had just asked it met a renderer half gone (Crashlytics 4af09d05, a 3DS game closed as it
+// started).
+bool rendererUp = false;
 // A stand-in surface for a window whose own went away while a game ran (stop()): Azahar's Vulkan presenter waits for a
 // new surface forever once a frame meets a dead one (vk_present_window.cpp's recreate_swapchain), and the game then
 // never shuts down (2026-11-29: the next 3DS game never started). Its frames are read and dropped so it never fills.
@@ -228,6 +233,12 @@ void dropStandInImage(void*, AImageReader* reader) {
     }
 }
 
+// With surfaceMutex held: the renderer makes its swapchain again from window [which]'s new surface.
+void tellRenderer(int which) {
+    auto& system = Core::System::GetInstance();
+    if (rendererUp && system.IsPoweredOn()) system.GPU().Renderer().NotifySurfaceChanged(which == 1);
+}
+
 // With surfaceMutex held.
 void giveStandIn(int which) {
     AImageReader* reader = nullptr;
@@ -242,9 +253,16 @@ void giveStandIn(int which) {
     ANativeWindow_acquire(window);
     surfaces[which] = window;
     standIns[which] = reader;
-    if (windows[which] && windows[which]->SetSurface(window)) {
-        auto& system = Core::System::GetInstance();
-        if (system.IsPoweredOn()) system.GPU().Renderer().NotifySurfaceChanged(which == 1);
+    if (windows[which] && windows[which]->SetSurface(window)) tellRenderer(which);
+}
+
+// With surfaceMutex held. A window left without its surface may hold the presenter (and so the shutdown): it gets one to
+// finish on.
+void standInsForShutdown() {
+    for (int i = 0; i < 2; i++) {
+        if (!windows[i] || surfaces[i]) continue;
+        PKLOG("stop: surface %d is gone, a stand-in for the shutdown", i);
+        giveStandIn(i);
     }
 }
 
@@ -414,9 +432,30 @@ void runReads(Core::System& system) {
 }
 
 // A state can't hold the game's async work (a file read on a worker thread: AsyncWakeUpCallback can't be serialized):
-// Azahar's own loop waits for it, and so do we, for at most this many passes of the run loop (~2 s) while the game runs.
+// Azahar's own loop waits for it, and so do we, for at most this many passes of the run loop (~2 s). A paused game runs
+// those passes too (settlePaused): RESUME GAMES' state is asked for right after the pause (HOME, sleep), and skipped
+// there the last one stayed, still matching the save: the game opened where the player had been long before.
 constexpr int ASYNC_WAITS = 120;
-int asyncWaits = 0;
+int asyncWaits = 0; // the game's thread only; over 0 = a request waits for that work
+
+// A paused game is running those passes: a surface that goes away meanwhile gets a stand-in at once (setSurface), since a
+// frame that meets a dead one never ends (standIns). Under surfaceMutex.
+bool settling = false;
+
+// Before each pass: whether a paused game may run it, both its windows having a surface to draw on.
+bool settlePaused() {
+    std::scoped_lock lock(surfaceMutex);
+    settling = asyncWaits > 0;
+    if (!settling) return false;
+    for (int i = 0; i < 2; i++) {
+        if (!windows[i] || surfaces[i]) continue;
+        giveStandIn(i);
+        if (surfaces[i]) continue;
+        asyncWaits = ASYNC_WAITS; // nothing to draw on: no state this time
+        return settling = false;
+    }
+    return true;
+}
 
 // Loading a state shuts the system down and starts it again (Core::System::serialize), the renderer with it, and that one
 // makes its Vulkan surface from the window there is at that moment. Like the boot, it needs one that can't go away
@@ -443,10 +482,10 @@ void runRequests(Core::System& system) {
     if (!requestPending) return;
     bool ok = false;
     if (system.KernelRunning() && system.Kernel().AreAsyncOperationsPending()) {
-        // Running: let RunLoop finish it. Paused (nothing finishes it then) or waited out: no state this time - a
-        // state taken now threw boost's archive_exception and aborted the app (Crashlytics, 1.7.0 beta 1: 15 crashes,
-        // 5 players, the resume state on HOME / sleep).
-        if (!paused && ++asyncWaits < ASYNC_WAITS) return;
+        // Let RunLoop finish it, paused or not. Waited out: no state this time - a state taken now threw boost's
+        // archive_exception and aborted the app (Crashlytics, 1.7.0 beta 1: 15 crashes, 5 players, the resume state on
+        // HOME / sleep).
+        if (++asyncWaits < ASYNC_WAITS) return;
         PKLOG("state request skipped: the game's async work is still running");
     } else try {
         if (!saveStateRequest.empty()) {
@@ -574,10 +613,8 @@ JNIEXPORT void JNICALL Java_com_pokedaisy_app_n3ds_N3dsNative_setSurface(JNIEnv*
     if (standIns[which]) oldStandIns.push_back(std::exchange(standIns[which], nullptr));
     surfaces[which] = surface ? ANativeWindow_fromSurface(env, surface) : nullptr;
     surfaceCv.notify_all();
-    if (windows[which] && windows[which]->SetSurface(surfaces[which])) {
-        auto& system = Core::System::GetInstance();
-        if (system.IsPoweredOn() && surfaces[which]) system.GPU().Renderer().NotifySurfaceChanged(which == 1);
-    }
+    if (windows[which] && windows[which]->SetSurface(surfaces[which]) && surfaces[which]) tellRenderer(which);
+    if (windows[which] && !surfaces[which] && settling && paused) giveStandIn(which);
 }
 
 // Boots path and runs it on this thread until stop(); returns Core::System::ResultStatus (0 = stopped normally), or
@@ -590,6 +627,7 @@ JNIEXPORT jint JNICALL Java_com_pokedaisy_app_n3ds_N3dsNative_run(JNIEnv* env, j
     auto& system = Core::System::GetInstance();
     stopRun = false;
     paused = false;
+    asyncWaits = 0;
     Vulkan::ClearDeviceLost(); // a new device for this game
     // The surface lock is held through the boot (as Azahar's own front end does): a surface released meanwhile (the
     // screen waking, a lock screen closing) would leave Vulkan making its swapchain from a window that's gone. Vulkan
@@ -631,6 +669,7 @@ JNIEXPORT jint JNICALL Java_com_pokedaisy_app_n3ds_N3dsNative_run(JNIEnv* env, j
         return static_cast<jint>(status);
     }
     booting = false;
+    rendererUp = true;
     surfaceLock.unlock();
     u64 programId = 0;
     system.GetAppLoader().ReadProgramId(programId);
@@ -655,7 +694,7 @@ JNIEXPORT jint JNICALL Java_com_pokedaisy_app_n3ds_N3dsNative_run(JNIEnv* env, j
 #ifdef PK_N3DS_PROFILE
         pkProfileTick(system);
 #endif
-        if (paused) {
+        if (paused && !settlePaused()) {
             std::unique_lock lock(pauseMutex);
             // Polled as well: a request's notify can come between this check and the wait.
             pauseCv.wait_for(lock, std::chrono::milliseconds(50), [] {
@@ -705,6 +744,13 @@ JNIEXPORT jint JNICALL Java_com_pokedaisy_app_n3ds_N3dsNative_run(JNIEnv* env, j
         readJob.pending = false;
         requestDone.notify_all();
     }
+    {
+        // stop() may not have got here yet: what it would do for the shutdown, and from now on nobody calls the renderer.
+        std::scoped_lock lock(surfaceMutex);
+        settling = false;
+        standInsForShutdown();
+        rendererUp = false;
+    }
     system.Shutdown();
     std::scoped_lock lock(surfaceMutex);
     windows[0].reset(), windows[1].reset();
@@ -716,14 +762,8 @@ JNIEXPORT jint JNICALL Java_com_pokedaisy_app_n3ds_N3dsNative_run(JNIEnv* env, j
 JNIEXPORT void JNICALL Java_com_pokedaisy_app_n3ds_N3dsNative_stop(JNIEnv*, jclass) {
     stopRun = true;
     {
-        // A window left without its surface may hold the presenter (and so the shutdown): give it one to finish on.
         std::scoped_lock lock(surfaceMutex);
-        for (int i = 0; i < 2; i++) {
-            if (windows[i] && !surfaces[i]) {
-                PKLOG("stop: surface %d is gone, a stand-in for the shutdown", i);
-                giveStandIn(i);
-            }
-        }
+        standInsForShutdown();
     }
     surfaceCv.notify_all();
     pauseCv.notify_all();
@@ -830,7 +870,7 @@ JNIEXPORT void JNICALL Java_com_pokedaisy_app_n3ds_N3dsNative_setSpeed(JNIEnv*, 
     Settings::values.frame_limit = static_cast<double>(std::max(percent, 0));
 }
 
-// SOUND > GAME VOLUME / MUTE GAME: the output's gain in thousandths (0 = silent), which the audio sink reads as it mixes.
+// SOUND > GAME VOLUME / MUTE GAME: Azahar's volume slider in thousandths (0 = silent), which its output cubes (N3dsNative.kt's n3dsVolume).
 JNIEXPORT void JNICALL Java_com_pokedaisy_app_n3ds_N3dsNative_setVolume(JNIEnv*, jclass, jint thousandths) {
     Settings::values.volume = static_cast<float>(std::clamp(thousandths, 0, 1000)) / 1000.0f;
 }

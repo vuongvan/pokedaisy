@@ -4,6 +4,7 @@
 // Based on ratherDashing's glue for the pokedaisy-3ds fork. armGBA itself is MPL-2.0, linked, not copied.
 #include "pd_armgba_internal.h"
 #include "../host/pd_writer.h"
+#include "../core/pd_save_note.h"
 
 #include <stdarg.h>
 #include <errno.h>
@@ -456,6 +457,11 @@ void pd_armgba_flush_save(void) {
     if (E.savePending && write_save()) pd_writer_drain();
 }
 
+const uint8_t* pd_armgba_save_data(size_t* len) {
+    *len = E.loaded ? savedataSize(gba) : 0;
+    return *len ? gba->savedata.storage : NULL;
+}
+
 int pd_armgba_save_dirty(void) {
     return E.loaded && (E.savePending || E.writeFailed || gba->savedata.dirty);
 }
@@ -802,7 +808,7 @@ bool pd_armgba_save_state(const char* path) {
     return true;
 }
 
-enum pd_armgba_state pd_armgba_load_state(const char* path) {
+enum pd_armgba_state pd_armgba_load_state(const char* path, const struct pd_config* cfg) {
     if (!E.loaded) return PD_ARMGBA_STATE_BAD;
     size_t size = 0;
     uint8_t* file = read_file(path, &size);
@@ -833,6 +839,7 @@ enum pd_armgba_state pd_armgba_load_state(const char* path) {
     bool pending = E.savePending;
     bool ok = retro_unserialize(file + sizeof(h), h.size);
     free(file);
+    if (ok) pd_save_note_refresh(cfg, gba->iwram, gba->savedata.storage, kept, keptSize);
     memcpy(gba->savedata.storage, kept, keptSize);
     free(kept);
     gba->savedata.dirty = false;

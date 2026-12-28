@@ -146,6 +146,11 @@ class Prefs(
             ?: if (p.getBoolean("ff_music_enabled", true)) defaults.ffMusicMode else FfMusicMode.OFF
         set(v) = p.edit().putString("ff_music_mode", v.name).apply()
 
+    /** FF SOUNDS: with [ffMusicMode] STEADY, a Game Boy game's sound effects play over the song (sped up), off by default. */
+    var ffSounds: Boolean
+        get() = p.getBoolean("ff_sounds", false)
+        set(v) = p.edit().putBoolean("ff_sounds", v).apply()
+
     /** Where fast-forward applies: SMART (1x on menus and the region map) or NORMAL. */
     /** REWIND: the last ~20 s kept for the rewind hotkey (memory and a little CPU while on). */
     var rewind: Boolean
@@ -327,6 +332,10 @@ class Prefs(
     var mirageIsland: Boolean
         get() = p.getBoolean("mirage_island", false)
         set(v) = p.edit().putBoolean("mirage_island", v).apply()
+    /** TEXT CLICK (SOUND): the game's click as a dialogue turns its page (ON), or not (TextClick.kt). */
+    var textClick: Boolean
+        get() = p.getBoolean("text_click", true)
+        set(v) = p.edit().putBoolean("text_click", v).apply()
     /** SKIP NICKNAMES: "Give a nickname?" is answered with NO, unseen (SkipNicknames.kt). Off. */
     var skipNicknames: Boolean
         get() = p.getBoolean("skip_nicknames", false)
@@ -1281,6 +1290,13 @@ class Prefs(
     fun romSaveDir(fileName: String): String? = p.getString("romsavedir_${fileName}", null)
     fun setRomSaveDir(fileName: String, path: String?) = p.edit().apply {
         if (path.isNullOrBlank()) remove("romsavedir_${fileName}") else putString("romsavedir_${fileName}", path)
+    }.apply()
+
+    /** GBA SLOT (the library menu of Diamond to SoulSilver): the GBA game in the DS's Slot 2, null = none. On Android its
+     * path, on iOS its file name (the app's folder moves with every update). */
+    fun romGbaSlot(fileName: String): String? = p.getString("gbaslot_${fileName}", null)
+    fun setRomGbaSlot(fileName: String, game: String?) = p.edit().apply {
+        if (game.isNullOrBlank()) remove("gbaslot_${fileName}") else putString("gbaslot_${fileName}", game)
     }.apply()
 
     /** The player's own ROMs folders (first-time setup, the library's +, Settings > FOLDERS > ROMS FOLDERS): their

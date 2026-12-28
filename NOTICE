@@ -186,18 +186,22 @@ The app shows every license below in full under Settings > LICENSES.
   menus use and renamed by linux/modern/gen_cjk_fonts.py. Noto is a trademark of Google Inc.
 - stb_truetype (linux/modern/stb_truetype.h, v1.26: the desktop programs draw those fonts with it), by Sean Barrett,
   MIT License or public domain (Unlicense), the reader's choice (linux/modern/stb_truetype-LICENSE.txt).
+- TweetNaCl 20140427 (3ds/core/pd_update_sign.c: its signature check, for updates on computers and the 3DS), by Daniel J.
+  Bernstein, Bernard van Gastel, Wesley Janssen, Tanja Lange, Peter Schwabe and Sjaak Smetsers, public domain.
 - PixelMplus10 (app/src/main/assets/fonts/PixelMplusJP.ttf; website/public/fonts/PixelMplusJP-Text.ttf:
   the website's Japanese), by itouhiro, M+ FONT LICENSE (app/src/main/assets/fonts/LICENSE-PixelMplus.txt);
   cut to Japanese and rescaled by scripts/gen_jp_font.py, cut again to the site's characters by
   website/scripts/gen_site_jp_font.py. Its kana the menus use are drawn into bitmaps for the 3DS, desktop and
-  Switch builds by 3ds/tools/gen_font_cjk.py (3ds/core/pd_font_cjk_gen.c).
+  Switch builds by 3ds/tools/gen_font_cjk.py (3ds/core/pd_font_cjk_gen.c), and the letters DS games write names in
+  by linux/gen_names_font.py (linux/names_font_gen.c).
 - Galmuri9 (app/src/main/assets/fonts/GalmuriKO.ttf and GalmuriCYR.ttf: the app's Korean and Cyrillic;
   website/public/fonts/GalmuriKO-Text.ttf: the website's Korean), Copyright (c) 2019-2025 Lee Minseo
   (https://github.com/quiple/galmuri), SIL Open Font License 1.1 (app/src/main/assets/fonts/LICENSE-Galmuri.txt);
   cut to Hangul and rescaled by scripts/gen_ko_font.py, cut to the Cyrillic block and rescaled by
   scripts/gen_cyrillic_font.py (renamed PokeDaisy Galmuri KO / CYR), Hangul cut again to the site's characters by
   website/scripts/gen_site_ko_font.py. Its Hangul the menus use are drawn into bitmaps for the 3DS, desktop
-  and Switch builds by 3ds/tools/gen_font_cjk.py (3ds/core/pd_font_cjk_gen.c).
+  and Switch builds by 3ds/tools/gen_font_cjk.py (3ds/core/pd_font_cjk_gen.c), and the Hangul DS games write names in
+  by linux/gen_names_font.py (linux/names_font_gen.c).
 - Fusion Pixel Font 12px zh_hans (app/src/main/assets/fonts/PixelCJK.ttf: the app's Simplified Chinese), Copyright
   (c) 2022 TakWolf (https://github.com/TakWolf/fusion-pixel-font), SIL Open Font License 1.1
   (app/src/main/assets/fonts/LICENSE-PixelCJK.txt); cut to GB2312's characters and put on Pixel Operator's pixel

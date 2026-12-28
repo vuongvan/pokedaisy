@@ -1,4 +1,4 @@
-// SAVE EDITOR and TRADE SAVES on the 3DS: the app's library tools (SaveEditorActivity's pages and TRADE), cut down to what
+// SAVE EDITOR and TRADE SAVES on the 3DS (and, on the computers, on its games' saves too): the app's library tools (SaveEditorActivity's pages and TRADE), cut down to what
 // fits a 320x240 touch screen and the D-pad. The save is the file beside the ROM (the game isn't running here, so nothing
 // else writes it); every write goes the game's way (pd_save_build: the other slot, read back) and the host backs the file up
 // first. Retail English / European FireRed, LeafGreen, Ruby, Sapphire and Emerald saves, as in the app.
@@ -6,7 +6,8 @@
 // SAVE EDITOR has the app's three tabs (SELECT or a tap steps them):
 // - POKéMON: the party and the 14 boxes (L / R), A picks a Pokémon up and puts it down (party <-> PC by the PC's rules),
 //   Y (or EDIT) opens its page - level, nature, gender, shiny, ability, friendship, IVs, EVs, nickname, item, moves,
-//   RELEASE - each value only one the game could give it; BOX renames or sorts the box.
+//   RELEASE - each value only one the game could give it; BOX renames or sorts the box. MORE: CHECK looks for what the game
+//   never makes, and where the host has a clipboard it's copied as text and a set pasted on it (pd_library_saves_text.c).
 // - BAG: the pockets (L / R), A changes a stack's count, Y adds an item the game files there; key items and HMs stay.
 // - TRAINER: money, coins, the Pokédex (register what the save holds, mark all seen / caught) and the event tickets.
 // TRADE SAVES: a tab per side over its party or a box, a Pokémon (or an empty place) picked on each, Y trades.
@@ -15,43 +16,59 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
+#include <time.h>
 
 #include "pd_game.h"
+#include "pd_gifts.h"
 #include "pd_tr.h"
 #include "pd_icon.h"
 #include "pd_library_internal.h"
+#include "pd_library_saves_ctr.h"
 #include "pd_library_saves_ds.h"
 #include "pd_library_saves_gb.h"
+#include "pd_library_saves_journey.h"
+#include "pd_memory_link.h"
+#include "pd_library_saves_text.h"
 #include "pd_save.h"
 #include "pd_stats.h"
 #include "pd_tables.h"
 #include "pd_ui.h"
 
 enum stage { PICK_A, PICK_B, LOADING, OPEN, COLLECTION };
-enum tab { TAB_MONS, TAB_BAG, TAB_TRAINER, TABS };
+enum tab { TAB_MONS, TAB_BAG, TAB_TRAINER, TAB_JOURNEY, TABS };
 enum dialog { NONE, CONFIRM, MESSAGE, NUMBER, PICK };
-enum confirm_of { C_WRITE, C_EVOLVE, C_LEAVE, C_RELEASE, C_REGISTER, C_SEEN, C_CAUGHT, C_EVENT, C_QUIT, C_TRADE_BACK };
+enum confirm_of { C_WRITE, C_EVOLVE, C_LEAVE, C_RELEASE, C_REGISTER, C_SEEN, C_CAUGHT, C_EVENT, C_QUIT, C_TRADE_BACK, C_BRING_BACK, C_PUT_BACK, C_ADD_CARD, C_LINK };
 enum number_of { N_MONEY, N_COINS, N_LEVEL, N_FRIENDSHIP, N_IV, N_EV, N_QUANTITY, N_ADD };
-enum pick_of { P_NATURE, P_ITEM, P_MOVE, P_ADD_ITEM, P_BOX_MENU };
+enum pick_of { P_NATURE, P_ITEM, P_MOVE, P_ADD_ITEM, P_BOX_MENU, P_LINK };
 #define BOX_SLOTS PD_SAVE_BOX_SLOTS
 #define PARTY_VIEW (-1) // side->box: the party, then the boxes 0..13
 #define BUTTONS 3       // the row under the box
 #define ROW_H 18
-#define PICK_MAX 640 // the moves (Gen 3: 354) or a DS pocket's items (Gen 5's ITEMS: ~300)
+#define PICK_MAX 640 // the moves (Gen 3: 354) or a pocket's items (the 3DS games' ITEMS: ~430)
 #define LABEL_LEN 28
+
+// A row of a list (row_list): [wide] its label takes the value's place too, [right] the label takes all the value leaves.
+struct row_draw { const char* label; char value[64]; bool group, muted, steps, wide, right; };
 
 // A Pokémon's page: its rows (groups have no value and the cursor skips them).
 enum row {
     R_LEVEL, R_NATURE, R_GENDER, R_SHINY, R_ABILITY, R_FRIENDSHIP, R_NICKNAME, R_ITEM, G_IVS, R_IV, G_EVS = R_IV + 6, R_EV,
-    G_MOVES = R_EV + 6, R_MOVE, R_RELEASE = R_MOVE + 4, ROW_COUNT,
+    G_MOVES = R_EV + 6, R_MOVE, G_MORE = R_MOVE + 4, R_CHECK, R_COPY, R_COPY_PARTY, R_PASTE, R_RELEASE, ROW_COUNT,
 };
 // TRAINER's rows.
-enum trainer_row { T_MONEY, T_COINS, TG_DEX, T_REGISTER, T_SEEN, T_CAUGHT, T_MISSING, TG_EVENTS, T_EVENT };
-#define MISSING_MAX 650 // a Gen 5 National Pokédex: 649
+enum trainer_row { T_MONEY, T_COINS, TG_DEX, T_REGISTER, T_SEEN, T_CAUGHT, T_MISSING, TG_EVENTS, TG_GIFTS, TN_GIFTS, T_ADD_CARD, T_GIFT, T_EVENT = T_GIFT + PD_GIFTS_HELD };
+#define TRAINER_ROWS (T_EVENT + PD_EVENTS)
+#define MISSING_MAX 810 // the Ultra games' National Pokédex: 807
+// JOURNEY's rows: the Pokémon met once, three a Day Care (the last its egg), the ones roaming, the wins, the bosses, MEMORY LINK's
+// LINK A SAVE and its memories, a window's note where it has none, the titles.
+enum journey_row { J_ITEMS, J_ONCE, J_CARE = J_ONCE + PD_JOURNEY_ONCE, J_ROAM = J_CARE + 6, J_FAME = J_ROAM + 6, J_BOSS = J_FAME + PD_JOURNEY_TEAMS,
+                   J_LINK = J_BOSS + PD_JOURNEY_BOSSES, J_MEMORY, JN_CARE = J_MEMORY + PD_LINK_MEMORIES, JN_ROAM, JN_FAME, JN_LINKED, JN_LINK_BAD,
+                   JG_ITEMS, JG_ONCE, JG_CARE, JG_ROAM, JG_FAME, JG_BOSSES, JG_LINK, J_ROWS };
 
 struct side {
     int game;
-    bool ds; // a DS or Game Boy game's save: pd_library_saves_ds.c has it, or hands it to pd_library_saves_gb.c
+    bool ds; // a DS, Game Boy or 3DS game's save: pd_library_saves_ds.c has it, or hands it to pd_library_saves_gb.c / _ctr.c
     struct pd_save save;
     int box;  // PARTY_VIEW or a box
     int mark; // TRADE: this side's pick (an `at`), PD_AT_NONE = none
@@ -59,6 +76,10 @@ struct side {
 };
 
 static void step_box(struct pd_library_saves* s, int step);
+static void leave(struct pd_library* l);
+static void ask_write(struct pd_library_saves* s);
+static int dy_of(unsigned down);
+static void ask_link(struct pd_library* l, int game);
 // COLLECTION (below).
 static void col_open(struct pd_library* l);
 static void col_back(struct pd_library* l);
@@ -78,12 +99,18 @@ struct pd_library_saves {
     // A Pokémon's page: whose, the row, the list's scroll.
     int monAt, row, rowScroll;
     bool monPage;
+    // Over that page: CHECK's findings, or what a pasted set would change (setLines), and how many changes it has.
+    enum { NO_TEXT, CHECK_TEXT, PASTE_TEXT } textPage;
+    int textScroll, pasteChanges;
     // BAG: the pocket, the row, the scroll. TRAINER: the row, the scroll.
     int pocket, bagRow, bagScroll, trainerRow, trainerScroll;
     // TRAINER > MISSING: the list (pd_missing), its other saves' games by source, the row, the scroll.
     bool missingOpen;
     int missingCount, missingRow, missingScroll, missingSources;
     int missingGames[PD_LIBRARY_MAX];
+    // JOURNEY (read into [journey] as the tab opens): the row, the scroll. Its ITEMS: open, those picked up or those still there.
+    int journeyRow, journeyScroll, itemRow, itemScroll;
+    bool itemsOpen, itemsLeft;
     // COLLECTION: read yet, how many in all and shown, the row, its scroll, the order, SHINY ONLY, a row the list must show,
     // and whether the editor open now was opened from it (BACK goes back there).
     bool colLoaded, colShiny, colFollow, fromCollection;
@@ -91,9 +118,9 @@ struct pd_library_saves {
     struct pd_game names; // side 0's game, for its names and (with its ROM loaded) its icons
     bool icons;
     int dialog, confirmOf, confirmArg;
-    char title[32], line1[120], line2[120];
+    char title[PD_GIFT_TITLE], line1[400], line2[240];
     const char *yes, *no; // the confirm's buttons
-    char tradeNote[120];  // TRADE: what the last trade did (the top screen's status)
+    char tradeNote[240];  // TRADE: what the last trade did (the top screen's status)
     // NUMBER: what for (and which IV / EV / stack), the digit, the value, its range.
     int numberOf, numberArg, digit, digits;
     long number, numberMin, numberMax;
@@ -101,7 +128,7 @@ struct pd_library_saves {
     int pickOf, pickArg, pickCount, pickSelected, pickScroll;
     uint16_t pickIds[PICK_MAX];
     char pickLabels[PICK_MAX][LABEL_LEN];
-    char pickTitle[32];
+    char pickTitle[64];
 };
 
 static struct pd_library_saves state;
@@ -109,6 +136,12 @@ static uint8_t written[2][PD_SAVE_MAX_SIZE];
 static uint8_t readBuf[PD_SAVE_MAX_SIZE];
 static struct pd_missing missing[MISSING_MAX];
 static struct pd_save missingSave; // each other save in turn, read for MISSING
+static struct pd_set_lines setLines;
+static char pasteText[PD_SET_MAX_TEXT];
+// TRAINER's WONDER CARDS, read as the tab opens and after ADD A CARD ([giftCount] -1: none to show here); the card asked about.
+static struct pd_gift_held gifts[PD_GIFTS_HELD];
+static int giftCount = -1;
+static struct pd_gift_card giftCard;
 
 static struct pd_library_saves* S(struct pd_library* l) {
     if (!l->saves) l->saves = &state;
@@ -118,9 +151,11 @@ static struct pd_library_saves* S(struct pd_library* l) {
 // A DS game's generation by its code (Black / White and their sequels: IRB, IRA, IRE, IRD).
 static bool ds_gen5(const char* code) { return code[0] == 'I' && code[1] == 'R'; }
 
-// The saves a game trades with: the GBA's, a DS generation's, the Game Boy's (the Time Capsule between its two).
-enum link_group { LINK_GBA, LINK_GEN4, LINK_GEN5, LINK_GB };
+// The saves a game trades with: the GBA's, a DS generation's, the Game Boy's (the Time Capsule between its two), the 3DS's X to
+// Alpha Sapphire. Sun to Ultra Moon trade with nothing here: their saves are only looked at.
+enum link_group { LINK_GBA, LINK_GEN4, LINK_GEN5, LINK_GB, LINK_GEN6, LINK_GEN7 };
 static enum link_group link_group(const struct pd_library_game* g) {
+    if (lib_ctred_game(g)) return lib_ctred_alola(g) ? LINK_GEN7 : LINK_GEN6;
     return lib_gbed_game(g) ? LINK_GB : g->console != PD_CONSOLE_DS ? LINK_GBA : ds_gen5(g->code) ? LINK_GEN5 : LINK_GEN4;
 }
 
@@ -131,6 +166,12 @@ static bool editable(const struct pd_library_game* g) {
     // being hashed waits (the app's editor reads the hacks it knows with their own layouts: Gen3SaveReader's HACKS).
     return g->console == PD_CONSOLE_GBA && pd_save_layout_for(g->code) != NULL && g->size <= 16 * 1024 * 1024 &&
            g->named && !g->hack;
+}
+
+// The saves MISSING reads for one of [g]'s: its own kind (which of the DS games link is lib_dsed_missing_add's to say).
+static enum link_group missing_group(const struct pd_library_game* g) {
+    const enum link_group k = link_group(g);
+    return k == LINK_GEN5 ? LINK_GEN4 : k;
 }
 
 bool lib_saves_editable(const struct pd_library* l, const struct pd_library_game* g) { return editable(g) || lib_dsed_editable(l, g); }
@@ -147,6 +188,7 @@ static void fill_pick(struct pd_library* l) {
         for (int k = 0; k < s->pick.count; k++) seen |= s->pick.items[k] == game;
         const struct pd_library_game* g = &l->games[game];
         if (seen || !lib_saves_editable(l, g)) continue;
+        if (s->page == PD_PAGE_TRADE && link_group(g) == LINK_GEN7) continue;
         if (l->host && l->host->has_save && !l->host->has_save(l->host->ctx, g->file)) continue;
         if (s->stage == PICK_B && game == s->sides[0].game) continue;
         if (s->stage == PICK_B && link_group(g) != link_group(&l->games[s->sides[0].game])) continue;
@@ -168,8 +210,11 @@ void lib_saves_reset(void) {
     memset(&state.names, 0, sizeof state.names);
 }
 
+static const struct pd_library_host* clipboard; // the host, for its copy_text and paste_text
+
 void lib_saves_open(struct pd_library* l, int page) {
     struct pd_library_saves* s = S(l);
+    clipboard = l->host;
     if (s->page == page && s->stage != PICK_A) return; // back to where it was
     memset(&s->sides[0].trade, 0, sizeof s->sides[0].trade);
     s->page = page;
@@ -195,9 +240,10 @@ int* lib_saves_scroll(struct pd_library* l) {
     if (s->stage != OPEN) return NULL;
     if (s->dialog == PICK) return &s->pickScroll;
     if (s->dialog != NONE || s->page != PD_PAGE_EDITOR) return NULL;
-    if (s->monPage) return &s->rowScroll;
+    if (s->monPage) return s->textPage ? &s->textScroll : &s->rowScroll;
     if (s->tab == TAB_BAG) return &s->bagScroll;
     if (s->tab == TAB_TRAINER) return &s->trainerScroll;
+    if (s->tab == TAB_JOURNEY) return s->itemsOpen ? &s->itemScroll : &s->journeyScroll;
     return NULL;
 }
 
@@ -231,6 +277,16 @@ static void message(struct pd_library_saves* s, const char* title, const char* l
     snprintf(s->title, sizeof s->title, "%s", title);
     snprintf(s->line1, sizeof s->line1, "%s", line1 ? line1 : "");
     snprintf(s->line2, sizeof s->line2, "%s", line2 ? line2 : "");
+}
+
+// A save that's only looked at (Sun, Moon and the Ultra games): says so and answers true, so the change isn't begun.
+static void ds_use(const struct side* side);
+static bool look_only(struct pd_library_saves* s) {
+    if (!s->sides[0].ds) return false;
+    ds_use(&s->sides[0]);
+    const char* why = lib_dsed_look_only();
+    if (why) message(s, "ONLY TO LOOK AT", why, NULL);
+    return why != NULL;
 }
 
 // An edit's answer: nothing to say when it went through, else why not.
@@ -351,6 +407,7 @@ static void picked(struct pd_library* l, int game) {
     s->held = PD_AT_NONE;
     s->monPage = false;
     s->missingOpen = false;
+    s->itemsOpen = false;
     s->pocket = PD_BAG_ITEMS;
     s->bagRow = s->bagScroll = s->trainerScroll = 0;
     s->trainerRow = T_MONEY;
@@ -378,7 +435,7 @@ static struct side* active_side(struct pd_library_saves* s) {
 }
 
 // What a place of the view holds, from either kind of save (a DS one's through pd_library_saves_ds.c).
-struct slot_view { bool egg; int level; char name[24]; struct pd_mon m; };
+struct slot_view { bool egg; int level; char name[40]; struct pd_mon m; };
 
 // The DS editor's calls act on this side's save.
 static void ds_use(const struct side* side) {
@@ -533,6 +590,7 @@ static bool write_sides(struct pd_library* l, int n) {
 }
 
 static void ask_write(struct pd_library_saves* s) {
+    if (look_only(s)) return;
     if (side_changed(&s->sides[0]))
         confirm(s, C_WRITE, 0, "SAVE", "Write these changes to the save?", "A backup of it is kept first.");
     else message(s, "NOTHING CHANGED", "Change a Pokémon, the bag or the trainer", "first.");
@@ -805,6 +863,7 @@ static void pick_nature(struct pd_library_saves* s) {
 
 // A DS save's ADD AN ITEM: what the cart files in this pocket (pd_ds_cart_item_pocket), not held yet.
 static void pick_add_item_ds(struct pd_library_saves* s) {
+    if (look_only(s)) return;
     if (!strcmp(lib_dsed_pocket_name(s->pocket), "KEY ITEMS")) {
         message(s, "KEY ITEMS", "Key items come from the story: they aren't", "added here.");
         return;
@@ -857,6 +916,7 @@ static void pick_add_item(struct pd_library_saves* s) {
 
 // A DS save's BOX: rename and sort a box, and (on the party too) UNDO ALL.
 static void pick_box_menu_ds(struct pd_library_saves* s) {
+    if (look_only(s)) return;
     struct side* side = active_side(s);
     s->pickCount = 0;
     if (side->box != PARTY_VIEW) {
@@ -870,7 +930,7 @@ static void pick_box_menu_ds(struct pd_library_saves* s) {
         message(s, "THE PARTY", "Sort and rename are for the PC's boxes.", "Move a Pokémon with A.");
         return;
     }
-    char name[24] = "THE PARTY";
+    char name[48] = "THE PARTY";
     if (side->box != PARTY_VIEW) lib_dsed_box_name(side->box, name, sizeof name);
     open_pick(s, P_BOX_MENU, 0, name, -1);
 }
@@ -901,7 +961,7 @@ static void type_name(struct pd_library* l, bool box) {
     struct pd_library_saves* s = S(l);
     const struct pd_library_host* h = l->host;
     struct pd_save* sv = &s->sides[0].save;
-    char initial[32], out[64];
+    char initial[64], out[96], hint[64];
     struct lib_ds_page dp;
     if (box && s->sides[0].ds) lib_dsed_box_name(s->sides[0].box, initial, sizeof initial);
     else if (box) pd_save_box_name(sv, s->sides[0].box, initial, sizeof initial);
@@ -917,7 +977,17 @@ static void type_name(struct pd_library* l, bool box) {
         message(s, "NO KEYBOARD", "Names can't be typed here.", NULL);
         return;
     }
-    if (!h->edit_text(h->ctx, box ? "Box name (8 letters)" : "Nickname (10 letters)", initial, box ? 8 : 10, out, sizeof out)) return;
+    const struct lib_ds_traits* t = s->sides[0].ds ? lib_dsed_traits() : NULL;
+    int most = !t ? 0 : box ? t->boxNameMost : t->nicknameMost;
+    if (most) {
+        char n[8];
+        snprintf(n, sizeof n, "%d", most);
+        pd_trf(hint, sizeof hint, box ? "Box name ({0} letters)" : "Nickname ({0} letters)", n, NULL, NULL, NULL);
+    } else {
+        most = box ? 8 : 10;
+        snprintf(hint, sizeof hint, "%s", box ? "Box name (8 letters)" : "Nickname (10 letters)");
+    }
+    if (!h->edit_text(h->ctx, hint, initial, most, out, sizeof out)) return;
     if (box && s->sides[0].ds) done_or_why(s, lib_dsed_rename_box(s->sides[0].box, out));
     else if (s->sides[0].ds) done_or_why(s, lib_dsed_set_nickname(s->monAt, out));
     else done_or_why(s, box ? pd_save_rename_box(sv, s->sides[0].box, out) : pd_save_set_nickname(sv, s->monAt, out));
@@ -968,6 +1038,9 @@ static void pick_done(struct pd_library* l, bool ok) {
         else edit_number(s, N_ADD, id, 1, 1, most);
         break;
     }
+    case P_LINK:
+        ask_link(l, id);
+        break;
     case P_BOX_MENU:
         if (id == 0) type_name(l, true);
         else if (id == 4) confirm(s, C_LEAVE, 1, "UNDO ALL", "Drop every change since the last save?", NULL);
@@ -980,6 +1053,11 @@ static void pick_done(struct pd_library* l, bool ok) {
 // --- a Pokémon's page ---
 
 static bool row_shown(const struct pd_library_saves* s, int r) {
+    if (r == R_COPY || r == R_COPY_PARTY) {
+        if (!clipboard || !clipboard->copy_text) return false;
+        return r == R_COPY || (PD_AT_IS_PARTY(s->monAt) && (s->sides[0].ds ? lib_dsed_party_count() : pd_save_party_count(&s->sides[0].save)) > 1);
+    }
+    if (r == R_PASTE) return clipboard && clipboard->paste_text;
     if (s->sides[0].ds) { // what this game's Pokémon have (RELEASE is under the boxes)
         const struct lib_ds_traits* t = lib_dsed_traits();
         if (t->oneSpecial && (r == R_IV + 5 || r == R_EV + 5)) return false;
@@ -989,7 +1067,7 @@ static bool row_shown(const struct pd_library_saves* s, int r) {
     return r != R_RELEASE || !PD_AT_IS_PARTY(s->monAt);
 }
 
-static bool row_group(int r) { return r == G_IVS || r == G_EVS || r == G_MOVES; }
+static bool row_group(int r) { return r == G_IVS || r == G_EVS || r == G_MOVES || r == G_MORE; }
 
 static const char* mon_editable(struct pd_library_saves* s, int at) {
     return s->sides[0].ds ? lib_dsed_page_editable(at) : pd_save_editable(&s->sides[0].save, at);
@@ -1004,8 +1082,78 @@ static void open_mon_page(struct pd_library_saves* s, int at) {
     }
     s->monAt = at;
     s->monPage = true;
+    s->textPage = NO_TEXT;
     s->row = R_LEVEL;
     s->rowScroll = 0;
+}
+
+// --- MORE: CHECK, COPY AS TEXT, COPY THE PARTY, PASTE A SET ---
+
+static struct pd_save* gba_save(struct pd_library_saves* s) { return s->sides[0].ds ? NULL : &s->sides[0].save; }
+
+static void open_check(struct pd_library_saves* s) {
+    struct pd_set_mon m;
+    if (!lib_set_mon(gba_save(s), &s->names, s->monAt, &m)) return;
+    pd_set_check(&m, &setLines);
+    s->textPage = CHECK_TEXT;
+    s->textScroll = 0;
+}
+
+static void copy_sets(struct pd_library_saves* s, bool party) {
+    static char text[6 * 700];
+    struct pd_set_mon m;
+    size_t n = 0;
+    const int count = !party ? 1 : s->sides[0].ds ? lib_dsed_party_count() : pd_save_party_count(&s->sides[0].save);
+    text[0] = 0;
+    for (int i = 0; i < count; i++) {
+        const int at = party ? PD_AT_PARTY(i) : s->monAt;
+        if (!lib_set_mon(gba_save(s), &s->names, at, &m) || m.egg || m.badEgg) continue;
+        if (n) n += (size_t) snprintf(text + n, sizeof text - n, "\n");
+        n += pd_set_write(&m, text + n, sizeof text - n);
+    }
+    const bool ok = n && clipboard->copy_text(clipboard->ctx, text);
+    message(s, party ? "COPY THE PARTY" : "COPY AS TEXT", ok ? "Copied" : "It couldn't be copied.", NULL);
+}
+
+// Asks about the set in the clipboard: what would change and what this game wouldn't take. Nothing is changed yet.
+static void open_paste(struct pd_library_saves* s) {
+    if (look_only(s)) return;
+    if (!clipboard->paste_text(clipboard->ctx, pasteText, sizeof pasteText)) pasteText[0] = 0;
+    const char* why = lib_set_paste(gba_save(s), &s->names, s->monAt, pasteText, false, &setLines, &s->pasteChanges);
+    if (why) {
+        message(s, "PASTE A SET", why, NULL);
+        return;
+    }
+    s->textPage = PASTE_TEXT;
+    s->textScroll = 0;
+}
+
+static void text_done(struct pd_library_saves* s, bool yes) {
+    const bool put = yes && s->textPage == PASTE_TEXT && s->pasteChanges;
+    s->textPage = NO_TEXT;
+    if (!put) return;
+    const char* why = lib_set_paste(gba_save(s), &s->names, s->monAt, pasteText, true, &setLines, &s->pasteChanges);
+    message(s, "PASTE A SET", why ? why : "The set is in. SAVE keeps it", NULL);
+}
+
+static bool more_act(struct pd_library_saves* s, int r) {
+    if (r == R_CHECK) open_check(s);
+    else if (r == R_COPY || r == R_COPY_PARTY) copy_sets(s, r == R_COPY_PARTY);
+    else if (r == R_PASTE) open_paste(s);
+    else return false;
+    return true;
+}
+
+// Those rows as they're drawn: their words take the whole line.
+static bool more_row(struct row_draw* d, int r) {
+    if (r == G_MORE) d->label = "MORE";
+    else if (r == R_CHECK) d->label = "CHECK";
+    else if (r == R_COPY) d->label = "COPY AS TEXT";
+    else if (r == R_COPY_PARTY) d->label = "COPY THE PARTY";
+    else if (r == R_PASTE) d->label = "PASTE A SET";
+    else return false;
+    d->wide = r != G_MORE;
+    return true;
 }
 
 // The next / previous Pokémon of the same box or party that can be edited (L / R on its page).
@@ -1018,7 +1166,8 @@ static void step_mon(struct pd_library_saves* s, int step) {
         if (!mon_editable(s, at)) {
             s->monAt = at;
             s->cursor = i;
-            if (s->row == R_RELEASE && PD_AT_IS_PARTY(at)) s->row = R_LEVEL;
+            if (!row_shown(s, s->row)) s->row = R_LEVEL;
+            if (s->textPage == CHECK_TEXT) open_check(s);
             return;
         }
     }
@@ -1028,7 +1177,7 @@ static void page_step_ds(struct pd_library_saves* s, int dir) {
     const struct lib_ds_traits* t = lib_dsed_traits();
     struct lib_ds_page p;
     int at = s->monAt, r = s->row;
-    if (!lib_dsed_page(at, &p)) return;
+    if (!lib_dsed_page(at, &p) || r >= R_CHECK || look_only(s)) return;
     if (r == R_LEVEL) {
         if (p.level + dir >= p.levelMin && p.level + dir <= 100) done_or_why(s, lib_dsed_set_level(at, p.level + dir));
     } else if (r == R_NATURE) {
@@ -1112,7 +1261,7 @@ static void page_act_ds(struct pd_library* l) {
     const struct lib_ds_traits* t = lib_dsed_traits();
     struct lib_ds_page p;
     int r = s->row, total = 0;
-    if (!lib_dsed_page(s->monAt, &p)) return;
+    if (!lib_dsed_page(s->monAt, &p) || look_only(s)) return;
     for (int i = 0; i < 6; i++) total += p.evs[i];
     if (r == R_LEVEL) edit_number(s, N_LEVEL, 0, p.level, p.levelMin, 100);
     else if (r == R_NATURE) pick_nature(s);
@@ -1136,6 +1285,7 @@ static void page_act_ds(struct pd_library* l) {
 
 static void page_act(struct pd_library* l) {
     struct pd_library_saves* s = S(l);
+    if (more_act(s, s->row)) return;
     if (s->sides[0].ds) {
         page_act_ds(l);
         return;
@@ -1193,6 +1343,7 @@ static int bag_count(struct pd_library_saves* s) {
 
 // A DS save's stack: how many (the game's most), or why it stays.
 static void bag_act_ds(struct pd_library_saves* s) {
+    if (look_only(s)) return;
     static int items[LIB_DS_BAG_MAX], counts[LIB_DS_BAG_MAX];
     int n = lib_dsed_stacks(s->pocket, items, counts, LIB_DS_BAG_MAX);
     if (s->bagRow >= n) return;
@@ -1230,7 +1381,57 @@ static void step_pocket(struct pd_library_saves* s, int step) {
 
 // --- TRAINER ---
 
-static int trainer_rows(const struct pd_library_saves* s, int* ids) {
+// WONDER CARDS (pd_gifts.h) of a DS save.
+static void gifts_read(struct pd_library_saves* s) {
+    struct pd_gifts g;
+    giftCount = -1;
+    if (!s->sides[0].ds) return;
+    ds_use(&s->sides[0]);
+    if (lib_dsed_gifts(&g)) giftCount = pd_gifts_held(&g, gifts);
+}
+
+static const char* gift_name(int i, char* buf, size_t len) {
+    return gifts[i].title[0] ? gifts[i].title : lib_dsed_gift_text(&gifts[i].gift, buf, len);
+}
+
+// ADD A CARD: a file picked, then its card asked about, or why the game can't have it.
+static void pick_gift(struct pd_library* l) {
+    struct pd_library_saves* s = S(l);
+    static uint8_t file[PD_GIFT_FILE_MAX];
+    struct pd_gifts g;
+    const long n = l->host->pick_card(l->host->ctx, file, sizeof file);
+    l->dirty = true;
+    if (n < 0 || !lib_dsed_gifts(&g)) return;
+    const char* why = n ? pd_gifts_read(&g, file, (size_t) n, &giftCard) : "Can't read that file";
+    if (!why) why = pd_gifts_refusal(&g, &giftCard);
+    if (why) {
+        message(s, "WONDER CARDS", why, NULL);
+        return;
+    }
+    char gift[96], line[240];
+    lib_dsed_gift_text(&giftCard.gift, gift, sizeof gift);
+    PD_TRF2(line, "The gift: {0}. {1}.", gift, pd_tr(pd_gifts_pick_up(&g)));
+    confirm(s, C_ADD_CARD, 0, giftCard.title[0] ? giftCard.title : gift, line, NULL);
+    s->yes = "ADD";
+    s->no = "CANCEL";
+}
+
+static void add_gift(struct pd_library_saves* s) {
+    struct pd_gifts g;
+    ds_use(&s->sides[0]);
+    if (!lib_dsed_gifts(&g)) return;
+    const time_t now = time(NULL);
+    const struct tm* t = localtime(&now);
+    const char* why = pd_gifts_add(&g, &giftCard, t->tm_year + 1900, t->tm_mon + 1, t->tm_mday);
+    message(s, "WONDER CARDS", why ? why : pd_gifts_pick_up(&g), NULL);
+    gifts_read(s);
+}
+
+// One Pokédex, with no regional one before a National (the Game Boy's and the 3DS games').
+static bool one_dex(void) { return lib_gbed_open() || lib_ctred_open(); }
+
+static int trainer_rows(const struct pd_library* l, int* ids) {
+    const struct pd_library_saves* s = l->saves;
     int n = 0;
     ids[n++] = T_MONEY;
     if (s->sides[0].ds) { // a DS save: its money and REGISTER (the rest is the app's for now)
@@ -1239,6 +1440,11 @@ static int trainer_rows(const struct pd_library_saves* s, int* ids) {
         ids[n++] = T_SEEN;
         ids[n++] = T_CAUGHT;
         ids[n++] = T_MISSING;
+        if (giftCount < 0) return n;
+        ids[n++] = TG_GIFTS;
+        if (l->host && l->host->pick_card) ids[n++] = T_ADD_CARD;
+        for (int i = 0; i < giftCount; i++) ids[n++] = T_GIFT + i;
+        if (!giftCount) ids[n++] = TN_GIFTS;
         return n;
     }
     ids[n++] = T_COINS;
@@ -1257,7 +1463,7 @@ static int trainer_rows(const struct pd_library_saves* s, int* ids) {
     return n;
 }
 
-// MISSING: this Pokédex's gaps, and the library's other GBA saves read one by one for the Pokémon to fill them.
+// MISSING: this Pokédex's gaps, and the library's other saves of its kind read one by one for the Pokémon to fill them.
 static void open_missing(struct pd_library* l) {
     struct pd_library_saves* s = S(l);
     const struct pd_library_host* h = l->host;
@@ -1267,7 +1473,7 @@ static void open_missing(struct pd_library* l) {
         s->missingCount = lib_dsed_missing_list(missing, MISSING_MAX);
         for (int game = 0; game < l->count && s->missingSources < PD_LIBRARY_MAX; game++)
             if (game != s->sides[0].game && lib_dsed_editable(l, &l->games[game]) &&
-                (link_group(&l->games[game]) == LINK_GB) == (link_group(&l->games[s->sides[0].game]) == LINK_GB) &&
+                missing_group(&l->games[game]) == missing_group(&l->games[s->sides[0].game]) &&
                 lib_dsed_missing_add(l, game, missing, s->missingCount, s->missingSources))
                 s->missingGames[s->missingSources++] = game;
         lib_dsed_use(0);
@@ -1295,14 +1501,25 @@ static void trainer_act(struct pd_library* l) {
     struct pd_save* sv = &s->sides[0].save;
     int r = s->trainerRow;
     if (s->sides[0].ds) {
-        if (r == T_MONEY) edit_number(s, N_MONEY, 0, lib_dsed_money(), 0, 999999);
+        const long most = lib_dsed_traits()->moneyMost;
+        if (r != T_MISSING && r < T_GIFT && r != T_ADD_CARD && look_only(s)) return;
+        if (r == T_MONEY) edit_number(s, N_MONEY, 0, lib_dsed_money(), 0, most ? most : 999999);
         else if (r == T_REGISTER) confirm(s, C_REGISTER, 0, "POKéDEX", "Mark every Pokémon in the party and the PC", "as caught?");
         else if (r == T_MISSING) open_missing(l);
-        else if (r == T_SEEN || r == T_CAUGHT) {
+        else if (r == T_ADD_CARD) pick_gift(l);
+        else if (r >= T_GIFT && r < T_GIFT + giftCount) {
+            char name[96], line[240];
+            const struct pd_gift_held* h = &gifts[r - T_GIFT];
+            struct pd_gifts g;
+            if (!lib_dsed_gifts(&g)) return;
+            lib_dsed_gift_text(&h->gift, name, sizeof name);
+            PD_TRF2(line, "The gift: {0}. {1}.", name, pd_tr(h->waiting ? pd_gifts_pick_up(&g) : "It's been picked up"));
+            message(s, h->title[0] ? h->title : name, line, NULL);
+        } else if (r == T_SEEN || r == T_CAUGHT) {
             int seen, caught, total;
             bool national = lib_dsed_dex_listed(&seen, &caught, &total);
             char line[96];
-            if (lib_gbed_open()) snprintf(line, sizeof line, "%s", pd_tr(r == T_SEEN ? "Mark the whole Pokédex as seen?" : "Mark the whole Pokédex as caught?"));
+            if (one_dex()) snprintf(line, sizeof line, "%s", pd_tr(r == T_SEEN ? "Mark the whole Pokédex as seen?" : "Mark the whole Pokédex as caught?"));
             else snprintf(line, sizeof line, pd_tr("Mark all of the %s Pokédex as %s?"), pd_tr(national ? "National" : "regional"),
                           pd_tr(r == T_SEEN ? "seen" : "caught"));
             confirm(s, r == T_SEEN ? C_SEEN : C_CAUGHT, 0, "POKéDEX", line, national ? NULL : "The regional one: no National Dex yet.");
@@ -1332,15 +1549,254 @@ static void trainer_act(struct pd_library* l) {
     }
 }
 
-static void trainer_move(struct pd_library_saves* s, int dy) {
-    int ids[16], n = trainer_rows(s, ids), at = 0;
+static void trainer_move(struct pd_library* l, int dy) {
+    struct pd_library_saves* s = S(l);
+    int ids[TRAINER_ROWS], n = trainer_rows(l, ids), at = 0;
     for (int i = 0; i < n; i++)
         if (ids[i] == s->trainerRow) at = i;
     for (int k = 0; k < n; k++) {
         at = (at + dy + n) % n;
-        if (ids[at] != TG_DEX && ids[at] != TG_EVENTS) break;
+        if (ids[at] != TG_DEX && ids[at] != TG_EVENTS && ids[at] != TG_GIFTS && ids[at] != TN_GIFTS) break;
     }
     s->trainerRow = ids[at];
+}
+
+// --- JOURNEY (the app's page of it: pd_journey.h) ---
+
+static struct pd_journey journey;
+// MEMORY LINK, a Black 2 / White 2 save's: read with the page ([linkable] false: this save has none), and the link asked about.
+static struct lib_ds_link memoryLink;
+static bool linkable;
+static struct pd_link_plan linkPlan;
+// The Ultra games' and Sun and Moon's saves have no JOURNEY tab: nothing of it is known there.
+static int editor_tab_count(const struct pd_library_saves* s) {
+    if (!s->sides[0].ds) return TABS;
+    ds_use(&s->sides[0]);
+    return lib_dsed_look_only() ? TAB_JOURNEY : TABS;
+}
+static struct pd_save* journey_gba(struct pd_library_saves* s) { return s->sides[0].ds ? NULL : &s->sides[0].save; }
+
+static int journey_rows(int* ids) {
+    int n = 0;
+    if (linkable) {
+        ids[n++] = JG_LINK;
+        if (memoryLink.damaged) ids[n++] = JN_LINK_BAD;
+        else ids[n++] = J_LINK;
+        for (int i = 0; i < PD_LINK_MEMORIES && !memoryLink.damaged; i++) ids[n++] = J_MEMORY + i;
+        if (memoryLink.names[0][0]) ids[n++] = JN_LINKED;
+    }
+    if (journey.items) ids[n++] = JG_ITEMS, ids[n++] = J_ITEMS;
+    if (journey.t && journey.t->onceCount) {
+        ids[n++] = JG_ONCE;
+        for (int i = 0; i < journey.t->onceCount; i++) ids[n++] = J_ONCE + i;
+    }
+    if (journey.dayCares) {
+        ids[n++] = JG_CARE;
+        const int first = n;
+        for (int d = 0; d < journey.dayCares; d++) {
+            for (int i = 0; i < journey.dayCare[d].count; i++) ids[n++] = J_CARE + d * 3 + i;
+            if (journey.dayCare[d].egg) ids[n++] = J_CARE + d * 3 + 2;
+        }
+        if (n == first) ids[n++] = JN_CARE;
+    }
+    if (journey.roamers >= 0) {
+        ids[n++] = JG_ROAM;
+        for (int i = 0; i < journey.roamers; i++) ids[n++] = J_ROAM + i;
+        if (!journey.roamers) ids[n++] = JN_ROAM;
+    }
+    if (journey.t && journey.t->bossCount) {
+        ids[n++] = JG_BOSSES;
+        for (int i = 0; i < journey.t->bossCount; i++) ids[n++] = J_BOSS + i;
+    }
+    // Last: up to fifty of them.
+    ids[n++] = JG_FAME;
+    for (int i = 0; i < journey.teams; i++) ids[n++] = J_FAME + i;
+    if (!journey.teams) ids[n++] = JN_FAME;
+    return n;
+}
+
+// ITEMS' rows: indexes into journey.item.
+static int item_rows(const struct pd_library_saves* s, int* ids) {
+    int n = 0;
+    for (int i = 0; i < journey.items; i++)
+        if (journey.taken[i] != s->itemsLeft) ids[n++] = i;
+    return n;
+}
+
+// The row [by] on from [row] ([wrap]: over the ends), or the first where that one's gone.
+static int item_step(const int* ids, int n, int row, int by, bool wrap) {
+    int at = -1;
+    for (int i = 0; i < n; i++)
+        if (ids[i] == row) at = i;
+    if (!n) return row;
+    if (at < 0) at = 0;
+    else if (wrap) at = (at + by + n) % n;
+    else at = at + by < 0 ? 0 : at + by >= n ? n - 1 : at + by;
+    return ids[at];
+}
+// The same past the titles.
+static int journey_step(const int* ids, int n, int row, int by, bool wrap) {
+    row = item_step(ids, n, row, by, wrap);
+    for (int k = 0; k < n && row >= JG_ITEMS; k++) row = item_step(ids, n, row, by < 0 && row != ids[0] ? -1 : 1, true);
+    return row;
+}
+
+static void journey_read(struct pd_library_saves* s) {
+    ds_use(&s->sides[0]);
+    if (!lib_journey_read(journey_gba(s), &journey)) memset(&journey, 0, sizeof journey), journey.roamers = -1;
+    linkable = s->sides[0].ds && lib_dsed_link(&memoryLink);
+}
+
+static void open_tab(struct pd_library_saves* s, int tab) {
+    s->tab = tab;
+    if (tab == TAB_TRAINER) gifts_read(s);
+    s->monPage = s->missingOpen = s->itemsOpen = false;
+    s->held = PD_AT_NONE;
+    if (tab != TAB_JOURNEY) return;
+    journey_read(s);
+    int ids[J_ROWS];
+    s->journeyRow = journey_step(ids, journey_rows(ids), -1, 0, false);
+    s->journeyScroll = 0;
+}
+
+static const char* once_text(struct pd_library_saves* s, int i, char* buf, size_t len) {
+    ds_use(&s->sides[0]);
+    return lib_journey_once(journey_gba(s), &s->names, &journey, i, buf, len);
+}
+static const char* journey_item_text(struct pd_library_saves* s, int i, char* buf, size_t len) {
+    ds_use(&s->sides[0]);
+    return lib_journey_item(journey_gba(s), &s->names, journey.t->items[journey.item[i]].item, buf, len);
+}
+
+// LINK A SAVE: the library's Black / White games with a save.
+static void pick_link(struct pd_library* l) {
+    struct pd_library_saves* s = S(l);
+    static const char poke[] = "Pokémon ";
+    s->pickCount = 0;
+    for (int i = 0; i < l->count; i++) {
+        const struct pd_library_game* g = &l->games[i];
+        if (g->console != PD_CONSOLE_DS || (strncmp(g->code, "IRB", 3) && strncmp(g->code, "IRA", 3)) || !lib_dsed_editable(l, g)) continue;
+        if (l->host->has_save && !l->host->has_save(l->host->ctx, g->file)) continue;
+        pick_add(s, i, strlen(g->title) >= LABEL_LEN && !strncmp(g->title, poke, sizeof poke - 1) ? g->title + sizeof poke - 1 : g->title);
+    }
+    if (s->pickCount) open_pick(s, P_LINK, 0, "LINK A SAVE", -1);
+    else message(s, "MEMORY LINK", "No Black or White game with a save in your library", NULL);
+}
+
+// The one picked: what its save would bring, asked about.
+static void ask_link(struct pd_library* l, int game) {
+    struct pd_library_saves* s = S(l);
+    ds_use(&s->sides[0]);
+    const char* why = lib_dsed_link_plan(l, game, &linkPlan);
+    ds_use(&s->sides[0]);
+    if (why) {
+        message(s, "MEMORY LINK", why, NULL);
+        return;
+    }
+    char line[400], more[240], n[12];
+    snprintf(n, sizeof n, "%d", linkPlan.opens);
+    if (linkPlan.opens) PD_TRF1(more, "Memories it opens: {0}.", n);
+    else snprintf(more, sizeof more, "%s", pd_tr("It opens no new memory, but brings the link up to date."));
+    snprintf(line, sizeof line, "%.60s · %s. %s", l->games[game].title, linkPlan.trainer.name, more);
+    if (linkPlan.replaces) PD_TRF1(more, "This game was linked with {0} before. This save takes over from it.", linkPlan.before.name);
+    confirm(s, C_LINK, 0, "LINK THIS SAVE?", line, linkPlan.replaces ? more : NULL);
+    s->yes = "LINK SAVES";
+    s->no = "CANCEL";
+}
+
+static void do_link(struct pd_library_saves* s) {
+    char line[120];
+    ds_use(&s->sides[0]);
+    lib_dsed_link_apply(&linkPlan);
+    journey_read(s);
+    PD_TRF1(line, "Linked with {0}", linkPlan.trainer.name);
+    message(s, "MEMORY LINK", line, "SAVE writes it into the save.");
+}
+
+static void journey_act(struct pd_library* l) {
+    struct pd_library_saves* s = S(l);
+    char line[120], name[64];
+    if (s->itemsOpen) {
+        const int i = s->itemRow;
+        if (i < 0 || i >= journey.items || !journey.taken[i] || s->itemsLeft) return;
+        snprintf(line, sizeof line, "%s · %s", journey_item_text(s, i, name, sizeof name), journey.t->items[journey.item[i]].place);
+        confirm(s, C_PUT_BACK, i, "PUT BACK?", line, "The one you have stays in your bag.");
+        return;
+    }
+    const int r = s->journeyRow;
+    if (r == J_ITEMS) {
+        int ids[PD_JOURNEY_ITEMS];
+        s->itemsOpen = true;
+        s->itemsLeft = false;
+        s->itemScroll = 0;
+        s->itemRow = item_rows(s, ids) ? ids[0] : -1;
+    } else if (r == J_LINK) {
+        pick_link(l);
+    } else if (r >= J_MEMORY && r < JN_CARE) {
+        const int i = r - J_MEMORY;
+        if (memoryLink.open[i] && memoryLink.hint[i][0]) message(s, memoryLink.title[i], memoryLink.hint[i], NULL);
+    } else if (r >= J_ONCE && r < J_CARE && journey.canReturn[r - J_ONCE]) {
+        PD_TRF1(line, "{0} will be where you first met it.", once_text(s, r - J_ONCE, name, sizeof name));
+        confirm(s, C_BRING_BACK, r - J_ONCE, "BRING BACK?", line,
+                journey.met[r - J_ONCE] == PD_MET_FOUGHT ? "The game itself never does this." : "The game does so after a League win.");
+    }
+}
+
+// PUT BACK / BRING BACK said yes to.
+static void journey_answer(struct pd_library_saves* s, int of, int i) {
+    char name[64], line[120];
+    ds_use(&s->sides[0]);
+    if (of == C_PUT_BACK) {
+        int ids[PD_JOURNEY_ITEMS], n = item_rows(s, ids), at = 0;
+        while (at < n && ids[at] != i) at++;
+        journey_item_text(s, i, name, sizeof name);
+        if (!done_or_why(s, lib_journey_put_back(journey_gba(s), &journey, i))) return;
+        n = item_rows(s, ids); // it left the list: the next one has its place
+        s->itemRow = n ? ids[at < n ? at : n - 1] : -1;
+    } else {
+        once_text(s, i, name, sizeof name);
+        if (!done_or_why(s, lib_journey_bring_back(journey_gba(s), &journey, i))) return;
+    }
+    PD_TRF1(line, "{0} is back", name);
+    message(s, "JOURNEY", line, "SAVE writes it into the save.");
+}
+
+static void items_show(struct pd_library_saves* s, bool left) {
+    int ids[PD_JOURNEY_ITEMS];
+    if (s->itemsLeft == left) return;
+    s->itemsLeft = left;
+    s->itemScroll = 0;
+    s->itemRow = item_rows(s, ids) ? ids[0] : -1;
+}
+
+static void journey_keys(struct pd_library* l, unsigned down) {
+    struct pd_library_saves* s = S(l);
+    static int ids[PD_JOURNEY_ITEMS];
+    const int dy = dy_of(down), n = s->itemsOpen ? item_rows(s, ids) : journey_rows(ids);
+    int* row = s->itemsOpen ? &s->itemRow : &s->journeyRow;
+    if (dy) *row = s->itemsOpen ? item_step(ids, n, *row, dy, true) : journey_step(ids, n, *row, dy, true);
+    if (down & (PD_LIB_L | PD_LIB_R)) {
+        const int by = down & PD_LIB_L ? -8 : 8;
+        *row = s->itemsOpen ? item_step(ids, n, *row, by, false) : journey_step(ids, n, *row, by, false);
+    }
+    if (down & PD_LIB_A) journey_act(l);
+    if (s->itemsOpen && down & PD_LIB_Y) items_show(s, !s->itemsLeft);
+    if (down & PD_LIB_B) {
+        if (s->itemsOpen) s->itemsOpen = false;
+        else leave(l);
+    }
+}
+
+static void journey_tap(struct pd_library* l, int hit) {
+    struct pd_library_saves* s = S(l);
+    if (hit >= HIT_EDIT_ROW && hit < HIT_EDIT_ROW + PD_JOURNEY_ITEMS) {
+        int* row = s->itemsOpen ? &s->itemRow : &s->journeyRow;
+        const int r = hit - HIT_EDIT_ROW, was = *row;
+        *row = r;
+        if (r == was) journey_act(l);
+    } else if (hit == HIT_WRITE) ask_write(s);
+    else if (hit == HIT_DONE) s->itemsOpen = false;
+    else if (hit == HIT_BUTTON || hit == HIT_BUTTON + 1) items_show(s, hit != HIT_BUTTON);
 }
 
 // --- the trade ---
@@ -1368,8 +1824,8 @@ static void do_trade_ds(struct pd_library* l, bool evolve) {
     }
     const struct pd_library_game* g = &l->games[(fromA ? b : a)->game];
     const char* game = !strncmp(g->title, "Pokémon ", strlen("Pokémon ")) ? g->title + strlen("Pokémon ") : g->title;
-    if (fromA && fromB) snprintf(s->tradeNote, sizeof s->tradeNote, pd_tr("%.24s and %.24s traded."), va.name, vb.name);
-    else snprintf(s->tradeNote, sizeof s->tradeNote, pd_tr("%.24s went to %.40s."), fromA ? va.name : vb.name, game);
+    if (fromA && fromB) snprintf(s->tradeNote, sizeof s->tradeNote, pd_tr("%.40s and %.40s traded."), va.name, vb.name);
+    else snprintf(s->tradeNote, sizeof s->tradeNote, pd_tr("%.40s went to %.40s."), fromA ? va.name : vb.name, game);
     int evolves = evolve ? (intoB ? intoB : intoA) : 0;
     if (evolves) {
         lib_dsed_use(intoB ? 1 : 0);
@@ -1397,8 +1853,8 @@ static void start_trade_ds(struct pd_library* l) {
     if (home >= 0) {
         struct slot_view v;
         slot_at(&s->sides[home], s->sides[home].mark, &v);
-        char line1[120], line2[120];
-        snprintf(line1, sizeof line1, pd_tr("%.20s goes to %.24s,"), v.name, short_title(&l->games[s->sides[1 - home].game]));
+        char line1[240], line2[240];
+        snprintf(line1, sizeof line1, pd_tr("%.40s goes to %.24s,"), v.name, short_title(&l->games[s->sides[1 - home].game]));
         lib_dsed_use(1 - home);
         snprintf(line2, sizeof line2, pd_tr("becomes %s and comes back."), lib_dsed_species_text(into));
         confirm(s, C_TRADE_BACK, 0, "TRADE AND BACK", line1, line2);
@@ -1423,12 +1879,12 @@ static void start_trade_ds(struct pd_library* l) {
     struct slot_view va, vb;
     slot_at(a, a->mark, &va);
     slot_at(b, b->mark, &vb);
-    char line1[120], line2[120];
+    char line1[240], line2[240];
     lib_dsed_use(intoB ? 1 : 0);
-    snprintf(line1, sizeof line1, pd_tr("%.20s evolves into %s."), intoB ? va.name : vb.name, lib_dsed_species_text(intoB ? intoB : intoA));
+    snprintf(line1, sizeof line1, pd_tr("%.40s evolves into %s."), intoB ? va.name : vb.name, lib_dsed_species_text(intoB ? intoB : intoA));
     if (intoA && intoB) {
         lib_dsed_use(0);
-        snprintf(line2, sizeof line2, pd_tr("%.20s evolves into %s."), vb.name, lib_dsed_species_text(intoA));
+        snprintf(line2, sizeof line2, pd_tr("%.40s evolves into %s."), vb.name, lib_dsed_species_text(intoA));
     } else snprintf(line2, sizeof line2, "Or trade it as it is?");
     confirm(s, C_EVOLVE, 0, "EVOLVING", line1, line2);
     s->yes = "EVOLVE";
@@ -1461,8 +1917,8 @@ static void do_trade(struct pd_library* l, bool evolve) {
     }
     const struct pd_library_game* g = &l->games[to->game];
     const char* game = !strncmp(g->title, "Pokémon ", strlen("Pokémon ")) ? g->title + strlen("Pokémon ") : g->title;
-    if (fromA && fromB) snprintf(s->tradeNote, sizeof s->tradeNote, pd_tr("%.24s and %.24s traded."), ma.nickname, mb.nickname);
-    else snprintf(s->tradeNote, sizeof s->tradeNote, pd_tr("%.24s went to %.40s."), sent->nickname, game);
+    if (fromA && fromB) snprintf(s->tradeNote, sizeof s->tradeNote, pd_tr("%.40s and %.40s traded."), ma.nickname, mb.nickname);
+    else snprintf(s->tradeNote, sizeof s->tradeNote, pd_tr("%.40s went to %.40s."), sent->nickname, game);
     if (evolves) {
         size_t n = strlen(s->tradeNote);
         snprintf(s->tradeNote + n, sizeof s->tradeNote - n, pd_tr(" It evolved into %s."), species_text(s, evolves, name, sizeof name));
@@ -1500,7 +1956,7 @@ static void do_trade_back(struct pd_library* l) {
         message(s, "THE GAMES WON'T", no, NULL);
         return;
     }
-    snprintf(s->tradeNote, sizeof s->tradeNote, pd_tr("%.20s went to %.30s and came back as %s."), m.nickname, short_title(&l->games[partner->game]),
+    snprintf(s->tradeNote, sizeof s->tradeNote, pd_tr("%.40s went to %.30s and came back as %s."), m.nickname, short_title(&l->games[partner->game]),
              species_text(s, into, name, sizeof name));
     home->mark = PD_AT_NONE;
 }
@@ -1517,7 +1973,7 @@ static void do_trade_back_ds(struct pd_library* l) {
         return;
     }
     lib_dsed_use(1 - home);
-    snprintf(s->tradeNote, sizeof s->tradeNote, pd_tr("%.20s went to %.30s and came back as %s."), v.name,
+    snprintf(s->tradeNote, sizeof s->tradeNote, pd_tr("%.40s went to %.30s and came back as %s."), v.name,
              short_title(&l->games[s->sides[1 - home].game]), lib_dsed_species_text(into));
     s->sides[home].mark = PD_AT_NONE;
 }
@@ -1533,7 +1989,7 @@ static void start_trade(struct pd_library* l) {
     struct side* home = trip_home(s, &into);
     if (home) {
         struct side* partner = home == a ? b : a;
-        char why[160], line1[120], name[24];
+        char why[160], line1[240], name[24];
         const char* no = pd_trade_back_blocker(&home->trade, home->mark, &partner->trade, why, sizeof why);
         if (no) {
             message(s, "THE GAMES WON'T", no, NULL);
@@ -1541,8 +1997,8 @@ static void start_trade(struct pd_library* l) {
         }
         struct pd_mon m;
         pd_save_mon_at(&home->save, home->mark, &m);
-        char line2[120];
-        snprintf(line1, sizeof line1, pd_tr("%.20s goes to %.24s,"), m.nickname, short_title(&l->games[partner->game]));
+        char line2[240];
+        snprintf(line1, sizeof line1, pd_tr("%.40s goes to %.24s,"), m.nickname, short_title(&l->games[partner->game]));
         snprintf(line2, sizeof line2, pd_tr("becomes %s and comes back."), species_text(s, into, name, sizeof name));
         confirm(s, C_TRADE_BACK, 0, "TRADE AND BACK", line1, line2);
         s->yes = "TRADE BACK";
@@ -1573,10 +2029,10 @@ static void start_trade(struct pd_library* l) {
         do_trade(l, true);
         return;
     }
-    char line1[120], line2[120], name[24];
+    char line1[240], line2[240], name[24];
     const struct pd_mon* first = evoA ? &ma : &mb;
-    snprintf(line1, sizeof line1, pd_tr("%.20s evolves into %s."), first->nickname, species_text(s, evoA ? evoA : evoB, name, sizeof name));
-    if (evoA && evoB) snprintf(line2, sizeof line2, pd_tr("%.20s evolves into %s."), mb.nickname, species_text(s, evoB, name, sizeof name));
+    snprintf(line1, sizeof line1, pd_tr("%.40s evolves into %s."), first->nickname, species_text(s, evoA ? evoA : evoB, name, sizeof name));
+    if (evoA && evoB) snprintf(line2, sizeof line2, pd_tr("%.40s evolves into %s."), mb.nickname, species_text(s, evoB, name, sizeof name));
     else snprintf(line2, sizeof line2, "Or trade it as it is?");
     confirm(s, C_EVOLVE, 0, "EVOLVING", line1, line2);
     s->yes = "EVOLVE";
@@ -1611,6 +2067,7 @@ static void undo_trades(struct pd_library_saves* s) {
 
 // A DS save's buttons: RELEASE the Pokémon on the cursor, UNDO ALL, SAVE.
 static void act_button_ds(struct pd_library_saves* s, int b) {
+    if (look_only(s)) return;
     struct slot_view v;
     int at = at_of(&s->sides[0], s->cursor);
     if (b == 0) {
@@ -1651,7 +2108,7 @@ static void act_slot(struct pd_library* l, int slot) {
     }
     struct slot_view m;
     if (s->held == PD_AT_NONE) {
-        if (slot_at(side, at, &m)) s->held = at;
+        if (slot_at(side, at, &m) && !look_only(s)) s->held = at;
         return;
     }
     const char* why = side->ds ? lib_dsed_move(s->held, at) : pd_save_move_at(&side->save, s->held, at);
@@ -1710,6 +2167,7 @@ static void answer(struct pd_library* l, bool yes) {
         if (write_sides(l, 1)) message(s, "SAVED", "The save is written.", "A backup is in pokedaisy-backups.");
     } else if (d == C_LEAVE && s->sides[0].ds && s->confirmArg == 1) {
         lib_dsed_revert(); // UNDO ALL
+        gifts_read(s);
     } else if (d == C_LEAVE) {
         if (!s->sides[0].ds) pd_save_revert(sv);
         lib_dsed_close_all();
@@ -1735,6 +2193,12 @@ static void answer(struct pd_library* l, bool yes) {
     } else if (d == C_EVENT) {
         if (done_or_why(s, pd_save_give_event(sv, (enum pd_save_event) s->confirmArg)))
             message(s, "GIVEN", "It's in the key items pocket.", pd_save_event_note(sv));
+    } else if (d == C_ADD_CARD) {
+        add_gift(s);
+    } else if (d == C_LINK) {
+        do_link(s);
+    } else if (d == C_BRING_BACK || d == C_PUT_BACK) {
+        journey_answer(s, d, s->confirmArg);
     }
 }
 
@@ -1812,6 +2276,13 @@ void lib_saves_keys(struct pd_library* l, unsigned down) {
         return;
     }
     if (s->page == PD_PAGE_EDITOR) {
+        if (s->monPage && s->textPage) {
+            s->textScroll += dy * 24; // the drawing keeps it in the text
+            if (s->textScroll < 0) s->textScroll = 0;
+            if (s->textPage == CHECK_TEXT && down & (PD_LIB_L | PD_LIB_R)) step_mon(s, down & PD_LIB_L ? -1 : 1);
+            if (down & (PD_LIB_A | PD_LIB_B)) text_done(s, !(down & PD_LIB_B));
+            return;
+        }
         if (down & PD_LIB_X) {
             ask_write(s);
             return;
@@ -1826,9 +2297,11 @@ void lib_saves_keys(struct pd_library* l, unsigned down) {
             return;
         }
         if (down & PD_LIB_SELECT) {
-            s->tab = (s->tab + 1) % TABS;
-            s->held = PD_AT_NONE;
-            s->missingOpen = false;
+            open_tab(s, (s->tab + 1) % editor_tab_count(s));
+            return;
+        }
+        if (s->tab == TAB_JOURNEY) {
+            journey_keys(l, down);
             return;
         }
         if (s->tab == TAB_BAG) {
@@ -1850,7 +2323,7 @@ void lib_saves_keys(struct pd_library* l, unsigned down) {
             return;
         }
         if (s->tab == TAB_TRAINER) {
-            if (dy) trainer_move(s, dy);
+            if (dy) trainer_move(l, dy);
             if (down & PD_LIB_A) trainer_act(l);
             if (down & PD_LIB_B) leave(l);
             return;
@@ -1919,11 +2392,13 @@ void lib_saves_tap(struct pd_library* l, int hit) {
     }
     if (s->stage != OPEN) return;
     if (s->page == PD_PAGE_EDITOR) {
-        if (hit >= HIT_TAB && hit < HIT_TAB + TABS) {
-            s->tab = hit - HIT_TAB;
-            s->monPage = false;
-            s->held = PD_AT_NONE;
-            s->missingOpen = false;
+        if (hit >= HIT_TAB && hit < HIT_TAB + editor_tab_count(s)) {
+            open_tab(s, hit - HIT_TAB);
+            return;
+        }
+        if (s->monPage && s->textPage) {
+            if (s->textPage == CHECK_TEXT && (hit == HIT_BOX_PREV || hit == HIT_BOX_NEXT)) step_mon(s, hit == HIT_BOX_PREV ? -1 : 1);
+            else if (hit == HIT_DONE || hit == HIT_WRITE) text_done(s, hit == HIT_WRITE);
             return;
         }
         if (s->monPage) {
@@ -1943,11 +2418,15 @@ void lib_saves_tap(struct pd_library* l, int hit) {
             else if (hit == HIT_WRITE) ask_write(s);
             return;
         }
+        if (s->tab == TAB_JOURNEY) {
+            journey_tap(l, hit);
+            return;
+        }
         if (s->tab == TAB_BAG) {
             if (hit >= HIT_POCKET && hit < HIT_POCKET + PD_BAG_POCKETS) {
                 s->pocket = hit - HIT_POCKET;
                 s->bagRow = s->bagScroll = 0;
-            } else if (hit >= HIT_EDIT_ROW && hit < HIT_EDIT_ROW + 70) {
+            } else if (hit >= HIT_EDIT_ROW && hit < HIT_EDIT_ROW + LIB_DS_BAG_MAX) {
                 int r = hit - HIT_EDIT_ROW;
                 if (r == s->bagRow) bag_act(s);
                 s->bagRow = r;
@@ -2018,7 +2497,7 @@ static void box_view(struct pd_library* l, struct pd_canvas* c, struct side* sid
     struct pd_library_saves* s = S(l);
     int x = PAGE_X, w = PAGE_W;
     // The party's or the box's name between its arrows (L / R).
-    char name[24], head[40];
+    char name[48], head[72];
     if (side->box == PARTY_VIEW) snprintf(head, sizeof head, pd_tr("PARTY  %d/6"), side_party_count(side));
     else if (side->ds) {
         lib_dsed_box_name(side->box, name, sizeof name);
@@ -2157,17 +2636,30 @@ static const char* tool_title(const struct pd_library_saves* s) {
 // SAVE EDITOR's tabs along the title row, the battery in a window of its own at its right.
 static void editor_tabs(struct pd_library* l, struct pd_canvas* c) {
     struct pd_library_saves* s = S(l);
-    static const char* const NAMES[TABS] = { "POKéMON", "BAG", "TRAINER" };
-    static const int tabs[TABS] = { TAB_MONS, TAB_BAG, TAB_TRAINER };
-    int n = TABS;
+    static const char* const NAMES[TABS] = { "POKéMON", "BAG", "TRAINER", "JOURNEY" };
+    static const int tabs[TABS] = { TAB_MONS, TAB_BAG, TAB_TRAINER, TAB_JOURNEY };
+    const int n = editor_tab_count(s);
     int y = TITLE_Y, gap = 4, bw = lib_battery_width() ? lib_battery_width() + 14 : 0;
     int w = (PAGE_W - gap * (n - 1) - (bw ? bw + gap : 0)) / n;
     if (bw) lib_battery_box(c, PAGE_X + PAGE_W - bw, y, bw, TITLE_H);
+    // As wide as each other, or where a language's word doesn't fit that, as wide as their words.
+    int words = 0, longest = 0;
     for (int k = 0; k < n; k++) {
-        int i = tabs[k], x = PAGE_X + k * (w + gap), tw = pd_text_width(pd_tr(NAMES[i]));
+        const int tw = pd_text_width(pd_tr(NAMES[k]));
+        words += tw;
+        if (tw > longest) longest = tw;
+    }
+    const int spare = n * w - words;
+    const bool byWord = longest > w - 8 && spare >= n * 4;
+    int x = PAGE_X - gap;
+    for (int k = 0, before = 0; k < n; k++) {
+        int i = tabs[k], tw = pd_text_width(pd_tr(NAMES[i]));
+        x += before + gap;
+        if (byWord) w = tw + spare / n;
+        before = w;
         bool on = s->tab == i;
         pd_chip_face(c, x, y, w, TITLE_H, on);
-        pd_text_fit(c, x + (w - tw > 8 ? (w - tw) / 2 : 4), pd_text_y(y, TITLE_H), w - 8, pd_tr(NAMES[i]), pd_chip_text(on),
+        pd_text_fit(c, x + (byWord || w - tw > 8 ? (w - tw) / 2 : 4), pd_text_y(y, TITLE_H), byWord ? tw : w - 8, pd_tr(NAMES[i]), pd_chip_text(on),
                     pd_chip_shadow(on));
         if (on && !pd_style) pd_fill(c, x + 6, y + TITLE_H - 5, w - 12, 2, PD_VALUE);
         lib_hit(x, y, w, TITLE_H, HIT_TAB + i);
@@ -2175,10 +2667,9 @@ static void editor_tabs(struct pd_library* l, struct pd_canvas* c) {
 }
 
 // A list of rows (label, value) in a window, the cursor's row white, ◀ / ▶ where a value steps.
-struct row_draw { const char* label; char value[40]; bool group, muted, steps; };
 
 static void row_list(struct pd_library* l, struct pd_canvas* c, int y, int h, const struct row_draw* rows, const int* ids, int n, int selected,
-                     int* scroll, int valueAt, bool follow) {
+                     int* scroll, int valuesAt, bool follow) {
     int x = PAGE_X, w = PAGE_W;
     int f = pd_list_box(c, x, y, w, h);
     int top = y + f + 2, view = h - 2 * f - 4, total = n * ROW_H;
@@ -2206,7 +2697,8 @@ static void row_list(struct pd_library* l, struct pd_canvas* c, int y, int h, co
         }
         bool on = i == sel || l->pressedHit == HIT_EDIT_ROW + ids[i];
         if (on) pd_fill(c, lx - 4, ry, lw + 8, ROW_H, PD_ROW_SELECTED);
-        pd_text_fit(c, lx, ty, valueAt - 6, r->label, PD_LABEL, PD_LABEL_SHADOW);
+        const int valueAt = r->right ? lw - pd_text_width(pd_tr(r->value)) : valuesAt;
+        pd_text_fit(c, lx, ty, r->wide ? lw : valueAt - 6, pd_tr(r->label), PD_LABEL, PD_LABEL_SHADOW);
         int vx = lx + valueAt, vw = lw - valueAt;
         int vy = ry < top ? top : ry, vh = (ry + ROW_H > top + view ? top + view : ry + ROW_H) - vy;
         lib_hit(x + f, vy, w - 2 * f, vh, HIT_EDIT_ROW + ids[i]);
@@ -2226,6 +2718,70 @@ static void row_list(struct pd_library* l, struct pd_canvas* c, int y, int h, co
     lib_scroll_bar(c, x + w - f - 8, top + 1, view - 2, total, view, scroll);
 }
 
+// CHECK's findings or a pasted set's changes, wrapped lines that scroll; the marks as in the app: ! never made, ? odd, - fine.
+static void text_page(struct pd_library* l, struct pd_canvas* c, const char* name) {
+    struct pd_library_saves* s = S(l);
+    const bool checked = s->textPage == CHECK_TEXT;
+    int y = TITLE_Y + TITLE_H + LIB_M;
+    if (checked) lib_arrow_head(c, PAGE_X, y, PAGE_W, name);
+    else {
+        const char* title = pd_tr("PASTE A SET");
+        int tf = pd_title_box(c, PAGE_X, y, PAGE_W, 20, PD_TITLE_FILL);
+        pd_text_fit(c, PAGE_X + (PAGE_W - pd_text_width(title)) / 2, pd_text_y(y, 20), PAGE_W - 2 * tf, title, PD_TITLE_TEXT, PD_TITLE_SHADOW);
+    }
+    y += 23;
+    const int h = LIB_H - y - BUTTON_H - 2 * LIB_M, line = 15, f = pd_list_box(c, PAGE_X, y, PAGE_W, h);
+    const int top = y + f + 2, view = h - 2 * f - 4, lx = PAGE_X + f + 6, lw = PAGE_W - 2 * f - 22;
+    const enum pd_set_mark worst = pd_set_worst(&setLines);
+    static int total;
+    if (s->textScroll > total - view) s->textScroll = total - view;
+    if (s->textScroll < 0) s->textScroll = 0;
+    int ty = top + 2 - s->textScroll;
+    pd_clip(c, PAGE_X + f, top, PAGE_W - 2 * f, view);
+#define LINES(text, x, color) do { \
+        int n_ = pd_text_wrap(NULL, (x), ty, lx + lw - (x), line, 40, text, color, color##_SHADOW); \
+        if (ty + n_ * line > top && ty < top + view) pd_text_wrap(c, (x), ty, lx + lw - (x), line, 40, text, color, color##_SHADOW); \
+        ty += n_ * line; \
+    } while (0)
+    if (checked)
+        LINES(pd_tr(worst == PD_SET_WRONG ? "This game never makes the lines marked !" : worst == PD_SET_ODD ? "Nothing impossible, but look at the lines marked ?"
+                                                                                                       : "Nothing wrong in what's checked"), lx, PD_VALUE);
+    else if (!s->pasteChanges) LINES(pd_tr("Nothing here would change."), lx, PD_LABEL);
+    static const enum pd_set_mark PARTS[2][3] = { { PD_SET_OK, PD_SET_NOT_COVERED, PD_SET_NOT_COVERED }, { PD_SET_CHANGE, PD_SET_REFUSED, PD_SET_NOTE } };
+    for (int k = 0; k < (checked ? 2 : 3); k++) {
+        const enum pd_set_mark of = PARTS[!checked][k];
+        bool first = true;
+        for (int i = 0; i < setLines.count; i++) {
+            const struct pd_set_line* t = &setLines.at[i];
+            if (t->mark != of && !(of == PD_SET_OK && (t->mark == PD_SET_ODD || t->mark == PD_SET_WRONG))) continue;
+            if (first && (k || checked)) ty += 6;
+            if (first && of == PD_SET_NOT_COVERED) LINES(pd_tr("NOT CHECKED"), lx, PD_VALUE);
+            if (first && of == PD_SET_REFUSED) LINES(pd_tr("Left as it is:"), lx, PD_VALUE);
+            first = false;
+            if (!checked) {
+                LINES(t->text, lx, PD_LABEL);
+                continue;
+            }
+            const char* mark = t->mark == PD_SET_WRONG ? "!" : t->mark == PD_SET_ODD ? "?" : "-";
+            if (ty + line > top && ty < top + view) {
+                if (t->mark == PD_SET_WRONG || t->mark == PD_SET_ODD) pd_text(c, lx, ty, mark, PD_VALUE, PD_VALUE_SHADOW);
+                else pd_text(c, lx, ty, mark, PD_MUTED, PD_MUTED_SHADOW);
+            }
+            if (t->mark == PD_SET_NOT_COVERED) LINES(t->text, lx + 10, PD_MUTED);
+            else LINES(t->text, lx + 10, PD_LABEL);
+        }
+    }
+#undef LINES
+    pd_unclip(c);
+    total = ty + s->textScroll - top + 4;
+    lib_scroll_bar(c, PAGE_X + PAGE_W - f - 8, top + 1, view - 2, total, view, &s->textScroll);
+    static const char* const ASK[2] = { "CANCEL", "PASTE" };
+    static const char* const BACK[1] = { "BACK" };
+    static const int HITS[2] = { HIT_DONE, HIT_WRITE };
+    if (!checked && s->pasteChanges) bottom_buttons(l, c, 2, ASK, HITS);
+    else bottom_buttons(l, c, 1, BACK, HITS);
+}
+
 // A DS save's page: its name between the arrows, LEVEL, FRIENDSHIP, IVs and EVs.
 static void mon_page_ds(struct pd_library* l, struct pd_canvas* c) {
     struct pd_library_saves* s = S(l);
@@ -2233,6 +2789,10 @@ static void mon_page_ds(struct pd_library* l, struct pd_canvas* c) {
     struct lib_ds_page p;
     if (!lib_dsed_page(s->monAt, &p)) {
         s->monPage = false;
+        return;
+    }
+    if (s->textPage) {
+        text_page(l, c, p.nickname);
         return;
     }
     int y = TITLE_Y + TITLE_H + LIB_M;
@@ -2277,7 +2837,7 @@ static void mon_page_ds(struct pd_library* l, struct pd_canvas* c) {
             snprintf(d->value, sizeof d->value, "%s", p.nickname);
             d->muted = !p.own;
         } else if (r == R_ITEM) {
-            char name[32];
+            char name[64];
             d->label = "ITEM";
             snprintf(d->value, sizeof d->value, "%s", p.heldItem ? lib_dsed_item_name(p.heldItem, name, sizeof name) : "NONE");
             d->muted = lib_dsed_is_mail(p.heldItem);
@@ -2305,7 +2865,7 @@ static void mon_page_ds(struct pd_library* l, struct pd_canvas* c) {
             d->label = MOVES[r - R_MOVE];
             snprintf(d->value, sizeof d->value, "%s", mv ? lib_dsed_move_name(mv) : "-");
             d->muted = !mv;
-        }
+        } else more_row(d, r);
     }
     static int lastRow = -1;
     row_list(l, c, y, LIB_H - y - BUTTON_H - 2 * LIB_M, rows, ids, n, s->row, &s->rowScroll, 104, lastRow != s->row);
@@ -2326,6 +2886,10 @@ static void mon_page(struct pd_library* l, struct pd_canvas* c) {
     struct pd_mon pm;
     if (!pd_save_record_at(sv, s->monAt, &m) || !pd_save_mon_at(sv, s->monAt, &pm)) {
         s->monPage = false;
+        return;
+    }
+    if (s->textPage) {
+        text_page(l, c, pm.nickname);
         return;
     }
     // Its name between the arrows to the next one (L / R).
@@ -2404,7 +2968,7 @@ static void mon_page(struct pd_library* l, struct pd_canvas* c) {
         } else if (r == R_RELEASE) {
             d->label = "RELEASE";
             snprintf(d->value, sizeof d->value, "LET IT GO");
-        }
+        } else more_row(d, r);
     }
     static int lastRow = -1;
     row_list(l, c, y, LIB_H - y - BUTTON_H - 2 * LIB_M, rows, ids, n, s->row, &s->rowScroll, 104, lastRow != s->row);
@@ -2429,7 +2993,7 @@ static void bag_tab_ds(struct pd_library* l, struct pd_canvas* c) {
     if (s->bagRow >= n) s->bagRow = n ? n - 1 : 0;
     static struct row_draw rows[LIB_DS_BAG_MAX];
     static int ids[LIB_DS_BAG_MAX];
-    static char names[LIB_DS_BAG_MAX][32];
+    static char names[LIB_DS_BAG_MAX][64];
     for (int i = 0; i < n; i++) {
         memset(&rows[i], 0, sizeof rows[i]);
         ids[i] = i;
@@ -2511,20 +3075,25 @@ static const char* missing_game(struct pd_library* l, const struct pd_missing* e
     return !strncmp(t, "Pokémon ", strlen("Pokémon ")) ? t + strlen("Pokémon ") : t;
 }
 
+// The long lists' rows (MISSING, JOURNEY: one at a time).
+static struct row_draw longRows[MISSING_MAX];
+static int longIds[MISSING_MAX];
+static char longLabels[MISSING_MAX][64];
+static char linkedWith[160];
+
 static void missing_tab(struct pd_library* l, struct pd_canvas* c) {
     struct pd_library_saves* s = S(l);
     int y = TITLE_Y + TITLE_H + LIB_M;
-    static struct row_draw rows[MISSING_MAX];
-    static int ids[MISSING_MAX];
-    char name[24];
+    struct row_draw* rows = longRows;
+    int* ids = longIds;
+    char name[40];
     for (int i = 0; i < s->missingCount; i++) {
         const struct pd_missing* e = &missing[i];
         struct row_draw* r = &rows[i];
         memset(r, 0, sizeof *r);
         ids[i] = i;
-        static char labels[MISSING_MAX][32];
-        snprintf(labels[i], sizeof labels[i], "No.%03d %s", e->number, missing_species(s, e->species, name, sizeof name));
-        r->label = labels[i];
+        snprintf(longLabels[i], sizeof longLabels[i], "No.%03d %s", e->number, missing_species(s, e->species, name, sizeof name));
+        r->label = longLabels[i];
         const char* game = missing_game(l, e);
         if (!game) snprintf(r->value, sizeof r->value, "NONE");
         else snprintf(r->value, sizeof r->value, "%s", game);
@@ -2552,11 +3121,12 @@ static void trainer_tab(struct pd_library* l, struct pd_canvas* c) {
     struct pd_library_saves* s = S(l);
     struct pd_save* sv = &s->sides[0].save;
     int y = TITLE_Y + TITLE_H + LIB_M;
-    int ids[16], n = trainer_rows(s, ids);
+    int ids[TRAINER_ROWS], n = trainer_rows(l, ids);
     struct pd_save_dex d;
     if (s->sides[0].ds) memset(&d, 0, sizeof d);
     else pd_save_dex_counts(sv, &d);
-    static struct row_draw rows[16];
+    static struct row_draw rows[TRAINER_ROWS];
+    static char giftNames[PD_GIFTS_HELD][PD_GIFT_TITLE];
     for (int i = 0; i < n; i++) {
         struct row_draw* r = &rows[i];
         memset(r, 0, sizeof *r);
@@ -2573,7 +3143,7 @@ static void trainer_tab(struct pd_library* l, struct pd_canvas* c) {
             if (s->sides[0].ds) {
                 int seen, caught, total;
                 bool national = lib_dsed_dex_listed(&seen, &caught, &total);
-                if (!lib_gbed_open()) snprintf(r->value, sizeof r->value, "%s", national ? "NATIONAL" : "REGIONAL");
+                if (!one_dex()) snprintf(r->value, sizeof r->value, "%s", national ? "NATIONAL" : "REGIONAL");
             } else snprintf(r->value, sizeof r->value, "%s", d.national ? "NATIONAL" : d.region);
         } else if (id == T_REGISTER) {
             r->label = "REGISTER";
@@ -2600,7 +3170,22 @@ static void trainer_tab(struct pd_library* l, struct pd_canvas* c) {
         } else if (id == TG_EVENTS) {
             r->label = "EVENTS";
             r->group = true;
-        } else if (id >= T_EVENT) {
+        } else if (id == TG_GIFTS) {
+            r->label = "WONDER CARDS";
+            r->group = true;
+        } else if (id == TN_GIFTS) {
+            r->label = "This save has no Wonder Cards";
+            r->wide = true;
+        } else if (id == T_ADD_CARD) {
+            r->label = "ADD A CARD";
+            r->wide = true;
+        } else if (id < T_EVENT) {
+            const int g = id - T_GIFT;
+            r->label = gift_name(g, giftNames[g], sizeof giftNames[g]);
+            snprintf(r->value, sizeof r->value, "%s", gifts[g].waiting ? "WAITING" : "PICKED UP");
+            r->muted = !gifts[g].waiting;
+            r->right = true;
+        } else {
             enum pd_save_event e = (enum pd_save_event) (id - T_EVENT);
             enum pd_event_state st = pd_save_event_state(sv, e);
             r->label = pd_save_event_name(e);
@@ -2616,22 +3201,166 @@ static void trainer_tab(struct pd_library* l, struct pd_canvas* c) {
     bottom_buttons(l, c, 1, LABELS, HITS);
 }
 
-// --- COLLECTION (the app's SaveCollection): every readable GBA and Game Boy save's party and PC in one list, opened from SAVE EDITOR's
+static const char* once_state(int i) {
+    const int met = journey.met[i];
+    return journey.canReturn[i] ? "BRING BACK" : met == PD_MET_CAUGHT ? "CAUGHT" : met == PD_MET_FOUGHT ? "MET" : met == PD_MET_GONE ? "GOT AWAY" : "-";
+}
+
+static const char* journey_species(struct pd_library_saves* s, int species, char* buf, size_t len) {
+    ds_use(&s->sides[0]);
+    return lib_journey_species(journey_gba(s), &s->names, species, buf, len);
+}
+
+static const char* win_text(const struct pd_journey_team* t, char* buf, size_t len) {
+    char number[12];
+    snprintf(number, sizeof number, "%d", t->number);
+    if (t->number) pd_trf(buf, len, "WIN {0}", number, NULL, NULL, NULL);
+    else snprintf(buf, len, "%s", pd_tr("WIN"));
+    return buf;
+}
+
+static void journey_items_tab(struct pd_library* l, struct pd_canvas* c) {
+    struct pd_library_saves* s = S(l);
+    const int y = TITLE_Y + TITLE_H + LIB_M, n = item_rows(s, longIds);
+    char name[40];
+    for (int i = 0; i < n; i++) {
+        const struct pd_journey_item* t = &journey.t->items[journey.item[longIds[i]]];
+        struct row_draw* r = &longRows[i];
+        memset(r, 0, sizeof *r);
+        journey_item_text(s, longIds[i], name, sizeof name);
+        if (t->quantity > 1) snprintf(longLabels[i], sizeof longLabels[i], "%.30s x%d", name, t->quantity > 999 ? 999 : t->quantity);
+        else snprintf(longLabels[i], sizeof longLabels[i], "%s", name);
+        r->label = longLabels[i];
+        snprintf(r->value, sizeof r->value, "%s", t->place);
+        r->muted = true;
+    }
+    static int lastRow = -1;
+    const int h = LIB_H - y - BUTTON_H - 2 * LIB_M;
+    if (n) row_list(l, c, y, h, longRows, longIds, n, s->itemRow, &s->itemScroll, 136, lastRow != s->itemRow);
+    else {
+        const int f = pd_list_box(c, PAGE_X, y, PAGE_W, 60);
+        pd_text_wrap(c, PAGE_X + f + 8, y + f + 8, PAGE_W - 2 * f - 16, 16, 2, pd_tr(s->itemsLeft ? "You've picked up every item." : "Nothing picked up yet."), PD_LABEL,
+                     PD_LABEL_SHADOW);
+    }
+    lastRow = s->itemRow;
+    static const char* const LABELS[3] = { "TAKEN", "STILL THERE", "BACK" };
+    static const int HITS[3] = { HIT_BUTTON, HIT_BUTTON + 1, HIT_DONE };
+    const int by = LIB_H - LIB_M - BUTTON_H, gap = 4, w = (PAGE_W - 2 * gap) / 3;
+    for (int i = 0; i < 3; i++)
+        lib_button(c, PAGE_X + i * (w + gap), by, w, BUTTON_H, LABELS[i], l->pressedHit == HITS[i] || i == (s->itemsLeft ? 1 : 0), HITS[i]);
+}
+
+static void journey_tab(struct pd_library* l, struct pd_canvas* c) {
+    struct pd_library_saves* s = S(l);
+    if (s->itemsOpen) {
+        journey_items_tab(l, c);
+        return;
+    }
+    const int y = TITLE_Y + TITLE_H + LIB_M, n = journey_rows(longIds);
+    char name[64];
+    for (int i = 0; i < n; i++) {
+        const int id = longIds[i];
+        struct row_draw* r = &longRows[i];
+        memset(r, 0, sizeof *r);
+        r->label = longLabels[i];
+        longLabels[i][0] = 0;
+        if (id >= JG_ITEMS) {
+            static const char* const TITLES[] = { "ITEMS", "MET ONCE", "DAY CARE", "ROAMING", "HALL OF FAME", "BOSSES", "MEMORY LINK" };
+            r->label = TITLES[id - JG_ITEMS];
+            r->group = true;
+            if (id == JG_BOSSES) snprintf(r->value, sizeof r->value, "%d/%d", journey.bossesDone, journey.t->bossCount);
+        } else if (id >= JN_CARE) {
+            if (id == JN_LINKED) {
+                char names[100] = "";
+                for (int k = 0; k < 3 && memoryLink.names[k][0]; k++) {
+                    const size_t at = strlen(names);
+                    snprintf(names + at, sizeof names - at, "%s%s", at ? " · " : "", memoryLink.names[k]);
+                }
+                PD_TRF1(linkedWith, "Linked with {0}", names);
+            }
+            r->label = id == JN_LINKED ? linkedWith : id == JN_LINK_BAD ? "This save's Memory Link data is damaged" : id == JN_CARE ? "No Pokémon there." : id == JN_ROAM ? "No Pokémon is roaming now." : "No wins at the League in this save.";
+            r->wide = true;
+        } else if (id >= J_MEMORY) {
+            r->label = memoryLink.title[id - J_MEMORY];
+            r->right = true;
+            snprintf(r->value, sizeof r->value, "%s", memoryLink.open[id - J_MEMORY] ? "UNLOCKED" : "-");
+            r->muted = !memoryLink.open[id - J_MEMORY];
+        } else if (id == J_LINK) {
+            r->label = "LINK A SAVE";
+            r->right = true;
+            snprintf(r->value, sizeof r->value, "%s", "From Black or White");
+        } else if (id >= J_BOSS) {
+            r->label = journey.t->bosses[id - J_BOSS].title;
+            snprintf(r->value, sizeof r->value, "%s", journey.bossDone[id - J_BOSS] ? "BEATEN" : "-");
+            r->muted = !journey.bossDone[id - J_BOSS];
+        } else if (id >= J_FAME) {
+            const struct pd_journey_team* t = &journey.team[id - J_FAME];
+            win_text(t, longLabels[i], sizeof longLabels[i]);
+            if (t->year) snprintf(r->value, sizeof r->value, "%d-%02d-%02d", t->year, t->month, t->day);
+            else // no date in this game: who won it
+                for (int m = 0; m < t->count; m++) {
+                    const struct pd_journey_fame_mon* f = &t->mons[m];
+                    const size_t len = strlen(r->value);
+                    if (len + 26 > sizeof r->value) break; // a whole name or none
+                    snprintf(r->value + len, sizeof r->value - len, "%s%s", len ? ", " : "", f->egg ? pd_tr("EGG") : f->name[0] ? f->name : journey_species(s, f->species, name, sizeof name));
+                }
+        } else if (id >= J_ROAM) {
+            const struct pd_journey_roaming* m = &journey.roaming[id - J_ROAM];
+            snprintf(longLabels[i], sizeof longLabels[i], "%s", journey_species(s, m->species, name, sizeof name));
+            if (m->maxHp) snprintf(r->value, sizeof r->value, "Lv%d · %d/%d", m->level, m->hp, m->maxHp);
+            else snprintf(r->value, sizeof r->value, "Lv%d", m->level);
+        } else if (id >= J_CARE) {
+            const struct pd_journey_day_care* d = &journey.dayCare[(id - J_CARE) / 3];
+            if ((id - J_CARE) % 3 == 2) {
+                r->label = "An egg is waiting";
+                r->wide = true;
+                continue;
+            }
+            const struct pd_journey_left* m = &d->mons[(id - J_CARE) % 3];
+            snprintf(longLabels[i], sizeof longLabels[i], "%s", m->name[0] ? m->name : journey_species(s, m->species, name, sizeof name));
+            if (m->levelNow > m->level) snprintf(r->value, sizeof r->value, "Lv%d > Lv%d", m->level, m->levelNow);
+            else snprintf(r->value, sizeof r->value, "Lv%d", m->level);
+        } else if (id >= J_ONCE) {
+            snprintf(longLabels[i], sizeof longLabels[i], "%s", once_text(s, id - J_ONCE, name, sizeof name));
+            snprintf(r->value, sizeof r->value, "%s", once_state(id - J_ONCE));
+            r->muted = !journey.canReturn[id - J_ONCE];
+        } else {
+            r->label = "PICKED UP ON THE WAY";
+            snprintf(r->value, sizeof r->value, "%d/%d", journey.itemsTaken, journey.items);
+        }
+    }
+    static int lastRow = -1;
+    row_list(l, c, y, LIB_H - y - BUTTON_H - 2 * LIB_M, longRows, longIds, n, s->journeyRow, &s->journeyScroll, 160, lastRow != s->journeyRow);
+    lastRow = s->journeyRow;
+    static const char* const LABELS[1] = { "SAVE" };
+    static const int HITS[1] = { HIT_WRITE };
+    bottom_buttons(l, c, 1, LABELS, HITS);
+}
+
+// --- COLLECTION (the app's SaveCollection): every readable save's party and PC in one list, opened from SAVE EDITOR's
 // game pick (Y or COLLECTION). A row opens that save in the editor on that Pokémon; BACK there comes back here, read again
 // (the edit may have been written). Its order is the saves' own (GAME), LEVEL or NAME; SHINY ONLY leaves the rest out. ---
 
+#if defined(__3DS__) || defined(__vita__)
 #define COL_MAX 4800 // a library's saves, each up to 6 + 14 x 30
+#else
+#define COL_MAX 16000 // with the DS and 3DS games' in, up to 6 + 32 x 30
+#endif
 #define COL_ICONS 96  // the Game Boy carts' different party icons (theirs go with each save; the GBA's come from one ROM)
 struct col_entry {
     int16_t game, at;
     uint8_t level;
     bool shiny, egg;
-    int8_t icon; // a Game Boy one's in colIcons, -1 = none; -2 = a GBA one's
+    int16_t icon; // a Game Boy one's in colIcons, -1 = none; -2 = a GBA one's; from COL_BIG on a DS or 3DS one's in colBig
     int species;
     char name[24], kind[24];
 };
 static uint32_t colIcons[COL_ICONS][256];
 static int colIconCount;
+// The DS and 3DS games' own, 32 x 32: each once, as many as the saves need.
+#define COL_BIG 1000
+static uint32_t (*colBig)[32 * 32];
+static int colBigCount, colBigRoom;
 static struct col_entry col[COL_MAX];
 static int colView[COL_MAX]; // the rows shown, in order: indexes into col
 enum { COL_BY_GAME, COL_BY_LEVEL, COL_BY_NAME, COL_ORDERS };
@@ -2663,11 +3392,35 @@ static int col_icon(const uint32_t* px) {
     return i;
 }
 
-// A Game Boy save's: opened (its cart read) and closed again.
-static void col_read_gb(struct pd_library* l, int game) {
+// [text] in [out], cut between two letters.
+static void cut(char* out, size_t len, const char* text) {
+    size_t n = strlen(text);
+    if (n >= len) for (n = len - 1; n && ((unsigned char) text[n] & 0xC0) == 0x80; n--) { }
+    memcpy(out, text, n);
+    out[n] = 0;
+}
+
+static int col_big(const uint32_t* px) {
+    int i = 0;
+    if (!px) return -1;
+    while (i < colBigCount && memcmp(colBig[i], px, sizeof colBig[i])) i++;
+    if (i < colBigCount) return COL_BIG + i;
+    if (i == colBigRoom) {
+        void* more = realloc(colBig, (size_t) (colBigRoom + 128) * sizeof *colBig);
+        if (!more) return -1;
+        colBig = more;
+        colBigRoom += 128;
+    }
+    memcpy(colBig[colBigCount++], px, sizeof *colBig);
+    return COL_BIG + i;
+}
+
+// A Game Boy, DS or 3DS save's: opened (its cart read) and closed again.
+static void col_read_ds(struct pd_library* l, int game) {
     struct pd_library_saves* s = S(l);
     lib_dsed_use(1);
     bool ok = !lib_dsed_load(l, game);
+    if (ok) lib_dsed_cart(l, game);
     const int slots = ok ? lib_dsed_traits()->boxSlots : 0;
     for (int i = 0; ok && i < PD_PARTY_SIZE + lib_dsed_boxes() * slots && s->colCount < COL_MAX; i++) {
         int k = i - PD_PARTY_SIZE, at = k < 0 ? PD_AT_PARTY(i) : PD_AT_BOX(k / slots, k % slots);
@@ -2681,9 +3434,9 @@ static void col_read_gb(struct pd_library* l, int game) {
         e->level = (uint8_t) v.level;
         e->egg = v.egg;
         e->shiny = lib_dsed_page(at, &p) && p.shiny;
-        e->icon = (int8_t) col_icon(lib_gbed_icon(v.species, v.egg));
-        snprintf(e->name, sizeof e->name, "%s", v.name);
-        snprintf(e->kind, sizeof e->kind, "%.23s", v.egg ? pd_tr("EGG") : lib_dsed_species_text(v.species));
+        e->icon = (int16_t) (lib_gbed_open() ? col_icon(lib_gbed_icon(v.species, v.egg)) : col_big(lib_dsed_icon(at)));
+        cut(e->name, sizeof e->name, v.name);
+        cut(e->kind, sizeof e->kind, v.egg ? pd_tr("EGG") : lib_dsed_species_text(v.species));
     }
     lib_dsed_close();
     lib_dsed_use(0);
@@ -2693,13 +3446,15 @@ static void col_read(struct pd_library* l) {
     struct pd_library_saves* s = S(l);
     const struct pd_library_host* h = l->host;
     s->colCount = 0;
-    colIconCount = 0;
+    colIconCount = colBigCount = 0;
     bool named = false;
     for (int i = 0; i < s->pick.count && s->colCount < COL_MAX; i++) {
         int game = s->pick.items[i];
         const struct pd_library_game* g = &l->games[game];
-        if (lib_gbed_game(g)) col_read_gb(l, game);
-        if (!editable(g)) continue;
+        if (!editable(g)) {
+            if (lib_dsed_editable(l, g)) col_read_ds(l, game);
+            continue;
+        }
         long n = h && h->read_save ? h->read_save(h->ctx, g->file, readBuf, sizeof readBuf) : -1;
         if (n <= 0 || pd_save_parse(&missingSave, readBuf, (size_t) n, pd_save_layout_for(g->code)) || pd_save_mismatch(&missingSave)) continue;
         if (!named) {
@@ -2893,6 +3648,7 @@ static void collection_top(struct pd_library* l, struct pd_canvas* c) {
         m.species = e->species;
         m.egg = e->egg;
         if (e->icon == -2) draw_mon(s, c, &m, lx, ty + 22, false);
+        else if (e->icon >= COL_BIG) lib_dsed_draw_icon(c, colBig[e->icon - COL_BIG], lx, ty + 22);
         else lib_gbed_draw_icon(c, e->icon < 0 ? NULL : colIcons[e->icon], lx, ty + 22, 1, false);
         char text[96], where[24];
         int tx = lx + 40;
@@ -2906,7 +3662,8 @@ static void collection_top(struct pd_library* l, struct pd_canvas* c) {
         pd_text_wrap(c, lx, ty + 94, cw, 16, 3, pd_tr("A opens its save in the editor on this Pokémon. BACK there comes back to this list."),
                      PD_MUTED, PD_MUTED_SHADOW);
     } else if (s->colLoaded) {
-        pd_text_wrap(c, lx, ty + 24, cw, 16, 4, pd_tr("Every Pokémon in your GBA and Game Boy saves, party and PC, in one list."), PD_LABEL, PD_LABEL_SHADOW);
+        pd_text_wrap(c, lx, ty + 24, cw, 16, 4, pd_tr(l->host && l->host->dsSaves ? "Every Pokémon in your saves, party and PC, in one list."
+                                                                                 : "Every Pokémon in your GBA and Game Boy saves, party and PC, in one list."), PD_LABEL, PD_LABEL_SHADOW);
     }
     lib_hint_bar(c, pd_tr("A: OPEN   X: ORDER   Y: SHINY   B: BACK"));
 }
@@ -2940,6 +3697,7 @@ void lib_saves_draw(struct pd_library* l, struct pd_canvas* c) {
         if (s->monPage) mon_page(l, c);
         else if (s->tab == TAB_BAG) bag_tab(l, c);
         else if (s->tab == TAB_TRAINER) trainer_tab(l, c);
+        else if (s->tab == TAB_JOURNEY) journey_tab(l, c);
         else {
             int top = TITLE_Y + TITLE_H + LIB_M;
             box_view(l, c, &s->sides[0], top, LIB_H - top - BUTTON_H - 2 * LIB_M);
@@ -3083,7 +3841,10 @@ static void tool_help(struct pd_library* l, struct pd_library_saves* s, struct p
         }
         y += 20 * pd_text_wrap(c, x, y, w, 20, 12, all, PD_LABEL, PD_LABEL_SHADOW) + 12;
         for (int i = 4; i < 6; i++) y += 20 * pd_text_wrap(c, x, y, w, 20, 4, pd_tr(lines[i]), PD_MUTED, PD_MUTED_SHADOW);
-        if (ds) pd_text_wrap(c, x, y, w, 20, 4, pd_tr("DS games: the party, the boxes, the bag and the money."), PD_MUTED, PD_MUTED_SHADOW);
+        if (ds) y += 20 * pd_text_wrap(c, x, y, w, 20, 4, pd_tr("DS games: the party, the boxes, the bag and the money."), PD_MUTED, PD_MUTED_SHADOW);
+        if (l->host && l->host->ctr_cart)
+            pd_text_wrap(c, x, y, w, 20, 4, pd_tr(s->page == PD_PAGE_EDITOR ? "3DS games: X, Y, Omega Ruby and Alpha Sapphire. Sun, Moon and the Ultra games only to look at."
+                                                                            : "3DS games: X, Y, Omega Ruby and Alpha Sapphire."), PD_MUTED, PD_MUTED_SHADOW);
         return;
     }
     for (int i = 0; i < 6; i++) pd_text_fit(c, TOP_M + lf + 8, TOP_BODY_Y + lf + 6 + i * 20, TOP_W - 2 * TOP_M - 2 * lf - 16, lines[i], i >= 4 ? PD_MUTED : PD_LABEL,
@@ -3156,7 +3917,7 @@ static void missing_top(struct pd_library* l, struct pd_canvas* c) {
     int x = TOP_M, w = TOP_W - 2 * TOP_M, h = TOP_BODY_END - TOP_M;
     int f = pd_title_box(c, x, TOP_M, w, h, PD_TITLE_FILL);
     int lx = x + f + 8, ty = TOP_M + f + 6, cw = w - 2 * f - 16;
-    char text[160], name[24], owned[24];
+    char text[240], name[40], owned[40];
     snprintf(text, sizeof text, pd_tr("MISSING  %d NOT CAUGHT"), s->missingCount);
     pd_text(c, lx, ty, text, PD_MUTED, PD_MUTED_SHADOW);
     if (!s->missingCount) return;
@@ -3165,7 +3926,8 @@ static void missing_top(struct pd_library* l, struct pd_canvas* c) {
     pd_text_fit(c, lx, ty + 24, cw, text, PD_VALUE, PD_VALUE_SHADOW);
     const char* game = missing_game(l, e);
     if (!game) {
-        pd_text_wrap(c, lx, ty + 52, cw, 16, 3, pd_tr(s->sides[0].ds && lib_gbed_open() ? "None of your other Game Boy saves has one, or one that evolves into it by trading."
+        pd_text_wrap(c, lx, ty + 52, cw, 16, 3, pd_tr(s->sides[0].ds && lib_ctred_open() ? "None of your other 3DS saves has one, or one that evolves into it by trading."
+                                           : s->sides[0].ds && lib_gbed_open() ? "None of your other Game Boy saves has one, or one that evolves into it by trading."
                                            : s->sides[0].ds ? "None of your other DS saves has one, or one that evolves into it by trading."
                                                                        : "None of your other GBA saves has one, or one that evolves into it by trading."),
                      PD_LABEL, PD_LABEL_SHADOW);
@@ -3181,7 +3943,7 @@ static void missing_top(struct pd_library* l, struct pd_canvas* c) {
         snprintf(text, sizeof text, pd_tr("%s's %s Lv%d (%s) evolves into it as it arrives: TRADE SAVES."), game, owned, e->level, where);
     else snprintf(text, sizeof text, pd_tr("%s has one, Lv%d (%s): TRADE SAVES brings it."), game, e->level, where);
     pd_text_wrap(c, lx, ty + 52, cw, 16, 4, text, PD_LABEL, PD_LABEL_SHADOW);
-    if (!e->reachable) pd_text_wrap(c, lx, ty + 52 + 4 * 16 + 8, cw, 16, 3, pd_tr(e->why), PD_VALUE, PD_VALUE_SHADOW);
+    if (!e->reachable) pd_text_wrap(c, lx, ty + 52 + 4 * 16 + 8, cw, 16, 4, pd_tr(e->why), PD_VALUE, PD_VALUE_SHADOW);
 }
 
 static void trainer_top(struct pd_library_saves* s, struct pd_canvas* c) {
@@ -3236,6 +3998,148 @@ static int trade_arrows(struct pd_canvas* c) {
     return b.y + b.h + 6;
 }
 
+static void journey_icon(struct pd_library_saves* s, struct pd_canvas* c, int species, bool egg, bool shiny, int x, int y, int scale) {
+    if (s->sides[0].ds) {
+        ds_use(&s->sides[0]);
+        lib_dsed_draw_species(c, species, egg, x, y, scale);
+    } else if (!s->icons || !pd_draw_mon_icon_shiny(c, &s->names, egg ? PD_SPECIES_EGG : species, shiny, x, y, scale, false))
+        pd_draw_party_ball(c, x + (32 * scale - 20) / 2, y + (32 * scale - 20) / 2);
+}
+
+// JOURNEY's row in full: who with its icon, a win's six, a boss's or an item's place.
+static void journey_top(struct pd_library_saves* s, struct pd_canvas* c) {
+    const int x = TOP_M, w = TOP_W - 2 * TOP_M, h = TOP_BODY_END - TOP_M;
+    const int f = pd_title_box(c, x, TOP_M, w, h, PD_TITLE_FILL);
+    const int lx = x + f + 8, ty = TOP_M + f + 6, cw = w - 2 * f - 16;
+    char name[64], text[240], second[64];
+    if (s->itemsOpen) {
+        snprintf(text, sizeof text, "%s  %d/%d", pd_tr("ITEMS"), journey.itemsTaken, journey.items);
+        pd_text(c, lx, ty, text, PD_MUTED, PD_MUTED_SHADOW);
+        if (s->itemRow < 0 || s->itemRow >= journey.items) return;
+        const struct pd_journey_item* t = &journey.t->items[journey.item[s->itemRow]];
+        journey_item_text(s, s->itemRow, name, sizeof name);
+        if (t->quantity > 1) snprintf(text, sizeof text, "%s x%d", name, t->quantity);
+        else snprintf(text, sizeof text, "%s", name);
+        pd_text_fit(c, lx, ty + 24, cw, text, PD_VALUE, PD_VALUE_SHADOW);
+        snprintf(text, sizeof text, "%s%s%s", t->place, t->where[0] ? " · " : "", t->where);
+        pd_text_fit(c, lx, ty + 42, cw, text, PD_LABEL, PD_LABEL_SHADOW);
+        if (t->hidden) pd_text_fit(c, lx, ty + 60, cw, pd_tr("hidden item"), PD_LABEL, PD_LABEL_SHADOW);
+        if (!journey.taken[s->itemRow]) return;
+        pd_text_fit(c, lx, ty + 84, cw, pd_tr("PUT BACK"), PD_VALUE, PD_VALUE_SHADOW);
+        PD_TRF2(text, "{0} will be at {1} to pick up again. The one you have stays in your bag.", name, t->place);
+        pd_text_wrap(c, lx, ty + 102, cw, 16, 5, text, PD_MUTED, PD_MUTED_SHADOW);
+        return;
+    }
+    const int r = s->journeyRow;
+    const char* title = r >= JN_CARE ? NULL : r >= J_LINK ? "MEMORY LINK" : r >= J_BOSS ? "BOSSES" : r >= J_FAME ? NULL : r >= J_ROAM ? "ROAMING" : r >= J_CARE ? "DAY CARE" : r >= J_ONCE ? "MET ONCE" : "ITEMS";
+    if (title) pd_text(c, lx, ty, pd_tr(title), PD_MUTED, PD_MUTED_SHADOW);
+    if (r >= JN_CARE) return;
+    if (r >= J_MEMORY) {
+        const int i = r - J_MEMORY;
+        const int lines = pd_text_wrap(c, lx, ty + 24, cw, 16, 3, memoryLink.title[i], PD_VALUE, PD_VALUE_SHADOW);
+        const int ny = ty + 24 + 16 * (lines > 0 ? lines : 1) + 2;
+        pd_text(c, lx, ny, memoryLink.open[i] ? pd_tr("UNLOCKED") : "-", PD_LABEL, PD_LABEL_SHADOW);
+        if (memoryLink.open[i]) pd_text_wrap(c, lx, ny + 22, cw, 16, 5, memoryLink.hint[i], PD_MUTED, PD_MUTED_SHADOW);
+        return;
+    }
+    if (r == J_LINK) {
+        pd_text_fit(c, lx, ty + 24, cw, pd_tr("LINK A SAVE"), PD_VALUE, PD_VALUE_SHADOW);
+        pd_text_fit(c, lx, ty + 42, cw, pd_tr("From Black or White"), PD_LABEL, PD_LABEL_SHADOW);
+        pd_text_wrap(c, lx, ty + 66, cw, 16, 4, pd_tr("The game's save is only read, never changed."), PD_MUTED, PD_MUTED_SHADOW);
+        return;
+    }
+    if (r >= J_BOSS) {
+        const struct pd_journey_boss* b = &journey.t->bosses[r - J_BOSS];
+        pd_text_fit(c, lx, ty + 24, cw, b->title, PD_VALUE, PD_VALUE_SHADOW);
+        pd_text_fit(c, lx, ty + 42, cw, b->where, PD_LABEL, PD_LABEL_SHADOW);
+        if (journey.bossDone[r - J_BOSS]) pd_text_fit(c, lx, ty + 60, cw, pd_tr("BEATEN"), PD_LABEL, PD_LABEL_SHADOW);
+        return;
+    }
+    if (r >= J_FAME) {
+        const struct pd_journey_team* t = &journey.team[r - J_FAME];
+        pd_text(c, lx, ty, win_text(t, text, sizeof text), PD_VALUE, PD_VALUE_SHADOW);
+        if (t->year) {
+            snprintf(text, sizeof text, "%d-%02d-%02d", t->year, t->month, t->day);
+            pd_text_right(c, lx + cw, ty, text, PD_LABEL, PD_LABEL_SHADOW);
+        }
+        const int gap = 6, cellW = (cw - gap) / 2, room = (TOP_M + h - f - 4 - (ty + 20)) / 3, cellH = room > 44 ? 44 : room;
+        for (int i = 0; i < t->count; i++) {
+            const struct pd_journey_fame_mon* m = &t->mons[i];
+            const int cx = lx + (i % 2) * (cellW + gap), cy = ty + 20 + (i / 2) * cellH + (cellH - 36) / 2;
+            pd_round_rect(c, cx, cy, cellW, 36, 4, PD_LIST_FILL);
+            journey_icon(s, c, m->species, m->egg, m->shiny, cx + 2, cy + 2, 1);
+            const int tx = cx + 38, tw = cellW - 42;
+            pd_text_fit(c, tx, cy + 3, tw, m->egg ? pd_tr("EGG") : m->name[0] ? m->name : journey_species(s, m->species, name, sizeof name), PD_LABEL, PD_LABEL_SHADOW);
+            if (m->egg) continue;
+            snprintf(text, sizeof text, "Lv%d%s%s", m->level, m->shiny ? "  " : "", m->shiny ? pd_tr("SHINY") : "");
+            pd_text_fit(c, tx, cy + 18, tw, text, PD_VALUE, PD_VALUE_SHADOW);
+        }
+        return;
+    }
+    if (r == J_ITEMS) {
+        pd_text_fit(c, lx, ty + 24, cw, pd_tr("PICKED UP ON THE WAY"), PD_LABEL, PD_LABEL_SHADOW);
+        snprintf(text, sizeof text, "%d/%d", journey.itemsTaken, journey.items);
+        pd_text(c, lx, ty + 42, text, PD_VALUE, PD_VALUE_SHADOW);
+        return;
+    }
+    // A Pokémon: its icon at twice its size on a well, then who and how it is.
+    int species = 0;
+    bool egg = false, shiny = false;
+    const char *who = name, *note = NULL;
+    second[0] = text[0] = 0;
+    if (r >= J_ROAM) {
+        const struct pd_journey_roaming* m = &journey.roaming[r - J_ROAM];
+        species = m->species;
+        shiny = m->shiny;
+        journey_species(s, species, name, sizeof name);
+        if (m->maxHp) snprintf(text, sizeof text, "Lv%d · %d/%d", m->level, m->hp, m->maxHp);
+        else snprintf(text, sizeof text, "Lv%d", m->level);
+        if (shiny) snprintf(second, sizeof second, "%s", pd_tr("SHINY"));
+    } else if (r >= J_CARE) {
+        const struct pd_journey_day_care* d = &journey.dayCare[(r - J_CARE) / 3];
+        const int k = (r - J_CARE) % 3;
+        if (d->name) snprintf(second, sizeof second, "%s", d->name);
+        if (k == 2) {
+            egg = true;
+            who = pd_tr("An egg is waiting");
+        } else {
+            const struct pd_journey_left* m = &d->mons[k];
+            species = m->species;
+            journey_species(s, species, name, sizeof name);
+            if (m->name[0]) who = m->name;
+            const bool named = m->name[0] && strcasecmp(m->name, name);
+            if (m->levelNow > m->level) snprintf(text, sizeof text, "%s%sLv%d > Lv%d", named ? name : "", named ? "  " : "", m->level, m->levelNow);
+            else snprintf(text, sizeof text, "%s%sLv%d", named ? name : "", named ? "  " : "", m->level);
+        }
+    } else {
+        const int i = r - J_ONCE;
+        species = journey.nationalIds ? journey.t->once[i].national : journey.t->once[i].gen3;
+        once_text(s, i, name, sizeof name);
+        const int met = journey.met[i];
+        snprintf(text, sizeof text, "%s", pd_tr(met == PD_MET_CAUGHT ? "CAUGHT" : met == PD_MET_FOUGHT ? "MET" : met == PD_MET_GONE ? "GOT AWAY" : "-"));
+        if (journey.canReturn[i])
+            note = met == PD_MET_FOUGHT ? "{0} will be where you first met it. The game itself never brings this one back."
+                                        : "{0} will be where you first met it, the way the game puts it back after a win at the League.";
+    }
+    const int top = ty + 22, well = 70;
+    pd_round_rect(c, lx, top, well, well, 4, PD_LIST_FILL);
+    journey_icon(s, c, species, egg, shiny, lx + 3, top + 1, 2);
+    const int tx = lx + well + 8, tw = cw - well - 8;
+    pd_text_fit(c, tx, top + 4, tw, who, PD_LABEL, PD_LABEL_SHADOW);
+    pd_text_fit(c, tx, top + 22, tw, text, PD_VALUE, PD_VALUE_SHADOW);
+    pd_text_fit(c, tx, top + 40, tw, second, PD_LABEL, PD_LABEL_SHADOW);
+    if (note) {
+        pd_text_fit(c, lx, top + well + 6, cw, pd_tr("BRING BACK"), PD_VALUE, PD_VALUE_SHADOW);
+        PD_TRF1(text, note, name);
+        pd_text_wrap(c, lx, top + well + 24, cw, 16, 5, text, PD_MUTED, PD_MUTED_SHADOW);
+    }
+}
+
+static const char* page_hint(const struct pd_library_saves* s) {
+    return pd_tr(s->textPage == CHECK_TEXT ? "UP DOWN: SCROLL   L R: NEXT   B: BACK" : s->textPage == PASTE_TEXT ? "UP DOWN: SCROLL   A: PASTE   B: CANCEL"
+                                           : "LEFT RIGHT: CHANGE   A: PICK   L R: NEXT   X: SAVE   B: BACK");
+}
+
 void lib_saves_draw_top(struct pd_library* l, struct pd_canvas* c) {
     struct pd_library_saves* s = S(l);
     struct lib_area a, b;
@@ -3251,6 +4155,14 @@ void lib_saves_draw_top(struct pd_library* l, struct pd_canvas* c) {
                         : s->page == PD_PAGE_EDITOR ? pd_tr("A: OPEN ITS SAVE   Y: COLLECTION   B: GAMES") : pd_tr("A: OPEN ITS SAVE   B: GAMES"));
         return;
     }
+    if (s->page == PD_PAGE_EDITOR && s->tab == TAB_JOURNEY) {
+        journey_top(s, c);
+        const bool back = s->journeyRow >= J_ONCE && s->journeyRow < J_CARE && journey.canReturn[s->journeyRow - J_ONCE];
+        lib_hint_bar(c, pd_tr(s->itemsOpen ? (s->itemsLeft ? "Y: TAKEN   L R: PAGE   B: BACK" : "A: PUT BACK   Y: STILL THERE   L R: PAGE   B: BACK")
+                              : s->journeyRow == J_ITEMS ? "A: OPEN   X: SAVE   SELECT: TABS   B: CLOSE"
+                              : back ? "A: BRING BACK   X: SAVE   SELECT: TABS   B: CLOSE" : "L R: PAGE   X: SAVE   SELECT: TABS   B: CLOSE"));
+        return;
+    }
     if (s->page == PD_PAGE_EDITOR && s->sides[0].ds && s->tab == TAB_BAG) {
         lib_dsed_draw_bag_top(c, s->pocket, s->bagRow, pd_tr("A: HOW MANY   Y: ADD   L R: POCKETS   X: SAVE   SELECT: TABS"));
         return;
@@ -3263,7 +4175,7 @@ void lib_saves_draw_top(struct pd_library* l, struct pd_canvas* c) {
     if (s->page == PD_PAGE_EDITOR && s->sides[0].ds) {
         bool trainer = s->tab == TAB_TRAINER && !s->monPage;
         int at = s->monPage ? s->monAt : s->held != PD_AT_NONE ? s->held : cursor_at(s);
-        lib_dsed_draw_top(c, at, trainer, s->monPage ? pd_tr("LEFT RIGHT: CHANGE   A: PICK   L R: NEXT   X: SAVE   B: BACK")
+        lib_dsed_draw_top(c, at, trainer, s->monPage ? page_hint(s)
                                           : trainer ? pd_tr("A: CHANGE   X: SAVE   SELECT: TABS   B: CLOSE")
                                           : s->held != PD_AT_NONE ? pd_tr("A: PUT IT HERE   L R: PARTY / BOXES   B: PUT IT BACK")
                                                                   : pd_tr("A: MOVE   Y: EDIT   L R: PARTY / BOXES   X: SAVE   SELECT: TABS"));
@@ -3276,7 +4188,7 @@ void lib_saves_draw_top(struct pd_library* l, struct pd_canvas* c) {
             bool has = pd_save_mon_at(&side->save, s->monAt, &m);
             mon_window(s, c, has ? &m : NULL, a.x, a.y, a.w, a.h, NULL, "");
             if (b.w > 0) stats_window(s, c, s->monAt, b.x, b.y, b.w, b.h);
-            lib_hint_bar(c, pd_tr("LEFT RIGHT: CHANGE   A: PICK   L R: NEXT   X: SAVE   B: BACK"));
+            lib_hint_bar(c, page_hint(s));
             return;
         }
         if (s->tab == TAB_BAG) {

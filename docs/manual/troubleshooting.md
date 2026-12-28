@@ -49,6 +49,10 @@ On a Chromebook with an Intel or AMD processor, every DS game stayed on a white 
 
 If PokeDaisy says `INCOMPLETE DS ROM` when you start it, the file is smaller than the game it holds: part of the game was cut off when it was copied or patched, and the game stops on a black screen once it needs that part. Get a complete copy of your game. A trimmed copy, cut to the end of the game's own data, plays fine and doesn't get this warning.
 
+## START doesn't open the menu in a DS game
+
+The DS games open their menu with `X`. `START` only does it in the games whose own options have a button setting for that. If `X` does nothing on a computer, a Linux handheld or the Switch, look at `HOTKEYS` in PokeDaisy's own menu: a button used there never reaches the game.
+
 ## A 3DS game stops and says the graphics driver stopped it
 
 Sometimes your device's graphics driver gives up partway through a 3DS game. Before version 1.7.1 the whole app closed when that happened. Now the game stops and PokeDaisy says so, and you can open the game again from the library.
@@ -98,7 +102,7 @@ Play for a while and it fills in. If you'd rather always hear something, set `FF
 
 The game is running faster than normal. Above `1×`, `FF MUSIC` on `STEADY` (the default) plays the song alone, without the game's own sounds. `GAME SPEED` is kept for each game, and the `SPEED CYCLE` hotkey changes it, so one press by mistake is enough to leave a game at `1.5×`.
 
-Set `GAME SPEED` back to `1×` in the companion's `SETTINGS`, and turn fast-forward off if it's on. To hear every sound at a higher speed, set `FF MUSIC` to `SPED-UP`.
+Set `GAME SPEED` back to `1×` in the companion's `SETTINGS`, and turn fast-forward off if it's on. To hear every sound at a higher speed, set `FF MUSIC` to `SPED-UP`. In a Game Boy game on Android you can also keep `STEADY` and turn on `FF SOUNDS`, in `SPEED OPTIONS`.
 
 ## The game feels choppy or the device runs hot
 
@@ -150,7 +154,7 @@ If the companion has disappeared from its screen entirely, you may have tapped `
 
 PokeDaisy has no ads and no tracking. Your games and saves never leave your device. It only goes online for these:
 
-- **Update check.** It asks PokeDaisy's website for the newest release when you open the library (and when you tap `VERSION`), and downloads it only if you say so.
+- **Update check.** It asks PokeDaisy's website for the newest release when you open the library (and when you tap `VERSION`), and downloads it only if you say so. The Switch and PS Vita versions don't: they never go online.
 - **The manual.** `HELP` loads this manual from the PokeDaisy website and keeps a copy for reading offline.
 - **Cover art**, only if you add your own key under Settings > `COVER ART`: from SteamGridDB and RetroAchievements. To find a game's art, RetroAchievements is asked by the ROM's fingerprint (its MD5, or for a DS game the fingerprint RetroAchievements uses for DS carts), never the file.
 - **ScreenScraper**, only if you sign in: each game's name, size and fingerprints (CRC, MD5, SHA-1; on a computer the SHA-1 alone), to find its media, sent with your screenscraper.fr username and password.

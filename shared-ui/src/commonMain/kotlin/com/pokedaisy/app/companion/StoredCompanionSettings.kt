@@ -60,6 +60,9 @@ interface StoredCompanionSettings {
     /** MIRAGE ISLAND - see [com.pokedaisy.app.Prefs.mirageIsland]. Off by default. */
     val mirageIsland: Boolean get() = false
     fun setMirageIsland(on: Boolean) {}
+    /** TEXT CLICK - see [com.pokedaisy.app.Prefs.textClick]. On by default: the game's own. */
+    val textClick: Boolean get() = true
+    fun setTextClick(on: Boolean) {}
     /** SKIP NICKNAMES - see [com.pokedaisy.app.Prefs.skipNicknames]. Off by default. */
     val skipNicknames: Boolean get() = false
     fun setSkipNicknames(on: Boolean) {}
@@ -87,6 +90,9 @@ interface StoredCompanionSettings {
     /** What fast-forward sounds like ([FfMusicMode]). */
     val ffMusicMode: FfMusicMode
     fun setFfMusicMode(mode: FfMusicMode)
+    /** FF SOUNDS: a Game Boy game's sound effects over STEADY's song - see [Prefs.ffSounds]. */
+    val ffSounds: Boolean get() = false
+    fun setFfSounds(on: Boolean) {}
     /** Where fast-forward applies ([FfMode]). */
     val ffMode: FfMode
     fun setFfMode(mode: FfMode)

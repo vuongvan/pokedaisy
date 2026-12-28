@@ -59,10 +59,31 @@ no source checksum in the format, so the base is the library ROM every window's 
 same way and builds a new `.3ds` under the hack's own title id (docs/3DS_GAMES_PLAN.md, with a 3DS game's TEXTURE PACK). `BpsPatchTest` (a hand-built patch with every action, and the player's `FireRed QoL.bps`); ui-preview
 `library-patch-*`.
 
+**Updates outside Android** (2026-12-26): every C build reads the site's short list (`website/src/lib/updates.js`,
+`/api/releases/v1/updates.txt`; the 3DS a copy at `http://dl.pokedaisy.com/updates.txt`, plain http because its own TLS can't open
+the site, uploaded by `website/scripts/updates-list.mjs` at the end of `publish.sh`). The list only offers. What's installed is
+decided by the release's `pokedaisy-update.txt`, signed on the owner's machine (`scripts/sign_update.py`, Ed25519) and checked
+against `3ds/core/pd_update_keys.h`: with an empty table no build installs, it shows the release's page. Core `3ds/core/pd_update*.c`,
+computers `linux/update.c` (curl, a thread) + `linux/update_files.c` (the swap: every step can be cut by a power loss,
+`test_update_files`), 3DS `3ds/ctr/update3ds.c`, iPhone `IosUpdates` (offer only). Traps: a build looks by itself only in a folder
+with our `SOURCE.txt`; a port (`port.json`), an AppImage and the UWP app never install; on a Mac the whole `.app` is swapped under the
+name it has; Windows can't delete a running program, so the leftovers go at the next start. **Switch and Vita have no check: their
+legal pages promise they never go online.** A test's server: `POCKET_UPDATE_URL=http://127.0.0.1:<port>` with a build made with
+`-DPD_UPDATE_TEST_KEYS`.
+
 **Library menu: LOAD SAVE / INFO / HIDE**: LOAD SAVE (`GameSaves.load`) renames the current save to
 `<rom>.backup-<yyyyMMdd-HHmmss>.<ext>` beside it and writes the picked file under the name the game reads,
 then drops `SaveStates.freshBootFile` so the next start boots from the save instead of resuming (a resume
-or manual state holds the old progress and would write it back). INFO is `GameInfo` (quick pass, then a
+or manual state holds the old progress and would write it back).
+A GBA game's picked file first goes through `GbaSaveImport` (Android, iPhone) or `pd_save_import.c` (the computers' and
+Switch's IMPORT SAVE), which finds the save inside whatever another emulator put around it. **The two give the same answer and
+the same bytes: change both**, then `GBA_IMPORT_OUT=DIR` with `GbaSaveImportRealTest` and `make -C 3ds test-save-import
+SAVE_IMPORT_CASES=DIR` compare them. My Boy! publishes no format and we had no file from it, so nothing assumes one: the save is
+found by the game's own sector signatures and checksums, up to 4 KB in, and anything after it is dropped. VisualBoyAdvance's
+`.sav` is the plain memory; `.sps`, `.xps` and `.gsv` are its GameShark exports. Traps: Ruby and Sapphire's word at 0xAC isn't
+always 0 (Battle Tower record), so they are told by the rest of sector 0; only the original games (by the ROM's hash, never by its
+name) are held to their own kind, since a hack may have any layout; a hack with a signature of its own (Unbound, GS Chronicles) is
+known by it; a 64 KB file is half a save (the wrong flash size) and loads with a warning if it holds a whole slot. INFO is `GameInfo` (quick pass, then a
 second with CRC32/SHA1/companion check). **Releases + updater**: `versionName` is semver (`1.0.3`),
 tags are `v<versionName>`, GitHub releases with the APK attached; `AppUpdater` picks the highest-versioned
 release with an `.apk`, skipping drafts and pre-releases (publish a test build as a pre-release to keep it from users) and `AppUpdateFlow` downloads it into `cache/updates/` and opens the installer via the

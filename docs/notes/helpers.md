@@ -131,6 +131,10 @@ every frame (`ExpShare.mark`, mask from each sample; per frame because the battl
 `bl __divsi3` after `adds r1, r5` `nop`ed, a game-option patch with the others. Pauses RetroAchievements (`setExpShareActive`, like SHINY ODDS).
 MODERN (2026-11-23, Gold / Silver / Crystal, `ExpShare.Found.modern`, `GbGamePatches.expModern`; Red / Blue / Yellow since 2026-11-24, `expModernGen1`: wBoostExpByExpAll = 2 as the pass, wPartyFoughtCurrentEnemyFlags as the fighters): fighters paid first (boxes, level ups), then one
 line, then the rest at half with their level ups only (a second pass of the loop, wGivingExperienceToExpShareHolders = 2); offered only where found (`expShareModernSupported`), a saved MODERN runs as FULL elsewhere (`Mode.effective`). A Game Boy battle holds an EXP SHARE change until it ends (`GameOptions.gbBattleSeen`): MODERN prints its line from a routine in the padding and returns into it.
+On the GBA (agbcc's getexp, `ExpShare.modernWrites`) and Gen 4 (`EXP_MODERN` in `pk_nds_field.cpp`) MODERN never marks the party: it pays by
+the game's own who-fought bits, each Pokémon in its own box. Every word it changes has to match or it isn't there (GBA: not offered; DS: runs as
+FULL EXP). Japanese Diamond / Pearl have another compiler's routine: not offered. Headless proof on the DS: `nds_dump`'s `expshare 3`, a party
+written on a frame where every slot decrypts (the game re-encrypts one slot at a time, and a write into that makes a Bad Egg).
 
 Builds that changed that read (2026-12-22, `ExpShare.findByWriter`, tried after `findNewer`): the array from the loop that sets it, taken only
 when the getexp in the battle's own command table reads it. Odyssey / Let's Go pay everyone always (`sharedByGame`): row ON, greyed. The C hosts
@@ -154,14 +158,16 @@ N/A without a NEXT BOSS list (`LevelCap.hasBosses`). Doesn't pause achievements.
 The C hosts have retail's checks and Heart and Soul's own cap (`pd_qol_challenge_cap`), not Modern Emerald's, and only where `pd_guide_gen.c` has bosses.
 
 **AUTO REFILL** (2026-11-15, GAMEPLAY on the companion, `Prefs.repelRefill` OFF, NEW tag; `RepelRefill.kt`): a REPEL with 1..20 steps left
-(samples come once a second out of battle, ~15 bike steps) gets one more on top, from the activity's `updateRepelRefill` (each sample, a
+gets one more on top, from the activity's `updateRepelRefill` (each sample makes it ready; `GameAutoRefill.poll` reads the count alone
+every 50 ms between samples, `activeRepelReader`: the once-a-second sample missed the last 20 steps in FF, 0.7 s surfing at 4x; a
 field item job): GBA `refillRepel` (the field items' VarSet / RemoveBagItem past the "still working" check), DS `useGen4Repel` /
 `useGen5Repel(topUp = true)`. The kind working isn't kept by the game: `kindOf` the first count after none, else the smallest in the bag.
 
 **SHINY ALERT** (2026-11-15, GAMEPLAY on the companion, `Prefs.shinyAlert` OFF, NEW tag; `ShinyHunt.kt`): each sample's battle fed to
 `ShinyHunt.sample` (a wild battle counted once its foes are read, a shiny foe reported once a battle; `wild` = `isTrainerBattle`, else no
 FOE TEAM); the count per ROM (`Prefs.shinyHuntFor`, from 0 when turned on and after each shiny) is the row's subtitle. A shiny: FF off,
-`GbaInput.releaseAll` (turbo), the fanfare, an 8 s HUD line. Only where battlers read shiny (`shinyTarget`, SHINY ODDS' games). No pause:
+`GbaInput.releaseAll` (turbo), the fanfare, an 8 s HUD line. Only where battlers read shiny (`shinyTarget`, SHINY ODDS' games). On the DS a foe is shiny by its party record (`decodeGen4PartyMon`: the OT ID
+at the record's +0x0C, block A's +4; read at the block's +0x0C it never fired in a DS game before 1.7.3 beta 4, `DsShinyOddsTest`). No pause:
 the battle waits at its menu.
 
 **LAST BALL** (2026-11-15, the BATTLE tab's ball button, COMPANION > LAST BALL `Prefs.lastBallButton` ON, NEW tag; `BattleBall.kt`): BAG picked
@@ -218,7 +224,7 @@ two steps like the TM screen (`centerRelearnStart` / `Finish`: fade, then cleanu
 LoadStdWindowFrameGfx first: the relearner never loads the message box palette (15), which a loaded save's recap leaves dark (black word
 boxes). Ruby / Sapphire (no TM screen table): the Fallarbor tutor's own script, `special DisplayMoveTutorMenu` (`centerRelearnScript`). Offered only when `relearnableMoves` (DexDetails.levelUp) has some. The DS games
 (Platinum, HG / SS, B / W, B2 / W2: the carts `DsCartFeatures.bag` proves, and the hacks whose code is theirs) get all four, and party / move order and
-TMs from the bag (`DsPartyOrder.kt`, `DsTm.kt`), as RAM writes to the party's records (`DsCenter.kt`, every DS core): a record goes back in the form it was found in, since HG / SS keep one slot's blocks decrypted between frames with the flags clear and encrypt it again in place later. RELEARN's move and NICKNAME's letters are picked on the companion (the game's screens
+TMs from the bag (`DsPartyOrder.kt`, `DsTm.kt`), as RAM writes to the party's records (`DsCenter.kt`, every DS core): a record is written only at rest (`Open.atRest`: fully encrypted, flags clear), and the job waits up to 30 frames for one (`DsFieldActions.onRestingParty`). The games decrypt a record in place for every read and sum it, a third of HG's field frames end in the middle of that, and one written then becomes a Bad Egg (reproduced 2026-12-26 with nds_dump: 1 in 700 frames for one slot; the same write under INFINITE HP / PP and a party SWITCH). HEAL takes the mark off one whose data adds up (`wronglyMarked`). RELEARN's move and NICKNAME's letters are picked on the companion (the game's screens
 are overlays the field can't open). HG / SS's walking Pokémon follows a new lead only after the next game menu or door.
 
 **PLAYER LOOK** (2026-10-22, the companion's MAKEOVER group - first, a plain group title since 2026-11-23, only in a game it works in; per ROM: `Prefs.playerLookFor`, NEW tag; `PlayerLook.kt`,

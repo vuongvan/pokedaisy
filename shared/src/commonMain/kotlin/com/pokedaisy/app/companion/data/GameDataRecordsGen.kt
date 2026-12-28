@@ -4,6 +4,51 @@ package com.pokedaisy.app.companion.data
 // TOML there and run `make gamedata` (gamedata/README.md). Each one is built on first use, so
 // they can name each other and vals in any other file, whichever file is initialised first.
 
+// ---- gamedata/gen3/records/azul_agua.toml ----
+
+// The seen bits sit one byte later than FireRed's; both SaveBlock1 copies hold the same bytes, and caught is a subset.
+val AZUL_AGUA_DEX_FLAGS: DexFlags by lazy {
+    DexFlags(
+        block = DexFlagBlock.SAVE_BLOCK_2,
+        seen = 0x5DL,
+        caught = 0x28L,
+        bytes = 52,
+        seenCopies = listOf(0x5F8L, 0x3A6CL),
+    )
+}
+
+// Its gPokedexEntries are rev 0's 0x24 bytes, but a u16 id stands where the category's text was, into a table of 20-byte
+// names (entry 1: id 1, SEED, 0.7 m, 6.9 kg). TM / HM learnsets by BULBASAUR's bytes, sTMHMMoves by its moves. Its
+// evolutions aren't rev 0's rows, and its footprints weren't found.
+val POKEDEX_AZUL_AGUA: PokedexTables by lazy {
+    PokedexTables(
+        entries = 0x0875B5D8L,
+        entryCategoryNames = 0x0873EA44L,
+        entryCategoryLen = 20,
+        frontPics = 0x082E0684L,
+        palettes = 0x082E2948L,
+        speciesInfo = 0x08772BD4L,
+        speciesToNational = 0x0877005CL,
+        abilityNames = 0x082BE9A4L,
+        footprints = 0,
+        tmhmLearnsets = 0x08770FE4L,
+        tmhmMoves = 0x0873E308L,
+        flags = AZUL_AGUA_DEX_FLAGS,
+    )
+}
+
+// ---- gamedata/gen3/records/egg_moves.toml ----
+
+// gEggMoves' (daycare.c, GetEggMoves): u16 20000 + species, then its moves, ending 0xFFFF.
+val EGG_MOVE_POINTERS: List<Long> by lazy { listOf(0x0803EDE0L, 0x08041B44L, 0x08041B64L, 0x08041E68L, 0x08041E7CL, 0x08041F54L, 0x08041F64L, 0x080451F0L, 0x08045214L, 0x08045B40L, 0x08045B54L, 0x08045C14L, 0x08045C28L, 0x08045C50L, 0x08045C64L, 0x08045CACL, 0x08045D84L, 0x08048204L, 0x0806FE48L, 0x080703ECL, 0x080703F0L, 0x08071240L, 0x08090850L, 0x080909C0L, 0x08090A5CL, 0x08092510L, 0x080925D4L, 0x080A12DCL, 0x080A1300L, 0x080A13D4L, 0x080A13F8L, 0x080A5564L, 0x080A5C14L, 0x080A5C38L, 0x080A8010L, 0x080A8034L, 0x080B7528L, 0x08176774L, 0x0817889CL, 0x088957FCL, 0x08895820L, 0x08895C7CL, 0x08895CB4L, 0x08895CBCL) }
+
+// FireRed / LeafGreen's gTutorMoves' (party_menu.c, GetTutorMove): 15 u16 moves, sTutorLearnsets (a u16 of bits per
+// species) right behind them. The word that points at sTutorLearnsets is 0x4C further.
+val TUTOR_POINTERS_FIRERED: List<Long> by lazy { listOf(0x08120BE4L, 0x08120BBCL, 0x08120BF0L, 0x08120C18L, 0x08120C34L, 0x08120C5CL, 0x08120CB0L, 0x08120CD8L, 0x08120D1CL, 0x08120D44L, 0x08120F4CL, 0x081212FCL, 0x08121324L, 0x081213ACL, 0x081213D4L, 0x081214ECL) }
+
+// Emerald's (30 moves, a u32 of bits per species; sTutorLearnsets' own word 0x24 further).
+val TUTOR_POINTERS_EMERALD: List<Long> by lazy { listOf(0x081B236CL, 0x081B1E74L, 0x081B1E94L, 0x081B1F8CL, 0x081B1FA8L, 0x081B203CL, 0x081B6CB0L) }
+
 // ---- gamedata/gen3/records/emerald.toml ----
 
 // Emerald's own item.c: gBagPockets[ITEMS_POCKET=0/BALLS_POCKET=1/
@@ -2160,6 +2205,18 @@ val TRADE_EVO_FIRERED_REV1: TradeEvoFns by lazy {
         returnToField = 0x080567F0L,
         lockControls = 0x08069954L,
         codeCrcs = listOf(0xA970F637L, 0xB9EDBA19L, 0x95CA9A3EL, 0x0111A86EL),
+    )
+}
+
+// Rev 0's, the C hosts' (the app reads the same ones from TRADE_EVO_PORTS' BPRE0).
+val TRADE_EVO_FIRERED_REV0: TradeEvoFns by lazy {
+    TradeEvoFns(
+        getEvolutionTarget = 0x08042EC4L,
+        beginEvolutionScene = 0x080CDDA8L,
+        afterEvolution = 0x0300537CL,
+        returnToField = 0x080567DCL,
+        lockControls = 0x08069940L,
+        codeCrcs = listOf(0xA970F637L, 0xB9EDBA19L, 0xB892BBB7L, 0x0111A86EL),
     )
 }
 

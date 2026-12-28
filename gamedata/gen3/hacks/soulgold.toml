@@ -57,6 +57,7 @@ partyMonLayout = 'SOULGOLD_PARTY_MON'
 gMain = 0x030055C0
 saveBlock1Ptr = 0x030040C4
 saveBlock2Ptr = 0x030040C0
+saveCounter = 0x03005AF4
 # BOXES: gPokemonStoragePtr is the third save pointer here (gSaveBlock2Ptr + 8), 15 boxes of 76-byte plaintext records
 # (headless on the user's save, soulgold_party: box names, wallpapers, 31 Pokémon whose stats work out as the party's).
 pokemonStoragePtr = 0x030040C8
@@ -174,6 +175,7 @@ actionCursor = 0
 moveCursor = 0
 partyMenu = 0
 battlerControllerFuncs = 0
+saveCounter = 0
 shinyBelow = 0
 
 # A third build released as SoulGold v1.2 (sha1 2be7c99a..., "v1.2" on its title screen as well):
@@ -205,6 +207,8 @@ pokedex = 'POKEDEX_SOULGOLD_V1_2C'
 # (dex, wild and map tables). Its tables are byte for byte v1.2's, TM75 included.
 [config.soulgold_v1_2_1]
 base = 'soulgold_v1_2'
+saveCounter = 0x03005B0C
+loadedSave = 0x03005AF4
 # Its Pokemon's attacks are bit-packed (SOULGOLD_V1_2_1_PARTY_MON: the 4th move across two u16s, the PP 7-bit fields of
 # a u32), found with the game's own SetMonData headless.
 partyMonLayout = 'SOULGOLD_V1_2_1_PARTY_MON'

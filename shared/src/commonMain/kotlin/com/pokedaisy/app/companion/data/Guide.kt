@@ -225,8 +225,12 @@ enum class GuideId {
     // Pokémon RiverTeal: Emerald's trainer slots, its own League and towns; no area data.
     RIVERTEAL,
     POLISHED_CRYSTAL,
+    // Its 3.3.0: renumbered maps, their items and wild Pokémon changed in places.
+    POLISHED_CRYSTAL_V330,
     // The DS games: HeartGold and SoulSilver share their text, not their wild Pokémon.
     PLATINUM, HEARTGOLD, SOULSILVER,
+    // Diamond and Pearl (USA): one guide text, their own wild Pokémon.
+    DIAMOND, PEARL,
     // The Game Boy games: Yellow (all five languages), Red, Blue, retail Crystal, the Legacy hacks, Green (translated).
     YELLOW, RED, BLUE, CRYSTAL, YELLOW_LEGACY, CRYSTAL_LEGACY, GREEN,
     // Gold and Silver (USA / Europe): one guide text, their own wild Pokémon.
@@ -263,7 +267,7 @@ private fun builtInGuideId(game: GameKind?, live: GuideTables?): GuideId? = live
     // Epsilon Emerald runs as EMERALD, but its story, trainers and wild Pokémon are the remakes': no guide.
     GameKind.EMERALD -> if (runningEmeraldHack === hackTextEpsilonEmerald) null else GuideId.EMERALD
     // A Game Boy game: no GBA tables; its guide carries its own (GameGuide.world).
-    GameKind.POLISHED_CRYSTAL -> GuideId.POLISHED_CRYSTAL
+    GameKind.POLISHED_CRYSTAL -> if (activeGen2.polishedV330) GuideId.POLISHED_CRYSTAL_V330 else GuideId.POLISHED_CRYSTAL
     GameKind.YELLOW -> GuideId.YELLOW
     // Shin Pokémon Red runs as RED, but its trainers and wild Pokémon weren't checked against Red's: no guide.
     GameKind.RED -> if (gen1Shin) null else GuideId.RED
@@ -277,9 +281,10 @@ private fun builtInGuideId(game: GameKind?, live: GuideTables?): GuideId? = live
     GameKind.SILVER -> if (activeGen2 === GEN2_SILVER) GuideId.SILVER else null
     // A DS game: its guide carries its own tables too (Gen4World).
     // Renegade Platinum runs as PLATINUM, but its wild Pokémon and trainers are its own: no guide.
-    // Diamond / Pearl run as PLATINUM too, in a world of their own: no guide yet.
+    // Diamond / Pearl run as PLATINUM too, in a world of their own.
     // The Fairy Type build of Following Platinum is read Renegade's way but plays in Platinum's world: its guide stays.
-    GameKind.PLATINUM -> if (renegadePlatinum && !RenegadePlatinum.platinumWorld || diamondPearl) null else GuideId.PLATINUM
+    GameKind.PLATINUM -> if (diamondPearl) (if (pearlVersion) GuideId.PEARL else GuideId.DIAMOND)
+        else if (renegadePlatinum && !RenegadePlatinum.platinumWorld) null else GuideId.PLATINUM
     // Origin HeartGold runs as HEARTGOLD, but its world isn't HeartGold's (its own wild Pokémon, trainers, story): no guide.
     // So do Heartfelt Gold and HG Reloaded (hg-engine over the US cart: its own wild Pokémon and trainers).
     // So do Sacred Gold / Storm Silver (Drayano's: their own wild Pokémon and trainers).
@@ -364,7 +369,10 @@ private fun wholeGuide(id: GuideId?): GameGuide? = when (id) {
     GuideId.EMERALD_LEGACY -> GUIDE_EMERALD_LEGACY
     GuideId.MODERN_EMERALD -> GUIDE_MODERN_EMERALD
     GuideId.POLISHED_CRYSTAL -> GUIDE_POLISHED_CRYSTAL
+    GuideId.POLISHED_CRYSTAL_V330 -> GUIDE_POLISHED_CRYSTAL_V330
     GuideId.PLATINUM -> GUIDE_PLATINUM
+    GuideId.DIAMOND -> GUIDE_DIAMOND
+    GuideId.PEARL -> GUIDE_PEARL
     GuideId.HEARTGOLD -> GUIDE_HEARTGOLD
     GuideId.SOULSILVER -> GUIDE_SOULSILVER
     GuideId.BLACK -> GUIDE_BLACK

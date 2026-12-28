@@ -494,12 +494,39 @@ class N3dsSaveEditorTest {
         }
     }
 
+    /** The carts write the male and female signs with codes of their own: names read with everyone's. */
+    @Test
+    fun theSignsInANameReadAsAnyones() {
+        for (c in all()) {
+            assertTrue(c.name, c.game.speciesName(29)!!.endsWith("♀") && c.game.speciesName(32)!!.endsWith("♂"))
+        }
+    }
+
+    /** A regional form with its own abilities: CHECK and a pasted set go by the form's, not the species'. */
+    @Test
+    fun aFormsOwnAbilitiesCount() {
+        var forms = 0
+        for (c in listOfNotNull(ultraSun, ultraMoon).also { assumeTrue("no Ultra saves here", it.isNotEmpty()) }) {
+            val d = c.editor().data
+            for (b in 0 until d.boxCount) for (s in 0 until 30) {
+                val m = d.mon(BoxSlot(b, s)) as? Gen6BoxMon ?: continue
+                if (m.isEmpty || m.isEgg || m.isBadEgg || m.form == 0) continue
+                assertEquals(c.name, c.game.abilities(m.species, m.form), c.game.abilities(m))
+                if (c.game.abilities(m) != c.game.abilities(m.species)) forms++
+            }
+        }
+        assertTrue("$forms forms with abilities of their own", forms > 0)
+    }
+
     @Test
     fun theCartsIconsAreThere() {
         for (c in all()) {
             val icons = Gen6MonIcons.open(c.cart, N3dsLayout.forTitle(c.title))!!
             val missing = (1..c.game.layout.lastSpecies).filter { icons.get(it, false) == null }
             assertEquals("${c.name}", emptyList<Int>(), missing)
+            // A form is drawn as itself (No. 201's letters), one the game has no picture for as the first.
+            assertTrue(c.name, !icons.get(201, false, form = 1)!!.argb.contentEquals(icons.get(201, false)!!.argb))
+            assertTrue(c.name, icons.get(1, false, form = 20)!!.argb.contentEquals(icons.get(1, false)!!.argb))
         }
     }
 }

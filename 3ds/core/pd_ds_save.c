@@ -42,7 +42,7 @@ static const struct pd_ds_layout GEN4[] = {
      18, 0x1000, 0x12000, 0x12008, 0x12004, 0x64, 0x90, 0x98, 0x337, 0x1E,
      0x12B8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, false},
     {PD_DS_PLATINUM, "PLATINUM", 0x80000, 0, 0xCF2C, 0xCF2C, 0x121E4, HALF,
-     18, 0xFF0, 0, 0x11EE4, -1, 0x68, 0x98, 0xA0, 0x319, 0x1E,
+     18, 0xFF0, 0, 0x11EE4, -1, 0x68, 0x98, 0xA0, 0x31B, 0x1E,
      0x1328, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, false},
     {PD_DS_DP, "DIAMOND / PEARL", 0x80000, 0, 0xC100, 0xC100, 0x121E0, HALF,
      18, 0xFF0, 0, 0x11EE4, -1, 0x64, 0x90, 0x98, 0x139, 0x1E,
@@ -171,8 +171,8 @@ static int gen4_units(const uint8_t* b, int chars, uint16_t* units) {
 
 // A Gen 4 name as UTF-8 text, for the tools' lists.
 static void decode_name4(const uint8_t* b, int off, int chars, char* out, size_t len) {
-    uint16_t units[16];
-    int count = gen4_units(b + off, chars < 16 ? chars : 16, units);
+    uint16_t units[40]; // a Wonder Card's title is the longest: 36
+    int count = gen4_units(b + off, chars < 40 ? chars : 40, units);
     size_t n = 0;
     if (len) out[0] = 0;
     for (int i = 0; i < count && len; i++) n = put_utf8(out, n, len, units[i]);
@@ -409,6 +409,7 @@ static const char* open_gen5(struct pd_ds_save* s) {
         if (!s->general) return "out of memory";
         memcpy(s->general, s->raw, (size_t) l.size);
         s->pc = s->general;
+        memcpy(s->link, s->raw + PD_DS_LINK, PD_DS_LINK_LEN);
         return NULL;
     }
     return "not a Gen 5 save";
@@ -438,6 +439,35 @@ void pd_ds_close(struct pd_ds_save* s) {
     memset(s, 0, sizeof *s);
 }
 
+// The two blocks (Gen 5's are one: its whole half) and whether they changed.
+static size_t blocks_size(const struct pd_ds_save* s, size_t* general) {
+    *general = (size_t) (s->l.gen5 ? s->l.size : s->l.generalSize);
+    return *general + (s->l.gen5 ? 0 : (size_t) s->l.pcSize);
+}
+
+void* pd_ds_keep(const struct pd_ds_save* s) {
+    size_t general, all = blocks_size(s, &general);
+    uint8_t* k = malloc(1 + all + PD_DS_LINK_LEN);
+    if (!k) return NULL;
+    k[0] = s->dirty;
+    memcpy(k + 1 + all, s->link, PD_DS_LINK_LEN);
+    memcpy(k + 1, s->general, general);
+    if (all > general) memcpy(k + 1 + general, s->pc, all - general);
+    return k;
+}
+
+void pd_ds_restore(struct pd_ds_save* s, void* kept, bool put) {
+    size_t general, all = blocks_size(s, &general);
+    const uint8_t* k = kept;
+    if (k && put) {
+        s->dirty = k[0];
+        memcpy(s->general, k + 1, general);
+        if (all > general) memcpy(s->pc, k + 1 + general, all - general);
+        memcpy(s->link, k + 1 + all, PD_DS_LINK_LEN);
+    }
+    free(kept);
+}
+
 const char* pd_ds_build(struct pd_ds_save* s, uint8_t** out, size_t* len) {
     *out = NULL;
     *len = 0;
@@ -445,14 +475,23 @@ const char* pd_ds_build(struct pd_ds_save* s, uint8_t** out, size_t* len) {
     if (!o) return "out of memory";
     memcpy(o, s->raw, s->rawLen);
     if (s->l.gen5) {
+        // A Memory Link alone leaves both copies of the save as they were (the app's withData).
+        const bool linked = s->l.kind == PD_DS_B2W2 && memcmp(o + PD_DS_LINK, s->link, PD_DS_LINK_LEN);
+        if (linked) memcpy(o + PD_DS_LINK, s->link, PD_DS_LINK_LEN);
+        if (linked && !memcmp(o, s->general, (size_t) s->l.size)) {
+            *out = o;
+            *len = s->rawLen;
+            return NULL;
+        }
         memcpy(o, s->general, (size_t) s->l.size);
-        struct block { int off, len, idx; } blocks[30];
+        struct block { int off, len, idx; } blocks[31];
         int n = 0;
         blocks[n++] = (struct block){0, 0x3E0, 0};
         for (int i = 0; i < s->l.boxes; i++) blocks[n++] = (struct block){0x400 + i * 0x1000, 0xFF0, i + 1};
         blocks[n++] = (struct block){0x18400, s->l.itemsLen, 25};
         blocks[n++] = (struct block){0x18E00, s->l.partyLen, 26};
         blocks[n++] = (struct block){0x19400, s->l.trainerLen, 27};
+        blocks[n++] = (struct block){0x1C800, 0xA94, 34}; // the Wonder Cards (pd_gifts.c)
         blocks[n++] = (struct block){s->l.money, s->l.moneyLen, 52};
         blocks[n++] = (struct block){s->l.dex, s->l.dexLen, s->l.dexIndex};
         for (int i = 0; i < n; i++) {
@@ -932,6 +971,10 @@ int pd_ds_level_for(int growth, uint32_t exp) {
     return level;
 }
 
+uint32_t pd_ds_exp_for(int growth, int level) {
+    return growth < 0 || growth > 5 || level < 1 || level > 100 ? 0 : pd_experience_tables[growth][level];
+}
+
 void pd_ds_calc_stats(const struct pd_ds_mon* m, const uint8_t base[6], int level, int out[6]) {
     // CalculateMonStats (the same in Gen 3, 4 and 5): base, IV and a quarter of the EVs, the nature's tenth on the
     // stat it raises (nature / 5) and off the one it lowers (nature % 5), over Attack, Defense, Speed, Sp. Atk, Sp. Def.
@@ -975,6 +1018,7 @@ const char* pd_ds_live_deposit(struct pd_ds_save* s, int partySlot, int box) {
     if (box < 0 || box >= s->l.boxes) return "no such box";
     struct pd_ds_mon going;
     if (!pd_ds_party_mon(s, partySlot, &going) || going.empty) return "no such party slot";
+    if (!going.checksumOk) return "That POKéMON's data doesn't check out";
     if (mail_item(going.heldItem)) return "Take the Mail off first.";
     if (!others_fight(s, partySlot)) return "That's your last POKéMON that can fight.";
     int target = -1;
@@ -1001,6 +1045,7 @@ const char* pd_ds_live_swap(struct pd_ds_save* s, int partySlot, int box, int sl
     const char* why = box_mon_ready(s, box, slot, &mon);
     if (why) return why;
     if (!pd_ds_party_mon(s, partySlot, &going) || going.empty) return "no such party slot";
+    if (!going.checksumOk) return "That POKéMON's data doesn't check out";
     if (mail_item(going.heldItem)) return "Take the Mail off first.";
     // The box one comes in at full HP: it can fight unless it's an egg.
     if (mon.egg && !others_fight(s, partySlot)) return "That's your last POKéMON that can fight.";
@@ -1107,6 +1152,9 @@ static int gender4(uint32_t p, int ratio) {
 
 static uint32_t unown_of(uint32_t p) { return ((p & 3) | (p >> 6 & 0xC) | (p >> 12 & 0x30) | (p >> 18 & 0xC0)) % 28; }
 
+// Gen 5's own mark for it, beside N's (the bit under the gender's is the fateful encounter's).
+bool pd_ds_hidden_ability(const struct pd_ds_mon* m) { return m->logical[32 + 0x1A] & 1; }
+
 const char* pd_ds_reroll(struct pd_ds_save* s, int box, int slot, int nature, int shiny, int gender, int abilityNum, int genderRatio,
                          const int abilities[2], const struct pd_ds_species_data* data) {
     struct pd_ds_mon m;
@@ -1116,10 +1164,10 @@ const char* pd_ds_reroll(struct pd_ds_save* s, int box, int slot, int nature, in
     const bool gen5 = s->l.gen5;
     uint8_t logical[128];
     memcpy(logical, m.logical, 128);
-    const bool hidden = gen5 && (logical[32 + 0x18] & 1);
+    const bool hidden = gen5 && pd_ds_hidden_ability(&m);
     const bool two = abilities && abilities[1] && abilities[1] != abilities[0] && !hidden &&
                      (m.ability == abilities[0] || m.ability == abilities[1]);
-    if (abilityNum > 1 || (abilityNum == 1 && !two && !(abilities && abilities[1] == m.ability))) return "No Pokémon like that can exist";
+    if (abilityNum > 1 || (abilityNum >= 0 && !two && !(abilities && abilities[abilityNum] == m.ability))) return "No Pokémon like that can exist";
     if (gen5) {
         if (nature >= 0) logical[32 + 0x19] = (uint8_t) nature; // its own byte (it can differ from the personality's)
         if (shiny < 0 && gender < 0 && abilityNum < 0) return page_write(s, box, slot, logical, data);
@@ -1134,7 +1182,8 @@ const char* pd_ds_reroll(struct pd_ds_save* s, int box, int slot, int nature, in
     const int wantGender = gender >= 0 ? gender : gender4(p0, genderRatio);
     if (wantGender != gender4(p0, genderRatio) && (genderRatio == 0 || genderRatio >= 254)) return "No Pokémon like that can exist";
     const int bitAt = gen5 ? 16 : 0;
-    const uint32_t wantBit = abilityNum >= 0 ? (uint32_t) abilityNum : (p0 >> bitAt) & 1;
+    // The ability it has, which one from an older game can have without its personality's bit.
+    const uint32_t wantBit = abilityNum >= 0 ? (uint32_t) abilityNum : two ? m.ability == abilities[1] : (p0 >> bitAt) & 1;
 #define PARITY(p) ((((p) >> 31) ^ (p) ^ ot ^ (ot >> 16)) & 1)
     natureRng ^= p0 ^ (uint32_t) (box * 31 + slot);
     if (!natureRng) natureRng = 1;
@@ -2139,3 +2188,11 @@ const char* pd_ds_trade(struct pd_ds_save* a, int boxA, int slotA, struct pd_ds_
     }
     return NULL;
 }
+
+void pd_ds_record(const uint8_t raw[136], bool gen5, struct pd_ds_mon* out) { read_record(raw, false, NULL, gen5, out); }
+void pd_ds_text(const uint8_t* b, int chars, bool gen5, char* out, size_t len) {
+    if (gen5) decode_name5(b, 0, chars, out, len);
+    else decode_name4(b, 0, chars, out, len);
+}
+uint16_t pd_ds_crc(const uint8_t* b, int len) { return crc16(b, len); }
+bool pd_ds_magic(uint32_t magic) { return magic == 0x20060623 || magic == 0x20070903; }

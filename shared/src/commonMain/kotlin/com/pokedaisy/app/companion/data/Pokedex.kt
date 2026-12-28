@@ -78,7 +78,10 @@ data class SpeciesInfoDex(
     val levelUpOff: Int = -1,
     val teachableOff: Int = -1,
     val evolutionsOff: Int = -1,
-)
+) {
+    /** The egg move list's pointer, between the teachable list's and the evolutions' (struct SpeciesInfo); -1 = this build has none. */
+    val eggOff: Int get() = if (teachableOff >= 0 && evolutionsOff - teachableOff >= 8) teachableOff + 4 else -1
+}
 
 /**
  * Where the POKéDEX tab reads from: the ROM's own dex tables (entries,
@@ -167,6 +170,9 @@ data class PokedexTables(
      * -1 = the National Dex is always there (Unbound). */
     val nationalMagicOff: Int = 3,
     val nationalMagic: Int = 0xB9,
+    /** pokeemerald-expansion's gTMHMItemMoveIds from its first TM ({u16 item, u16 move} up to a 0 item): which move each
+     * machine teaches, for its name in the bag and on the AREA map ([ExpansionMachines]). 0 = not located. */
+    val machineItems: Long = 0,
     /** gEvolutionTable: 5 {u16 method, u16 param, u16 target, pad} per species
      * (see [EvolutionSource]); 0 = not located for this game yet. Found by
      * searching the retail ROMs for BULBASAUR's row (LEVEL 16 -> IVYSAUR). */
@@ -182,6 +188,8 @@ data class PokedexTables(
     val entryCategoryLen: Int = 12,
     /** The entry starts with a pointer to its category's text, not the text (Quetzal's 12-byte entries). */
     val entryCategoryPtr: Boolean = false,
+    /** The entry starts with a u16 id into this table of category names, [entryCategoryLen] bytes each (Azul Agua). 0 = its text. */
+    val entryCategoryNames: Long = 0,
     /** gBaseStats' shape, where it isn't vanilla's 28-byte one. */
     val baseStats: BaseStatsLayout = VANILLA_BASE_STATS,
     val entryHeightOff: Int = 0x0C,
@@ -206,6 +214,8 @@ data class PokedexTables(
     val tmhmMoves: Long = 0,
     /** The TMs before the HMs in [tmhmMoves]: vanilla's 50, or a CFRU hack's 120 (its [tmhmLearnsets] then 128 bits a species). */
     val tmCount: Int = 50,
+    /** The word that points at gEggMoves ([EggMoves.gba]); 0 = one of [EGG_MOVE_POINTERS], as nearly every game's is. */
+    val eggMovesAt: Long = 0,
 ) {
     /** Bytes per species in [tmhmLearnsets]: a bit a machine, in whole words. */
     val tmhmStride: Int get() = (tmCount + 8 + 31) / 32 * 4
@@ -1509,6 +1519,7 @@ val POKEDEX_MODERN_EMERALD = POKEDEX_EMERALD.copy(
     sb2DexOff = 0x1C,
     evolutions = 0, evoLayout = EvoLayout(EvoScheme.MODERN_EMERALD, table = 0x088F0100L, perMon = 8, record = 8),
     levelUpVanilla = 0x088F7BB8L, tmhmLearnsets = 0x088E3C24L, tmhmMoves = 0x088C4C58L,
+    eggMovesAt = 0x080D0690L,  // gEggMoves_Original's word; the modern list's is 4 further (ModernEmerald.dexFor)
 )
 
 /**
@@ -1740,7 +1751,8 @@ val POKEDEX_SOULGOLD_V1_2_1 = POKEDEX_SOULGOLD_V1_2.copy(
 fun pokedexMatchesRom(c: MemoryReader, t: PokedexTables): Boolean = runCatching {
     // Through the weight: 14-byte categories (R.O.W.E., Recharged Yellow) put it at +0x10.
     val e = c.readCoreMemory(t.entries + t.entryStride, maxOf(0x10, t.entryHeightOff + 4))
-    val category = if (t.entryCategoryPtr) Gen3Text.decode(c.readCoreMemory(u32le(e, 0), t.entryCategoryLen + 1)) else Gen3Text.decode(e, 0, t.entryCategoryLen)
+    val category = if (t.entryCategoryNames != 0L) Gen3Text.decode(c.readCoreMemory(t.entryCategoryNames + u16le(e, 0) * t.entryCategoryLen.toLong(), t.entryCategoryLen))
+        else if (t.entryCategoryPtr) Gen3Text.decode(c.readCoreMemory(u32le(e, 0), t.entryCategoryLen + 1)) else Gen3Text.decode(e, 0, t.entryCategoryLen)
     category.equals(t.probeCategory, ignoreCase = true) &&
         u16le(e, t.entryHeightOff) == t.probeHeight && u16le(e, t.entryHeightOff + 2) == t.probeWeight &&
         u16le(c.readCoreMemory(t.speciesToNational + 2L * (t.probeSpecies - 1), 2), 0) == 1 &&
@@ -2524,7 +2536,8 @@ object PokedexSource {
         val abilities = abilityIds.map { ability(t, it) }
         val hiddenId = t.hiddenAbilityOff.takeIf { it >= 0 }?.let { abilityAt(it) }?.takeIf { it != 0 }
         val hidden = hiddenId?.let { ability(t, it) }
-        val category = if (t.entryCategoryPtr) Gfx.u32(e, 0).takeIf(Gfx::inRom)?.let { Gen3Text.decode(rd(it, t.entryCategoryLen + 1)) }.orEmpty()
+        val category = if (t.entryCategoryNames != 0L) Gen3Text.decode(rd(t.entryCategoryNames + u16le(e, 0) * t.entryCategoryLen.toLong(), t.entryCategoryLen))
+            else if (t.entryCategoryPtr) Gfx.u32(e, 0).takeIf(Gfx::inRom)?.let { Gen3Text.decode(rd(it, t.entryCategoryLen + 1)) }.orEmpty()
             else Gen3Text.decode(e, 0, t.entryCategoryLen)
         return DexEntry(
             national = national,

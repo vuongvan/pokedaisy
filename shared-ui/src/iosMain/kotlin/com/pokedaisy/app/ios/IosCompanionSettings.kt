@@ -213,6 +213,7 @@ internal class IosCompanionSettings(
     override val alwaysCatchSupported get() = playback()?.options?.alwaysCatchSupported == true
     override val easyFishingSupported get() = playback()?.options?.easyFishingSupported == true
     override val mirageIslandSupported get() = playback()?.options?.mirageIslandSupported == true
+    override val textClickSupported get() = playback()?.options?.textClickSupported == true
     override val skipNicknamesSupported get() = playback()?.options?.skipNicknamesSupported == true
     override val fieldPoisonBadge get() = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.IOS_FIELD_POISON)
     override val battleRetry get() = prefs.battleRetry
@@ -252,6 +253,11 @@ internal class IosCompanionSettings(
     override val dayNightSupported get() = playback()?.dayNightSupported == true
     override val dayNightBadge get() = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.IOS_DAY_NIGHT)
     override val gamePickBadge get() = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.IOS_GAME_PICKER)
+    override val hasNotch get() = gameScreen()?.hasNotch == true
+    override fun setAvoidNotch(on: Boolean) {
+        stored.setAvoidNotch(on)
+        gameScreen()?.refreshPicture()
+    }
     override val shownRows get() = SharedSetting.available(
         running = game != null, cheats = cheatHost()?.supported == true, gba = romCode != null && !nds,
     )
@@ -321,7 +327,7 @@ internal class IosCompanionSettings(
         actions?.release(Hotkeys.Action.REWIND_HOLD)
         game?.revokeRewind()
     }
-    override val autoRunBuiltIn get() = hasRunningGame && activeGame in com.pokedaisy.app.companion.data.GAMES_WITH_OWN_AUTO_RUN
+    override val autoRunBuiltIn get() = hasRunningGame && com.pokedaisy.app.companion.data.gameRunsByItself
     override val runIndoorsSupported get() = !nds && fieldReadable && com.pokedaisy.app.companion.data.GameField.supportsRunIndoors(romCode.orEmpty())
     override val wildEncountersSupported get() = fieldReadable && options()?.wildFlagFound == true ||
         options()?.wildGateFound == true ||
@@ -636,6 +642,7 @@ internal class IosCompanionSettings(
         com.pokedaisy.app.companion.QuickAction.HEAL, com.pokedaisy.app.companion.QuickAction.FLASH,
         com.pokedaisy.app.companion.QuickAction.REPEL, com.pokedaisy.app.companion.QuickAction.WILD,
         com.pokedaisy.app.companion.QuickAction.BIKE, com.pokedaisy.app.companion.QuickAction.ROD,
+        com.pokedaisy.app.companion.QuickAction.SAVE_GAME,
         com.pokedaisy.app.companion.QuickAction.SAVE_STATE, com.pokedaisy.app.companion.QuickAction.LOAD_STATE,
         com.pokedaisy.app.companion.QuickAction.FF, com.pokedaisy.app.companion.QuickAction.TURBO,
         com.pokedaisy.app.companion.QuickAction.COMPANION, com.pokedaisy.app.companion.QuickAction.HUD,
@@ -648,6 +655,8 @@ internal class IosCompanionSettings(
             in IOS_SHOWN_ROWS -> com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.IOS_SHOWN_SETTINGS)
             com.pokedaisy.app.companion.SharedSetting.SIDE_BARS ->
                 com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.IOS_SIDE_BARS)
+            com.pokedaisy.app.companion.SharedSetting.CAMERA_NOTCH ->
+                com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.IOS_CAMERA_NOTCH)
             else -> null
         }
     override val quickMenuBadge get() = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.IOS_QUICK_SOFT_RESET)
@@ -655,6 +664,7 @@ internal class IosCompanionSettings(
         ?: com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.IOS_GB_FIELD_ACTIONS)
         ?: com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.IOS_GB_ENCOUNTERS)
         ?: com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.IOS_FLASH)
+        ?: com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.QUICK_SAVE_GAME)
         ?: com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.IOS_HEAL)
         ?: com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.IOS_QUICK_MENU)
     override val hotkeysBadge get() = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.IOS_GAME_HOTKEYS)

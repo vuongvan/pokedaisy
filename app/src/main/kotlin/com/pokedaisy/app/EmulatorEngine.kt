@@ -173,18 +173,8 @@ class EmulatorEngine(
 
     /** AUTO-RUN: B held for the player while walking on the field (holding B walks); never on a bike or in a menu. */
     private val autoRun get() = gameOptions.autoRun
-    /** The running game runs by itself ([com.pokedaisy.app.companion.data.GAMES_WITH_OWN_AUTO_RUN]): flipping B there walks. */
-    private var cachedAutoRunGame: com.pokedaisy.app.companion.data.GameKind? = null
-    private var cachedOwnAutoRun = false
-    private val ownAutoRun: Boolean
-        get() {
-            val g = com.pokedaisy.app.companion.data.activeGame
-            if (g !== cachedAutoRunGame) {
-                cachedAutoRunGame = g
-                cachedOwnAutoRun = g in com.pokedaisy.app.companion.data.GAMES_WITH_OWN_AUTO_RUN
-            }
-            return cachedOwnAutoRun
-        }
+    /** The running game runs by itself ([com.pokedaisy.app.companion.data.gameRunsByItself]): flipping B there walks. */
+    private val ownAutoRun: Boolean get() = com.pokedaisy.app.companion.data.gameRunsByItself
 
     /** The game's own region map (a Town Map, the Fly map) is up: [RegionMapWatch], GBA only. */
     @Volatile var regionMapOpen = false
@@ -288,6 +278,10 @@ class EmulatorEngine(
     /** What fast-forward sounds like (Settings: STEADY / SPED-UP / OFF). */
     @Volatile var ffMusicMode = FfMusicMode.STEADY
 
+    /** FF SOUNDS: the game's sound effects over STEADY's song, where they can be told from its music ([ffSoundsSupported]). */
+    @Volatile var ffSounds = false
+    val ffSoundsSupported: Boolean get() = musicSource?.effectChannels != null
+
     /** The game's own audio is paused this frame (FF with a STEADY clip or none yet, slow-mo, rewind, a held frame). */
     @Volatile var gameAudioPaused = false
     /** SMART: 1x while a menu screen or the region map is up ([FfMenuWatch], [RegionMapWatch]) - not a shop's ([ShopWatch]). */
@@ -382,7 +376,7 @@ class EmulatorEngine(
     private val battleInput = battle.controller
 
     /** A DS game's battle picks: the game's own touch-screen buttons pressed with the stylus ([NdsBattleTaps]). */
-    private val ndsTaps = NdsBattleTaps(MgbaCore::pkNdsTouch)
+    private val ndsTaps = NdsBattleTaps(MgbaCore::pkNdsTouch).also { it.takesTaps = telemetry::dsPanelTakesTaps }
 
     /** The DS game's header code: where its battle panels have their buttons ([NdsBattleTaps.layoutFor]). */
     var ndsGameCode: String = ""
@@ -648,6 +642,13 @@ class EmulatorEngine(
 
     /** DS CPU BOOST ([Prefs.dsCpuBoost]): the emulated ARM9 at twice the DS's clock, set between frames. */
     @Volatile var ndsCpuBoost = true
+    /** GBA SLOT: the GBA game in the DS's Slot 2 at the next start, null = none. */
+    @Volatile var gbaSlot: com.pokedaisy.app.companion.data.save.GbaSlotHost? = null
+    /** The one in it now, and frames since its save was last asked for. Emu thread. */
+    private var gbaSlotIn: com.pokedaisy.app.companion.data.save.GbaSlotHost? = null
+    private var gbaSlotTick = 0
+    /** The DS game changed the GBA game's save: written or not. From the emu thread, also as the game closes. */
+    @Volatile var onGbaSlotStored: ((com.pokedaisy.app.companion.data.save.GbaSlotHost.Stored) -> Unit)? = null
     /** DS 60 FPS ([Prefs.dsSmooth]): in-between 3D scenes, set between frames. */
     @Volatile var ndsSmooth = false
     /** BATTLE ZOOM ([Prefs.battleZoom], percent): a Gen 5 battle's 3D further back (melonDS, DSperate), set between frames. */
@@ -881,7 +882,7 @@ class EmulatorEngine(
     }
 
     private fun withSoundNote(label: String, speed: Float): String =
-        listOfNotNull(label, PlaybackPolicy.soundNote(speed, ffMusicMode)?.let { tr(it) }).joinToString("\n")
+        listOfNotNull(label, PlaybackPolicy.soundNote(speed, ffMusicMode, ffSounds && ffSoundsSupported)?.let { tr(it) }).joinToString("\n")
 
     /** What a game that starts at another speed than 1x says: GAME SPEED (kept per game) or the FF toggle, left on last time. */
     val startSpeedNotice: String? get() = when {
@@ -1285,6 +1286,9 @@ class EmulatorEngine(
         ndsScaleSet = -1
         MgbaCore.pkNdsSetCore(ndsCore)
         MgbaCore.pkNdsSetLanguage(MgbaCore.dsFirmwareLanguage(com.pokedaisy.app.companion.i18n.L10n.language))
+        val slotCart = gbaSlot?.open()
+        gbaSlotIn = gbaSlot.takeIf { slotCart != null }
+        MgbaCore.pkNdsSetSlot2(slotCart?.rom, slotCart?.save)
         if (!MgbaCore.pkInit(rom.absolutePath, save.absolutePath)) {
             loadError = "mGBA could not load ${rom.name}"
             gameSession.close()
@@ -1548,6 +1552,7 @@ class EmulatorEngine(
         // DS game's skip some of their drawing meanwhile.
         val reserve = AudioReserve()
         var catchUpRun = 0
+        var frameStartedAt = 0L   // vsync pacing only: when the last frame was let go (holdNanos)
         // Underruns while vsync paces, counted once it has settled; too many and this run goes back to the timer.
         var trouble = AudioTroubleWatch()
         var vsyncFallback = false
@@ -1589,6 +1594,8 @@ class EmulatorEngine(
         var frameCoop: CoopFrameHook? = null
         var speed = 1f
         var wantPaused = false
+        /** The core leaves its music out (FF SOUNDS): told only when it changes. */
+        var effectsOnly = false
         var perFrame = 0
         var dsBattleExitPollPending = false
 
@@ -1855,6 +1862,8 @@ class EmulatorEngine(
             }
             // The player's tile between samples, for the AREA maps to follow (LivePosition: a few bytes every 50 ms).
             runCatching { com.pokedaisy.app.companion.LivePosition.poll(nowMs, com.pokedaisy.app.companion.data.InProcessReader) }
+            // AUTO REFILL's count between samples (a sample a second misses a Repel's last steps in fast-forward).
+            if (!rewinding) runCatching { playback.autoRefill.poll(nowMs, com.pokedaisy.app.companion.data.InProcessReader) }
             val fieldBattle = nds && (fieldState and MgbaCore.FIELD_BATTLE) != 0
             if (fieldBattle) dsBattleExitPollPending = true
             if (cadence.shouldPollBattle(nowMs, battleInput.holdFrame)) {
@@ -2182,8 +2191,16 @@ class EmulatorEngine(
             // only as SPED-UP (which STEADY falls back to only for a song or ROM it can't
             // render). Slow-mo stays muted.
             val spedUp = speed > 1f && clip == null && !PlaybackPolicy.muteFastAudio(speed, mode) && !awaitingClip && !dsMusicOn
+            // FF SOUNDS: the game's own audio plays along with the clip (or its wait), its music channels left out. At
+            // SMART's 1x too, where the clip plays on.
+            val effects = if (ffSounds && (clip != null || awaitingClip)) musicSource?.effectChannels else null
+            if ((effects != null) != effectsOnly) {
+                effectsOnly = effects != null
+                if (effects != null) MgbaCore.pkGbEffectsOnly(effects.flags, effects.stride, effects.mask, effects.alarm)
+                else MgbaCore.pkGbEffectsOnly(0, 0, 0, 0)
+            }
             wantPaused = rewinding || battleInput.holdFrame ||
-                !((speed == 1f && clip == null) || spedUp || dsMusicOn)
+                !((speed == 1f && clip == null) || spedUp || dsMusicOn || effectsOnly && speed >= 1f)
         }
 
         /** 1x's pacing (vsync or the timer), FF's groups and the track's buffer / volume / pause. */
@@ -2580,8 +2597,15 @@ class EmulatorEngine(
                         vsyncTicks.drainPermits()
                     }
                     runCatching { vsyncTicks.tryAcquire(perFrame, wait, java.util.concurrent.TimeUnit.NANOSECONDS) }
+                    if (pace == VsyncPace.HOLD) {
+                        // Ahead, and the refresh came sooner than a frame lasts: quicker ticks than the rate they read
+                        // as, so no tick is a frame's worth and only the clock can hold the game back.
+                        val early = holdNanos(System.nanoTime() - frameStartedAt)
+                        if (early > 0L) java.util.concurrent.locks.LockSupport.parkNanos(early)
+                    }
                 }
                 next = System.nanoTime()
+                frameStartedAt = next
                 prevSpeed = speed
                 return
             }
@@ -2655,6 +2679,16 @@ class EmulatorEngine(
         playback.cancelFieldActions()
         val n = MgbaCore.pkFinishSave(600)
         if (n > 0) Log.i("pokedaisy", "let the game finish its save: $n frames")
+        storeGbaSlot()
+    }
+
+    /** GBA SLOT: a save the DS game changed goes to the GBA game's file, on this thread - it happens once a migration, on the
+     * game's "saving" screen, and nothing may stop the core or take a state between the two saves. */
+    private fun storeGbaSlot() {
+        val slot = gbaSlotIn ?: return
+        val chip = MgbaCore.pkNdsSlot2Save() ?: return
+        val stored = slot.store(chip)
+        runCatching { onGbaSlotStored?.invoke(stored) }
     }
 
     /** Loads [cheatText] into the core (emu thread). Achievements pause while any is in. */
@@ -2700,6 +2734,43 @@ class EmulatorEngine(
         }, "pokedaisy-backup").start()
     }
 
+    /** Gold / Silver / Crystal's clock as it is, or null with no save loaded. Emu thread. */
+    fun readGen2Clock(): com.pokedaisy.app.companion.data.Gen2Clock.Reading? {
+        val count = MgbaCore.pkGbClock().takeIf { it >= 0 } ?: return null
+        return com.pokedaisy.app.companion.data.Gen2Clock.start(InProcessReader)
+            ?.let { com.pokedaisy.app.companion.data.Gen2Clock.Reading(count, it) }
+    }
+
+    /** SET CLOCK ([com.pokedaisy.app.companion.data.Gen2Clock]): the cartridge's clock put on the device's day and time, GAME CLOCK's
+     *  pick kept on top. The save file is backed up first, whatever SAVE BACKUPS says, and only the clock after its data
+     *  changes, when the game saves next. [pick]: the CLOCK action's instead; an hour or the device's time ends GAME CLOCK's
+     *  shift first. [done] runs on the emu thread. */
+    fun setGen2Clock(pick: com.pokedaisy.app.companion.data.Gen2Clock.Pick? = null, done: (com.pokedaisy.app.companion.data.Gen2Clock.Result) -> Unit) {
+        postToEmu {
+            if (MgbaCore.pkSaveDirty()) return@postToEmu setGen2Clock(pick, done)   // the game is writing it: a frame later
+            val clock = com.pokedaisy.app.companion.data.Gen2Clock
+            val start = readGen2Clock()?.start
+            val save = playSave
+            // The clock as it is once GAME CLOCK's shift is off, where the pick ends it.
+            fun reading(): com.pokedaisy.app.companion.data.Gen2Clock.Reading? {
+                if (pick != null && pick !is com.pokedaisy.app.companion.data.Gen2Clock.Pick.Day) {
+                    com.pokedaisy.app.companion.data.gameClockShiftSeconds = 0L
+                    MgbaCore.pkSetClockOffset(0L)
+                }
+                return readGen2Clock()
+            }
+            done(when {
+                start == null -> com.pokedaisy.app.companion.data.Gen2Clock.Result.NOT_LOADED
+                save != null && save.length() > 0L && !SaveBackups.has(save) -> com.pokedaisy.app.companion.data.Gen2Clock.Result.NO_BACKUP
+                reading()?.let { r ->
+                    MgbaCore.pkSetGbClock(clock.count(r, pick ?: com.pokedaisy.app.companion.data.Gen2Clock.Pick.Device, com.pokedaisy.app.companion.data.gameNow()))
+                } == true ->
+                    com.pokedaisy.app.companion.data.Gen2Clock.Result.SET
+                else -> com.pokedaisy.app.companion.data.Gen2Clock.Result.NOT_LOADED
+            })
+        }
+    }
+
     /** AUTO STATE: the resume snapshot, between frames, once [autoStateEveryMs] of play have gone by and the game isn't
      *  writing its save (the snapshot carries the save; a resume checks it against the file). The write keeps the last
      *  good snapshot until the new one is whole (StateFiles.writeState). Not while a battle switch holds the frame. */
@@ -2734,6 +2805,7 @@ class EmulatorEngine(
             }
         }
         backupWhilePlaying()
+        if (gbaSlotIn != null && ++gbaSlotTick >= 30) { gbaSlotTick = 0; storeGbaSlot() }
         autoState()
         // CHEATS > BUILT IN: between frames, a GBA game the companion maps (its battle by gMain.inBattle, FfMenuWatch), or a
         // Gen 5 / Gen 4 DS game (its battle read from the running proc / the field's child app, BuiltInCheats.stepGen5 / stepGen4).
@@ -3136,6 +3208,13 @@ internal fun vsyncPace(queued: Int, bufferFrames: Int): VsyncPace = when {
     else -> VsyncPace.ON_TICK
 }
 
+/** [VsyncPace.HOLD]'s wait past its refresh, [since] the last frame started: the rest of a game frame, when the refresh came
+ * well before that was over (a real one is never more than a few ms early). */
+internal fun holdNanos(since: Long): Long {
+    val frame = 1e9 / EmulatorEngine.GBA_FPS
+    return if (since < frame * 0.75) (frame - since).toLong() else 0L
+}
+
 /**
  * The audio left in the device's buffer once it has run low, until it's made up again: [after] a frame, whether the next
  * one should run at once. Under vsync pacing it's low under 3/8 of the buffer ([vsyncPace]) and made up at 7/16: stopping
@@ -3173,10 +3252,17 @@ internal class AudioReserve {
  * 1.5%), and the ticks' jitter averages out. A middle more than [NEAR] off the period whose ticks agree with each other
  * is a new rate (60 <-> 120, 90 <-> 120, down to 30 Hz), taken at once, ~7 ticks after the switch. (A 25 ms cap tried before hid a
  * real drop to 30 Hz, and left 90 <-> 120 Hz switches between the average's band and the snap's.)
+ *
+ * A screen whose drawing takes two refreshes for a while (EXPAND on a 120 Hz Retroid Pocket Duo) ticks as a 60 Hz one and
+ * is followed there. The mix of one and two refreshes after it agrees on nothing, and stayed at 60 Hz: a game frame per
+ * tick, up to 100 a second (1.7.3-beta.1). So ticks quicker than the period go back to the last rate that held ([held]).
  */
 internal class RefreshRateFilter {
     var period = 0.0
         private set
+    /** The last rate the ticks kept for [HELD_TICKS]; [steady] counts the ones that agree with the period now. */
+    private var held = 0.0
+    private var steady = 0
     private val recent = LongArray(WINDOW)
     private val sorted = LongArray(WINDOW)
     private var count = 0
@@ -3200,8 +3286,11 @@ internal class RefreshRateFilter {
             kotlin.math.abs(m / p - 1.0) <= NEAR -> p + (m - p) * EMA
             // Off the period: a new rate once the middle of the window agrees on one, else a change still under way.
             sorted[hi - 1] < sorted[lo] * (1 + NEAR) -> m
+            m < p * (1 - NEAR) && held > 0.0 && held < p * (1 - NEAR) -> held
             else -> p
         }
+        steady = if (kotlin.math.abs(d / period - 1.0) <= NEAR) steady + 1 else 0
+        if (steady >= HELD_TICKS) held = period
         return period
     }
 
@@ -3214,6 +3303,8 @@ internal class RefreshRateFilter {
         /** A median further than this from the period is another rate (90 vs 120 Hz is 1.33x). */
         const val NEAR = 0.12
         const val EMA = 0.05
+        /** Ticks in a row that make a rate the screen's own: half a second to a second. */
+        const val HELD_TICKS = 60
     }
 }
 
@@ -3225,8 +3316,9 @@ internal class RefreshAverage {
     /** One tick [interval] after the last ([fast]: the quick average including it); the period, or 0 while too few. */
     fun tick(interval: Long, fast: Double): Double {
         if (fast <= 0.0) return 0.0
-        offTicks = if (refreshes > 0 && kotlin.math.abs(fast * refreshes / nanos - 1.0) > CHANGE) offTicks + 1 else 0
-        if (offTicks >= CHANGED_TICKS) {
+        val off = if (refreshes > 0) kotlin.math.abs(fast * refreshes / nanos - 1.0) else 0.0
+        offTicks = if (off > CHANGE) offTicks + 1 else 0
+        if (offTicks >= CHANGED_TICKS || off > RefreshRateFilter.NEAR) {
             nanos = 0L
             refreshes = 0L
             offTicks = 0
@@ -3238,6 +3330,9 @@ internal class RefreshAverage {
     }
 
     private companion object {
+        /** Off the quick average by this for [CHANGED_TICKS] ticks: started over. By more than [RefreshRateFilter.NEAR]
+         * it's another rate, and at once: a frame's sound was made for the old rate meanwhile, half of it after
+         * 120 -> 60 Hz, and the catch-up for the low buffer ran the game at 75 fps (1.7.3-beta.2). */
         const val CHANGE = 0.03
         const val CHANGED_TICKS = 30
         const val MIN_REFRESHES = 120L

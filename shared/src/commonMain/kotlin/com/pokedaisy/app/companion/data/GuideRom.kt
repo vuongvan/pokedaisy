@@ -373,6 +373,19 @@ fun readSaveProgress(c: MemoryReader, cfg: NativeConfig, t: GuideTables): SavePr
     )
 }
 
+/** One var alone, as [readSaveProgress] and [SaveProgress.variable] give it: a pointer and 2 bytes, for between samples. */
+fun readSaveVariable(c: MemoryReader, cfg: NativeConfig, t: GuideTables, id: Int): Int? = runCatching {
+    val sb1 = saveBlock1(c, cfg)
+    if (sb1 !in 0x02000000L until 0x04000000L) return@runCatching null
+    val bank = t.varBanks.firstOrNull { id - it.firstId in 0 until it.count }
+    val off = when {
+        bank != null -> bank.sb1Off + (id - bank.firstId) * 2
+        id - 0x4000 in 0 until t.varCount -> t.sb1VarsOff + (id - 0x4000) * 2
+        else -> return@runCatching null
+    }
+    u16le(c.readCoreMemory(sb1 + off, 2), 0)
+}.getOrNull()
+
 /** One wild slot group: a species, its level range and its share of that method's encounters. */
 data class EncounterSlot(val species: Int, val minLevel: Int, val maxLevel: Int, val percent: Int)
 

@@ -141,6 +141,8 @@ open class CompanionScreenshotTest {
         activeGame = GameKind.FIRERED
         com.pokedaisy.app.companion.data.MoveSplit.use(null)
         com.pokedaisy.app.companion.data.ExpansionMoveFacts.use(null)
+        com.pokedaisy.app.companion.data.ExpansionMachines.use(null)
+        com.pokedaisy.app.companion.data.ExpansionAdvice.use(null)
         // A retail() shot of another language leaves its ROM's globals behind (Japanese type names on SUGGESTIONS).
         romLanguage = 'E'
         romGameCode = ""
@@ -294,6 +296,19 @@ open class CompanionScreenshotTest {
         } finally {
             com.pokedaisy.app.companion.data.RomMissionText.source = null
             com.pokedaisy.app.companion.data.RomMissionText.clear()
+        }
+    }
+
+    /** A Game Boy target's picture over a dark window: its white is drawn, not the window behind it. */
+    @Test fun huntCrystalDark() {
+        com.pokedaisy.app.companion.FlaggedFeatures.shinyHunt = true
+        com.pokedaisy.app.companion.ui.theme.DarkMode.override = true
+        val game = com.pokedaisy.app.companion.ShinyHunts.preview(com.pokedaisy.app.companion.data.HuntLog(listOf(
+            com.pokedaisy.app.companion.data.Hunt(id = 1, method = com.pokedaisy.app.companion.data.HuntMethod.RESETS, target = 245, targetName = "TIDEHOUND", count = 212))))
+        try { crystal("crystal", "HUNT", huntTarget = 245) } finally {
+            com.pokedaisy.app.companion.ShinyHunts.close(game)
+            com.pokedaisy.app.companion.ui.theme.DarkMode.override = null
+            com.pokedaisy.app.companion.FlaggedFeatures.shinyHunt = false
         }
     }
 
@@ -679,6 +694,40 @@ open class CompanionScreenshotTest {
                 onBack = {}, onShowSuggestions = {}, onShowStats = {},
                 foeTeam = foes, seenFoes = setOf(0, 1), shownFoe = 1,
             )
+        }
+    }
+
+    /** A DS game's DEX > MOVES from the cart (No.1's in Black 2), its MOVE TUTORS and EGG MOVES read with it. */
+    @Test
+    fun black2DexMoves() {
+        activeGame = GameKind.BLACK2
+        romLanguage = 'E'
+        romGameCode = ""
+        val rom = java.io.File(java.io.File(java.io.File(RETAIL_ROM_DIR).parentFile, "nds"), "Pokemon - Black Version 2 (USA, Europe) (NDSi Enhanced) [b].nds")
+        val dir = kotlin.io.path.createTempDirectory("nds-art").toFile()
+        try {
+            if (!rom.isFile || !com.pokedaisy.app.companion.data.NdsArt.extractTo(rom.toOkioPath(), dir.toOkioPath())) return
+            com.pokedaisy.app.companion.data.NdsArt.dir = dir.toOkioPath()
+            val t = com.pokedaisy.app.companion.data.readGen5Telemetry(FixtureMemoryReader.load("black2"), com.pokedaisy.app.companion.data.GEN5_BLACK2)
+            val v = buildSnapshotView(t).copy(game = GameKind.BLACK2)
+            val dex = v.pokedex ?: return
+            // Read in the background in the app: here before the frame.
+            PokedexSource.entry(dex.tables, 1); PokedexSource.frontSprite(dex.tables, 1)
+            com.pokedaisy.app.companion.data.DexDetails.levelUp(dex.tables, v.guideTables, 1)
+            com.pokedaisy.app.companion.data.DexDetails.teachable(dex.tables, v.guideTables, 1)
+            val other = com.pokedaisy.app.companion.data.DexDetails.otherMoves(dex.tables, v.guideTables, 1)
+            org.junit.Assert.assertTrue(other.eggs!!.isNotEmpty() && other.tutors!!.isNotEmpty())
+            snapshot {
+                AppTheme {
+                    val ui = DexUiState(androidx.compose.foundation.lazy.rememberLazyListState())
+                    ui.open = 1
+                    ui.section = DexSection.MOVES
+                    PokedexEntryScreen(dex, ui, 1, guide = v.guideTables)
+                }
+            }
+        } finally {
+            com.pokedaisy.app.companion.data.NdsArt.dir = null
+            dir.deleteRecursively()
         }
     }
 
@@ -1705,6 +1754,8 @@ open class CompanionScreenshotTest {
     @Test fun wishesMap() = retail("wishes", NATIVE_WOT, WOT_ROM, GameKind.WISHES, "MAP", art = true)
     @Test fun wishesDex() = retail("wishes", NATIVE_WOT, WOT_ROM, GameKind.WISHES, "DEX", art = true)
     @Test fun wishesDexEntry() = retail("wishes", NATIVE_WOT, WOT_ROM, GameKind.WISHES, "DEX", entry = 155, art = true)
+    @Test fun wishesLearn() = retail("wishes_v1_3_2", NATIVE_WISHES_V1_3_2, WOT_132_ROM, GameKind.WISHES, "PARTY", art = true, learn = true)
+    @Test fun wishesTmRow() = retail("wishes_v1_3_2", NATIVE_WISHES_V1_3_2, WOT_132_ROM, GameKind.WISHES, "ITEMS", art = true, tmRow = true)
     @Test fun wishesBattle() = retail("wishes_battle", NATIVE_WOT, WOT_ROM, GameKind.WISHES, "BATTLE", art = true)
     @Test fun wishesBattleMenu() = retail("wishes_battle", NATIVE_WOT, WOT_ROM, GameKind.WISHES, "BATTLE", art = true, controls = true)
     @Test fun wishesTrainer() = retail("wishes_trainer", NATIVE_WOT, WOT_ROM, GameKind.WISHES, "BATTLE", art = true)
@@ -2045,6 +2096,12 @@ open class CompanionScreenshotTest {
     @Test fun polishedDex() = crystal("polished_crystal", "DEX", polished = true)
     @Test fun polishedDexEntry() = crystal("polished_crystal", "DEX", dexEntry = 155, polished = true)
     @Test fun polishedDexEntryOwn() = crystal("polished_crystal", "DEX", dexEntry = 255, polished = true)   // past the 8th bit
+    // 3.3.0: its own addresses, picture and text coding.
+    @Test fun polishedV330Party() = crystal("polished_crystal_3_3_0", "PARTY", polished = true, polishedV330 = true)
+    @Test fun polishedV330Battle() = crystal("polished_crystal_3_3_0_trainer", "BATTLE", polished = true, polishedV330 = true)
+    @Test fun polishedV330Map() = crystal("polished_crystal_3_3_0", "MAP", polished = true, polishedV330 = true)
+    @Test fun polishedV330DexEntry() = crystal("polished_crystal_3_3_0", "DEX", dexEntry = 155, polished = true, polishedV330 = true)
+    @Test fun polishedV330Guide() = crystal("polished_crystal_3_3_0", "GUIDE", polished = true, polishedV330 = true)
     // Its GUIDE (the first Game Boy one): HERE on ROUTE 29 by day, FALKNER next, the generated WHERE IS, the TIPS.
     @Test fun polishedGuide() = crystal("polished_crystal", "GUIDE", polished = true)
     @Test fun polishedGuideNextBoss() =
@@ -2171,10 +2228,11 @@ open class CompanionScreenshotTest {
     private fun crystal(fixture: String, tab: String, controls: Boolean = false, dexEntry: Int? = null, statusBar: Boolean = false,
                         clear: Boolean = false, prism: Boolean = false, gold: Boolean = false, silver: Boolean = false,
                         polished: Boolean = false, describe: Boolean = false, guidePage: String? = null,
-                        guideOpen: Pair<String, Int>? = null, legacy: Boolean = false, pokemonPictures: Boolean = false, settingsRow: String? = null, shinySlot: Int? = null, shinyFoe: Boolean = false, summaryOf: Int? = null, ambrosia: Boolean = false) {
+                        guideOpen: Pair<String, Int>? = null, legacy: Boolean = false, pokemonPictures: Boolean = false, settingsRow: String? = null, shinySlot: Int? = null, shinyFoe: Boolean = false, summaryOf: Int? = null, ambrosia: Boolean = false, huntTarget: Int? = null, polishedV330: Boolean = false) {
         val game = if (ambrosia) GameKind.AMBROSIA else if (legacy) GameKind.CRYSTAL_LEGACY else if (polished) GameKind.POLISHED_CRYSTAL else if (prism) GameKind.PRISM else if (clear) GameKind.CRYSTAL_CLEAR else if (gold) GameKind.GOLD
             else if (silver) GameKind.SILVER else GameKind.CRYSTAL
-        var cfg = if (ambrosia) com.pokedaisy.app.companion.data.GEN2_AMBROSIA else if (legacy) com.pokedaisy.app.companion.data.GEN2_CRYSTAL_LEGACY else if (polished) com.pokedaisy.app.companion.data.GEN2_POLISHED_CRYSTAL
+        var cfg = if (ambrosia) com.pokedaisy.app.companion.data.GEN2_AMBROSIA else if (legacy) com.pokedaisy.app.companion.data.GEN2_CRYSTAL_LEGACY else if (polishedV330) com.pokedaisy.app.companion.data.GEN2_POLISHED_CRYSTAL_V330
+            else if (polished) com.pokedaisy.app.companion.data.GEN2_POLISHED_CRYSTAL
             else if (prism) com.pokedaisy.app.companion.data.GEN2_PRISM
             else if (clear) com.pokedaisy.app.companion.data.GEN2_CRYSTAL_CLEAR_V2_6_0
             else if (gold) com.pokedaisy.app.companion.data.GEN2_GOLD else if (silver) com.pokedaisy.app.companion.data.GEN2_SILVER
@@ -2186,7 +2244,7 @@ open class CompanionScreenshotTest {
         val rom = java.io.File(java.io.File(RETAIL_ROM_DIR).parentFile,
             if (ambrosia) "gbc/Pokemon Ambrosia (v3.2.1).gbc"
             else if (legacy) "gbc/Pokemon Crystal Legacy (v1.3.1).gbc"
-            else if (polished) "gbc/Pokemon Polished Crystal (v3.2.3).gbc"
+            else if (polished) "gbc/Pokemon Polished Crystal (v${if (polishedV330) "3.3.0" else "3.2.3"}).gbc"
             else if (prism) "gbc/Pokemon Prism (v0.95 build 254 Hotfix 5).gbc"
             else if (gold) "gbc/Pokemon - Gold Version (USA, Europe) (SGB Enhanced) (GB Compatible).gbc"
             else if (silver) "gbc/Pokemon - Silver Version (USA, Europe) (SGB Enhanced) (GB Compatible).gbc"
@@ -2196,7 +2254,8 @@ open class CompanionScreenshotTest {
         com.pokedaisy.app.companion.data.Gen1Dex.rom = if (rom.isFile) rom.readBytes() else null
         // Polished Crystal's dex tables come from the ROM by build (the Poller sets them on detection).
         if (polished && rom.isFile) {
-            cfg = cfg.copy(pokedex = com.pokedaisy.app.companion.data.polishedCrystalPokedex(com.pokedaisy.app.companion.data.TelemetrySampler.POLISHED_CRYSTAL_V3_2_3_SHA1))
+            cfg = cfg.copy(pokedex = com.pokedaisy.app.companion.data.polishedCrystalPokedex(
+                com.pokedaisy.app.companion.data.TelemetrySampler.let { if (polishedV330) it.POLISHED_CRYSTAL_V3_3_0_SHA1 else it.POLISHED_CRYSTAL_V3_2_3_SHA1 }))
             com.pokedaisy.app.companion.data.activeGen2 = cfg
         }
         val t = com.pokedaisy.app.companion.data.readGen2Telemetry(FixtureMemoryReader.load(fixture), cfg)
@@ -2217,6 +2276,7 @@ open class CompanionScreenshotTest {
         fun warm(n: Int) = dex?.let { PokedexSource.entry(it.tables, n); PokedexSource.frontSprite(it.tables, PokedexSource.speciesFor(it.tables, n)) }
         (1..12).forEach { warm(it) }
         listOf(16, 97, 152, 161).forEach { warm(it) }
+        if (huntTarget != null) dex?.let { PokedexSource.shinyFrontSprite(it.tables, huntTarget) }
         if (guidePage != null) {
             // The guide's own icons (HERE's wild Pokémon, the bosses' teams), loaded as the app's tab would have them.
             val world = gameGuide(guideId(game, null))!!.world!!
@@ -2318,6 +2378,7 @@ open class CompanionScreenshotTest {
                 read.invoke(text, rom, java.io.File(RETAIL_ROM_DIR + romFile).length()) as com.pokedaisy.app.companion.data.HackText
         }
         com.pokedaisy.app.companion.data.mariomonV13 = cfg === NATIVE_MARIOMON_V1_3
+        com.pokedaisy.app.companion.data.wishesV13 = cfg === NATIVE_WISHES_V1_3_2
         com.pokedaisy.app.companion.data.quetzalV084 = cfg.quetzalV084
         com.pokedaisy.app.companion.data.rogueVanilla = cfg === com.pokedaisy.app.companion.data.NATIVE_EMERALD_ROGUE_VANILLA
         romLanguage = cfg.language
@@ -2333,6 +2394,12 @@ open class CompanionScreenshotTest {
             rom, cfg.movesInfoBase, cfg.movesInfoStride, com.pokedaisy.app.companion.data.activeMoveData))
         com.pokedaisy.app.companion.data.ExpansionMoveFacts.use(com.pokedaisy.app.companion.data.MoveSplit.categories?.let {
             com.pokedaisy.app.companion.data.ExpansionMoveFacts.read(rom, cfg.movesInfoBase, cfg.movesInfoStride, it.size)
+        })
+        // ... and what its TMs teach, with the advice's effects, where they're located (LEARN).
+        com.pokedaisy.app.companion.data.ExpansionMachines.use(cfg.pokedex?.let { com.pokedaisy.app.companion.data.ExpansionMachines.read(it, rom::readCoreMemory) })
+        com.pokedaisy.app.companion.data.ExpansionAdvice.use(com.pokedaisy.app.companion.data.MoveSplit.categories?.takeIf { com.pokedaisy.app.companion.data.ExpansionMachines.known }?.let {
+            com.pokedaisy.app.companion.data.ExpansionAdvice.read(rom, cfg.movesInfoBase, cfg.movesInfoStride, com.pokedaisy.app.companion.data.activeMoveData, it.size,
+                com.pokedaisy.app.companion.data.ExpansionMoveEffects.read(rom, cfg.movesInfoBase, cfg.movesInfoStride, it.size))
         })
         val t = readNativeTelemetry(rom.withRam(FixtureMemoryReader.load(fixture)), cfg)
         val v = buildSnapshotView(t).copy(game = kind).let { s ->
@@ -2959,6 +3026,8 @@ private const val MMY_ROM = "Pokemon Monomyth (v1.0).gba"
 private val NATIVE_MMY get() = com.pokedaisy.app.companion.data.NATIVE_MONOMYTH
 private val NATIVE_TR get() = com.pokedaisy.app.companion.data.NATIVE_TEAM_ROCKET
 private const val WOT_ROM = "Pokemon Wishes of Tomorrow (v1.2.6).gba"
+private const val WOT_132_ROM = "Pokemon Wishes of Tomorrow (v1.3.2).gba"
+private val NATIVE_WISHES_V1_3_2 get() = com.pokedaisy.app.companion.data.NATIVE_WISHES_V1_3_2
 private val NATIVE_WOT get() = com.pokedaisy.app.companion.data.NATIVE_WISHES
 private val NATIVE_ER get() = com.pokedaisy.app.companion.data.NATIVE_ELITE_REDUX_V2_65_4_1B
 private val NATIVE_GG get() = com.pokedaisy.app.companion.data.NATIVE_GHOST_GREY

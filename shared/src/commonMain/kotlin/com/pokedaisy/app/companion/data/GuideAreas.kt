@@ -39,6 +39,7 @@ private fun rawAreas(guide: GuideId): List<String> = when (guide) {
     GuideId.MODERN_EMERALD -> GUIDE_AREAS_MODERN_EMERALD_RAW
     // Keyed by landmark (the map section the companion names: gen2Landmark); trades' flags are wTradeFlags bits.
     GuideId.POLISHED_CRYSTAL -> GUIDE_AREAS_POLISHED_CRYSTAL_RAW
+    GuideId.POLISHED_CRYSTAL_V330 -> GUIDE_AREAS_POLISHED_CRYSTAL_V330_RAW
     // Ruby and Sapphire share their maps (pokeruby builds both from one tree).
     GuideId.RUBY, GuideId.SAPPHIRE, GuideId.ROYAL_SAPPHIRE -> GUIDE_AREAS_RUBY_SAPPHIRE_RAW
     GuideId.HEART_AND_SOUL -> GUIDE_AREAS_HEART_AND_SOUL_RAW
@@ -86,6 +87,7 @@ private fun rawAreas(guide: GuideId): List<String> = when (guide) {
     GuideId.KIT -> emptyList()
     // The DS games: item balls and hidden items (scripts/gen_gen4_guide.py), keyed by place - see [areaSection].
     GuideId.PLATINUM -> PT_AREAS_RAW
+    GuideId.DIAMOND, GuideId.PEARL -> DP_AREAS_RAW
     GuideId.HEARTGOLD, GuideId.SOULSILVER -> HG_AREAS_RAW
     // Black's and White's item balls (scripts/gen_gen5_guide.py), keyed by the zone's place.
     GuideId.BLACK -> BLACK_AREAS_RAW
@@ -106,7 +108,7 @@ private fun rawAreas(guide: GuideId): List<String> = when (guide) {
     GuideId.GOLD, GuideId.SILVER -> GUIDE_AREAS_GOLD_SILVER_RAW
 }
 
-private val hgHeaderPlaces: Map<Int, Int> by lazy {
+internal val hgHeaderPlaces: Map<Int, Int> by lazy {
     HG_HEADER_PLACES.split(',').associate { p -> p.split(':').let { it[0].toInt() to it[1].toInt() } }
 }
 
@@ -116,7 +118,7 @@ private val hgHeaderPlaces: Map<Int, Int> by lazy {
  * the map's own, where the Town Map / Pokégear block can be another place's (a cave under a route).
  */
 fun areaSection(game: GameKind?, mapNum: Int, regionSec: Int): Int = when (game) {
-    GameKind.PLATINUM -> mapPlaceIdsPlatinum[mapNum] ?: regionSec
+    GameKind.PLATINUM -> (if (diamondPearl) mapPlaceIdsDiamond else mapPlaceIdsPlatinum)[mapNum] ?: regionSec
     GameKind.HEARTGOLD, GameKind.SOULSILVER -> hgHeaderPlaces[mapNum] ?: regionSec
     GameKind.BLACK, GameKind.WHITE -> mapPlaceIdsBlack[mapNum] ?: regionSec
     GameKind.BLACK2, GameKind.WHITE2 -> mapPlaceIdsBlack2[mapNum] ?: regionSec
@@ -130,7 +132,7 @@ fun areaSection(game: GameKind?, mapNum: Int, regionSec: Int): Int = when (game)
  */
 fun areaSectionName(game: GameKind?, section: Int): String? {
     val (ids, names) = when (game) {
-        GameKind.PLATINUM -> mapPlaceIdsPlatinum to mapPlacesPlatinum
+        GameKind.PLATINUM -> if (diamondPearl) mapPlaceIdsDiamond to mapPlacesDiamond else mapPlaceIdsPlatinum to mapPlacesPlatinum
         GameKind.HEARTGOLD, GameKind.SOULSILVER -> hgHeaderPlaces to mapPlacesHeartGold
         GameKind.BLACK, GameKind.WHITE -> mapPlaceIdsBlack to mapPlacesBlack
         GameKind.BLACK2, GameKind.WHITE2 -> mapPlaceIdsBlack2 to mapPlacesBlack2
@@ -210,7 +212,8 @@ internal fun randomizedAreas(areas: Map<Int, List<AreaThing>>, r: RandomizedGuid
         }
     }.filterValues { it.isNotEmpty() }
 
-private fun retailAreaThings(guide: GuideId): Map<Int, List<AreaThing>> {
+/** [guide]'s game as it was sold, whatever is running: for a save opened from the library. */
+internal fun retailAreaThings(guide: GuideId): Map<Int, List<AreaThing>> {
     val raw = rawAreas(guide)
     return areaCache.getOrPut(guide) {
         raw.asSequence().flatMap { it.lineSequence() }.filter { it.isNotBlank() }.mapNotNull { line ->

@@ -317,7 +317,7 @@ DsCompanion read_other_companion(const Ram& ram,DsGame game){
     out.badges=ram.word(save+(sequel?0x21104:unova_badgesOff))&255;
     out.playerGender=trainer[0x21];out.map=ram.word(save+unova_locationOff+4)&0xffff;
     const char* code=port?port->code:game==DsGame::Black?"IRBO":game==DsGame::White?"IRAO":game==DsGame::White2?"IRDO":"IREO";
-    const auto* field=pk_nds_field_game(code,0);
+    const auto* field=pk_nds_field_game(code,port?port->rev:0);
     uint32_t at=0;
     if(field){
       const uint32_t system=ram.word(field->fieldSystemPtr);
@@ -401,7 +401,7 @@ struct Sinnoh {
 Sinnoh sinnoh(DsGame game){
   using namespace pd_ds_data;
   if(game==DsGame::Platinum)
-    return {saveDataPtr,bodyOff,trainerOff,partyOff,bagOff,locationOff,pokedexOff,nationalDexOff,fieldSystemPtr,
+    return {port?port->saveData:saveDataPtr,bodyOff,trainerOff,partyOff,bagOff,locationOff,pokedexOff,nationalDexOff,port?port->system:fieldSystemPtr,
             map_offPlayerAvatar,map_offAvatarMapObject,map_varsOff,int(repelStepsOff),mainHeaders,std::size(mainHeaders)};
   return {port?port->saveData:diamond_saveDataPtr,diamond_bodyOff,diamond_trainerOff,diamond_partyOff,diamond_bagOff,
           diamond_locationOff,diamond_pokedexOff,diamond_nationalDexOff,port?port->system:diamond_fieldSystemPtr,
@@ -679,7 +679,7 @@ DsRepelResult ds_use_repel(const uint8_t* bytes,size_t size,DsGame game,int item
   }else{
     if(ds_diamond_pearl(game))return R::NotAvailable; // their counter was never found
     const bool johto=game==DsGame::Johto;
-    const uint32_t save=ram.word(johto?(port?port->saveData:johto_saveDataPtr):saveDataPtr);
+    const uint32_t save=ram.word(port?port->saveData:johto?johto_saveDataPtr:saveDataPtr);
     if(save<0x02000000||save>=0x023e0000)return R::NotAvailable;
     const uint32_t body=save+(johto?johto_bodyOff:bodyOff);
     bag=body+(johto?johto_bagOff:bagOff);counter=body+(johto?johto_repelStepsOff:repelStepsOff);

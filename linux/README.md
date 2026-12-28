@@ -294,7 +294,8 @@ environment variables (API key, project, bucket, and each service's base URL) po
 
 `screenscraper.c` is the app's `ScreenScraperClient.kt` in C: the requests' addresses and what the answers mean, with no
 network or files of its own; `library.c`'s worker thread makes them one at a time through `curl`, the address (it
-carries both logins) in a config file only the user can read. The player's account is `DATA/screenscraper.txt` (0600),
+carries both logins) in a config file only the user can read. The player's account is `DATA/screenscraper.txt` (0600,
+the password not as typed: `secret_file.c`, DPAPI on Windows, elsewhere a key in `~/.config/pokedaisy/`),
 facts and boxes `DATA/media/`. Every request needs the app's own developer login, a build secret: `screenscraper.cmake`
 takes it from `SCREENSCRAPER_DEV_ID` / `SCREENSCRAPER_DEV_PASSWORD`, else `local.properties`, else the release Mac's
 `build-secrets.properties`; without one there is no SCREENSCRAPER row. A build in a container has to be given the two

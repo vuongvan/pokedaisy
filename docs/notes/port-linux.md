@@ -33,6 +33,9 @@ from the Kotlin (Gen4Reader / Gen4TablesPlatinum / Gen4TownMapPlatinum / NdsArt 
 changing those, run it (`--check` fails in `.github/workflows/linux-ds-experiment.yml`). DSperate states carry the save;
 loading one keeps the battery save in memory (`load_state_keeping_save`), like the GBA host.
 
+**The left stick** is the D-pad too in the menus and in every game but a 3DS one, where it's the Circle Pad alone (`pd_stick.h`, `game_held`): Ultra Sun
+calls a ride with the D-pad, so walking called one at every step (Discord, a Steam Deck). The arrow keys still do both there: a keyboard has no stick.
+
 **FF's frames a picture** (`pd_ff.h`, `test_ff.c`): the FF SPEED asked for, whether or not it fits one refresh, by the last
 frame's cost (`emuMs`); MAX is what fits. Only a frame that fills a refresh alone (a DS game on the Switch) gets no second one.
 Don't cap FF SPEED at what fits: with vsync (every Linux build at 60 Hz) two 9 ms frames take two refreshes, so 1x again
@@ -106,6 +109,16 @@ Discord, so a refused connect is normal.
 - An entry is ours by PokeDaisy's own file name, the data folder and the game in its launch options, so a newer version's file updates it
   in place. Two games with one title need two numbers (`appid`): the artwork in `config/grid` goes by it.
 - Not on a Mac (never tried with Steam there). `POKEDAISY_STEAM_DIR` names a Steam folder: tests always set it, this Mac has a real one.
+
+## A game file opened from a file manager (`open_file.c`, `open_ask` in `main.c`)
+
+- `--open FILE` (what OPEN GAME FILES registers) and SDL's drop event (Finder's double click, a file dropped on the window) both end in
+  `openAsked`; only the game list starts it. A bare path stays what frontends and Steam use: that game alone, then the program ends.
+- **One PokeDaisy a data folder**: two could play one game, and the last closed would write its save over the other's. `DATA/pokedaisy.lock`
+  is held for the whole run, and a second `--open` leaves its path in `DATA/open-game.txt` and ends. Only `--open` starts hand over.
+- The question over a running game opens the host menu's page by itself: `menu` was never set up then, so the frame that answers must put
+  `menuOpen` back (it crashed or hung). `test_open_file.py` answers it every way.
+- OPEN GAME FILES never takes a file type from another program: Windows gets a default only where there's none, Linux only a desktop entry.
 
 **LINK PLAY on the computers** (a `.gba2` pair file, armGBA's own linked consoles; Android's is `helpers`): only the games, `linkOnly` in
 `libretro/pd_libretro.c`. The companion, HUD and EXPAND know one console, so `haveGame` stays false, armGBA's picture goes to the frontend

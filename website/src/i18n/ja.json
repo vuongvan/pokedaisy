@@ -876,5 +876,7 @@
   "SAVE GAME": "レポート",
   "The game's own save, from the quick menu or HOME.": "ゲーム じしんの レポートを クイックメニューか HOMEから。",
   "GBA SLOT": "GBAスロット",
-  "A GBA game in the DS's second slot.": "DSの2つめのスロットに、GBAのゲームを入れられます。"
+  "A GBA game in the DS's second slot.": "DSの2つめのスロットに、GBAのゲームを入れられます。",
+  "OPEN GAME FILES": "ゲームファイルを ひらく",
+  "A game file opens in PokeDaisy straight from your file manager.": "ファイルマネージャーから ゲームファイルを そのまま PokeDaisyで ひらけます。"
 }

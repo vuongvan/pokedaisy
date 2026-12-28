@@ -5457,8 +5457,8 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         dsBorder.value = Prefs(this).dsBorder
         val chosen = Prefs(this).dsLayout.forGame(com.pokedaisy.app.companion.DsLayout.followed(romCode) || romOrigin || romIs3ds)
         // A menu screen (the party, the bag, the Pokédex...) has something to say on both screens: side by side then, not
-        // the touch screen over the top one (whose 4:3 left bars beside it in EXPAND).
-        val layout = if (dsMenuUp && chosen.floats) com.pokedaisy.app.companion.DsLayout.SIDE_BY_SIDE else chosen
+        // the touch screen over the top one (whose 4:3 left bars beside it in EXPAND). The Dowsing Machine: in the corner.
+        val layout = chosen.shown(dsMenuUp, dsBeside)
         // EXPAND / STRETCH fill the screen only where EXPAND has the scene to widen; elsewhere the backdrop's beside it.
         // (A 3DS game's EXPAND widens its whole top screen: native, from the surface it gets.)
         val fill = aspect != GameAspect.ORIGINAL && (dsWide || aspect == GameAspect.STRETCH || romIs3ds)
@@ -5553,6 +5553,9 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
 
     /** A DS game's menu screen is up ([EmulatorEngine.dsMenuScreen]): [syncDsStage] shows both screens side by side. */
     private var dsMenuUp = false
+
+    /** The player walks with something on the touch screen ([EmulatorEngine.dsTouchBeside]): ONE SCREEN has it in the corner. */
+    private var dsBeside = false
 
     /** A DS scene EXPAND widens ([EmulatorEngine.dsWideScene]); off, [syncDsStage] keeps the game at its 4:3. */
     private var dsWide = true
@@ -6179,12 +6182,15 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
     private var n3dsSpeedSet = -1
 
     /** The pace [session] should run at now ([com.pokedaisy.app.n3ds.N3dsSpeed]: FF, its holds, GAME SPEED, SMART). */
-    private fun n3dsSpeedFor(session: com.pokedaisy.app.n3ds.N3dsSession): Int = com.pokedaisy.app.n3ds.N3dsSpeed.wanted(
-        n3dsFfOn, n3dsFfHeld, n3dsSlowHeld, Prefs(this).ffMode == FfMode.SMART,
+    private fun n3dsSpeedFor(session: com.pokedaisy.app.n3ds.N3dsSession): Int =
+        n3dsWanted(session, Prefs(this).ffMode == FfMode.SMART).also { n3dsSpeedSet = it }
+
+    private fun n3dsWanted(session: com.pokedaisy.app.n3ds.N3dsSession, smart: Boolean): Int = com.pokedaisy.app.n3ds.N3dsSpeed.wanted(
+        n3dsFfOn, n3dsFfHeld, n3dsSlowHeld, smart,
         session.battle?.input ?: com.pokedaisy.app.companion.data.BATTLE_INPUT_NONE, session.scene,
         n3dsBasePercent(), n3dsFfPercent(),
         n3dsScenePercent(Prefs(this).battleSpeed), n3dsScenePercent(Prefs(this).menuSpeed),
-    ).also { n3dsSpeedSet = it }
+    )
 
     /** A SCENE SPEEDS step (1x ... 4x; 0 = SAME, GAME SPEED's) as Azahar's frame limit. */
     private fun n3dsScenePercent(v: Float): Int = if (v <= 0f) 0 else (v * 100).toInt().coerceIn(25, 400)
@@ -6297,6 +6303,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         val menuIdle = remember { kotlinx.coroutines.flow.MutableStateFlow(false) }
         val menuLive by (engine?.dsMenuScreen ?: menuIdle).collectAsState()
         val menuAppLive by (engine?.dsMenuApp ?: menuIdle).collectAsState()
+        val besideLive by (engine?.dsTouchBeside ?: menuIdle).collectAsState()
         val wideIdle = remember { kotlinx.coroutines.flow.MutableStateFlow(true) }
         val wideLive by (engine?.dsWideScene ?: wideIdle).collectAsState()
         // A blank touch screen (a fade, the black between two screens) never shows: the window waits it out.
@@ -6306,12 +6313,16 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         // stage keeps its arrangement too - the window, the layout - until the next screen is up, then all at once.
         val holding by (engine?.dsHolding ?: idle).collectAsState()
         val latched = remember { arrayOfNulls<BooleanArray>(1) }
-        if (!holding || latched[0] == null) latched[0] = booleanArrayOf(wantedLive, menuLive, menuAppLive, wideLive, blankLive, darkLive)
+        if (!holding || latched[0] == null) latched[0] = booleanArrayOf(wantedLive, menuLive, menuAppLive, wideLive, blankLive, darkLive, besideLive)
         val (wanted, menu, menuApp, wideScene) = latched[0]!!
         val blank = latched[0]!![4]
         val dark = latched[0]!![5]
-        androidx.compose.runtime.LaunchedEffect(menu, wideScene) {
-            if (dsMenuUp != menu || dsWide != wideScene) { dsMenuUp = menu; dsWide = wideScene; syncGameScreen() }
+        val beside = latched[0]!![6]
+        androidx.compose.runtime.LaunchedEffect(menu, wideScene, beside) {
+            if (dsMenuUp != menu || dsWide != wideScene || dsBeside != beside) {
+                dsMenuUp = menu; dsWide = wideScene; dsBeside = beside
+                syncGameScreen()
+            }
         }
         // (A page for both screens goes side by side, not in the window: at once, before the layout follows.)
         val wantedNow = floats && (wanted || manual) && !menu
@@ -6535,10 +6546,14 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
     private fun SpeedContent() {
         val speed by produceState(1f to false) {
             while (true) {
-                if (::engine.isInitialized && engine.running) {
+                val session = n3ds
+                value = if (session != null) {   // A 3DS game: the engine stands idle, its core has the speed.
+                    val ff = (n3dsFfOn || n3dsFfHeld) && !n3dsSlowHeld
+                    com.pokedaisy.app.n3ds.N3dsSpeed.shown(n3dsWanted(session, smart = false), N3DS_FF_UNCAPPED) to ff
+                } else if (::engine.isInitialized && engine.running) {
                     val p = engine.playback
-                    value = p.requestedSpeedNow() to p.fastForward
-                } else value = 1f to false
+                    p.requestedSpeedNow() to p.fastForward
+                } else 1f to false
                 delay(250)
             }
         }

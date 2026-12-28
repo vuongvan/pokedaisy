@@ -61,7 +61,8 @@ that doesn't match drops and the look goes alone). One encounter (the user's cal
 with gBattleTypeFlags' TRAINER clear (`WildPin.endsNow`; a trainer's battle keeps it), on another map (the activity's sample) and on
 UNPIN; never gEnemyParty, never the file or the save. RetroAchievements idle while one is in (`achievementsIdle` in RaSession.kt, WILD PIN ON / OFF,
 PAUSED: WILD PIN). Greyed with the NUZLOCKE tracker on (OFF IN A NUZLOCKE RUN) or in a battle (the reason under the first heading with PINs). Games: retail English FireRed rev 1,
-LeafGreen rev 0 / 1, Emerald (randomized ones too), Ruby / Sapphire rev 1 / 2, Royal Sapphire and Monomyth v1.0 / v1.1 (vanilla's wild headers; `WildPin.offered`, by GUIDE tables). Headless: `Pin.toText()` is mgba_dump's
+LeafGreen rev 0 / 1, Emerald (randomized ones too), Ruby / Sapphire rev 1 / 2, Royal Sapphire and Monomyth v1.0 / v1.1 (vanilla's wild headers; `WildPin.offered`, by GUIDE tables),
+and expansion hacks with a table per time of day (every one is patched, `pinSlotSets`; SoulGold checked 2026-12-25). Headless: `Pin.toText()` is mgba_dump's
 `romblocks` line. ui-preview `*-guide-pin*` (`-Prom`), `hud-wild-*` (`WildPins.preview`). Other games: later.
 
 **LINK PLAY** (2026-11-01, a game's library menu; `LinkActivity`, `LinkCore`, native `pk_link.c` / `pk_link_jni.c`): two to
@@ -95,7 +96,9 @@ Flame Body / Magma Armor in the party), those after it nothing, and an Egg ahead
 (2026-12-06: FireRed / LeafGreen on a new game given a Pokemon by `givemon`, no save on hand); English Heart and Soul v2.0.6, a u32
 counter at 0x386C that hatches past 255 (`FieldItemFns.daycareCounterU32`, by identity: `activeUnmarkedNativeConfig === NATIVE_HEART_AND_SOUL`, the config before the
 Poller's shiny mark, so not a kit or Hasep; its SHINY_ODDS goes by hash, `HACK_SHINY_BELOW`, never on the config, which kits copy);
-each checked headless (one step, the scene, IS_EGG 0).
+each checked headless (one step, the scene, IS_EGG 0). SoulGold v1.2.1 (2026-12-25): a u32 at 0x3114 that hatches past 127, FRIENDSHIP 40 and
+IS_EGG 55 on 96-byte records (`friendshipFieldOverride`, `monStride`), read off its ROM's code and hatched headless the same way; its older
+builds wait for a ROM to read.
 
 **LEVEL UP ALL** (2026-11-08, Monomyth v1.0 / v1.1 / v1.2, companion QUALITY OF LIFE, NEW tag; `LevelUpAll.kt`, `ui/LevelUpAllFlow.kt`, the config's `levelUpAll` record): the party, the PC or both (`LevelUpScope`) raised to the highest level owned, the next unbeaten boss's strongest Pokémon or a level the player picks up to the higher of those two (`LevelUpOffer.pickable`: from one past the scope's lowest, stopping at LEVEL CAP's level while it's on), written to live RAM on a free field, all or nothing (every record re-read first, put back on a failed write); the game's own save keeps it. Level evolutions (and level + ATTACK vs DEFENSE) are silent: species, a still-default name, Pokédex bits. New moves are skipped unless the player picks ASK FOR EACH (`LevelUpSession`). A box record keeps only EXP, a party one also its level and stats. Monomyth's storage is vanilla's 14 x 30 x 80 under its own key, but its box names are 21 bytes apart, and `decodeBoxMon` still uses vanilla's key: the BOXES tab stays off there, and the DEX's PARTY + PC / box numbers read the PC through `boxSpecies` (`Telemetry.boxSpecies`).
 
@@ -148,13 +151,16 @@ the first boss NEXT BOSS has ahead (`LevelCap.next`: the guide's bosses and the 
 `level-cap` thread every 2 s at most). getexp's two `cmp r0, #100` (before the EXP message; before each one-level step of
 Task_GiveExpToMon, which hands the rest back) become `cmp r0, #cap` + `bcc` / `bcs`, a game-option patch re-applied as the cap moves.
 Both it and EXP SHARE take getexp from `ExpShare.getexp`, which wants its address in a command table the code loads: CFRU's hacks keep
-the old getexp but run their own (LEVEL CAP N/A there). EXP SHARE also has `ExpShare.findNewer` (2026-12-02): in a game whose getexp
+the old getexp but run their own (LEVEL CAP N/A there). SoulGold's gcc getexp keeps both checks in another shape (`findSoulGold`,
+v1.2.1, 2026-12-25; headless, a Lv7 at a cap of 7 won no EXP, at 8 it did); Wishes' and Dreamstone's aren't found. EXP SHARE also has `ExpShare.findNewer` (2026-12-02): in a game whose getexp
 was built from C with gcc (the expansion hacks, Recharged, Elite Redux, CFRU's own routine) gSentPokesToOpponent is the one byte array
 loaded by `(battler & 2) >> 1`; the bits alone, no patch, so the row is OFF / ON there (`Found.gameDivides`,
 `CompanionSettings.expShareGameDivides`) and the game's own setting divides the EXP. `QolCoverageReport` (opt-in) lists which GBA ROM
 each helper finds its code in. Heart and Soul (gcc) has a cap of its own in getexp behind its challenge option (`tx_Challenges_LevelCap`):
 `LevelCap.findChallengeCap` makes that test a `nop` and its GetCurrentLevelCap call `movs r0, #cap` (getexp only; `Found.writer`).
 N/A without a NEXT BOSS list (`LevelCap.hasBosses`). Doesn't pause achievements.
+On the DS the cap is read back from the code each frame, never remembered: a state saved in a battle brings its own along, and taken for the game's own it
+kept every level under the old cap for good (ARM9's check outlives the battle; 2026-12-28, SoulSilver, EXP past the next level). Same for any patch a state can carry.
 The C hosts have retail's checks and Heart and Soul's own cap (`pd_qol_challenge_cap`), not Modern Emerald's, and only where `pd_guide_gen.c` has bosses.
 
 **AUTO REFILL** (2026-11-15, GAMEPLAY on the companion, `Prefs.repelRefill` OFF, NEW tag; `RepelRefill.kt`): a REPEL with 1..20 steps left

@@ -111,6 +111,8 @@ enum {
     PK_WIDE_SB1_TEMPLATE_COUNT,// SaveBlock1's own count of its templates (Monomyth: the map's, then its neighbours' near the
                                // border as clones); 0 = the map header's count
     PK_WIDE_SB1_AREA_SLOTS,    // SaveBlock1: Monomyth's 40 areas of random trainers and items, 40 bytes each; 0 = none
+    PK_WIDE_PAIR_CELLS,        // Epsilon Emerald: the RAM table a map cell of elevation 14 points into, u32 each: a metatile, and
+                               // one more (bits 16-25) whose first four tiles go over the player; 0 = no such cells
     PK_WIDE_CONFIG_SIZE
 };
 

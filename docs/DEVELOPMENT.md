@@ -510,6 +510,12 @@ Its extras (2026-11-16), each from the ROM and headless runs of that save:
   this 1000; without the subsprite change every person was missing from the rebuild. verify_wide.py: map 440/440, battle
   1133/1133. The field lock is a plain byte (0x03000F2C; the FlagSet(0x4005) in ScriptContext_SetupScript is something
   else). Its graphics records are 0x20 bytes (no reflection palette tag), which the far-off people don't read: none drawn.
+  A map cell of elevation 14 (Rustboro's lamps, four more maps) isn't a metatile but a place in a RAM table of the map's own
+  (`PK_WIDE_PAIR_CELLS`, 0x02037F98 in every build: MapGridGetMetatileIdAt, 0x088B0414 in v1.0.6): a metatile and, in bits
+  16-25, one more whose first four tiles go on BG1 with ^ 0x1000, the lamp's light. The game shows that light only inside an
+  OBJ window sprite on each lamp: off by day (WINOUT without BG1), BLDALPHA's blend at night (`underLight`). Read as metatile
+  0 (until 2026-12-28), a few lamps in view failed the field's check and the margins went. verify_wide.py's walk has no lamp:
+  check a change by warping to map 0.3 (21, 20) and walking down, by day and at night (the capture's clock moved on).
 - **WILD ENCOUNTERS**: `WildEncounters.find` gives 0x020398E0; OFF walked 180 steps of Route 101's grass, NORMAL met a
   battle within 20.
 - **PC / FLY** (`FIELD_ITEMS_EPSILON_EMERALD`): through ScriptContext_SetupScript's pool (gScriptCmdTable 0x08A49548) to
@@ -3318,7 +3324,7 @@ only keeps a 256x256 ring of tiles in VRAM (`field_camera.c`), so the rest would
   every real sprite. An object the game has removed is drawn where it was last seen live, facing the way it faced
   (`rememberObjects` / `seenFind`): the game removes one once both its tile and its home are ~2 tiles past its own view
   and spawns it again at its home, so drawn from its template a wandering NPC jumped home the moment it went (zoomed
-  out, in plain sight). It still jumps home when the game spawns it again, as in the game; the memory is per map and
+  out, in plain sight). It still jumps home when the game spawns it again, as in the game (SoulGold's walk home first: `FAR_OBJECTS`); the memory is per map and
   goes with a warp (the map no longer current or beside it) or a reset. A template whose object is still live - the
   map you just crossed from keeps its objects until they leave the view - isn't drawn either (it was a double at home).
   Never on the real frame (the game shows what's there), and only with an NPC palette from the ROM's table - Lazarus's
@@ -3326,7 +3332,7 @@ only keeps a 256x256 ring of tiles in VRAM (`field_camera.c`), so the rest would
   real glows, so those tags are never drawn: its ROM's table has them (GitHub #208: they glowed by day past the frame). A ROM palette is tinted as the game tinted its loaded ones (`measureTint`: palette RAM vs the ROM, per channel,
   darkening only): SoulGold's night, a fade. CFRU's ids are 16-bit (`OBJ_GFX_TABLES`: template byte 3 picks a table,
   0xFF a var; Unbound, Radical Red, Amethyst, Orange Islands, Sword and Shield), expansion's too (`TEMPLATE_KIND` 3:
-  graphicsId at +1, kind at +3; ids past `OBJ_GFX_VAR_FROM` + 16 are overworld Pokémon, not drawn). Unbound's palette
+  graphicsId at +1, kind at +3; ids past `OBJ_GFX_VAR_FROM` + 16 are overworld Pokémon, drawn in SoulGold only: `FAR_OBJECTS`). Unbound's palette
   table runs on past an empty entry (0x1200s after 0x1100s); `romPalette` caches 64 tags. Each hack's SaveBlock1 is its
   own (`SB1_OFFSETS`; Recharged Yellow keeps its flags before its templates: `SB1_FLAGS_AT`); `mgba_dump`'s `wideghosts`
   lists them and the connected maps they come from, `NO PALETTE` where neither source has one.

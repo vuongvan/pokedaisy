@@ -32,6 +32,7 @@ extern "C" {
 // The game's page owns both screens at once (HeartGold / SoulSilver's summary, the PC, ...): ONE SCREEN lays it out side by
 // side rather than floating the touch screen over the page behind it (the overlay's, as the app and the manual say).
 bool overlay_two_screen_app();
+bool overlay_touch_beside();
 
 #include "pd_ds_steady.h"
 
@@ -406,8 +407,9 @@ void compose_layout()
         overlay_hud_box(arrangement.top.x, arrangement.top.y, arrangement.top.w, arrangement.top.h);
     };
     // SINGLE SCREEN: one screen only, whatever DS LAYOUT was saved.
-    const int choice = overlay_single_screen() ? DS_ONE : overlay_ds_layout();
+    int choice = overlay_single_screen() ? DS_ONE : overlay_ds_layout();
     update_held(choice == DS_ONE && !touchView && !dualOn);
+    if (choice == DS_ONE && !touchView && !touchFloat && overlay_touch_beside()) choice = DS_PIP;
     // The game's two-screen pages put both screens side by side on PICTURE IN PICTURE too, as the app does.
     const bool pip = choice == DS_PIP && !overlay_two_screen_app();
     // PICTURE IN PICTURE with EXPAND: the wide picture fills the window behind the inset. SWAP SCREENS has no wide view.

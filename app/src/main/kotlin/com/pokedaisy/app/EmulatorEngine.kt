@@ -618,6 +618,9 @@ class EmulatorEngine(
      * floats in alone): the overworld it was opened from goes behind it. Same timing. */
     val dsMenuApp get() = dsField.dsMenuApp
 
+    /** The Dowsing Machine is on a DS game's touch screen: ONE SCREEN keeps it in the corner. */
+    val dsTouchBeside get() = dsField.dsTouchBeside
+
     /** A DS game's scene is one EXPAND widens (the overworld - its menus and boxes over it - or a battle): elsewhere (the
      * title, a menu screen) DS LAYOUT keeps the game at its 4:3 with the backdrop beside it, never black bars. Same timing. */
     val dsWideScene get() = dsField.dsWideScene
@@ -1898,6 +1901,7 @@ class EmulatorEngine(
                 if (dsTouchWanted.value) dsTouchWanted.value = false
                 if (dsMenuScreen.value) dsMenuScreen.value = false
                 if (dsMenuApp.value) dsMenuApp.value = false
+                if (dsTouchBeside.value) dsTouchBeside.value = false
             }
             if (wideApplied == WideScreen.OFF || (wideCamera == null && !probeOnly)) wideScene = -1
             // A bug report's Game Boy field read: the scene each time it changes (NOT NOW and no HUD on the field, beta reports).

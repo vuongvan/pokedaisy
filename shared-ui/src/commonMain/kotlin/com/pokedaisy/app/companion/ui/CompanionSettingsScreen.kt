@@ -1841,7 +1841,7 @@ private fun homeRows(
             select(Selector(tk("BATTLE STYLE"), styles.map { it.label }, s.battleStyle.label) { l -> s.setBattleStyle(styles.first { it.label == l }) })
         },
         // A STATS page in battle INFO with the foe's IVs / EVs / nature; left out where the game's party records give none
-        // (SoulGold's 96-byte struct: the row was on and no STATS button ever came, an in-app report on 1.7.0).
+        // (the row was on and no STATS button ever came, an in-app report on 1.7.0 for SoulGold, whose IVs weren't read yet).
         SettingRow(tk("FOE IVS"), onOff(s.showFoeIvs), setting = SharedSetting.FOE_IVS, subtitle = "The foe's hidden stats in battle") { s.setShowFoeIvs(!s.showFoeIvs); changed() }
             .takeIf { s.battleInfo && com.pokedaisy.app.companion.data.activeNativeConfig?.partyMonLayout?.hasStats != false },
         SettingRow(

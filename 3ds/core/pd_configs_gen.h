@@ -13143,7 +13143,7 @@ static const struct pd_config PD_CONFIG_DREAMSTONE = {
 
 // gamedata/gen3/hacks/soulgold.toml: soulgold (ram, foes, icons, dex, card, guide, battle, engine, boxes)
 static const struct pd_config PD_CONFIG_SOULGOLD = {
-    .itemDescs = &(const struct pd_item_descs){ .base = 141893792, .stride = 44, .descOff = -8, .idOff = -1 },
+    .itemDescs = &(const struct pd_item_descs){ .base = 141893792, .stride = 44, .descOff = -8, .count = 930, .idOff = -1 },
     .playerParty = 0x0203901C,
     .partyLayout = &pd_party_layout_soulgold,
     .playerPartyCount = 0x02038DD5,
@@ -13187,7 +13187,7 @@ static const struct pd_config PD_CONFIG_SOULGOLD = {
     .nationalMagicOff = 2,
     .nationalMagic = 0xDA,
     .flagsOff = 0x1898,
-    .varsOff = 0x1C10,
+    .varsOff = 0x1B42,
     .flagBytes = 0x2AA,
     .enemyParty = 0x02038DDC,
     .battlerPartyIndexes = 0x02001B5C,
@@ -13322,7 +13322,7 @@ static const struct pd_config PD_CONFIG_SOULGOLD = {
 
 // gamedata/gen3/hacks/soulgold.toml: soulgold_v1_2 (ram, foes, icons, dex, card, guide, battle, engine, boxes)
 static const struct pd_config PD_CONFIG_SOULGOLD_V1_2 = {
-    .itemDescs = &(const struct pd_item_descs){ .base = 141899828, .stride = 44, .descOff = -8, .idOff = -1 },
+    .itemDescs = &(const struct pd_item_descs){ .base = 141899828, .stride = 44, .descOff = -8, .count = 930, .idOff = -1 },
     .playerParty = 0x02039024,
     .partyLayout = &pd_party_layout_soulgold,
     .playerPartyCount = 0x02038DDD,
@@ -13366,7 +13366,7 @@ static const struct pd_config PD_CONFIG_SOULGOLD_V1_2 = {
     .nationalMagicOff = 2,
     .nationalMagic = 0xDA,
     .flagsOff = 0x1898,
-    .varsOff = 0x1C10,
+    .varsOff = 0x1B42,
     .flagBytes = 0x2AA,
     .enemyParty = 0x02038DE4,
     .battlerPartyIndexes = 0x02001B5C,
@@ -13501,7 +13501,7 @@ static const struct pd_config PD_CONFIG_SOULGOLD_V1_2 = {
 
 // gamedata/gen3/hacks/soulgold.toml: soulgold_v1_2b (ram, foes, icons, dex, card, guide, battle, engine, boxes)
 static const struct pd_config PD_CONFIG_SOULGOLD_V1_2B = {
-    .itemDescs = &(const struct pd_item_descs){ .base = 141899676, .stride = 44, .descOff = -8, .idOff = -1 },
+    .itemDescs = &(const struct pd_item_descs){ .base = 141899676, .stride = 44, .descOff = -8, .count = 930, .idOff = -1 },
     .playerParty = 0x02039024,
     .partyLayout = &pd_party_layout_soulgold,
     .playerPartyCount = 0x02038DDD,
@@ -13545,7 +13545,7 @@ static const struct pd_config PD_CONFIG_SOULGOLD_V1_2B = {
     .nationalMagicOff = 2,
     .nationalMagic = 0xDA,
     .flagsOff = 0x1898,
-    .varsOff = 0x1C10,
+    .varsOff = 0x1B42,
     .flagBytes = 0x2AA,
     .enemyParty = 0x02038DE4,
     .battlerPartyIndexes = 0x02001B5C,
@@ -13680,7 +13680,7 @@ static const struct pd_config PD_CONFIG_SOULGOLD_V1_2B = {
 
 // gamedata/gen3/hacks/soulgold.toml: soulgold_v1_2c (ram, foes, icons, dex, card, guide, battle, engine, boxes)
 static const struct pd_config PD_CONFIG_SOULGOLD_V1_2C = {
-    .itemDescs = &(const struct pd_item_descs){ .base = 141900072, .stride = 44, .descOff = -8, .idOff = -1 },
+    .itemDescs = &(const struct pd_item_descs){ .base = 141900072, .stride = 44, .descOff = -8, .count = 930, .idOff = -1 },
     .playerParty = 0x02039024,
     .partyLayout = &pd_party_layout_soulgold,
     .playerPartyCount = 0x02038DDD,
@@ -13724,7 +13724,7 @@ static const struct pd_config PD_CONFIG_SOULGOLD_V1_2C = {
     .nationalMagicOff = 2,
     .nationalMagic = 0xDA,
     .flagsOff = 0x1898,
-    .varsOff = 0x1C10,
+    .varsOff = 0x1B42,
     .flagBytes = 0x2AA,
     .enemyParty = 0x02038DE4,
     .battlerPartyIndexes = 0x02001B5C,
@@ -23842,7 +23842,7 @@ static const struct pd_config PD_CONFIG_OOPS_ALL_EEVEES = {
 
 // gamedata/gen3/hacks/soulgold.toml: soulgold_v1_2_1 (ram, foes, icons, dex, card, guide, battle, engine, boxes)
 static const struct pd_config PD_CONFIG_SOULGOLD_V1_2_1 = {
-    .itemDescs = &(const struct pd_item_descs){ .base = 141931360, .stride = 44, .descOff = -8, .idOff = -1 },
+    .itemDescs = &(const struct pd_item_descs){ .base = 141931360, .stride = 44, .descOff = -8, .count = 930, .idOff = -1 },
     .playerParty = 0x02038E68,
     .partyLayout = &pd_party_layout_soulgold_v121,
     .playerPartyCount = 0x02038C1D,
@@ -23886,7 +23886,7 @@ static const struct pd_config PD_CONFIG_SOULGOLD_V1_2_1 = {
     .nationalMagicOff = 2,
     .nationalMagic = 0xDA,
     .flagsOff = 0x1898,
-    .varsOff = 0x1C10,
+    .varsOff = 0x1B42,
     .flagBytes = 0x2AA,
     .enemyParty = 0x02038C28,
     .battlerPartyIndexes = 0x02001B5C,

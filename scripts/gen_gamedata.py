@@ -1058,7 +1058,8 @@ def c_value(v, f, names, lists, where, none):
             if v.get("base"):
                 fail(where, "a gSpeciesInfo page is spelled out in full (no base)")
             return "&(const struct pd_dex_x){ " + ", ".join(
-                f".{n} = {kv[n] if n in kv else fl['default']}" for n, fl in schema["fields"].items()) + " }"
+                f".{n} = {kv[n] if n in kv else fl['default']}" for n, fl in schema["fields"].items()
+                if fl["type"] == "int") + " }"   # the C hosts read the offsets alone, no innates
         if expr in ("emptyList()", "emptyMap()", "null"):  # none: a NULL pointer, or an empty bank
             return "{ 0 }" if "SaveBank" in str(f.get("kotlin", "")) else "0"
         if expr.startswith("WildLayout("):  # a WildPokemonHeader of its own shape

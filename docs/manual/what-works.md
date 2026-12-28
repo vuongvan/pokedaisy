@@ -305,7 +305,7 @@ In part:
 - **Quality of life:** [LEVEL UP ALL](controls.md#level-up-all), [OTHER VERSION](controls.md#other-version), [MIRAGE ISLAND](controls.md#mirage-island), [SKIP NICKNAMES](controls.md#skip-nicknames), [SET CLOCK](controls.md#set-clock).
 - **The game's screen:** [FADE WHILE WALKING](hud.md#fade-while-walking), [HUD LAYOUTS OF YOUR OWN](hud.md#your-own-layout), [SMOOTHING](screen.md#smoothing).
 - **Speed and sound:** [STEADY MUSIC](fast-forward.md#music-while-fast-forwarding-ff-music), [FF SOUNDS](fast-forward.md#music-while-fast-forwarding-ff-music), [TEXT CLICK](fast-forward.md#game-volume-and-mute-sound).
-- **Saves and tools:** [VAULT](vault.md), [RANDOMIZE](library.md#randomize-a-game), [COVERS AND GAME MEDIA](library.md#cover-art), [ADD TO STEAM](linux.md#add-a-game-to-steam), [DISCORD STATUS](discord-status.md).
+- **Saves and tools:** [VAULT](vault.md), [RANDOMIZE](library.md#randomize-a-game), [COVERS AND GAME MEDIA](library.md#cover-art), [ADD TO STEAM](linux.md#add-a-game-to-steam), [OPEN GAME FILES](linux.md#open-a-game-from-its-folder), [DISCORD STATUS](discord-status.md).
 - **Look and screens:** [WEB COMPANION](companion.md#the-companion-in-a-browser), [FOLD LAYOUT](devices.md#folding-phones), [TOUCH CONTROLS](controls.md#touch-controls), [TOUCH SKINS](controls.md#skins).
 
 In part:
@@ -352,7 +352,7 @@ In part:
 - **Makeover:** [FOLLOWER](companion.md#follower), [RIDE ON](companion.md#ride-on), [DAY AND NIGHT](companion.md#day-and-night).
 - **The game's screen:** [FADE WHILE WALKING](hud.md#fade-while-walking), [HUD LAYOUTS OF YOUR OWN](hud.md#your-own-layout), [SHADERS](screen.md#shaders), [SMOOTHING](screen.md#smoothing), [OVERLAY](screen.md#overlay-a-frame-around-the-game).
 - **Speed and sound:** [STEADY MUSIC](fast-forward.md#music-while-fast-forwarding-ff-music), [FF SOUNDS](fast-forward.md#music-while-fast-forwarding-ff-music), [TEXT CLICK](fast-forward.md#game-volume-and-mute-sound), [REWIND](fast-forward.md#rewind).
-- **Saves and tools:** [LOOK AT A SAVE](save-trade.md#look-at-a-save), [VAULT](vault.md), [LINK PLAY](link-play.md), [RANDOMIZE](library.md#randomize-a-game), [COVERS AND GAME MEDIA](library.md#cover-art), [ADD TO STEAM](linux.md#add-a-game-to-steam), [DISCORD STATUS](discord-status.md).
+- **Saves and tools:** [LOOK AT A SAVE](save-trade.md#look-at-a-save), [VAULT](vault.md), [LINK PLAY](link-play.md), [RANDOMIZE](library.md#randomize-a-game), [COVERS AND GAME MEDIA](library.md#cover-art), [ADD TO STEAM](linux.md#add-a-game-to-steam), [OPEN GAME FILES](linux.md#open-a-game-from-its-folder), [DISCORD STATUS](discord-status.md).
 - **Look and screens:** [RETRO OR MODERN](screen.md#view-retro-or-modern), [CUSTOMIZE](screen.md#customize-the-look-step-by-step), [MY LOOK](screen.md#my-look-your-own-backgrounds-themes-and-fonts), [WEB COMPANION](companion.md#the-companion-in-a-browser), [COMPANION VIEW](devices.md#single-screen-handhelds), [FOLD LAYOUT](devices.md#folding-phones), [TOUCH CONTROLS](controls.md#touch-controls), [TOUCH SKINS](controls.md#skins).
 
 In part:
@@ -385,7 +385,7 @@ In part:
 - **Makeover:** [FOLLOWER](companion.md#follower), [RIDE ON](companion.md#ride-on), [DAY AND NIGHT](companion.md#day-and-night).
 - **The game's screen:** [LOOK AROUND](screen.md#zoom-and-looking-around), [WINGS](hud.md#wings), [FADE WHILE WALKING](hud.md#fade-while-walking), [HUD LAYOUTS OF YOUR OWN](hud.md#your-own-layout), [SHADERS](screen.md#shaders), [SMOOTHING](screen.md#smoothing), [OVERLAY](screen.md#overlay-a-frame-around-the-game).
 - **Speed and sound:** [STEADY MUSIC](fast-forward.md#music-while-fast-forwarding-ff-music), [FF SOUNDS](fast-forward.md#music-while-fast-forwarding-ff-music), [TEXT CLICK](fast-forward.md#game-volume-and-mute-sound), [REWIND](fast-forward.md#rewind).
-- **Saves and tools:** [LOOK AT A SAVE](save-trade.md#look-at-a-save), [VAULT](vault.md), [LINK PLAY](link-play.md), [RANDOMIZE](library.md#randomize-a-game), [COVERS AND GAME MEDIA](library.md#cover-art), [ADD TO STEAM](linux.md#add-a-game-to-steam), [DISCORD STATUS](discord-status.md).
+- **Saves and tools:** [LOOK AT A SAVE](save-trade.md#look-at-a-save), [VAULT](vault.md), [LINK PLAY](link-play.md), [RANDOMIZE](library.md#randomize-a-game), [COVERS AND GAME MEDIA](library.md#cover-art), [ADD TO STEAM](linux.md#add-a-game-to-steam), [OPEN GAME FILES](linux.md#open-a-game-from-its-folder), [DISCORD STATUS](discord-status.md).
 - **Look and screens:** [RETRO OR MODERN](screen.md#view-retro-or-modern), [CUSTOMIZE](screen.md#customize-the-look-step-by-step), [MY LOOK](screen.md#my-look-your-own-backgrounds-themes-and-fonts), [TWO SCREENS](devices.md#dual-screen-handhelds), [WEB COMPANION](companion.md#the-companion-in-a-browser), [FOLD LAYOUT](devices.md#folding-phones), [TOUCH CONTROLS](controls.md#touch-controls), [TOUCH SKINS](controls.md#skins).
 
 In part:

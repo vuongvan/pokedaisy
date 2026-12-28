@@ -1374,6 +1374,17 @@ object PokeDaisyHost {
         if (prepareClose()) onCloseRequested()
     }
 
+    /** A game file opened from Files (RootView's onOpenURL), copied into the library: its path, null if it isn't one. */
+    fun keepOpenedGame(url: platform.Foundation.NSURL): String? = RomPicker.keepOpened(url)
+
+    /** It's about to play: RECENT has it, as a game picked in the list. */
+    fun recordOpenedGame(romPath: String) = iosPreferences.recordRomPlayed(romPath.substringAfterLast('/'))
+
+    /** Leaves the running game for one opened from Files, as CLOSE GAME does. False when it has to stay. */
+    fun closeForOpenedGame(): Boolean = prepareClose().also { if (it) onCloseRequested() }
+
+    val cantOpenText: String get() = tr("PokeDaisy can't open this kind of file")
+
     private fun prepareClose(): Boolean {
         if (game?.pause() != false) return true
         // A background capture may fail too, but an explicit close can keep the running moment available.

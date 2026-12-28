@@ -876,5 +876,7 @@
   "SAVE GAME": "GUARDAR PARTIDA",
   "The game's own save, from the quick menu or HOME.": "El guardado del propio juego, desde el menú rápido o HOME.",
   "GBA SLOT": "RANURA GBA",
-  "A GBA game in the DS's second slot.": "Un juego de GBA en la segunda ranura de la DS."
+  "A GBA game in the DS's second slot.": "Un juego de GBA en la segunda ranura de la DS.",
+  "OPEN GAME FILES": "ABRIR ARCHIVOS DE JUEGO",
+  "A game file opens in PokeDaisy straight from your file manager.": "Un archivo de juego se abre en PokeDaisy directamente desde tu gestor de archivos."
 }

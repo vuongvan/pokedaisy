@@ -704,7 +704,7 @@ class TelemetrySampler {
                     if (cfg != null && split != null) ExpansionMoveFacts.read(reader, cfg.movesInfoBase, cfg.movesInfoStride, split.size) else null
                 )
                 // ... and, where its TMs are located, what they teach and each move's worth to the advice (LEARN).
-                ExpansionMachines.use(cfg?.pokedex?.let { ExpansionMachines.read(it, reader::readCoreMemory) })
+                ExpansionMachines.use(cfg?.pokedex?.let { ExpansionMachines.read(it, reader::readCoreMemory) ?: ExpansionMachines.byName() })
                 ExpansionAdvice.use(
                     if (cfg != null && split != null && ExpansionMachines.known && ExpansionMoveFacts.current != null) ExpansionAdvice.read(
                         reader, cfg.movesInfoBase, cfg.movesInfoStride, activeMoveData, split.size, ExpansionMoveEffects.effects) else null

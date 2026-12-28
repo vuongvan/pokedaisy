@@ -876,5 +876,7 @@
   "SAVE GAME": "SPIEL SICHERN",
   "The game's own save, from the quick menu or HOME.": "Der eigene Spielstand des Spiels, aus dem QUICK MENU oder HOME.",
   "GBA SLOT": "GBA-SCHACHT",
-  "A GBA game in the DS's second slot.": "Ein GBA-Spiel im zweiten Schacht des DS."
+  "A GBA game in the DS's second slot.": "Ein GBA-Spiel im zweiten Schacht des DS.",
+  "OPEN GAME FILES": "SPIELDATEIEN ÖFFNEN",
+  "A game file opens in PokeDaisy straight from your file manager.": "Eine Spieldatei öffnet sich direkt aus deinem Dateimanager in PokeDaisy."
 }

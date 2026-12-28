@@ -139,6 +139,9 @@ typedef struct PkNdsFieldGame {
 /** HeartGold / SoulSilver: something on the overworld holds the touch screen: the X menu's task (itself or under what
  * it called), or a script's screen (a YES / NO, a menu, a Mart's list, the bank's pad). (262144 is GameField.WINDOW's.) */
 #define PK_NDS_FIELD_OVERWORLD_TOUCH 1048576
+/** The touch screen has something to look at while the player walks (the Dowsing Machine; HeartGold / SoulSilver, Black / White
+ * and their sequels): ONE SCREEN keeps it in the corner meanwhile, not over the dimmed game as PK_NDS_FIELD_TOUCH does. */
+#define PK_NDS_FIELD_TOUCH_BESIDE 2097152
 
 #ifdef __cplusplus
 }

@@ -115,8 +115,8 @@ In Platinum, L2 opens the companion, L3 opens the quick menu, and holding L2 ope
 wants them. R2 switches to the bottom or top screen by hand. Hold SELECT and press Y to show or hide a floating
 touch screen in `ONE SCREEN` or `PICTURE IN PICTURE`. SELECT + D-pad moves the stylus and SELECT + A taps.
 
-The DS companion reads Platinum (the US carts, both revisions, and Europe's), the US HeartGold, SoulSilver, Black, White, Black 2 and White 2,
-and the German HeartGold, SoulSilver, Black, White, Black 2 and White 2. In a German game its own names stay English. Of the DS ROM hacks it reads
+The DS companion reads Platinum (the US carts, both revisions, and Europe's), HeartGold, SoulSilver, Black, White, Black 2 and White 2
+in every language (Europe's HeartGold and SoulSilver too), and the French, Spanish and Italian Platinum. In those its own names stay English, and the `DEX` descriptions are your game's. Of the DS ROM hacks it reads
 Boundless Black 2, in every version the Android app knows by name: the `HUD`, your party, bag and battles, with the names,
 types and pictures from your cart, a regional form with its own, and its `DEX` and `MAP`. The TMs and HMs it adds show in the bag in versions 1.0.9 and 1.1.0 and both Definitive Editions.
 The `DEX` starts on the Unova list and goes to all 1,025 once you've seen a Pokémon from outside it. The `MAP` shows one region at a time:
@@ -460,6 +460,21 @@ The `+` at the top of the game list opens `ADD GAMES`:
 - `PATCH A ROM` makes a patched copy of a game (the same tool as in `TOOLS`).
 - `ADD A GAME KIT` takes a `.pdkit` file and shows whose it is before you add it. See [Game kits](game-kits.md).
 
+### Open a game from its folder
+
+A `.gba`, `.gb`, `.gbc`, `.nds` or `.3ds` file can open in PokeDaisy straight from your computer's file manager. On a Mac
+that works from the start. On Windows and on a Linux desktop, turn on `SETTINGS` > `OPEN GAME FILES` first: PokeDaisy is
+then one of the programs your file manager offers for those files. It doesn't take the place of a program you already
+open them with, so pick PokeDaisy under **Open with** if another one starts. Turning the row off takes PokeDaisy out
+again. If you move PokeDaisy to another folder, start it once from there.
+
+You can also drop a game file on PokeDaisy's window. Either way the file stays where it is, and the game is in the list
+from then on. If a game is already running, PokeDaisy asks before it leaves it: `CANCEL` keeps playing, and
+`OPEN THE OTHER GAME` saves your place as `QUIT TO GAME LIST` does, then starts the new one. The row isn't there on
+handhelds or in the Steam Deck's Game Mode.
+
+### Find games again
+
 The round arrow beside it looks for games again, after you copied some in while PokeDaisy was open.
 
 The program's game list shows the `.gb`, `.gbc`, `.gba` and `.nds` files in the `roms` folder of its data folder (and, on
@@ -625,8 +640,9 @@ ScreenScraper first and SteamGridDB only for the games it doesn't know. A game i
 a week. If the day's requests run out, the rest come the next time you start PokeDaisy.
 
 Pick the row again for `FETCH AGAIN`, which looks every game up once more, or `SIGN OUT`. Covers and facts you already have
-stay. Your username and password are kept in `screenscraper.txt` in the data folder, which only your user account can
-read, and never go into a settings file or a bug report. The row is only in official builds, and the program
+stay. Your username and password are kept in `screenscraper.txt` in the data folder. The password can't be read there, so
+the folder is safe to copy or share: on another computer you sign in again. A few handhelds have nowhere to keep the key to
+it, and there the file holds the password as you typed it. Neither goes into a settings file or a bug report. The row is only in official builds, and the program
 needs `curl`, as the other covers do.
 
 **Filling the screen.** Games start on `EXPAND`, the picture rebuilt out to the screen's edges. `ASPECT` in `SETTINGS`

@@ -868,6 +868,7 @@ fun readNativeTelemetry(client: MemoryReader, cfg: NativeConfig, moveWatch: Move
         battleSwitchPick = battleSwitchPick,
         pokedex = pokedex,
         progress = progress,
+        innates = Innates.read(client, cfg, progress, inBattle),
         missions = missions,
         guideTables = cfg.guideTables,
         enemyParty = enemyParty,

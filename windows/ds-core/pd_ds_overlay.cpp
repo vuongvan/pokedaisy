@@ -2029,6 +2029,12 @@ bool overlay_two_screen_app()
     return ds_dual_screen_app(frameFieldBits);
 }
 
+// The Dowsing Machine is on the touch screen while the player walks: ONE SCREEN keeps it in the corner, as the app does.
+bool overlay_touch_beside()
+{
+    return scene.beside;
+}
+
 bool overlay_battle()
 {
     return (frameFieldBits & PK_NDS_FIELD_BATTLE) != 0;

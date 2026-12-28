@@ -124,7 +124,11 @@ A dump with an encrypted secure area (0x4000 to 0x47FF; another SHA-1 than No-In
 row's SHA-1 is the decrypted dump's. The desktop companion (Linux, Windows, Mac, Switch) takes a cart by SHA-1, and one cart has several (a DSi
 cart's DSi area whole or blank; most of ours are No-Intro's `[b]` ones): an unlisted digest is looked up by what the cart holds from 0x8000 to its
 header's end (`ds_open_cart(digest, rom)`, `gamedata/nds/contents.toml` from `scripts/gen_nds_contents.py`; a new desktop port needs its row, and
-`gen_data.py` says so). No hack has a listed cart's content (`ds-dumps`). Three helpers keep a table of their own per cart, easy to miss on a new port: EXP SHARE
+`gen_data.py` says so). No hack has a listed cart's content (`ds-dumps`). **Which languages it reads**: every
+port the app has (`gen_data.py` takes all of `NdsPortsGen.kt` and the French / German configs; until 1.7.3 beta 4 only the German ones, while the website
+said "supported" for Spanish White), but German Platinum, whose cart isn't here. A new one: `gen_data.py`, `gen_nds_contents.py`, `gen_data.py` again,
+`support/platforms.toml`'s `carts`, then `ds-ports-test <ROMs> <captures>` (the US save loaded in it with nds_dump, two frames in a row: the party is
+decrypted on every other one). Japanese and Korean carts number their text banks their own way. Three helpers keep a table of their own per cart, easy to miss on a new port: EXP SHARE
 (`EXP_GEN4_CARTS`), CATCH (`gen_ds_catch_code.py`) and the task queue's black screen fix (`TASK_QUEUE_GAMES`).
 
 **DS RESOLUTION** (SCREEN group on both screens, `Prefs.dsResolution`, ORIGINAL default / 2x-8x, NEW tag; GitHub discussion #241):
@@ -237,7 +241,8 @@ event's parents, touch-only apps by overlay, the battle's btlv_scd / btlv_input 
 White 2 the same, their own offsets and overlays, 2026-11-02), or by hand (the HUD's TOUCH, the TOUCH SCREEN hotkey: L2; DS LAYOUT's, R2, steps the layouts - the user's pick: the triggers are
 theirs only in a DS game on one screen, SPEED CYCLE / FF HOLD's elsewhere, `Action.dsOnly` / `Hotkeys.dsActive`). Games without rules
 (`DsLayout.followed`: German HG/SS) get ONE SCREEN as PIP (`DsLayout.forGame`). The party's, the Pokédex's first and the options' pages float alone over the overworld
-(`PK_NDS_FIELD_TOUCH_ONLY`, the user's call); other menu screens show both side by side (`dsMenuScreen`); a tap on the dim closes
+(`PK_NDS_FIELD_TOUCH_ONLY`, the user's call); the Dowsing Machine, walked with, makes ONE SCREEN PIP while it's on
+(`PK_NDS_FIELD_TOUCH_BESIDE`, `DsLayout.shown`; HG/SS's touch mode 4, Gen 5's field_subscreen.c kind 6 at the field map's +0x24, headless in all four); other menu screens show both side by side (`dsMenuScreen`); a tap on the dim closes
 / presses B; outside the field and battles EXPAND gives way to the 4:3 (`dsWideScene`). A battle (HG/SS, Platinum, Black / White and their sequels) stays wide: a strip
 over the text box's rows, the game's message at its far left (SoulSilver's: its gold line silver-blue), the game's four buttons at its right (the user's call:
 `DsBattleMenu`, red corners in a white rim, pulsing; the D-pad its own; moves one line a card), pressing the game's touch buttons with the stylus (`NdsBattleTaps`,

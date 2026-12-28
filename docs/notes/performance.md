@@ -103,6 +103,9 @@ skips desktop Compose 1.5's own OnPositionedDispatcher NPE, which the app's 1.6.
 it; after touching anything a tab composes, ask the user before running it yourself. Per-visit work belongs in process-wide caches (slot art,
 backdrops, card renders, state thumbnails), not `remember`, which a tab loses each time it leaves.
 
+**`PixelCopy.request` holds its caller until the GPU has read the picture back, up to Android 13** (a Galaxy A11 stopped responding,
+Crashlytics, 2026-12-27): one that repeats goes on a thread of its own and spaces itself out when slow (`DsShots`, `ShotPace`).
+
 **Weak devices (a Galaxy Tab A, Android 11, Mali-G71, 2026-11-08: tab switches went from 150-1450 ms to 75-150 ms)**: `GbaText`
 is one Text node drawing its three shadow copies from its own layout (`drawBehind` + `drawText`; four Text nodes laid every word out four
 times). Never `clip()` a large area to a pixel shape: Android 11's renderer draws a path clip as a CPU mask every frame (the companion

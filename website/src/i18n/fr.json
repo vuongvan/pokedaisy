@@ -876,5 +876,7 @@
   "SAVE GAME": "SAUVER PARTIE",
   "The game's own save, from the quick menu or HOME.": "La sauvegarde du jeu lui-même, depuis le menu rapide ou HOME.",
   "GBA SLOT": "PORT GBA",
-  "A GBA game in the DS's second slot.": "Un jeu GBA dans le second port de la DS."
+  "A GBA game in the DS's second slot.": "Un jeu GBA dans le second port de la DS.",
+  "OPEN GAME FILES": "OUVRIR LES FICHIERS DE JEU",
+  "A game file opens in PokeDaisy straight from your file manager.": "Un fichier de jeu s'ouvre dans PokeDaisy directement depuis votre gestionnaire de fichiers."
 }

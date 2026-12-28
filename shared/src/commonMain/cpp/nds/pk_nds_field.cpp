@@ -675,12 +675,24 @@ static int pageIn(const PkNdsTouchApp* apps, int n, uint32_t (*read32)(uint32_t)
 // frames: headless, SEE YA! in the PC job's menu), 10 the pick handed back. A Mart and the bank were headless on the
 // player's HeartGold save (their scripts run through nds_dump): mode 2 / 5 at phase 1 while the list / the pad waits.
 // Struct offsets, not addresses: the same in every language. A SysTask's data is at +0x10 (sys_task.h).
+static uint32_t fieldTouchData(const PkNdsTouchRules* t, uint32_t (*read32)(uint32_t), uint32_t fs)
+{
+    uint32_t task = t->offFieldTouch ? read32(fs + t->offFieldTouch) : 0;
+    uint32_t data = inMainRam(task) ? read32(task + 0x10) : 0;
+    return inMainRam(data) ? data : 0;
+}
+
+// Mode 4, up and running: the Dowsing Machine, which the player walks with.
+static int fieldDowsing(const PkNdsTouchRules* t, uint32_t (*read32)(uint32_t), uint32_t fs)
+{
+    uint32_t data = fieldTouchData(t, read32, fs);
+    return data && (read32(data) & 0xFFFF) == 0x0104;
+}
+
 static int fieldScriptMenu(const PkNdsTouchRules* t, uint32_t (*read32)(uint32_t), uint32_t fs)
 {
-    if (!t->offFieldTouch) return 0;
-    uint32_t task = read32(fs + t->offFieldTouch);
-    uint32_t data = inMainRam(task) ? read32(task + 0x10) : 0;
-    if (!inMainRam(data)) return 0;
+    uint32_t data = fieldTouchData(t, read32, fs);
+    if (!data) return 0;
     const uint32_t head = read32(data), mode = head & 0xFF, phase = (head >> 8) & 0xFF;
     if (mode == 2 || mode == 5) return phase == 1;
     if (mode != 3) return 0;
@@ -1230,6 +1242,14 @@ static uint32_t battle5Proc(const PkNdsFieldGame* g, uint32_t (*read32)(uint32_t
     return inMainRam(main) && read32(main) == read32(proc + 0x10) ? proc : 0;
 }
 
+// The field's touch screen (field_subscreen.c) is an object at the field map's +0x24: its kind at 0 (0 the C-Gear, 1 the X
+// menu, 6 the Dowsing Machine), the field map again at +0x14. The same in Black, White, Black 2 and White 2 (headless).
+static int gen5Dowsing(uint32_t (*read32)(uint32_t), uint32_t fieldMap)
+{
+    uint32_t sub = read32(fieldMap + 0x24);
+    return inMainRam(sub) && read32(sub + 0x14) == fieldMap && read32(sub) == 6;
+}
+
 static uint32_t gen5BattleProc(const PkNdsFieldGame* g, uint32_t (*read32)(uint32_t))
 {
     uint32_t gs = read32(g->fieldSystemPtr);
@@ -1676,6 +1696,7 @@ static int gen5FieldState(const PkNdsFieldGame* g, uint32_t (*read32)(uint32_t),
             if (read32(e + 4) == touch->startMenuEvent) { bits |= PK_NDS_FIELD_TOUCH; break; }
         }
     }
+    if (touch && gen5Dowsing(read32, fieldMap)) bits |= PK_NDS_FIELD_TOUCH_BESIDE;
     uint32_t gd = read32(gs + g->offGameData);
     if (!inMainRam(gd)) return bits;
     uint32_t form = read32(gd + g->offMoveForm);
@@ -2026,15 +2047,16 @@ bool pk_nds_exp_share_tick(const PkNdsFieldGame* g, int mode, uint32_t mask, boo
 // the EXP - so the cap there is GBA's rule exactly: nothing at the cap, a crossing win's rest lost. White is Black's code
 // 0x20 higher, Black 2's overlay 167 by the same bytes, White 2 Black 2's 0x40 higher.
 namespace {
-struct CapSite { uint32_t addr; uint16_t orig; uint16_t patched; bool imm; bool arm9; };   // imm: the cap into the low byte
+// imm: the cap into the low byte. next: the halfword after an imm site while ours is in, which tells a cap from other code there.
+struct CapSite { uint32_t addr; uint16_t orig; uint16_t patched; bool imm; bool arm9; uint16_t next; };
 struct CapGame { int callSet; CapSite sites[3]; int n; };
 const CapGame CAP_GAMES[] = {
-    {1, {{0x02249008, 0x2864, 0x2800, true, false}, {0x0224900A, 0xD100, 0xD300, false, false}, {0x02076B68, 0x2964, 0x2900, true, true}}, 3},
-    {2, {{0x02245A2C, 0x2864, 0x2800, true, false}, {0x02245A2E, 0xD100, 0xD300, false, false}, {0x02070E08, 0x2964, 0x2900, true, true}}, 3},
-    {3, {{0x021C5384, 0x2864, 0x2800, true, false}, {0x021D69C4, 0x2A64, 0x2A00, true, false}}, 2},   // Black (overlay 93)
-    {4, {{0x021C53A4, 0x2864, 0x2800, true, false}, {0x021D69E4, 0x2A64, 0x2A00, true, false}}, 2},   // White
-    {5, {{0x021A8E9C, 0x2864, 0x2800, true, false}, {0x021BC1C4, 0x2A64, 0x2A00, true, false}}, 2},   // Black 2 (overlay 167)
-    {6, {{0x021A8EDC, 0x2864, 0x2800, true, false}, {0x021BC204, 0x2A64, 0x2A00, true, false}}, 2},   // White 2
+    {1, {{0x02249008, 0x2864, 0x2800, true, false, 0xD300}, {0x0224900A, 0xD100, 0xD300, false, false, 0}, {0x02076B68, 0x2964, 0x2900, true, true, 0xD902}}, 3},
+    {2, {{0x02245A2C, 0x2864, 0x2800, true, false, 0xD300}, {0x02245A2E, 0xD100, 0xD300, false, false, 0}, {0x02070E08, 0x2964, 0x2900, true, true, 0xD902}}, 3},
+    {3, {{0x021C5384, 0x2864, 0x2800, true, false, 0xDA3D}, {0x021D69C4, 0x2A64, 0x2A00, true, false, 0xD300}}, 2},   // Black (overlay 93)
+    {4, {{0x021C53A4, 0x2864, 0x2800, true, false, 0xDA3D}, {0x021D69E4, 0x2A64, 0x2A00, true, false, 0xD300}}, 2},   // White
+    {5, {{0x021A8E9C, 0x2864, 0x2800, true, false, 0xDA3C}, {0x021BC1C4, 0x2A64, 0x2A00, true, false, 0xD300}}, 2},   // Black 2 (overlay 167)
+    {6, {{0x021A8EDC, 0x2864, 0x2800, true, false, 0xDA3C}, {0x021BC204, 0x2A64, 0x2A00, true, false, 0xD300}}, 2},   // White 2
 };
 uint16_t capValue(const CapSite& s, int cap) { return s.imm ? (uint16_t) (s.patched | (cap & 0xFF)) : s.patched; }
 }
@@ -2048,6 +2070,21 @@ int pk_nds_level_cap_tick(const PkNdsFieldGame* g, int cap, int written, uint32_
     if (!e) return 0;
     if (cap < 1 || cap > 99) cap = 0;
     auto r16 = [&](uint32_t a) { return (uint16_t) (read32(a & ~3u) >> ((a & 2) * 8)); };
+    // The cap the code holds, read from it: a state saved in a battle brings its own back, whatever [written] says. Taken for
+    // the game's own it was never moved nor put back, and ARM9's check kept every level under the old cap from then on.
+    int held = 0;
+    bool arm9Site = false;
+    for (int k = 0; k < e->n; k++) arm9Site |= e->sites[k].arm9;
+    for (int k = 0, first = 1; k < e->n; k++) {
+        const CapSite& s = e->sites[k];
+        if (!s.imm || s.arm9 != arm9Site) continue;   // Gen 4: ARM9's place, always there; Gen 5: both of the battle's
+        const uint16_t now = r16(s.addr);
+        const int in = now & 0xFF;
+        const int c = (now & 0xFF00) == s.patched && in >= 1 && in <= 99 && r16(s.addr + 2) == s.next ? in : 0;
+        held = first || c == held ? c : 0;
+        first = 0;
+    }
+    if (held) written = held;
     // The battle's sites (an overlay: there only in a battle) as the game has them, or ours at the written cap.
     bool orig = true, ours = written != 0;
     for (int k = 0; k < e->n; k++) {
@@ -2460,6 +2497,7 @@ int pk_nds_field_state(const PkNdsFieldGame* g, uint32_t (*read32)(uint32_t), vo
     // the bank's number pad): it floats in like the X menu (players' reports: PC anywhere's DEPOSIT / WITHDRAW, and Cut's
     // "cut it?", never came up on one screen).
     else if (touch && task && running && fieldScriptMenu(touch, read32, fs)) bits |= PK_NDS_FIELD_TOUCH | PK_NDS_FIELD_OVERWORLD_TOUCH;
+    if (touch && running && fieldDowsing(touch, read32, fs)) bits |= PK_NDS_FIELD_TOUCH_BESIDE;
     // WILD ENCOUNTERS: the current map's rates, held at 0 while it's off.
     uint32_t data = read32(fs + g->offMapHeaderData);
     uint32_t loc = read32(fs + g->offLocation);

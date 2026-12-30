@@ -1,8 +1,8 @@
 diff --git a/app/src/main/cpp/pokedaisy_jni.c b/app/src/main/cpp/pokedaisy_jni.c
-index 70992d3..cb3d9af 100644
+index a21fa59..f3c05cd 100644
 --- a/app/src/main/cpp/pokedaisy_jni.c
 +++ b/app/src/main/cpp/pokedaisy_jni.c
-@@ -81,6 +81,23 @@ Java_com_pokedaisy_app_MgbaCore_pkInit(JNIEnv* env, jobject thiz,
+@@ -82,6 +82,23 @@ Java_com_pokedaisy_app_MgbaCore_pkInit(JNIEnv* env, jobject thiz,
      return ok ? JNI_TRUE : JNI_FALSE;
  }
  
@@ -76,10 +76,10 @@ index 0000000..4a1e461
 +    }
 +}
 diff --git a/app/src/main/kotlin/com/pokedaisy/app/LibraryActivity.kt b/app/src/main/kotlin/com/pokedaisy/app/LibraryActivity.kt
-index b2cba75..2ad1fe8 100644
+index 24c8f10..390f36a 100644
 --- a/app/src/main/kotlin/com/pokedaisy/app/LibraryActivity.kt
 +++ b/app/src/main/kotlin/com/pokedaisy/app/LibraryActivity.kt
-@@ -183,6 +183,30 @@ class LibraryActivity : ComponentActivity() {
+@@ -186,6 +186,30 @@ class LibraryActivity : ComponentActivity() {
          uri?.let { startImport(it, play = false) }
      }
  
@@ -110,7 +110,7 @@ index b2cba75..2ad1fe8 100644
      /** PATCH A ROM: a .bps / .xdelta applied to a ROM the library has (internal for ui-preview). */
      private val patcherDelegate = lazy {
          AndroidRomPatches(this) { out ->
-@@ -914,6 +938,7 @@ class LibraryActivity : ComponentActivity() {
+@@ -952,6 +976,7 @@ class LibraryActivity : ComponentActivity() {
      /** The header's +: one ROM file, a ROMs folder (several can be linked), or the folders linked so far. */
      private enum class AddChoice(val label: String) {
          FILE(tk("ADD A ROM FILE")), FOLDER(tk("ADD A ROMS FOLDER")), MANAGE(tk("MANAGE ROMS FOLDERS")), PATCH(tk("PATCH A ROM")),
@@ -118,7 +118,7 @@ index b2cba75..2ad1fe8 100644
          /** Game kits (FeatureFlags.gameKits): GAME KITS' page, adding one. */
          KIT(tk("ADD A GAME KIT")),
      }
-@@ -930,6 +955,12 @@ class LibraryActivity : ComponentActivity() {
+@@ -968,6 +993,12 @@ class LibraryActivity : ComponentActivity() {
                  Intent(this, SettingsActivity::class.java).putExtra(SettingsActivity.EXTRA_SCREEN, SettingsActivity.SCREEN_ROMS_FOLDERS),
              )
              AddChoice.PATCH -> pickPatch.launch(arrayOf("*/*"))
@@ -131,7 +131,7 @@ index b2cba75..2ad1fe8 100644
              AddChoice.KIT -> startActivity(
                  Intent(this, SettingsActivity::class.java).putExtra(SettingsActivity.EXTRA_SCREEN, SettingsActivity.SCREEN_GAME_KITS),
              )
-@@ -1029,7 +1060,12 @@ class LibraryActivity : ComponentActivity() {
+@@ -1067,7 +1098,12 @@ class LibraryActivity : ComponentActivity() {
              if (addMenu) {
                  OptionSelector(
                      tr("ADD GAMES"), AddChoice.entries.filter { it != AddChoice.KIT || FeatureFlags.gameKits(this@LibraryActivity) },
@@ -146,10 +146,10 @@ index b2cba75..2ad1fe8 100644
                      onDismiss = { addMenu = false },
                      badge = {
 diff --git a/app/src/main/kotlin/com/pokedaisy/app/MgbaCore.kt b/app/src/main/kotlin/com/pokedaisy/app/MgbaCore.kt
-index c8488e7..56d6953 100644
+index c96041e..e0afaa1 100644
 --- a/app/src/main/kotlin/com/pokedaisy/app/MgbaCore.kt
 +++ b/app/src/main/kotlin/com/pokedaisy/app/MgbaCore.kt
-@@ -19,6 +19,12 @@ object MgbaCore {
+@@ -31,6 +31,12 @@ object MgbaCore {
      external fun pkInit(romPath: String, savePath: String?): Boolean
      external fun pkDeinit()
  
@@ -163,10 +163,10 @@ index c8488e7..56d6953 100644
      external fun pkVideoBuffer(): ByteBuffer?
      external fun pkVideoWidth(): Int
 diff --git a/app/src/main/kotlin/com/pokedaisy/app/PokeDaisyActivity.kt b/app/src/main/kotlin/com/pokedaisy/app/PokeDaisyActivity.kt
-index 917411e..5b80362 100644
+index 8e687f0..4fd495b 100644
 --- a/app/src/main/kotlin/com/pokedaisy/app/PokeDaisyActivity.kt
 +++ b/app/src/main/kotlin/com/pokedaisy/app/PokeDaisyActivity.kt
-@@ -3287,6 +3287,9 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
+@@ -3474,6 +3474,9 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
              input = input, writer = { a, b -> MgbaCore.pkWriteBytes(a, b) },
              caller = { fn, a0, a1, a2, a3 -> if (MgbaCore.pkCallSafe()) MgbaCore.pkCall(fn, a0, a1, a2, a3) else BattleInputController.CALL_NOT_NOW },
              retryUnshownBattle = true)
@@ -177,10 +177,10 @@ index 917411e..5b80362 100644
              appContext = applicationContext
              onShinyChanged = ::syncShinyAchievements
 diff --git a/shared/src/commonMain/cpp/pk_api.h b/shared/src/commonMain/cpp/pk_api.h
-index 5d811d2..2f6cd7c 100644
+index a2d3735..64d474d 100644
 --- a/shared/src/commonMain/cpp/pk_api.h
 +++ b/shared/src/commonMain/cpp/pk_api.h
-@@ -34,6 +34,12 @@ enum {
+@@ -35,6 +35,12 @@ enum {
  /** Starts the game at [romPath] (a .gba, .gb, .gbc or .nds), any game before it closed first. [savePath] (may be NULL) is
   * its battery save, created if missing and written as the game saves; a file it can't write still loads. */
  bool pk_api_init(const char* romPath, const char* savePath);
@@ -194,10 +194,10 @@ index 5d811d2..2f6cd7c 100644
  void pk_api_deinit(void);
  /** PK_API_PLATFORM_GBA / _GB / _NDS, or _NONE with no game up. */
 diff --git a/shared/src/commonMain/cpp/pk_session.c b/shared/src/commonMain/cpp/pk_session.c
-index 94dd438..63a0289 100644
+index 2cb266c..0ce1c7d 100644
 --- a/shared/src/commonMain/cpp/pk_session.c
 +++ b/shared/src/commonMain/cpp/pk_session.c
-@@ -267,6 +267,38 @@ struct mCore* pkMainCore(void) {
+@@ -272,6 +272,38 @@ struct mCore* pkMainCore(void) {
      return g.core;
  }
  
@@ -236,7 +236,7 @@ index 94dd438..63a0289 100644
  bool pk_api_init(const char* romPath, const char* savePath) {
      if (g.core
  #ifdef PK_NDS_ENABLED
-@@ -342,6 +374,21 @@ bool pk_api_init(const char* romPath, const char* savePath) {
+@@ -347,6 +379,21 @@ bool pk_api_init(const char* romPath, const char* savePath) {
          return false;
      }
  
@@ -257,8 +257,8 @@ index 94dd438..63a0289 100644
 +
      struct VFile* saveVf = NULL;
      g.saveReadOnly = false;
-     if (savePath) {
-@@ -367,6 +414,12 @@ bool pk_api_init(const char* romPath, const char* savePath) {
+     int64_t saveSize = -1;
+@@ -374,6 +421,12 @@ bool pk_api_init(const char* romPath, const char* savePath) {
      }
  
      core->reset(core);

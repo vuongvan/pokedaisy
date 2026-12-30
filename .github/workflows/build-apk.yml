@@ -30,8 +30,6 @@ jobs:
           git \
             -c submodule.third_party/azahar.update=none \
             -c submodule.third_party/dolphin.update=none \
-            -c submodule.third_party/bananads.update=none \
-            -c submodule.third_party/melonds-bananads.update=none \
             submodule update --init --recursive
 
       - name: Apply patches

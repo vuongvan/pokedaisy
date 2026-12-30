@@ -2011,6 +2011,118 @@
         "size": 3853495,
         "sha256": "23e7552625339c21be3700819e5f36661ce93f98a1ab57c06dbc97e48d5d58b8"
       }
+    ],
+    "v1.7.3": [
+      {
+        "name": "PokeDaisy-1.7.3-macos.zip",
+        "size": 53883792,
+        "sha256": "56d5f03df0e2a271c4ab0f69994f11aaae818be682867a2768b0bd818d986f24"
+      },
+      {
+        "name": "PokeDaisy-1.7.3-windows-x86_64.zip",
+        "size": 38593958,
+        "sha256": "cc9c489fe89778def1f904671492d2a270862f58934a38b6c3cbfcb77fd0d7c3"
+      },
+      {
+        "name": "PokeDaisy-1.7.3.apk",
+        "size": 51545784,
+        "sha256": "fbf1a4f7d1317a93931b191d60379a2d25ed2c3a2a4a55060e8cd04d62dca20b"
+      },
+      {
+        "name": "PokeDaisy-NXRedux.zip",
+        "size": 14918395,
+        "sha256": "5ac3a3b2b066e3b908bcc58dedb02981e71da88b0a1badf3125dc3e78ed88d3b"
+      },
+      {
+        "name": "PokeDaisy.ipa",
+        "size": 66642005,
+        "sha256": "436809dea3c197aeba3e813404d571f896592c275cd86f578ff8f2182de68037"
+      },
+      {
+        "name": "beta-source.json",
+        "size": 1741,
+        "sha256": "dec244a46a2a9199e180858a249813b9fc004298fba1fe3941eb6b2767762dc4"
+      },
+      {
+        "name": "libpk_n3ds-arm64-c7247cb329f1.so.gz",
+        "size": 8067122,
+        "sha256": "2a8804af068200a415958aa459b87e9ce5eac6957da1f12cbe0063b85016ed57"
+      },
+      {
+        "name": "libpk_n3ds_rf-arm64-cf0a2b508fce.so.gz",
+        "size": 8959102,
+        "sha256": "1b26a236eb6eefd156ec64a675d2e16aca2ec4e59e8c7a3ce0cc35c8e830deab"
+      },
+      {
+        "name": "pokedaisy-1.7.3-source.tar.gz",
+        "size": 71978403,
+        "sha256": "752d43725ed9506d5a579acd1e7dfd8e28c5d8c43acf70f4ecdbcb8f3336911f"
+      },
+      {
+        "name": "pokedaisy-cia-qr.png",
+        "size": 390,
+        "sha256": "105085cac46f73d72eba71a35b3d21706b93306e8d9adc60702f30a3e7922a98"
+      },
+      {
+        "name": "pokedaisy-libretro-aarch64.zip",
+        "size": 14911958,
+        "sha256": "f2ec07a147abfd410b5b0d6ec997de5819dcb329e9d73df6da75dde136ae7221"
+      },
+      {
+        "name": "pokedaisy-libretro-x86_64.zip",
+        "size": 15294100,
+        "sha256": "de6086e3e33833a745fd49463959fa30989b19242f76c69d9bcc455c604d01ca"
+      },
+      {
+        "name": "pokedaisy-linux-aarch64.zip",
+        "size": 29181272,
+        "sha256": "ffd745d7671a3de3e7650e3bc8954f7ca198ff60ff61b420f4d93a2f091ed9a9"
+      },
+      {
+        "name": "pokedaisy-linux-x86_64.zip",
+        "size": 41775593,
+        "sha256": "9b1b90e8fc367868f0c212774991e1b1771a4dfa8f8ab13e008d564815974370"
+      },
+      {
+        "name": "pokedaisy-portmaster-aarch64.zip",
+        "size": 25202461,
+        "sha256": "3f3dd623413494c54af65784359db70e90d70bbedd230e970a59641e2f11e061"
+      },
+      {
+        "name": "pokedaisy-update.sig",
+        "size": 137,
+        "sha256": "0a295460a8bcf9dafaf425e43a968f4fa1f6085c15d04ca84e9fb181dd16e9db"
+      },
+      {
+        "name": "pokedaisy-update.txt",
+        "size": 650,
+        "sha256": "c29ac77a8d602f550c30a54ad41f6eed4ac70f33cb6cae19635eb127e3520556"
+      },
+      {
+        "name": "pokedaisy.3dsx",
+        "size": 9789280,
+        "sha256": "88659914d6dbd63fec5f113f6f32980ba4a79ce9264eee4e305f4215824ae07e"
+      },
+      {
+        "name": "pokedaisy.cia",
+        "size": 5269440,
+        "sha256": "4978c970c9f702934049bfd738c8a12b848e2e0788f42a7b52776f3c2b2b22e5"
+      },
+      {
+        "name": "pokedaisy.nro",
+        "size": 37344464,
+        "sha256": "d9521920fc7b166135b6d16fb62a32ddc4818eb7d75729b35798b1f27e9d6a42"
+      },
+      {
+        "name": "pokedaisy.vpk",
+        "size": 3853308,
+        "sha256": "21fef918c21ef1212cef0cb8f8e13db4b0f86dfba9ff0efd4a22fb3bbda0a9b4"
+      },
+      {
+        "name": "source.json",
+        "size": 1703,
+        "sha256": "6d3c3f6cd1a4ad9441835540a49c0703d9ae1e949fbb660b8736c6caf9e585fc"
+      }
     ]
   }
 }

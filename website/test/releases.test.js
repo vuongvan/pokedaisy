@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { markdown, highlights, releaseDownloads, getReleases, getReleasePages, latestRelease, withHotfixes, filesByPlatform, unlisted } from '../src/lib/releases.js';
+import { markdown, highlights, releaseDownloads, getReleases, getReleasePages, latestRelease, withHotfixes, filesByPlatform, unlisted, plainCredits, rawReleases } from '../src/lib/releases.js';
 import { PLATFORMS } from '../src/lib/downloads.js';
 
 test('release notes keep their markdown', () => {
@@ -14,6 +14,12 @@ test("release notes can't inject HTML", () => {
   assert.ok(!/href="[^"]*"on/.test(html));
   assert.ok(!html.includes('href="javascript'));
   assert.ok(!highlights('## New\n- <script>alert(1)</script>')[0].includes('<script'));
+});
+
+test('the apps get names, the pages get links to them', async () => {
+  assert.equal(plainCredits('By [a b](https://gitlab.com/a.b). [site](https://pokedaisy.com/x)'), 'By a b. [site](https://pokedaisy.com/x)');
+  assert.ok(!rawReleases().some((r) => /\]\(https:\/\/gitlab\.com\/[\w.-]+\)/.test(r.body)));
+  assert.ok((await getReleasePages()).find((r) => r.tag === 'v1.7.3').body.includes('[@idwpan](https://gitlab.com/idwpan)'));
 });
 
 test('downloads count every file, pre-releases too, never drafts', () => {
